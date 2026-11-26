@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8c8ff"/>
+      <stop offset=".55" stop-color="#8b6bff"/>
+      <stop offset="1" stop-color="#4a2be6"/>
+    </linearGradient>
+    <linearGradient id="r" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#5a36f0"/>
+      <stop offset=".6" stop-color="#9f86ff"/>
+      <stop offset="1" stop-color="#e2d6ff"/>
+    </linearGradient>
+    <radialGradient id="g" cx=".5" cy=".55" r=".55">
+      <stop offset="0" stop-color="#3a1f9e" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#07060d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#07060d"/>
+  <rect width="64" height="64" rx="14" fill="url(#g)"/>
+  <!-- 고리 뒤쪽 -->
+  <g transform="rotate(-17 33 38)"><ellipse cx="33" cy="38" rx="25" ry="7" fill="none" stroke="url(#r)" stroke-width="3.2" opacity=".9"/></g>
+  <!-- A -->
+  <path d="M12 50 L27.6 17.6 Q29.4 14 33 14 H34.6 Q38.2 14 40 17.6 L55.6 50 H46.4 L35.6 27.4 Q33.8 24 32 27.4 L21.2 50 Z" fill="url(#a)"/>
+  <!-- 고리 앞쪽 (A 위로 지나감) -->
+  <g transform="rotate(-17 33 38)"><path d="M8 38 A25 7 0 0 0 58 38" fill="none" stroke="url(#r)" stroke-width="3.6" stroke-linecap="round"/></g>
+  <!-- 별 -->
+  <path d="M51.5 7.5 Q52.4 12.6 57.5 13.5 Q52.4 14.4 51.5 19.5 Q50.6 14.4 45.5 13.5 Q50.6 12.6 51.5 7.5 Z" fill="#9d80ff"/>
+</svg>

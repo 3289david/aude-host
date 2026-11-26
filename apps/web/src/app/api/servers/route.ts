@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { db, t, eq, and, ne, inArray, desc, count } from "@aude/db";
+import { provisionServer } from "@aude/core/provisioning";
+import { route, requireVerifiedUser, requireUser, body, bad, forbidden } from "@/lib/http";
+
+export const GET = route(async () => {
+  const u = await requireUser();
+  const memberOf = await db.select({ id: t.serverMembers.serverId }).from(t.serverMembers).where(eq(t.serverMembers.userId, u.id));
+  const ids = memberOf.map((m) => m.id);
+  if (ids.length === 0) return [];
+  const rows = await db.query.servers.findMany({
+    where: and(inArray(t.servers.id, ids), ne(t.servers.status, "DELETED")),
+    with: { plan: true, egg: true, node: true },
+    orderBy: desc(t.servers.createdAt),
+  });
+  return rows.map((s) => ({
+    id: s.id, name: s.name, status: s.status, category: s.category, backend: s.backend, expiresAt: s.expiresAt, poolId: s.poolId,
+    plan: { name: s.plan.name, isFree: s.plan.isFree, memoryMb: s.plan.memoryMb, diskMb: s.plan.diskMb, cpuPercent: s.plan.cpuPercent },
+    egg: s.egg ? { name: s.egg.name, variant: s.egg.variant } : null,
+    node: s.node ? { name: s.node.name, location: s.node.location } : null,
+    owner: s.ownerId === u.id,
+  }));
+});
+
+const MAX_FREE = Number(process.env.MAX_FREE_SERVERS ?? 1);
+
+/** 무료 서버 생성 (유료는 /api/orders) */
+export const POST = route(async (req) => {
+  const u = await requireVerifiedUser();
+  const b = await body(req, z.object({ planId: z.string(), name: z.string().min(1).max(60), eggId: z.string().optional(), presetId: z.string().optional() }));
+  const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, b.planId) });
+  if (!plan || !plan.active) throw bad("플랜을 찾을 수 없습니다.");
+  if (!plan.isFree) throw bad("유료 플랜은 주문으로 생성합니다.");
+  if (process.env.FREE_REQUIRES_PHONE === "true" && !u.phoneVerifiedAt) throw forbidden("무료 서버는 휴대폰 본인인증 후 만들 수 있습니다.");
+  const [n] = await db.select({ n: count() }).from(t.servers).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
+    .where(and(eq(t.servers.ownerId, u.id), eq(t.plans.isFree, true), ne(t.servers.status, "DELETED")));
+  if ((n?.n ?? 0) >= MAX_FREE) throw bad(`무료 서버는 ${MAX_FREE}개까지 만들 수 있습니다.`);
+  if (b.eggId) {
+    const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, b.eggId) });
+    if (!egg || !egg.enabled || egg.category !== plan.category) throw bad("이 플랜에서 쓸 수 없는 템플릿입니다.");
+  }
+  const s = await provisionServer({ userId: u.id, planId: plan.id, name: b.name, eggId: b.eggId, presetId: b.presetId });
+  if (b.presetId) await db.update(t.communityPresets).set({ uses: (await db.query.communityPresets.findFirst({ where: eq(t.communityPresets.id, b.presetId) }))!.uses + 1 }).where(eq(t.communityPresets.id, b.presetId));
+  return { id: s.id };
+});

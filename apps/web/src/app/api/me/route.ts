@@ -1,0 +1,38 @@
+import { z } from "zod";
+import { db, t, eq, and, isNull, count } from "@aude/db";
+import { hashPassword, verifyPassword } from "@aude/core/security";
+import { route, requireUser, body, bad } from "@/lib/http";
+
+export const GET = route(async () => {
+  const u = await requireUser();
+  const [unread] = await db.select({ n: count() }).from(t.userMessages).where(and(eq(t.userMessages.userId, u.id), isNull(t.userMessages.readAt)));
+  return {
+    id: u.id, email: u.email, name: u.name, role: u.role, locale: u.locale,
+    emailVerified: !!u.emailVerifiedAt, phoneVerified: !!u.phoneVerifiedAt, totpEnabled: u.totpEnabled,
+    discord: u.discordId ? { id: u.discordId, username: u.discordUsername } : null,
+    github: u.githubLogin ? { login: u.githubLogin } : null,
+    points: u.points,
+    unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash,
+  };
+});
+
+const Patch = z.object({
+  name: z.string().min(2).max(30).optional(),
+  locale: z.enum(["ko", "en"]).optional(),
+  currentPassword: z.string().optional(),
+  newPassword: z.string().min(8).max(200).optional(),
+});
+
+export const PATCH = route(async (req) => {
+  const u = await requireUser();
+  const b = await body(req, Patch);
+  const set: Partial<typeof t.users.$inferInsert> = {};
+  if (b.name) set.name = b.name.trim();
+  if (b.locale) set.locale = b.locale;
+  if (b.newPassword) {
+    if (u.passwordHash && !verifyPassword(b.currentPassword ?? "", u.passwordHash)) throw bad("현재 비밀번호가 올바르지 않습니다.");
+    set.passwordHash = hashPassword(b.newPassword);
+  }
+  if (Object.keys(set).length) await db.update(t.users).set(set).where(eq(t.users.id, u.id));
+  return { ok: true };
+});

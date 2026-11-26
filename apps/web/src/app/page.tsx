@@ -1,0 +1,268 @@
+import Link from "next/link";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { db, t, eq, asc } from "@aude/db";
+import { PRODUCT_LINES } from "@aude/core/catalog";
+import { Shell } from "@/components/Shell";
+import { VoxelStage } from "@/components/VoxelStage";
+import { Typing } from "@/components/Typing";
+import { AiChatDemo } from "@/components/AiChatDemo";
+import { PoolDemo } from "@/components/PoolDemo";
+import { FullPage } from "@/components/FullPage";
+import { CountUp } from "@/components/CountUp";
+import { getLocale } from "@/lib/locale";
+import { COMPANY_LINE } from "@/lib/company";
+import { tr } from "@/lib/i18n";
+import type { Preset } from "@/lib/voxels";
+
+export const dynamic = "force-dynamic";
+
+// public/img/<name>.(webp|jpg|png) 가 있으면 사진을, 없으면 복셀 장면을 보여줍니다.
+function video(name: string) {
+  return existsSync(join(process.cwd(), "public", "video", `${name}.mp4`)) ? `/video/${name}.mp4` : null;
+}
+function photo(name: string) {
+  for (const ext of ["webp", "jpg", "jpeg", "png"]) if (existsSync(join(process.cwd(), "public", "img", `${name}.${ext}`))) return `/img/${name}.${ext}`;
+  return null;
+}
+
+const ROWS: { slug: string; href: string; title: string; line: string; preset: Preset; seed?: number }[] = [
+  { slug: "minecraft", href: "/servers?new=MINECRAFT", title: "마인크래프트", line: "Java / Bedrock, 모드팩·플러그인 자동 설치.", preset: "island", seed: 3 },
+  { slug: "discord-bot", href: "/servers?new=DISCORD_BOT", title: "디스코드 · 텔레그램 봇", line: "Node.js · Python · Bun, 24시간 실행.", preset: "robot" },
+  { slug: "database", href: "/servers?new=DATABASE", title: "데이터베이스", line: "MySQL, PostgreSQL, Redis.", preset: "rack" },
+  { slug: "vps", href: "/servers?new=GENERAL", title: "VPS", line: "루트 권한 리눅스, 원하는 프로그램 마음껏 설치.", preset: "rack" },
+  { slug: "apps", href: "/servers?new=APP", title: "애플리케이션", line: "웹 서버, API, 워커를 그대로 올려요.", preset: "rack" },
+  { slug: "games", href: "/servers?new=GAME", title: "게임 서버", line: "Terraria, Valheim 등 다른 게임.", preset: "island", seed: 5 },
+];
+
+const FEATURES = [
+  ["결제하면 1분 안에 시작", "주문 즉시 서버가 만들어지고 바로 켜집니다."],
+  ["브라우저에서 콘솔까지", "켜기, 끄기, 명령 입력을 한 화면에서."],
+  ["파일 관리 · SFTP", "올리고, 고치고, 압축하고, 내려받기."],
+  ["자동 백업", "정해둔 시간에 저장하고 클릭 한 번에 복원."],
+  ["GitHub 자동 배포", "코드를 푸시하면 알아서 빌드하고 반영."],
+  ["내 주소 · SSL", "krl.kr, mine.pub 또는 내 도메인에 HTTPS까지."],
+  ["공격 자동 차단", "모든 서버 기본 제공, 마인크래프트는 봇 접속까지 막아요."],
+  ["자동 복구", "서버가 멈추면 스스로 다시 켜고 알려줍니다."],
+  ["포트 100개 · DB 무제한", "서버마다 포트 최대 100개, 데이터베이스는 개수 제한 없이."],
+  ["친구와 함께 관리", "초대하고 역할별로 권한을 나눠요."],
+  ["공개 API", "토큰 하나로 내 서비스에서 서버를 제어."],
+];
+
+const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "기능", "요금제", "디스코드", "지금 시작"];
+
+const WORDS = ["무료 마인크래프트 서버", "디스코드 봇 24시간 배포", "텔레그램 봇 배포", "GitHub 푸시 자동 배포", "AI로 코드 배포", "내 도메인 웹사이트"];
+
+
+export default async function Home() {
+  const locale = await getLocale();
+  const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
+  let plans: (typeof t.plans.$inferSelect)[] = [];
+  try { plans = await db.select().from(t.plans).where(eq(t.plans.active, true)).orderBy(asc(t.plans.sortOrder), asc(t.plans.priceKrw)); } catch { plans = []; }
+
+  return (
+    <Shell bare dark stars>
+      <FullPage labels={PAGES}>
+      {/* 히어로: 큰 헤드라인 + 패널 목업 */}
+      <section className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
+        <div className="earth-wrap"><div className="earth" /><div className="sunrise" /></div>
+        <div className="relative mx-auto max-w-7xl px-5 pb-[30vh] pt-14 text-center md:pt-20">
+          <h1 className="fade-up fp-h-xl font-extrabold tracking-tight">
+            <span className="text-grad block">누구나 가능한</span>
+            <span className="mt-1 block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>
+          </h1>
+          <p className="fade-up mx-auto mt-7 max-w-2xl fp-lead leading-relaxed text-muted">결제하면 1분 안에 켜지고, 어려운 건 AI 도우미가 대신 해줍니다.</p>
+          <div className="fade-up mt-9 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-[#05060a] transition hover:-translate-y-0.5 hover:bg-white/90">무료로 시작</Link>
+            <a href="#plans" className="rounded-full border border-white/20 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">요금 보기</a>
+          </div>
+        </div>
+      </section>
+
+      {/* 무료 서버: 행성 지평선 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_45%,rgba(111,180,255,.12),transparent)]" />
+        <div className="relative mx-auto max-w-5xl px-5 py-10 text-center">
+          <h2 className="reveal fp-h-xl font-extrabold tracking-tight">이제, <span className="text-[#8fc6ff]">무료로.</span></h2>
+          <div className="reveal mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:divide-x md:divide-white/10">
+            {([["RAM", 4096, "MB"], ["저장공간", 20480, "MB"], ["가동", "24/7", ""], ["시작 비용", 0, "원"]] as const).map(([a, b, unit]) => (
+              <div key={a} className="min-w-0 px-2"><div className="text-sm tracking-widest text-white/50">{a}</div>
+                <div className="mt-3 whitespace-nowrap text-[clamp(1.3rem,min(2.6vw,5.5vh),2.8rem)] font-extrabold leading-none">
+                  {typeof b === "number" ? <><CountUp to={b} /><span className="ml-1 text-[0.5em] font-bold text-white/60">{unit}</span></> : b}
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="reveal mx-auto mt-12 max-w-2xl fp-lead text-white/60">친구들과 놀기엔 충분합니다. 모드, 플러그인, 백업까지 그대로 쓸 수 있어요.</p>
+          <div className="reveal mt-10 flex items-center justify-center gap-4">
+            <Link href="/order?mode=free&line=MINECRAFT" className="rounded-xl bg-[#a9d4ff] px-9 py-4 text-base font-semibold text-[#05060a] transition hover:bg-[#c4e2ff]">무료 마인크래프트 서버 받기 ↓</Link>
+          </div>
+        </div>
+      </section>
+
+      {/* DDoS 방어 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_100%,rgba(110,231,160,.10),transparent)]" />
+        <div className="relative mx-auto max-w-7xl px-5 py-10">
+          <div className="reveal text-center">
+            <h2 className="fp-h font-extrabold tracking-tight">공격이 와도,<br /><span className="text-[#6ee7a0]">서버는 켜져 있어요.</span></h2>
+            <p className="mx-auto mt-7 max-w-3xl fp-lead text-muted">서버를 마비시키려는 공격(DDoS)을 자동으로 막아줘요. 마인크래프트는 가짜 접속까지 한 번 더 걸러요.</p>
+          </div>
+          <div className="mt-14 grid gap-6 md:grid-cols-3">
+            {[
+              ["01", "대량 공격 차단", "엄청난 양의 데이터를 쏟아붓는 공격을 서버에 닿기 전에 막아요.", "모든 서버"],
+              ["02", "접속 보호", "접속을 일부러 붙잡아 두는 공격을 걸러내서, 진짜 사용자는 그대로 들어와요.", "모든 서버"],
+              ["03", "봇 접속 차단", "봇 수백 개가 한꺼번에 들어오거나 서버 목록 새로고침을 마구 보내는 공격을 막아요.", "마인크래프트"],
+            ].map(([lv, name, desc, who], i) => (
+              <div key={lv} className={`reveal relative overflow-hidden rounded-3xl border p-9 lg:p-10 ${i === 2 ? "border-[#6ee7a0]/40 bg-[#6ee7a0]/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
+                <div className="flex items-center justify-between">
+                  <span className={`text-6xl font-extrabold ${i === 2 ? "text-[#6ee7a0]" : "text-white"}`}>{lv}</span>
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${i === 2 ? "bg-[#6ee7a0] text-[#05060a]" : "border border-white/15 text-white/70"}`}>{who}</span>
+                </div>
+                <h3 className="mt-7 text-2xl font-bold">{name}</h3>
+                <p className="mt-3 text-base leading-relaxed text-muted">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 사양 구매 */}
+      <section className="relative border-t border-white/5">
+        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
+          <div className="reveal">
+            <h2 className="fp-h font-extrabold tracking-tight">사양을 사서,<br /><span className="text-grad-accent">원하는 대로</span><br />나눠 쓰세요.</h2>
+            <ul className="mt-10 space-y-5 fp-lead text-muted">
+              <li className="flex gap-3"><span className="text-accent">●</span>RAM · 디스크 · CPU 를 필요한 만큼만 먼저 구매</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>마크, 봇, 웹사이트까지 한 사양 안에서 여러 서버 운영</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>서버마다 크기를 자유롭게 배분하고 언제든 다시 조정</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>친구와 최대 10명까지 사양을 공유해 함께 쓰기</li>
+            </ul>
+            <Link href="/order?mode=pool" className="mt-12 inline-block rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">사양 구매하기 →</Link>
+          </div>
+          <div className="reveal"><PoolDemo /></div>
+        </div>
+      </section>
+
+      {/* 상품 */}
+      <section className="relative border-t border-white/5">
+        <div className="mx-auto max-w-7xl px-5 py-5">
+          <h2 className="reveal fp-h font-extrabold tracking-tight">뭘 올릴 건가요?</h2>
+          <p className="reveal mt-4 fp-lead text-muted">원하는 걸 고르면 나머지는 알아서 준비됩니다.</p>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {ROWS.map((r) => (
+              <Link key={r.slug} href={r.href} className="reveal group block overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-1 hover:border-white/25">
+                <div className="overflow-hidden bg-[#0b0d14]">
+                  {photo(r.slug) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={photo(r.slug)!} alt={r.title} className="h-[clamp(120px,17vh,300px)] w-full object-cover transition duration-500 group-hover:scale-[1.05]" />
+                  ) : (
+                    <VoxelStage preset={r.preset} seed={r.seed} className="pointer-events-none h-[clamp(120px,17vh,300px)] w-full" />
+                  )}
+                </div>
+                <div className="flex items-start justify-between gap-4 px-6 py-4">
+                  <div><h3 className="text-xl font-bold">{r.title}</h3><p className="mt-1 text-sm text-muted">{r.line}</p></div>
+                  <span className="text-lg text-muted transition group-hover:translate-x-1 group-hover:text-accent">↗</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* AI */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_80%_50%,rgba(111,180,255,.12),transparent)]" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-10 lg:grid-cols-2">
+          <div className="reveal">
+            <h2 className="fp-h font-extrabold tracking-tight">말만 하세요.<br />배포는 <span className="text-grad-accent">AI</span>가 합니다.</h2>
+            <ul className="mt-10 space-y-5 fp-lead text-white/70">
+              <li className="flex gap-3"><span className="text-accent">●</span>“마크 서버 만들어줘” 한 마디로 생성부터 설치까지</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>GitHub 주소만 주면 빌드하고 서버에 알아서 배포</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>에러가 나면 로그를 읽고 원인과 해결 방법을 알려줘요</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>삭제처럼 위험한 작업은 반드시 승인을 받고 실행</li>
+            </ul>
+          </div>
+          <div className="reveal rounded-3xl border border-white/10 bg-white/[0.03] shadow-[0_30px_80px_-30px_rgba(111,180,255,.3)]">
+            <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3 text-xs text-white/50"><i className="h-2.5 w-2.5 rounded-full bg-[#6ee7a0]" />Aude AI 도우미 · 온라인</div>
+            <AiChatDemo />
+          </div>
+        </div>
+      </section>
+
+      {/* 기능 */}
+      <section className="relative border-t border-white/5">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-10 lg:grid-cols-[1fr_1.6fr]">
+          <div>
+            <h2 className="reveal fp-h font-extrabold tracking-tight">필요한 건<br /><span className="text-grad">다 들어 있어요.</span></h2>
+          </div>
+          <ol className="grid gap-x-8 sm:grid-cols-2">
+            {FEATURES.map(([a, b], i) => (
+              <li key={a} className="reveal group flex items-baseline gap-4 border-b border-white/10 py-[clamp(.8rem,2vh,1.4rem)] transition-all hover:pl-2">
+                <span className="w-8 font-mono text-xs text-muted group-hover:text-accent">{String(i + 1).padStart(2, "0")}</span>
+                <div><h3 className="text-lg font-semibold lg:text-xl">{a}</h3><p className="mt-1 text-sm text-muted">{b}</p></div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {video("intro") && (
+        <section className="border-t border-white/5"><div className="mx-auto max-w-7xl px-5 py-20"><video src={video("intro")!} autoPlay muted loop playsInline className="w-full rounded-3xl" /></div></section>
+      )}
+
+      {/* 요금제 */}
+      <section id="plans" className="relative scroll-mt-20 border-t border-white/5">
+        <div className="mx-auto max-w-7xl px-5 py-10">
+          <h2 className="fp-h font-extrabold tracking-tight">{L("landing.plans")}</h2>
+          {plans.length === 0 ? <p className="mt-8 text-muted">{L("landing.noPlans")}</p> : PRODUCT_LINES.filter((l) => plans.some((p) => p.category === l.category)).map((l) => (
+            <div key={l.slug} className="mt-14">
+              <h3 className="mb-4 text-sm font-medium text-muted">{l.title}</h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {plans.filter((p) => p.category === l.category).map((p) => (
+                  <div key={p.id} className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+                    <div className="text-sm text-muted">{p.name}</div>
+                    <div className="mt-3 text-3xl font-bold">{p.isFree ? L("landing.free") : `${p.priceKrw.toLocaleString()}원`}<span className="text-sm font-normal text-muted">{p.isFree ? " / 7일 갱신" : L("landing.perMonth")}</span></div>
+                    <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted">
+                      <li>RAM {p.memoryMb >= 1024 ? `${p.memoryMb / 1024} GB` : `${p.memoryMb} MB`}</li>
+                      <li>CPU {p.cpuPercent}%</li>
+                      <li>디스크 {p.diskMb >= 1024 ? `${p.diskMb / 1024} GB` : `${p.diskMb} MB`}</li>
+                      <li>백업 {p.backups}개 · 포트 {p.allocations}개{p.databases ? ` · DB ${p.databases}개` : ""}</li>
+                    </ul>
+                    <Link href={`/order?line=${p.category}&plan=${p.id}`} className="mt-6 rounded-full border border-white/20 py-2.5 text-center text-sm font-semibold hover:bg-white hover:text-[#05060a]">선택</Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 디스코드 */}
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(55%_55%_at_50%_45%,rgba(88,101,242,.28),transparent)]" />
+        <div className="relative mx-auto max-w-5xl px-5 py-10 text-center">
+          <div className="reveal mx-auto grid h-[clamp(6rem,17vh,10rem)] w-[clamp(6rem,17vh,10rem)] place-items-center rounded-[2rem] bg-[#5865F2] text-white shadow-[0_30px_90px_-10px_rgba(88,101,242,.7)]">
+            <svg viewBox="0 0 24 24" className="h-[clamp(3rem,8vh,5rem)] w-[clamp(3rem,8vh,5rem)]" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z"/></svg>
+          </div>
+          <h2 className="reveal mt-12 fp-h-xl font-extrabold tracking-tight">디스코드 서버에<br /><span className="text-[#8d97ff]">가입하세요</span></h2>
+          <p className="reveal mx-auto mt-7 max-w-2xl fp-lead text-muted">공지, 이벤트, 문의를 가장 빠르게 받아볼 수 있어요.</p>
+          <a href="https://discord.audest.me" target="_blank" rel="noopener noreferrer" className="reveal mt-12 inline-block rounded-2xl bg-[#5865F2] px-12 py-5 text-lg font-bold text-white shadow-lg shadow-[#5865F2]/40 transition hover:-translate-y-1">디스코드 가입하기 →</a>
+        </div>
+      </section>
+
+      {/* 마지막 */}
+      <section className="relative min-h-[80vh] overflow-hidden border-t border-white/5">
+        <div className="planet-wrap"><div className="planet warm" /></div>
+        <div className="relative mx-auto max-w-7xl px-5 py-10 text-center">
+          <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">지금 시작하세요.</span></h2>
+          <p className="mt-8 fp-lead text-white/60">무료 서버는 가입 후 1분이면 켜집니다.</p>
+          <Link href="/register" className="mt-12 inline-block rounded-full bg-white px-12 py-5 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
+          <div className="mt-16 flex flex-wrap justify-center gap-5 text-xs text-white/40"><Link href="/legal/terms">이용약관</Link><Link href="/legal/refund">환불정책</Link><Link href="/legal/fair-use">공정이용정책</Link><Link href="/legal/privacy">개인정보처리방침</Link><span>© 2026 Aude Host</span></div>
+          <p className="mt-4 text-xs text-white/40">{COMPANY_LINE}</p>
+        </div>
+      </section>
+      </FullPage>
+    </Shell>
+  );
+}

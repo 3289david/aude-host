@@ -1,0 +1,24 @@
+{
+  "name": "@aude/lxc-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aude Host LXC 노드 에이전트 (Incus/LXD CLI 래퍼). 노드 호스트에서 root 로 실행",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "node-pty": "^1.1.0",
+    "tsx": "^4.23.15",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/busboy": "^1.5.5",
+    "@types/node": "^22.9.0",
+    "@types/ws": "^8.5.13",
+    "typescript": "^5.6.3"
+  }
+}

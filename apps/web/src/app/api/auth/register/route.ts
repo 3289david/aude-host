@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { db, t, eq } from "@aude/db";
+import { hashPassword } from "@aude/core/security";
+import { route, body, bad, rateLimit, ok } from "@/lib/http";
+import { createSession, clientIp } from "@/lib/session";
+import { sendVerifyEmail, recordLogin } from "@/lib/auth";
+
+const Schema = z.object({
+  email: z.string().email().max(200),
+  password: z.string().min(8, "비밀번호는 8자 이상").max(200),
+  name: z.string().min(2).max(30),
+  fingerprint: z.string().max(128).optional(),
+  agree: z.literal(true, { errorMap: () => ({ message: "약관에 동의해야 합니다." }) }),
+});
+
+export const POST = route(async (req) => {
+  await rateLimit(`register:${await clientIp()}`, 5, 3600);
+  const b = await body(req, Schema);
+  const email = b.email.toLowerCase().trim();
+  if (await db.query.users.findFirst({ where: eq(t.users.email, email) })) throw bad("이미 가입된 이메일입니다.");
+  const [user] = await db
+    .insert(t.users)
+    .values({ email, name: b.name.trim(), passwordHash: hashPassword(b.password) })
+    .returning();
+  if (!user) throw new Error("가입 실패");
+  await sendVerifyEmail(user).catch((e) => console.error("[register] 인증메일 실패", e));
+  await createSession(user.id);
+  await recordLogin(user.id, b.fingerprint);
+  return ok({ ok: true, needsVerification: true });
+});

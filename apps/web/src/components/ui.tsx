@@ -1,0 +1,176 @@
+"use client";
+import { useCallback, useEffect, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { api } from "@/lib/api";
+
+export function cx(...c: (string | false | null | undefined)[]) { return c.filter(Boolean).join(" "); }
+
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" | "subtle"; size?: "sm" | "md"; loading?: boolean };
+export function Button({ variant = "primary", size = "md", loading, className, children, disabled, ...rest }: BtnProps) {
+  const v = { primary: "bg-brand hover:bg-brand2 text-white", ghost: "border border-line hover:bg-panel2", danger: "bg-bad hover:opacity-90 text-white", subtle: "bg-panel2 hover:bg-line" }[variant];
+  const s = size === "sm" ? "px-3 py-1 text-xs" : "px-5 py-2.5 text-sm";
+  return <button className={cx("inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed", v, s, className)} disabled={disabled || loading} {...rest}>{loading ? "처리 중..." : children}</button>;
+}
+
+export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...p} className={cx("w-full rounded-xl border border-line bg-white/[0.04] px-3.5 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30", p.className)} />;
+}
+export function Textarea(p: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...p} className={cx("w-full rounded-xl border border-line bg-white/[0.04] px-3.5 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30 font-mono", p.className)} />;
+}
+export function Select(p: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...p} className={cx("w-full rounded-xl border border-line bg-panel2 px-3.5 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30", p.className)} />;
+}
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return <label className="block space-y-1.5"><span className="text-xs font-medium text-muted">{label}</span>{children}{hint && <span className="block text-xs text-muted">{hint}</span>}</label>;
+}
+export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button type="button" onClick={() => onChange(!checked)} className="flex items-center gap-3 text-sm">
+      <span className={cx("relative h-5 w-9 rounded-full transition", checked ? "bg-brand" : "bg-line")}><span className={cx("absolute top-0.5 h-4 w-4 rounded-full bg-white transition", checked ? "left-4.5" : "left-0.5")} /></span>
+      {label}
+    </button>
+  );
+}
+
+export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cx("rounded-2xl border border-line bg-white/[0.03] backdrop-blur-sm", className)}>
+      {(title || actions) && <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5"><h3 className="font-semibold">{title}</h3><div className="flex gap-2">{actions}</div></header>}
+      <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
+export function Badge({ tone = "muted", children }: { tone?: "ok" | "warn" | "bad" | "muted" | "brand"; children: ReactNode }) {
+  const c = { ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/15 text-bad", muted: "bg-line text-muted", brand: "bg-brand/20 text-brand2" }[tone];
+  return <span className={cx("inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium", c)}>{children}</span>;
+}
+
+export function StatusBadge({ s }: { s: string }) {
+  const tone = ({ running: "ok", ACTIVE: "ok", online: "ok", FULFILLED: "ok", APPROVED: "ok", SUCCESS: "ok", CONFIRMED: "ok", READY: "ok", APPLIED: "ok", starting: "warn", stopping: "warn", PENDING: "warn", PAID: "warn", PROVISIONING: "warn", QUEUED: "warn", RUNNING: "warn", DETECTED: "warn", REVIEW: "warn", OPEN: "warn", ANSWERED: "brand", offline: "bad", SUSPENDED: "bad", EXPIRED: "bad", FAILED: "bad", INSTALL_FAILED: "bad", REJECTED: "bad", CANCELLED: "muted", CLOSED: "muted" } as Record<string, "ok" | "warn" | "bad" | "brand" | "muted">)[s] ?? "muted";
+  return <Badge tone={tone}>{STATUS_KO[s] ?? s}</Badge>;
+}
+
+/** 상태 코드 → 한국어 */
+export const STATUS_KO: Record<string, string> = {
+  running: "실행 중", starting: "켜는 중", stopping: "끄는 중", offline: "꺼짐", online: "온라인",
+  ACTIVE: "실행 중", PROVISIONING: "만드는 중", SUSPENDED: "정지됨", EXPIRED: "만료됨", INSTALL_FAILED: "설치 실패", DELETED: "삭제됨",
+  PENDING: "결제 대기", PAID: "결제 완료", FULFILLED: "완료", CANCELLED: "취소됨", FAILED: "실패",
+  APPROVED: "승인", REJECTED: "거절", REVIEW: "검토 중", DETECTED: "입금 감지", AWAITING: "입금 대기", CONFIRMED: "확인됨",
+  QUEUED: "대기 중", RUNNING: "진행 중", SUCCESS: "성공", ROLLED_BACK: "되돌림", READY: "준비됨", APPLIED: "적용됨",
+  OPEN: "답변 대기", ANSWERED: "답변 완료", CLOSED: "종료", WAITING: "대기 중",
+};
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">{children}</div>;
+}
+
+export function Table({ head, rows, empty = "항목이 없습니다." }: { head: ReactNode[]; rows: ReactNode[][]; empty?: string }) {
+  if (rows.length === 0) return <Empty>{empty}</Empty>;
+  return (
+    <div className="overflow-x-auto"><table className="w-full text-sm">
+      <thead><tr className="border-b border-line text-left text-xs text-muted">{head.map((h, i) => <th key={i} className="px-2 py-2 font-medium">{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line/60 last:border-0 hover:bg-panel2/50">{r.map((c, j) => <td key={j} className="px-2 py-2 align-top">{c}</td>)}</tr>)}</tbody>
+    </table></div>
+  );
+}
+
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <nav className="flex gap-1 overflow-x-auto border-b border-line">
+      {tabs.map((t) => <button key={t.id} onClick={() => onChange(t.id)} className={cx("whitespace-nowrap border-b-2 px-3 py-2 text-sm transition", value === t.id ? "border-brand text-white" : "border-transparent text-muted hover:text-white")}>{t.label}</button>)}
+    </nav>
+  );
+}
+
+export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
+        <header className="flex items-center justify-between border-b border-line px-4 py-3"><h3 className="font-semibold">{title}</h3><button onClick={onClose} className="text-muted hover:text-white">닫기</button></header>
+        <div className="p-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// ── 알림 토스트 ──
+type Toast = { id: number; msg: string; tone: "ok" | "bad" };
+let push: (t: Omit<Toast, "id">) => void = () => undefined;
+export const toast = { ok: (msg: string) => push({ msg, tone: "ok" }), err: (e: unknown) => push({ msg: e instanceof Error ? e.message : String(e), tone: "bad" }) };
+export function Toaster() {
+  const [list, setList] = useState<Toast[]>([]);
+  useEffect(() => {
+    push = (t) => {
+      const id = Date.now() + Math.random();
+      setList((l) => [...l, { ...t, id }]);
+      setTimeout(() => setList((l) => l.filter((x) => x.id !== id)), 4500);
+    };
+  }, []);
+  const close = (id: number) => setList((l) => l.filter((x) => x.id !== id));
+  return (
+    <div className="pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[min(380px,calc(100vw-2.5rem))] flex-col gap-2.5">
+      {list.map((t) => (
+        <div key={t.id} role="status"
+          className="toast-in pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border border-white/10 bg-[#11131c]/90 p-4 pr-10 text-sm text-white shadow-[0_20px_60px_-15px_rgba(0,0,0,.7)] backdrop-blur-xl">
+          <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black", t.tone === "ok" ? "bg-ok/20 text-ok" : "bg-bad/20 text-bad")}>{t.tone === "ok" ? "✓" : "!"}</span>
+          <span className="pt-1 leading-snug">{t.msg}</span>
+          <button onClick={() => close(t.id)} aria-label="닫기" className="absolute right-3 top-3 text-white/40 transition hover:text-white">✕</button>
+          <span className={cx("toast-bar absolute inset-x-0 bottom-0 h-0.5 origin-left", t.tone === "ok" ? "bg-ok" : "bg-bad")} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** GET 데이터 로더 */
+export function useApi<T>(path: string | null, deps: unknown[] = []) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const reload = useCallback(async () => {
+    if (!path) return;
+    setLoading(true);
+    try { setData(await api<T>(path)); setError(null); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setLoading(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, ...deps]);
+  useEffect(() => { void reload(); }, [reload]);
+  return { data, error, loading, reload, setData };
+}
+
+/** 버튼 액션 래퍼: 로딩 + 토스트 */
+export function useAction() {
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = useCallback(async <T,>(key: string, fn: () => Promise<T>, okMsg?: string): Promise<T | undefined> => {
+    setBusy(key);
+    try { const r = await fn(); if (okMsg) toast.ok(okMsg); return r; } catch (e) { toast.err(e); return undefined; } finally { setBusy(null); }
+  }, []);
+  return { busy, run };
+}
+
+export function Loading({ error }: { error?: string | null }) {
+  return error ? <div className="rounded-lg border border-bad/40 bg-bad/10 p-4 text-sm text-bad">{error}</div> : <div className="p-6 text-sm text-muted">불러오는 중...</div>;
+}
+
+export function Meter({ label, value, max, unit }: { label: string; value: number; max: number; unit: (n: number) => string }) {
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex justify-between text-xs"><span className="text-muted">{label}</span><span>{unit(value)} / {unit(max)}</span></div>
+      <div className="h-2 rounded-full bg-line"><div className={cx("h-2 rounded-full", pct > 90 ? "bg-bad" : pct > 70 ? "bg-warn" : "bg-brand")} style={{ width: `${pct}%` }} /></div>
+    </div>
+  );
+}
+
+export function Sparkline({ points, max, height = 60, color = "var(--color-brand)" }: { points: number[]; max?: number; height?: number; color?: string }) {
+  if (points.length < 2) return <div className="text-xs text-muted" style={{ height }}>기록이 부족합니다.</div>;
+  const m = max ?? Math.max(...points, 1);
+  const w = 400;
+  const d = points.map((p, i) => `${i === 0 ? "M" : "L"}${(i / (points.length - 1)) * w},${height - (p / m) * (height - 4) - 2}`).join(" ");
+  return <svg viewBox={`0 0 ${w} ${height}`} className="w-full" style={{ height }} preserveAspectRatio="none"><path d={`${d} L${w},${height} L0,${height} Z`} fill={color} opacity="0.12" /><path d={d} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
+}
+
+export function Copy({ text }: { text: string }) {
+  return <button className="text-xs text-brand2 hover:underline" onClick={() => { void navigator.clipboard.writeText(text); toast.ok("복사했습니다."); }}>복사</button>;
+}

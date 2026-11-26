@@ -1,0 +1,51 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { db, t, eq } from "@aude/db";
+import { appUrl } from "@aude/core/env";
+import { randomToken, safeEqual } from "@aude/core/security";
+import { createSession } from "./session";
+import { recordLogin } from "./auth";
+
+/** 소셜 로그인 시작: state/next 쿠키를 심고 제공자 로그인 화면으로 보낸다 */
+export async function startOAuth(provider: string, next: string | null, buildUrl: (state: string) => string) {
+  const state = randomToken(16);
+  const jar = await cookies();
+  const opt = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", maxAge: 600, path: "/" };
+  jar.set(`aude_${provider}_state`, state, opt);
+  jar.set(`aude_${provider}_next`, next?.startsWith("/") ? next : "/dashboard", opt);
+  return NextResponse.redirect(buildUrl(state));
+}
+
+/** 콜백에서 state 확인. 맞으면 이동할 주소(next)를 돌려준다 */
+export async function checkOAuthState(provider: string, state: string): Promise<string | null> {
+  const jar = await cookies();
+  const expected = jar.get(`aude_${provider}_state`)?.value ?? "";
+  const next = jar.get(`aude_${provider}_next`)?.value ?? "/dashboard";
+  jar.delete(`aude_${provider}_state`);
+  if (!expected || !state || !safeEqual(state, expected)) return null;
+  return next;
+}
+
+type Ident = { provider: "google" | "github"; providerId: string; email: string | null; emailVerified: boolean; name: string };
+
+/** 제공자 계정으로 로그인. 연결된 계정 → 같은 이메일 계정에 연결 → 새 계정 순서 */
+export async function finishOAuthLogin(id: Ident, next: string) {
+  const col = id.provider === "google" ? t.users.googleId : t.users.githubId;
+  let user = await db.query.users.findFirst({ where: eq(col, id.providerId) });
+  const link = id.provider === "google" ? { googleId: id.providerId } : { githubId: id.providerId };
+  if (!user && id.email && id.emailVerified) {
+    const byEmail = await db.query.users.findFirst({ where: eq(t.users.email, id.email.toLowerCase()) });
+    if (byEmail) { await db.update(t.users).set(link).where(eq(t.users.id, byEmail.id)); user = byEmail; }
+  }
+  if (!user) {
+    if (!id.email || !id.emailVerified) return NextResponse.redirect(appUrl("/register?error=oauth_no_email"));
+    const [created] = await db.insert(t.users).values({ email: id.email.toLowerCase(), name: id.name.slice(0, 30) || "사용자", emailVerifiedAt: new Date(), ...link }).returning();
+    user = created!;
+  }
+  if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));
+  if (user.totpEnabled) return NextResponse.redirect(appUrl("/login?error=totp_required"));
+  await createSession(user.id);
+  await recordLogin(user.id, null);
+  return NextResponse.redirect(appUrl(next));
+}

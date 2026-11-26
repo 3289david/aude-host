@@ -1,0 +1,31 @@
+import { z } from "zod";
+import { db, t, eq, desc } from "@aude/db";
+import { createOrder } from "@aude/core/billing";
+import { route, requireVerifiedUser, requireUser, body, rateLimit, forbidden } from "@/lib/http";
+
+export const GET = route(async () => {
+  const u = await requireUser();
+  return db.select().from(t.orders).where(eq(t.orders.userId, u.id)).orderBy(desc(t.orders.createdAt)).limit(100);
+});
+
+const S = z.object({
+  type: z.enum(["NEW_SERVER", "RENEWAL", "UPGRADE", "AI_CREDIT", "POINT_CHARGE", "POOL", "POOL_RENEWAL"]),
+  method: z.enum(["BANK_TRANSFER", "GROBLE", "CRYPTO", "POINTS"]),
+  payload: z.object({
+    planId: z.string().optional(), serverId: z.string().optional(), serverName: z.string().max(60).optional(),
+    eggId: z.string().optional(), presetId: z.string().optional(), newPlanId: z.string().optional(),
+    credits: z.number().int().optional(), points: z.number().int().optional(),
+    poolId: z.string().optional(), memoryMb: z.number().int().optional(), diskMb: z.number().int().optional(), cpuPercent: z.number().int().optional(),
+  }),
+  couponCode: z.string().max(40).optional(),
+  depositorName: z.string().max(30).optional(),
+});
+
+export const POST = route(async (req) => {
+  const u = await requireVerifiedUser();
+  await rateLimit(`order:${u.id}`, 20, 3600);
+  const b = await body(req, S);
+  if (process.env.PAYMENT_REQUIRES_PHONE === "true" && !u.phoneVerifiedAt && b.method !== "POINTS") throw forbidden("결제 전 휴대폰 본인인증이 필요합니다.");
+  const o = await createOrder({ userId: u.id, type: b.type, method: b.method, payload: b.payload, couponCode: b.couponCode, depositorName: b.depositorName });
+  return { id: o.id, status: o.status, amountKrw: o.amountKrw };
+});

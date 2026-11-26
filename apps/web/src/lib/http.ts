@@ -1,0 +1,121 @@
+import "server-only";
+import { NextResponse, type NextRequest } from "next/server";
+import { ZodError, type ZodTypeAny, type z } from "zod";
+import { db, t, eq, sql } from "@aude/db";
+import { sha256 } from "@aude/core/security";
+import { getServerAccess, can, type Permission, type ServerAccess } from "@aude/core/permissions";
+import { getUser, type SessionUser } from "./session";
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export const bad = (m: string) => new HttpError(400, m);
+export const unauthorized = () => new HttpError(401, "로그인이 필요합니다.");
+export const forbidden = (m = "권한이 없습니다.") => new HttpError(403, m);
+export const notFound = (m = "찾을 수 없습니다.") => new HttpError(404, m);
+
+export function ok(data: unknown = { ok: true }, status = 200) {
+  return NextResponse.json(data, { status });
+}
+
+type Ctx<P> = { params: Promise<P> };
+
+/** 라우트 핸들러 래퍼: 오류를 JSON 으로 변환 */
+export function route<P = Record<string, string>>(fn: (req: NextRequest, params: P) => Promise<Response | unknown>) {
+  return async (req: NextRequest, ctx: Ctx<P>) => {
+    try {
+      const params = ctx?.params ? await ctx.params : ({} as P);
+      const r = await fn(req, params);
+      if (r instanceof Response) return r;
+      return NextResponse.json(r ?? { ok: true });
+    } catch (e) {
+      if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
+      if (e instanceof ZodError) return NextResponse.json({ error: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ") }, { status: 400 });
+      console.error("[api]", req.method, req.nextUrl.pathname, e);
+      const msg = e instanceof Error ? e.message : "서버 오류";
+      return NextResponse.json({ error: msg }, { status: 500 });
+    }
+  };
+}
+
+export async function body<S extends ZodTypeAny>(req: NextRequest, schema: S): Promise<z.output<S>> {
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    throw bad("JSON 본문이 필요합니다.");
+  }
+  return schema.parse(raw);
+}
+
+export async function requireUser(): Promise<SessionUser> {
+  const u = await getUser();
+  if (!u) throw unauthorized();
+  return u;
+}
+
+export async function requireVerifiedUser(): Promise<SessionUser> {
+  const u = await requireUser();
+  if (!u.emailVerifiedAt) throw forbidden("이메일 인증이 필요합니다.");
+  return u;
+}
+
+export async function requireAdmin(): Promise<SessionUser> {
+  const u = await requireUser();
+  if (u.role !== "ADMIN") throw forbidden();
+  return u;
+}
+
+export async function requireServer(serverId: string, perm: Permission, user?: SessionUser): Promise<ServerAccess & { user: SessionUser }> {
+  const u = user ?? (await requireUser());
+  const access = await getServerAccess(serverId, u);
+  if (!access) throw notFound("서버를 찾을 수 없습니다.");
+  if (!can(access.role, perm)) throw forbidden();
+  if (!access.isStaff && (access.server.status === "SUSPENDED" || access.server.status === "EXPIRED") && !["view", "billing", "danger"].includes(perm)) {
+    throw forbidden("정지/만료된 서버입니다. 갱신 후 이용하세요.");
+  }
+  return { ...access, user: u };
+}
+
+/** DB 기반 고정 윈도우 레이트리밋 */
+export async function rateLimit(key: string, limit: number, windowSec: number) {
+  const resetAt = new Date(Date.now() + windowSec * 1000);
+  const rows = await db
+    .insert(t.rateLimitBuckets)
+    .values({ key, count: 1, resetAt })
+    .onConflictDoUpdate({
+      target: t.rateLimitBuckets.key,
+      set: {
+        count: sql`case when ${t.rateLimitBuckets.resetAt} < now() then 1 else ${t.rateLimitBuckets.count} + 1 end`,
+        resetAt: sql`case when ${t.rateLimitBuckets.resetAt} < now() then ${resetAt.toISOString()}::timestamptz else ${t.rateLimitBuckets.resetAt} end`,
+      },
+    })
+    .returning({ count: t.rateLimitBuckets.count });
+  if ((rows[0]?.count ?? 0) > limit) throw new HttpError(429, "요청이 너무 많습니다. 잠시 후 다시 시도하세요.");
+}
+
+/** 공개 API: Authorization: Bearer aude_xxx */
+export async function apiTokenUser(req: NextRequest, scope: string) {
+  const auth = req.headers.get("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token.startsWith("aude_")) throw new HttpError(401, "API 토큰이 필요합니다.");
+  const row = await db.query.apiTokens.findFirst({ where: eq(t.apiTokens.tokenHash, sha256(token)) });
+  if (!row) throw new HttpError(401, "유효하지 않은 토큰입니다.");
+  if (!row.scopes.includes("*") && !row.scopes.includes(scope)) throw forbidden(`토큰에 ${scope} 권한이 없습니다.`);
+  await rateLimit(`api:${row.id}`, 120, 60);
+  const user = await db.query.users.findFirst({ where: eq(t.users.id, row.userId) });
+  if (!user || user.banned) throw new HttpError(401, "비활성 계정입니다.");
+  void db.update(t.apiTokens).set({ lastUsedAt: new Date() }).where(eq(t.apiTokens.id, row.id)).catch(() => undefined);
+  return { user, token: row };
+}
+
+import { hasAdminArea, type AdminArea } from "@aude/core/permissions";
+
+export async function requireAdminArea(area: AdminArea): Promise<SessionUser> {
+  const u = await requireAdmin();
+  if (!(await hasAdminArea(u, area))) throw forbidden(`'${area}' 관리 권한이 없습니다.`);
+  return u;
+}

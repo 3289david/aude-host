@@ -1,0 +1,146 @@
+// Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
+import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
+import {
+  scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, runHealthcheck,
+  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl,
+} from "@aude/core";
+
+const DAY = 86_400_000;
+
+function every(name: string, ms: number, fn: () => Promise<void>) {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    const started = Date.now();
+    try { await fn(); } catch (e) { console.error(`[${name}]`, e); await systemLog("error", `worker.${name}`, String(e)); }
+    finally { running = false; if (Date.now() - started > ms) console.warn(`[${name}] ${Date.now() - started}ms 소요`); }
+  };
+  setTimeout(tick, 2000 + Math.random() * 3000);
+  setInterval(tick, ms);
+}
+
+// ── 결제 ──
+every("crypto", 60_000, scanCryptoPayments);
+
+every("orders.expire", 10 * 60_000, async () => {
+  const rows = await db.update(t.orders).set({ status: "EXPIRED" }).where(and(eq(t.orders.status, "PENDING"), lt(t.orders.expiresAt, new Date()), sql`(${t.orders.method} <> 'CRYPTO' or not exists (select 1 from crypto_payments c where c.order_id = ${t.orders.id} and c.status in ('DETECTED','REVIEW')))`)).returning({ id: t.orders.id });
+  if (rows.length) await db.update(t.preorders).set({ status: "CANCELLED" }).where(and(inArray(t.preorders.orderId, rows.map((r) => r.id)), eq(t.preorders.status, "WAITING")));
+});
+
+every("preorders", 5 * 60_000, async () => {
+  const waiting = await db.select({ orderId: t.preorders.orderId }).from(t.preorders).innerJoin(t.orders, eq(t.orders.id, t.preorders.orderId)).where(and(eq(t.preorders.status, "WAITING"), eq(t.orders.status, "PAID")));
+  for (const w of waiting) {
+    const o = await fulfillOrder(w.orderId).catch((e) => { console.error("[preorder]", e); return null; });
+    if (o?.status === "FULFILLED") {
+      await db.insert(t.userMessages).values({ userId: o.userId, title: "선주문 처리 완료", body: "자리가 생겨 서버가 만들어졌습니다." });
+    }
+  }
+  // 이행 실패로 PAID 에 머문 주문(선주문 아님)도 재시도
+  const stuck = await db.select({ id: t.orders.id }).from(t.orders).where(and(eq(t.orders.status, "PAID"), lt(t.orders.paidAt, new Date(Date.now() - 5 * 60_000)), sql`not exists (select 1 from preorders p where p.order_id = ${t.orders.id})`)).limit(20);
+  for (const s of stuck) await fulfillOrder(s.id).catch(() => undefined);
+});
+
+// ── 만료 / 갱신 알림 ──
+every("expiry", 10 * 60_000, async () => {
+  const now = new Date();
+  const expired = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), lt(t.servers.expiresAt, now)));
+  for (const s of expired) {
+    await suspendServer(s.id, "EXPIRED", "기간 만료");
+    const owner = await db.query.users.findFirst({ where: eq(t.users.id, s.ownerId) });
+    if (owner) {
+      await db.insert(t.userMessages).values({ userId: owner.id, title: "서버 만료", body: `"${s.name}" 서버가 만료되어 정지되었습니다. 데이터는 ${EXPIRED_RETENTION_DAYS}일 동안 보관되며, ${deletionDate(s.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 전에 갱신하면 그대로 복구됩니다.` });
+      await sendMail(owner.email, "서버가 만료되었습니다", `"${s.name}" 서버가 만료되어 정지되었습니다. 데이터는 ${EXPIRED_RETENTION_DAYS}일 동안 보관되며, 그 안에 갱신하면 그대로 복구됩니다. 보관 기간이 지나면 삭제됩니다.${button(appUrl(`/servers/${s.id}`), "갱신하기")}`).catch(() => undefined);
+    }
+  }
+  // 만료 후 유예기간 경과 → 삭제
+  const toDelete = await db.select().from(t.servers).where(and(eq(t.servers.status, "EXPIRED"), lt(t.servers.expiresAt, new Date(Date.now() - EXPIRED_RETENTION_DAYS * DAY))));
+  for (const s of toDelete) {
+    await deleteServer(s.id, null).catch((e) => systemLog("error", "expiry.delete", String(e), { serverId: s.id }));
+  }
+  // 삭제 3일 전 마지막 경고
+  const nearDelete = await db.select().from(t.servers).where(and(eq(t.servers.status, "EXPIRED"), lt(t.servers.expiresAt, new Date(Date.now() - (EXPIRED_RETENTION_DAYS - 3) * DAY))));
+  for (const s of nearDelete) {
+    if (!(await db.insert(t.discordRewardKeys).values({ key: `delete-notice:${s.id}:${s.expiresAt.toISOString()}` }).onConflictDoNothing().returning()).length) continue;
+    const owner = await db.query.users.findFirst({ where: eq(t.users.id, s.ownerId) });
+    if (!owner) continue;
+    await db.insert(t.userMessages).values({ userId: owner.id, title: "서버 삭제 예정", body: `"${s.name}" 서버가 ${deletionDate(s.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 에 삭제됩니다. 지금 갱신하면 복구됩니다.` });
+    await sendMail(owner.email, "만료된 서버가 곧 삭제됩니다", `"${s.name}" 서버의 보관 기간이 3일 남았습니다. 갱신하면 데이터 그대로 복구됩니다.${button(appUrl(`/servers/${s.id}`), "갱신하고 복구하기")}`).catch(() => undefined);
+  }
+  // 만료 2일 전 알림 (하루 한 번)
+  const soon = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), lte(t.servers.expiresAt, new Date(Date.now() + 2 * DAY)), gt(t.servers.expiresAt, now)));
+  for (const s of soon) {
+    const key = `expiry-notice:${s.id}:${s.expiresAt.toISOString().slice(0, 10)}`;
+    const [ins] = await db.insert(t.discordRewardKeys).values({ key }).onConflictDoNothing().returning();
+    if (!ins) continue;
+    const owner = await db.query.users.findFirst({ where: eq(t.users.id, s.ownerId) });
+    if (!owner) continue;
+    await db.insert(t.userMessages).values({ userId: owner.id, title: "만료 예정", body: `"${s.name}" 서버가 곧 만료됩니다.` });
+    await sendMail(owner.email, "서버 만료 예정", `"${s.name}" 서버가 ${s.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 에 만료됩니다.${button(appUrl(`/servers/${s.id}`), "갱신하기")}`).catch(() => undefined);
+  }
+  // 추가 리소스 만료
+  const extras = await db.select().from(t.servers).where(and(isNotNull(t.servers.extraExpiresAt), lt(t.servers.extraExpiresAt, now), inArray(t.servers.status, ["ACTIVE", "SUSPENDED", "EXPIRED"])));
+  for (const s of extras) await clearExpiredExtras(s).catch((e) => systemLog("error", "extras", String(e), { serverId: s.id }));
+});
+
+// ── 리소스 수집 + 크래시 감지 ──
+const lastState = new Map<string, string>();
+every("metrics", 60_000, async () => {
+  const servers = await db.select().from(t.servers).where(eq(t.servers.status, "ACTIVE"));
+  const queue = [...servers];
+  const workers = Array.from({ length: 8 }, async () => {
+    for (let s = queue.shift(); s; s = queue.shift()) {
+      try {
+        const r = await ops.resources(s);
+        await db.insert(t.resourceSamples).values({ serverId: s.id, cpu: r.cpuPercent, memoryMb: r.memoryMb, diskMb: r.diskMb, netRxKb: r.netRxBytes / 1024, netTxKb: r.netTxBytes / 1024 });
+        const prev = lastState.get(s.id);
+        lastState.set(s.id, r.state);
+        if (prev === "running" && r.state === "offline" && !s.maintenance) {
+          // 최근 2분 안에 사용자가 정지/종료한 기록이 없으면 크래시로 판단
+          const recent = await db.select({ a: t.activityLogs.action }).from(t.activityLogs).where(and(eq(t.activityLogs.serverId, s.id), gt(t.activityLogs.createdAt, new Date(Date.now() - 2 * 60_000)), sql`${t.activityLogs.action} in ('power.stop','power.kill','power.restart','server.paused','backup.restore','deploy.queued')`)).limit(1);
+          if (recent.length === 0) {
+            await logActivity({ serverId: s.id, action: "server.crashed" });
+            await notify("server", "서버 크래시 감지", `${s.name} (${s.id})`);
+            if (s.autoRestartCrash) {
+              await ops.power(s, "start");
+              await logActivity({ serverId: s.id, action: "server.auto_restarted" });
+            }
+          }
+        }
+      } catch { /* 노드 연결 실패는 건너뜀 */ }
+    }
+  });
+  await Promise.all(workers);
+});
+
+every("health", 60_000, async () => {
+  const servers = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), isNotNull(t.servers.healthcheckType)));
+  await Promise.all(servers.map((s) => runHealthcheck(s).catch(() => undefined)));
+});
+
+// ── 작업 큐 ──
+every("plugin-jobs", 20_000, async () => {
+  const job = await db.query.pluginBuildJobs.findFirst({ where: eq(t.pluginBuildJobs.status, "QUEUED"), orderBy: t.pluginBuildJobs.createdAt });
+  if (job) await processPluginJob(job.id);
+});
+
+every("deploy-recovery", 60_000, async () => {
+  // 웹 프로세스가 재시작되어 멈춘 배포 처리
+  const stale = await db.select().from(t.deployments).where(and(eq(t.deployments.status, "QUEUED"), lt(t.deployments.createdAt, new Date(Date.now() - 60_000)))).orderBy(desc(t.deployments.createdAt)).limit(5);
+  for (const d of stale) await runDeployment(d.id);
+  await db.update(t.deployments).set({ status: "FAILED", log: sql`${t.deployments.log} || '[worker] 30분 동안 끝나지 않아 실패 처리\n'` }).where(and(eq(t.deployments.status, "RUNNING"), lt(t.deployments.startedAt, new Date(Date.now() - 30 * 60_000))));
+});
+
+// ── 정리 ──
+every("cleanup", 6 * 3600_000, async () => {
+  await db.delete(t.resourceSamples).where(lt(t.resourceSamples.createdAt, new Date(Date.now() - 8 * DAY)));
+  await db.delete(t.uptimeChecks).where(lt(t.uptimeChecks.createdAt, new Date(Date.now() - 95 * DAY)));
+  await db.delete(t.sessions).where(lt(t.sessions.expiresAt, new Date()));
+  await db.delete(t.rateLimitBuckets).where(lt(t.rateLimitBuckets.resetAt, new Date()));
+  await db.delete(t.sshLoginCodes).where(lt(t.sshLoginCodes.expiresAt, new Date(Date.now() - DAY)));
+  await db.delete(t.systemLogs).where(lt(t.systemLogs.createdAt, new Date(Date.now() - 60 * DAY)));
+  await db.delete(t.discordRewardKeys).where(lt(t.discordRewardKeys.createdAt, new Date(Date.now() - 40 * DAY)));
+});
+
+console.log("[worker] Aude Host 워커 시작");
+process.on("unhandledRejection", (e) => console.error("[worker] unhandled", e));

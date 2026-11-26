@@ -1,0 +1,12 @@
+const COVERS = ["minecraft", "vps", "sites", "discord-bot", "apps", "database", "games", "teamspeak"];
+
+/** 글마다 대표 그림 (제목에 맞는 단어가 있으면 그 그림, 없으면 슬러그로 고정 선택) */
+export function coverOf(slug: string, title: string) {
+  const s = `${slug} ${title}`.toLowerCase();
+  const hit = ([["도메인", "sites"], ["주소", "sites"], ["사양", "vps"], ["pool", "vps"], ["봇", "discord-bot"], ["db", "database"], ["데이터베이스", "database"], ["마크", "minecraft"]] as const).find(([w]) => s.includes(w));
+  if (hit) return hit[1];
+  let h = 0; for (const c of slug) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return COVERS[h % COVERS.length]!;
+}
+
+export const postDate = (d: Date | null) => d?.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" }) ?? "";

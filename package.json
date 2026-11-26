@@ -1,0 +1,29 @@
+{
+  "name": "aude-host",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*",
+    "apps/web",
+    "apps/worker",
+    "apps/bot",
+    "apps/ssh-gateway",
+    "apps/mc-shield"
+  ],
+  "scripts": {
+    "db:generate": "npm -w @aude/db run generate",
+    "db:migrate": "npm -w @aude/db run migrate",
+    "db:push": "npm -w @aude/db run push",
+    "dev:web": "npm -w @aude/web run dev",
+    "dev:bot": "npm -w @aude/bot run dev",
+    "dev:worker": "npm -w @aude/worker run dev",
+    "build": "npm -w @aude/web run build && npm -w @aude/worker run build && npm -w @aude/bot run build && npm -w @aude/ssh-gateway run build",
+    "typecheck": "npm -ws --if-present run typecheck",
+    "make-admin": "tsx scripts/make-admin.mts",
+    "dev:shield": "npm -w @aude/mc-shield run dev",
+    "test:shield": "npm -w @aude/mc-shield run test"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

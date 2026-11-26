@@ -1,0 +1,45 @@
+# 웹/워커/봇/SSH 게이트웨이 + PostgreSQL. LXC 에이전트는 각 노드 호스트에 따로 설치한다(deploy/aude-lxc-agent.service).
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { POSTGRES_USER: aude, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: aude }
+    volumes: [pgdata:/var/lib/postgresql/data]
+  web:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: sh -c "npm run db:migrate && npm -w @aude/web run start"
+    restart: unless-stopped
+    env_file: ../.env
+    ports: ["3000:3000"]
+    depends_on: [db]
+  worker:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: npm -w @aude/worker run start
+    restart: unless-stopped
+    env_file: ../.env
+    volumes: [plugins:/var/lib/aude/plugins]
+    depends_on: [db]
+  bot:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: npm -w @aude/bot run start
+    restart: unless-stopped
+    env_file: ../.env
+    depends_on: [db]
+  ssh-gateway:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: npm -w @aude/ssh-gateway run start
+    restart: unless-stopped
+    env_file: ../.env
+    ports: ["22:22"]
+    volumes: [/etc/aude:/etc/aude:ro]
+    depends_on: [db]
+  mc-shield:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: npm -w @aude/mc-shield run start
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      MC_SHIELD_STATS_BIND: 0.0.0.0
+    ports: ["25565:25565"]
+    depends_on: [db]
+volumes: { pgdata: {}, plugins: {} }

@@ -1,0 +1,230 @@
+// 주문 생성, 쿠폰, 결제 확정, 자동 이행
+import { db, t, eq, and, sql, count } from "@aude/db";
+import type { OrderPayload } from "@aude/db/schema";
+import { provisionServer, extendServer, changePlan, CapacityError, hasCapacity, PAID_PERIOD_DAYS } from "./provisioning";
+import { changePoints } from "./points";
+import { quotePool, createPool, extendPool, poolAccess } from "./pools";
+import { logActivity, systemLog } from "./activity";
+import { notify } from "./discord";
+
+export type OrderType = "NEW_SERVER" | "RENEWAL" | "UPGRADE" | "AI_CREDIT" | "POINT_CHARGE" | "POOL" | "POOL_RENEWAL";
+export type PaymentMethod = "BANK_TRANSFER" | "GROBLE" | "CRYPTO" | "POINTS" | "FREE";
+type OrderRow = typeof t.orders.$inferSelect;
+
+const DAY = 86_400_000;
+export const ORDER_TTL_HOURS = 24;
+
+export function aiCreditPriceKrw(): number {
+  return Number(process.env.AI_CREDIT_PRICE_KRW ?? 10);
+}
+export function pointPriceKrw(): number {
+  return Number(process.env.POINT_PRICE_KRW ?? 1);
+}
+
+/** 주문 금액 계산 (쿠폰 적용 전) */
+export async function quote(userId: string, type: OrderType, payload: OrderPayload): Promise<number> {
+  switch (type) {
+    case "NEW_SERVER": {
+      const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, payload.planId ?? "") });
+      if (!plan || !plan.active) throw new Error("플랜을 찾을 수 없습니다.");
+      if (plan.isFree) throw new Error("무료 플랜은 주문 없이 생성합니다.");
+      return plan.priceKrw;
+    }
+    case "RENEWAL": {
+      const server = await db.query.servers.findFirst({ where: eq(t.servers.id, payload.serverId ?? "") });
+      if (!server || server.ownerId !== userId) throw new Error("서버를 찾을 수 없습니다.");
+      const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, server.planId) });
+      if (server.poolId) throw new Error("사양 서버는 사양 단위로 갱신하세요.");
+      if (!plan || plan.isFree) throw new Error("무료 서버는 무료 갱신을 사용하세요.");
+      return plan.priceKrw;
+    }
+    case "UPGRADE": {
+      const server = await db.query.servers.findFirst({ where: eq(t.servers.id, payload.serverId ?? "") });
+      if (!server || server.ownerId !== userId) throw new Error("서버를 찾을 수 없습니다.");
+      if (server.poolId) throw new Error("사양 서버는 사양 안에서 크기를 조정하세요.");
+      const cur = await db.query.plans.findFirst({ where: eq(t.plans.id, server.planId) });
+      const next = await db.query.plans.findFirst({ where: eq(t.plans.id, payload.newPlanId ?? "") });
+      if (!cur || !next || !next.active) throw new Error("플랜을 찾을 수 없습니다.");
+      const remainingDays = Math.max(0, (server.expiresAt.getTime() - Date.now()) / DAY);
+      const diff = next.priceKrw - cur.priceKrw;
+      if (diff <= 0) return 0; // 다운그레이드는 무료 (잔여기간 환불 없음)
+      if (cur.isFree) return next.priceKrw; // 무료 → 유료는 30일 신규 결제
+      return Math.ceil((diff * remainingDays) / PAID_PERIOD_DAYS / 10) * 10;
+    }
+    case "POOL":
+      return quotePool({ memoryMb: Number(payload.memoryMb), diskMb: Number(payload.diskMb), cpuPercent: Number(payload.cpuPercent) });
+    case "POOL_RENEWAL": {
+      const { pool } = await poolAccess(userId, payload.poolId ?? ""); // 공유받은 사람도 갱신(결제)할 수 있다
+      return quotePool(pool, { renewal: true });
+    }
+    case "AI_CREDIT":
+      throw new Error("AI 는 무료예요. 따로 살 필요가 없어요.");
+    case "POINT_CHARGE": {
+      const points = Math.floor(payload.points ?? 0);
+      if (points < 1000) throw new Error("포인트는 1,000 이상 충전할 수 있습니다.");
+      return points * pointPriceKrw();
+    }
+  }
+}
+
+export async function validateCoupon(userId: string, code: string, type: OrderType, amount: number) {
+  const c = await db.query.coupons.findFirst({ where: eq(t.coupons.code, code.trim().toUpperCase()) });
+  if (!c) throw new Error("존재하지 않는 쿠폰입니다.");
+  if (c.ownerUserId && c.ownerUserId !== userId) throw new Error("본인 쿠폰만 사용할 수 있습니다.");
+  if (c.expiresAt && c.expiresAt < new Date()) throw new Error("만료된 쿠폰입니다.");
+  if (c.maxUses !== null && c.usedCount >= c.maxUses) throw new Error("사용 한도를 초과한 쿠폰입니다.");
+  if (c.appliesTo.length > 0 && !c.appliesTo.includes(type)) throw new Error("이 주문에는 사용할 수 없는 쿠폰입니다.");
+  if (amount < c.minAmount) throw new Error(`최소 주문 금액 ${c.minAmount.toLocaleString()}원 이상에서 사용 가능합니다.`);
+  const [u] = await db.select({ n: count() }).from(t.couponUses).where(and(eq(t.couponUses.couponId, c.id), eq(t.couponUses.userId, userId)));
+  if ((u?.n ?? 0) >= c.perUser) throw new Error("이미 사용한 쿠폰입니다.");
+  const discount = Math.min(amount, c.percentOff ? Math.floor((amount * c.percentOff) / 100) : c.amountOff ?? 0);
+  return { coupon: c, discount };
+}
+
+export async function createOrder(input: { userId: string; type: OrderType; method: PaymentMethod; payload: OrderPayload; couponCode?: string; depositorName?: string }) {
+  const user = await db.query.users.findFirst({ where: eq(t.users.id, input.userId) });
+  if (!user) throw new Error("사용자 없음");
+  if (user.banned) throw new Error("이용이 제한된 계정입니다.");
+  if (input.method === "POINTS" && input.type === "POINT_CHARGE") throw new Error("포인트로 포인트를 충전할 수 없습니다.");
+  const amount = await quote(input.userId, input.type, input.payload);
+  let discount = 0;
+  let couponId: string | null = null;
+  if (input.couponCode) {
+    const v = await validateCoupon(input.userId, input.couponCode, input.type, amount);
+    discount = v.discount;
+    couponId = v.coupon.id;
+  }
+  const total = amount - discount;
+  if (input.method === "BANK_TRANSFER" && !input.depositorName?.trim()) throw new Error("입금자명을 입력하세요.");
+
+  const [order] = await db
+    .insert(t.orders)
+    .values({
+      userId: input.userId,
+      type: input.type,
+      method: total === 0 ? "FREE" : input.method,
+      amountKrw: total,
+      discountKrw: discount,
+      payload: input.payload,
+      depositorName: input.depositorName?.trim() || null,
+      couponId,
+      expiresAt: new Date(Date.now() + ORDER_TTL_HOURS * 3600_000),
+    })
+    .returning();
+  if (!order) throw new Error("주문 생성 실패");
+
+  // 선주문: 신규 서버인데 수용량이 없으면 대기열에 등록 (결제는 그대로 받음)
+  if (input.type === "NEW_SERVER" && input.payload.planId && !(await hasCapacity(input.payload.planId))) {
+    await db.insert(t.preorders).values({ userId: input.userId, orderId: order.id, planId: input.payload.planId });
+  }
+
+  if (total === 0) return markPaid(order.id, "free");
+  if (input.method === "POINTS") {
+    await changePoints(input.userId, -total, "order.points", order.id);
+    return markPaid(order.id, "points");
+  }
+  return order;
+}
+
+/** 결제 확정 (멱등). 확정 후 이행 시도 */
+export async function markPaid(orderId: string, source: string): Promise<OrderRow> {
+  const [o] = await db
+    .update(t.orders)
+    .set({ status: "PAID", paidAt: new Date() })
+    .where(and(eq(t.orders.id, orderId), sql`${t.orders.status} in ('PENDING','EXPIRED')`))
+    .returning();
+  const order = o ?? (await db.query.orders.findFirst({ where: eq(t.orders.id, orderId) }));
+  if (!order) throw new Error("주문 없음");
+  if (!o) return order; // 이미 처리됨
+  if (order.couponId) {
+    await db.insert(t.couponUses).values({ couponId: order.couponId, userId: order.userId, orderId: order.id });
+    await db.update(t.coupons).set({ usedCount: sql`${t.coupons.usedCount} + 1` }).where(eq(t.coupons.id, order.couponId));
+  }
+  await logActivity({ userId: order.userId, action: "order.paid", meta: { orderId, source, amount: order.amountKrw } });
+  await notify("payment", "결제 확인", `${order.type} / ${order.amountKrw.toLocaleString()}원 (${source})`, [{ name: "주문", value: order.id }]);
+  return fulfillOrder(order.id);
+}
+
+/** 이행 (멱등). 선주문 대기 중이면 PAID 상태 유지 */
+export async function fulfillOrder(orderId: string): Promise<OrderRow> {
+  const order = await db.query.orders.findFirst({ where: eq(t.orders.id, orderId) });
+  if (!order) throw new Error("주문 없음");
+  if (order.status !== "PAID") return order;
+  const p = order.payload;
+  try {
+    switch (order.type) {
+      case "NEW_SERVER": {
+        const pre = await db.query.preorders.findFirst({ where: eq(t.preorders.orderId, order.id) });
+        if (pre && pre.status === "WAITING" && !(await hasCapacity(pre.planId))) return order;
+        const server = await provisionServer({ userId: order.userId, planId: p.planId!, name: p.serverName ?? "My Server", eggId: p.eggId, presetId: p.presetId, nodeId: p.nodeId });
+        if (pre) await db.update(t.preorders).set({ status: "FULFILLED", fulfilledAt: new Date() }).where(eq(t.preorders.id, pre.id));
+        await db.update(t.orders).set({ payload: { ...p, serverId: server.id } }).where(eq(t.orders.id, order.id));
+        break;
+      }
+      case "RENEWAL":
+        await extendServer(p.serverId!, PAID_PERIOD_DAYS, order.userId, `order:${order.id}`);
+        break;
+      case "UPGRADE":
+        await changePlan(p.serverId!, p.newPlanId!, order.userId);
+        break;
+      case "POOL": {
+        const pool = await createPool(order.userId, { memoryMb: Number(p.memoryMb), diskMb: Number(p.diskMb), cpuPercent: Number(p.cpuPercent) });
+        await db.update(t.orders).set({ payload: { ...p, poolId: pool.id } }).where(eq(t.orders.id, order.id));
+        break;
+      }
+      case "POOL_RENEWAL":
+        await extendPool(p.poolId!, 30, order.userId, `order:${order.id}`);
+        break;
+      case "POINT_CHARGE":
+        await changePoints(order.userId, p.points ?? 0, "charge", order.id, { dedupe: true });
+        break;
+    }
+  } catch (e) {
+    if (e instanceof CapacityError) {
+      if (order.type === "NEW_SERVER") {
+        await db.insert(t.preorders).values({ userId: order.userId, orderId: order.id, planId: p.planId! }).onConflictDoNothing();
+      }
+      return order;
+    }
+    await db.update(t.orders).set({ failReason: String(e).slice(0, 500) }).where(eq(t.orders.id, order.id));
+    await systemLog("error", "fulfill", `주문 이행 실패 ${order.id}`, { e: String(e) });
+    throw e;
+  }
+  const [done] = await db.update(t.orders).set({ status: "FULFILLED", fulfilledAt: new Date() }).where(eq(t.orders.id, order.id)).returning();
+  return done!;
+}
+
+export async function cancelOrder(orderId: string, userId: string) {
+  const [o] = await db
+    .update(t.orders)
+    .set({ status: "CANCELLED" })
+    .where(and(eq(t.orders.id, orderId), eq(t.orders.userId, userId), eq(t.orders.status, "PENDING")))
+    .returning();
+  if (!o) throw new Error("취소할 수 없는 주문입니다.");
+  await db.update(t.preorders).set({ status: "CANCELLED" }).where(eq(t.preorders.orderId, orderId));
+  return o;
+}
+
+/** 은행 입금 통지 → 입금자명+금액으로 대기 주문 매칭 */
+export async function matchBankDeposit(dep: { externalId: string; depositorName: string; amountKrw: number; depositedAt: Date; raw: unknown }) {
+  const [row] = await db
+    .insert(t.bankDeposits)
+    .values({ externalId: dep.externalId, depositorName: dep.depositorName.trim(), amountKrw: dep.amountKrw, depositedAt: dep.depositedAt, raw: dep.raw as never })
+    .onConflictDoNothing()
+    .returning();
+  if (!row) return { matched: false, reason: "duplicate" as const };
+  const normalized = dep.depositorName.replace(/\s/g, "");
+  const candidates = await db
+    .select()
+    .from(t.orders)
+    .where(and(eq(t.orders.status, "PENDING"), eq(t.orders.method, "BANK_TRANSFER"), eq(t.orders.amountKrw, dep.amountKrw)));
+  const matches = candidates.filter((o) => (o.depositorName ?? "").replace(/\s/g, "") === normalized);
+  if (matches.length !== 1) {
+    await notify("payment", "입금 수동 확인 필요", `${dep.depositorName} / ${dep.amountKrw.toLocaleString()}원 — 일치 주문 ${matches.length}건`);
+    return { matched: false, reason: matches.length === 0 ? ("no_match" as const) : ("ambiguous" as const) };
+  }
+  const order = matches[0]!;
+  await db.update(t.bankDeposits).set({ orderId: order.id }).where(eq(t.bankDeposits.id, row.id));
+  await markPaid(order.id, "bank");
+  return { matched: true, orderId: order.id };
+}

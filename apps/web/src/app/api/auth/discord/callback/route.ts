@@ -1,0 +1,75 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { db, t, eq } from "@aude/db";
+import { env, appUrl } from "@aude/core/env";
+import { safeEqual } from "@aude/core/security";
+import { route } from "@/lib/http";
+import { getUser, createSession } from "@/lib/session";
+import { recordLogin } from "@/lib/auth";
+
+type DUser = { id: string; username: string; global_name: string | null; email: string | null; verified: boolean };
+
+export const GET = route(async (req) => {
+  const jar = await cookies();
+  const state = req.nextUrl.searchParams.get("state") ?? "";
+  const code = req.nextUrl.searchParams.get("code") ?? "";
+  const expected = jar.get("aude_oauth_state")?.value ?? "";
+  const next = jar.get("aude_oauth_next")?.value ?? "/dashboard";
+  jar.delete("aude_oauth_state");
+  if (!code || !expected || !safeEqual(state, expected)) return NextResponse.redirect(appUrl("/login?error=oauth_state"));
+
+  const tokenRes = await fetch("https://discord.com/api/v10/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env("DISCORD_CLIENT_ID"),
+      client_secret: env("DISCORD_CLIENT_SECRET"),
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: appUrl("/api/auth/discord/callback"),
+    }),
+  });
+  const tok = (await tokenRes.json()) as { access_token?: string };
+  if (!tok.access_token) return NextResponse.redirect(appUrl("/login?error=oauth_token"));
+  const du = (await (await fetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bearer ${tok.access_token}` } })).json()) as DUser;
+
+  // 길드 자동 참여 (guilds.join)
+  if (process.env.DISCORD_GUILD_ID && process.env.DISCORD_BOT_TOKEN) {
+    await fetch(`https://discord.com/api/v10/guilds/${process.env.DISCORD_GUILD_ID}/members/${du.id}`, {
+      method: "PUT",
+      headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ access_token: tok.access_token }),
+    }).catch(() => undefined);
+  }
+
+  const current = await getUser();
+  const owner = await db.query.users.findFirst({ where: eq(t.users.discordId, du.id) });
+
+  if (current) {
+    if (owner && owner.id !== current.id) return NextResponse.redirect(appUrl("/account?error=discord_taken"));
+    await db.update(t.users).set({ discordId: du.id, discordUsername: du.username }).where(eq(t.users.id, current.id));
+    return NextResponse.redirect(appUrl("/account?linked=discord"));
+  }
+
+  let user = owner;
+  if (!user && du.email && du.verified) {
+    const byEmail = await db.query.users.findFirst({ where: eq(t.users.email, du.email.toLowerCase()) });
+    if (byEmail) {
+      await db.update(t.users).set({ discordId: du.id, discordUsername: du.username }).where(eq(t.users.id, byEmail.id));
+      user = byEmail;
+    }
+  }
+  if (!user) {
+    if (!du.email || !du.verified) return NextResponse.redirect(appUrl("/register?error=discord_no_email"));
+    const [created] = await db
+      .insert(t.users)
+      .values({ email: du.email.toLowerCase(), name: (du.global_name ?? du.username).slice(0, 30), discordId: du.id, discordUsername: du.username, emailVerifiedAt: new Date() })
+      .returning();
+    user = created!;
+  }
+  if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));
+  if (user.totpEnabled) return NextResponse.redirect(appUrl("/login?error=totp_required"));
+  await createSession(user.id);
+  await recordLogin(user.id, null);
+  return NextResponse.redirect(appUrl(next));
+});

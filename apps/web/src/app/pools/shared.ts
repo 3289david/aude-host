@@ -1,0 +1,27 @@
+export { mb } from "@/lib/api";
+export { cx } from "@/components/ui";
+
+export type PoolSpec = { memoryMb: number; diskMb: number; cpuPercent: number };
+export type PoolServer = PoolSpec & { id: string; name: string; status: string; category: string; egg: string | null; ownerName: string; mine: boolean; canResize: boolean };
+export type PoolMember = { id: string; name: string; email: string | null; me: boolean };
+export type Pool = PoolSpec & { id: string; expiresAt: string; renewKrw: number; used: PoolSpec; servers: PoolServer[]; isOwner: boolean; ownerName: string; members: PoolMember[]; storagePending: boolean; storageMaxed: boolean };
+
+/** 남은 자원 (except 서버 몫은 다시 돌려받은 것으로 계산) */
+export const freeOf = (p: Pool, except?: PoolSpec): PoolSpec => ({
+  memoryMb: p.memoryMb - p.used.memoryMb + (except?.memoryMb ?? 0),
+  diskMb: p.diskMb - p.used.diskMb + (except?.diskMb ?? 0),
+  cpuPercent: p.cpuPercent - p.used.cpuPercent + (except?.cpuPercent ?? 0),
+});
+
+/** 서버 종류: 이름 + 썸네일 */
+export const KINDS: { id: string; name: string; img: string; desc: string }[] = [
+  { id: "MINECRAFT", name: "마인크래프트", img: "minecraft", desc: "친구들과 함께하는 마크 서버 (Java · Bedrock)" },
+  { id: "DISCORD_BOT", name: "디스코드 봇", img: "discord-bot", desc: "내가 만든 디스코드 봇을 24시간 켜 두기" },
+  { id: "TELEGRAM_BOT", name: "텔레그램 봇", img: "telegram-bot", desc: "텔레그램 봇을 24시간 켜 두기" },
+  { id: "DATABASE", name: "데이터베이스", img: "database", desc: "MySQL · PostgreSQL · Redis 저장소" },
+  { id: "APP", name: "웹 · 앱", img: "apps", desc: "웹사이트, API, 백엔드 프로그램" },
+  { id: "GAME", name: "다른 게임", img: "games", desc: "테라리아 · 발헤임 등 게임 서버" },
+  { id: "GENERAL", name: "VPS", img: "vps", desc: "내 마음대로 쓰는 리눅스 컴퓨터" },
+  { id: "LAVALINK", name: "음악 봇 노드", img: "lavalink", desc: "디스코드 음악 봇용 Lavalink" },
+  { id: "VOICE", name: "TeamSpeak", img: "teamspeak", desc: "음성 채팅 서버" },
+];

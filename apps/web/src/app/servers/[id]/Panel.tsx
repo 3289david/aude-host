@@ -1,0 +1,215 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Loading, useApi, useAction, Copy, cx } from "@/components/ui";
+import { api } from "@/lib/api";
+import type { ServerInfo } from "./types";
+import { Overview } from "./tabs/Overview";
+import { Files } from "./tabs/Files";
+import { Backups } from "./tabs/Backups";
+import { Schedules } from "./tabs/Schedules";
+import { Startup } from "./tabs/Startup";
+import { Network } from "./tabs/Network";
+import { Players } from "./tabs/Players";
+import { Plugins } from "./tabs/Plugins";
+import { Telegram } from "./tabs/Telegram";
+import { Deploy } from "./tabs/Deploy";
+import { Ai } from "./tabs/Ai";
+import { Team } from "./tabs/Team";
+import { Settings } from "./tabs/Settings";
+import { Billing } from "./tabs/Billing";
+import { Danger } from "./tabs/Danger";
+import { AutoSetup } from "./AutoSetup";
+
+type Props = { s: ServerInfo; reload: () => Promise<void> };
+type Sub = { id: string; label: string; show: boolean; el: (p: Props) => React.ReactNode };
+type Main = { id: string; label: string; subs: Sub[] };
+
+const STATUS: Record<string, [string, string]> = {
+  ACTIVE: ["실행 중", "bg-ok"], PROVISIONING: ["만드는 중", "bg-warn"], SUSPENDED: ["정지됨", "bg-bad"],
+  EXPIRED: ["만료됨", "bg-bad"], INSTALL_FAILED: ["설치 실패", "bg-bad"],
+};
+const day = (d: string) => new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+type Net = { allocations: { ip: string; port: number; is_default: boolean }[]; domains: { hostname: string }[]; connectHost?: string; publicIp: string | null };
+
+export function Panel({ id }: { id: string }) {
+  const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
+  const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
+  const [main, setMain] = useState("console");
+  const [sub, setSub] = useState<Record<string, string>>({});
+  if (!s) return <Loading error={error} />;
+  const p = s.permissions;
+  const ptero = s.backend === "PTERODACTYL";
+  const mc = s.category === "MINECRAFT";
+
+  // 큰 메뉴 5개 + 그 안의 작은 메뉴. 권한·종류에 안 맞는 것은 숨긴다
+  const mains: Main[] = ([
+    { id: "console", label: "콘솔", subs: [{ id: "console", label: "콘솔", show: true, el: (x) => <Overview {...x} /> }] },
+    { id: "files", label: "파일", subs: [
+      { id: "files", label: "파일", show: p["files.read"], el: (x) => <Files {...x} /> },
+      { id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> },
+    ] },
+    mc
+      ? { id: "extend", label: "플러그인", subs: [
+        { id: "plugins", label: "플러그인 · 모드", show: p.plugins, el: (x) => <Plugins {...x} /> },
+        { id: "players", label: "플레이어", show: p.players, el: (x) => <Players {...x} /> },
+      ] }
+      : { id: "extend", label: "배포", subs: [
+        { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
+        { id: "telegram", label: "텔레그램", show: p.settings && s.category === "TELEGRAM_BOT", el: (x) => <Telegram {...x} /> },
+      ] },
+    { id: "helper", label: "AI", subs: [{ id: "ai", label: "AI", show: p.ai, el: (x) => <Ai {...x} /> }] },
+    { id: "settings", label: "설정", subs: [
+      { id: "startup", label: "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
+      { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
+      { id: "settings", label: "자동화", show: p.settings, el: (x) => <Settings {...x} /> },
+      { id: "schedules", label: "예약 작업", show: p.schedules && ptero, el: (x) => <Schedules {...x} /> },
+      { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
+      { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },
+      { id: "danger", label: "삭제 · 재설치", show: p.danger, el: (x) => <Danger {...x} /> },
+    ] },
+  ] as Main[]).map((m) => ({ ...m, subs: m.subs.filter((x) => x.show) })).filter((m) => m.subs.length > 0);
+
+  const cur = mains.find((m) => m.id === main) ?? mains[0]!;
+  const curSub = cur.subs.find((x) => x.id === sub[cur.id]) ?? cur.subs[0]!;
+  const props = { s, reload };
+  const [label, dot] = STATUS[s.status] ?? [s.status, "bg-muted"];
+  const def = net.data?.allocations.find((a) => a.is_default);
+  const addr = net.data?.domains[0]?.hostname ?? (def ? `${net.data?.connectHost ?? net.data?.publicIp ?? def.ip}:${def.port}` : s.lxcIp ?? null);
+  const goBilling = () => { setMain("settings"); setSub((x) => ({ ...x, settings: "billing" })); };
+
+  return (
+    <div className="space-y-6">
+      <AutoSetup s={s} onStarted={() => setMain("helper")} />
+      {/* 머리: 이름 · 상태 · 주소 · 전원 */}
+      <header className="rounded-[2rem] border border-line bg-[radial-gradient(60%_140%_at_0%_0%,rgba(139,107,255,.2),transparent)] p-6 md:p-8">
+        <Link href="/servers" className="text-sm text-muted transition hover:text-white">← 내 서버</Link>
+        <div className="mt-3 flex flex-wrap items-start justify-between gap-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="truncate text-3xl font-extrabold tracking-tight md:text-4xl">{s.name}</h1>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold"><i className={cx("h-2 w-2 rounded-full", dot, s.status === "ACTIVE" && "animate-pulse")} />{label}</span>
+              {s.maintenance && <span className="rounded-full bg-warn/15 px-3 py-1 text-xs font-semibold text-warn">일시정지됨</span>}
+              {s.isStaff && <span className="rounded-full bg-warn/15 px-3 py-1 text-xs font-semibold text-warn">관리자 보기</span>}
+            </div>
+            {addr && (
+              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-black/30 py-2 pl-4 pr-2">
+                <span className="text-xs text-muted">접속 주소</span>
+                <span className="font-mono text-base font-bold md:text-lg">{addr}</span>
+                <Copy text={addr} />
+              </div>
+            )}
+            <div className="mt-3 text-sm text-muted">
+              {s.egg?.name ?? s.line} · <button onClick={goBilling} className="underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
+            </div>
+          </div>
+          {p.power && <Power s={s} reload={reload} />}
+        </div>
+      </header>
+
+      {s.status === "EXPIRED" && <Notice>기간이 끝나 멈췄어요. {s.deleteAt ? `${day(s.deleteAt)}까지 ` : ""}<button onClick={goBilling} className="font-bold underline">연장</button>하면 그대로 돌아와요.</Notice>}
+      {s.status === "SUSPENDED" && <Notice>운영 정책으로 정지됐어요. 고객지원에 문의해 주세요.</Notice>}
+      {s.status === "INSTALL_FAILED" && <Notice>설치에 실패했어요. 고객지원에 문의해 주세요.</Notice>}
+
+      {/* 큰 메뉴: 흰 알약이 고른 메뉴로 미끄러져 간다 */}
+      {/* 큰 메뉴와 작은 메뉴(파일·백업 등)를 한 줄에. 설정의 작은 메뉴는 왼쪽 목록으로 */}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1"><MainNav items={mains.map((m) => ({ id: m.id, label: m.label }))} value={cur.id} onChange={setMain} /></div>
+        {cur.subs.length > 1 && cur.id !== "settings" && (
+          <div key={cur.id} className="sub-in flex shrink-0 gap-1 rounded-full border border-line bg-white/[0.03] p-1">
+            {cur.subs.map((x) => (
+              <button key={x.id} onClick={() => setSub((v) => ({ ...v, [cur.id]: x.id }))}
+                className={cx("whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition", curSub.id === x.id ? "bg-accent text-white" : "text-muted hover:text-white")}>{x.label}</button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 작은 메뉴 (2개 이상일 때만) */}
+      <Slide k={cur.id} index={mains.findIndex((m) => m.id === cur.id)}>
+      {cur.id === "settings" && cur.subs.length > 1 ? (
+        <div className="grid gap-6 md:grid-cols-[200px_1fr]">
+          <div className="flex gap-1 overflow-x-auto md:flex-col">
+            {cur.subs.map((x) => (
+              <button key={x.id} onClick={() => setSub((v) => ({ ...v, [cur.id]: x.id }))}
+                className={cx("whitespace-nowrap rounded-full px-4 py-2 text-left text-sm font-semibold transition md:rounded-xl",
+                  curSub.id === x.id ? "bg-accent/20 text-white" : "text-muted hover:bg-white/[0.04] hover:text-white",
+                  x.id === "danger" && curSub.id !== x.id && "text-bad/80")}>{x.label}</button>
+            ))}
+          </div>
+          <div key={curSub.id} className="sub-in min-w-0">{curSub.el(props)}</div>
+        </div>
+      ) : <div key={curSub.id} className="sub-in">{curSub.el(props)}</div>}
+      </Slide>
+    </div>
+  );
+}
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return <div className="rounded-2xl border border-bad/40 bg-bad/10 px-5 py-4 text-sm text-bad">{children}</div>;
+}
+
+/** 전원: 켜기 · 재시작 · 끄기 + ⋯ (강제 종료, 일시정지) */
+function Power({ s, reload }: Props) {
+  const { busy, run } = useAction();
+  const [more, setMore] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setMore(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [more]);
+  const off = s.status !== "ACTIVE";
+  const power = (a: string, msg: string) => run(a, () => api(`/api/servers/${s.id}/power`, { body: { action: a } }), msg);
+  const btn = "rounded-full px-5 py-2.5 text-sm font-bold transition disabled:opacity-40";
+  return (
+    <div className="flex items-center gap-2">
+      <button disabled={off || !!busy} onClick={() => power("start", "켜는 중이에요.")} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>켜기</button>
+      <button disabled={off || !!busy} onClick={() => power("restart", "다시 켜는 중이에요.")} className={cx(btn, "border border-white/20 hover:border-white/50")}>재시작</button>
+      <button disabled={off || !!busy} onClick={() => power("stop", "끄는 중이에요.")} className={cx(btn, "border border-white/20 hover:border-white/50")}>끄기</button>
+      <div ref={box} className="relative">
+        <button onClick={() => setMore((v) => !v)} aria-label="더 보기" className="grid h-10 w-10 place-items-center rounded-full border border-white/20 text-lg hover:border-white/50">⋯</button>
+        {more && (
+          <div className="absolute right-0 top-12 z-20 w-44 overflow-hidden rounded-2xl border border-line bg-panel py-1 shadow-2xl">
+            <button disabled={off} onClick={() => { setMore(false); if (confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className="block w-full px-4 py-2.5 text-left text-sm text-bad hover:bg-white/[0.05] disabled:opacity-40">강제 종료</button>
+            <button onClick={() => { setMore(false); void run("pause", async () => { await api(`/api/servers/${s.id}/pause`, { body: { paused: !s.maintenance } }); await reload(); }, s.maintenance ? "다시 열었어요." : "일시정지했어요."); }} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-white/[0.05]">{s.maintenance ? "일시정지 풀기" : "일시정지"}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 큰 메뉴. 고른 메뉴 아래로 흰 알약이 미끄러져 움직인다 */
+function MainNav({ items, value, onChange }: { items: { id: string; label: string }[]; value: string; onChange: (id: string) => void }) {
+  const nav = useRef<HTMLElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = nav.current?.querySelector<HTMLButtonElement>(`[data-id="${value}"]`);
+      if (el) setPill({ x: el.offsetLeft, w: el.offsetWidth });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    if (nav.current) ro.observe(nav.current);
+    return () => ro.disconnect();
+  }, [value, items.length]);
+  return (
+    <nav ref={nav} className="relative flex gap-1 overflow-x-auto rounded-full border border-line bg-white/[0.03] p-1">
+      {pill && <span aria-hidden className="absolute bottom-1 top-1 rounded-full bg-white shadow-[0_6px_24px_-6px_rgba(255,255,255,.35)] transition-[transform,width] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]" style={{ width: pill.w, transform: `translateX(${pill.x - 4}px)`, left: 4 }} />}
+      {items.map((m) => (
+        <button key={m.id} data-id={m.id} onClick={() => onChange(m.id)}
+          className={cx("relative z-10 flex-1 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-300", value === m.id ? "text-[#05060a]" : "text-muted hover:text-white")}>{m.label}</button>
+      ))}
+    </nav>
+  );
+}
+
+/** 메뉴를 옮기면 내용이 옮긴 방향(오른쪽/왼쪽)에서 미끄러져 들어온다 */
+function Slide({ k, index, children }: { k: string; index: number; children: React.ReactNode }) {
+  const prev = useRef(index);
+  const dir = useRef<"r" | "l">("r");
+  if (prev.current !== index) { dir.current = index > prev.current ? "r" : "l"; prev.current = index; }
+  return <div key={k} className={dir.current === "r" ? "tab-in-r" : "tab-in-l"}>{children}</div>;
+}

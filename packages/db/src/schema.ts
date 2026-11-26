@@ -1,0 +1,806 @@
+// Aude Host - 전체 데이터 모델 (Drizzle ORM / PostgreSQL)
+import {
+  pgTable, pgEnum, text, integer, boolean, timestamp, jsonb, bigserial, bigint,
+  numeric, real, uniqueIndex, index, primaryKey,
+} from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+
+const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date());
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+// ───────────────────────── enums ─────────────────────────
+export const userRole = pgEnum("user_role", ["USER", "ADMIN"]);
+export const emailTokenType = pgEnum("email_token_type", ["VERIFY", "RESET"]);
+export const nodeBackend = pgEnum("node_backend", ["PTERODACTYL", "LXC"]);
+export const serverCategory = pgEnum("server_category", [
+  "MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL",
+]);
+export const serverStatus = pgEnum("server_status", ["PROVISIONING", "ACTIVE", "SUSPENDED", "EXPIRED", "INSTALL_FAILED", "DELETED"]);
+export const memberRole = pgEnum("member_role", ["OWNER", "ADMIN", "MODERATOR", "DEVELOPER", "VIEWER"]);
+export const domainType = pgEnum("domain_type", ["SUBDOMAIN", "CUSTOM"]);
+export const deploymentStatus = pgEnum("deployment_status", ["QUEUED", "RUNNING", "SUCCESS", "FAILED", "ROLLED_BACK"]);
+export const orderType = pgEnum("order_type", ["NEW_SERVER", "RENEWAL", "UPGRADE", "AI_CREDIT", "POINT_CHARGE", "POOL", "POOL_RENEWAL"]);
+export const orderStatus = pgEnum("order_status", ["PENDING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED"]);
+export const paymentMethod = pgEnum("payment_method", ["BANK_TRANSFER", "GROBLE", "CRYPTO", "POINTS", "FREE"]);
+export const cryptoAsset = pgEnum("crypto_asset", ["USDT_TRC20", "USDT_SOL", "BTC", "LTC", "TRX", "SOL"]);
+export const cryptoStatus = pgEnum("crypto_status", ["AWAITING", "DETECTED", "CONFIRMED", "REVIEW", "REJECTED", "EXPIRED"]);
+export const preorderStatus = pgEnum("preorder_status", ["WAITING", "FULFILLED", "CANCELLED"]);
+export const ticketStatus = pgEnum("ticket_status", ["OPEN", "ANSWERED", "CLOSED"]);
+export const aiActionStatus = pgEnum("ai_action_status", ["EXECUTED", "PENDING_APPROVAL", "APPROVED", "REJECTED", "FAILED"]);
+
+// ───────────────────────── 계정/인증 ─────────────────────────
+export const users = pgTable("users", {
+  id: id(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash"),
+  name: text("name").notNull(),
+  role: userRole("role").notNull().default("USER"),
+  emailVerifiedAt: ts("email_verified_at"),
+  phoneVerifiedAt: ts("phone_verified_at"),
+  phoneHash: text("phone_hash").unique(),
+  ciHash: text("ci_hash").unique(),
+  totpSecret: text("totp_secret"),
+  totpEnabled: boolean("totp_enabled").notNull().default(false),
+  discordId: text("discord_id").unique(),
+  discordUsername: text("discord_username"),
+  discordNotify: boolean("discord_notify").notNull().default(true),
+  githubId: text("github_id").unique(),
+  googleId: text("google_id").unique(),
+  githubToken: text("github_token"),
+  githubLogin: text("github_login"),
+  points: integer("points").notNull().default(0),
+  locale: text("locale").notNull().default("ko"),
+  banned: boolean("banned").notNull().default(false),
+  banReason: text("ban_reason"),
+  pteroUserId: integer("ptero_user_id").unique(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const sessions = pgTable("sessions", {
+  id: id(),
+  tokenHash: text("token_hash").notNull().unique(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: createdAt(),
+});
+
+export const emailTokens = pgTable("email_tokens", {
+  id: id(),
+  tokenHash: text("token_hash").notNull().unique(),
+  type: emailTokenType("type").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+  createdAt: createdAt(),
+});
+
+export const apiTokens = pgTable("api_tokens", {
+  id: id(),
+  name: text("name").notNull(),
+  prefix: text("prefix").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  serverId: text("server_id"),
+  scopes: text("scopes").array().notNull().default([]),
+  lastUsedAt: ts("last_used_at"),
+  createdAt: createdAt(),
+});
+
+export const loginEvents = pgTable("login_events", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  ip: text("ip").notNull(),
+  fingerprint: text("fingerprint"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+}, (tb) => [index("login_ip_idx").on(tb.ip), index("login_fp_idx").on(tb.fingerprint)]);
+
+export const rateLimitBuckets = pgTable("rate_limit_buckets", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: ts("reset_at").notNull(),
+});
+
+export const phoneVerifications = pgTable("phone_verifications", {
+  id: id(),
+  impUid: text("imp_uid").notNull().unique(),
+  userId: text("user_id"),
+  purpose: text("purpose").notNull(),
+  ciHash: text("ci_hash"),
+  phoneHash: text("phone_hash"),
+  verifiedAt: ts("verified_at"),
+  createdAt: createdAt(),
+});
+
+// ───────────────────────── 노드/상품 ─────────────────────────
+export const nodes = pgTable("nodes", {
+  id: id(),
+  name: text("name").notNull(),
+  location: text("location").notNull(),
+  backend: nodeBackend("backend").notNull(),
+  pteroNodeId: integer("ptero_node_id"),
+  pteroLocationId: integer("ptero_location_id"),
+  agentUrl: text("agent_url"),
+  agentSecret: text("agent_secret"),
+  publicIp: text("public_ip"),
+  /** 기본 접속 주소의 호스트 (예: play.audest.me). 이 노드 IP 를 가리키는 A 레코드가 있어야 한다 */
+  publicHost: text("public_host"),
+  memoryMb: integer("memory_mb").notNull(),
+  diskMb: integer("disk_mb").notNull(),
+  cpuPercent: integer("cpu_percent").notNull(),
+  maintenance: boolean("maintenance").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const lxcIps = pgTable("lxc_ips", {
+  id: id(),
+  nodeId: text("node_id").notNull().references(() => nodes.id, { onDelete: "cascade" }),
+  address: text("address").notNull(),
+  serverId: text("server_id").unique(),
+});
+
+export const eggs = pgTable("eggs", {
+  id: id(),
+  name: text("name").notNull(),
+  description: text("description"),
+  category: serverCategory("category").notNull(),
+  pteroNestId: integer("ptero_nest_id"),
+  pteroEggId: integer("ptero_egg_id"),
+  variant: text("variant"), // 예: paper, purpur, bedrock, nodejs, python, bun, terraria, mysql, lavalink, teamspeak
+  lxcImage: text("lxc_image"),
+  dockerImage: text("docker_image"),
+  allowCustomImage: boolean("allow_custom_image").notNull().default(false),
+  startup: text("startup"),
+  environment: jsonb("environment").$type<Record<string, string>>(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const plans = pgTable("plans", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  category: serverCategory("category").notNull(),
+  backend: nodeBackend("backend").notNull(),
+  memoryMb: integer("memory_mb").notNull(),
+  diskMb: integer("disk_mb").notNull(),
+  cpuPercent: integer("cpu_percent").notNull(),
+  databases: integer("databases").notNull().default(0),
+  backups: integer("backups").notNull().default(10),
+  allocations: integer("allocations").notNull().default(1),
+  priceKrw: integer("price_krw").notNull(),
+  isFree: boolean("is_free").notNull().default(false),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  eggId: text("egg_id").references(() => eggs.id),
+  createdAt: createdAt(),
+});
+
+// ───────────────────────── 사양(리소스 풀) ─────────────────────────
+// 사용자가 RAM/디스크/CPU 를 묶음으로 구매하고, 그 안에서 서버별로 자유롭게 나눠 쓴다.
+export const resourcePools = pgTable("resource_pools", {
+  id: id(),
+  ownerId: text("owner_id").notNull().references(() => users.id),
+  memoryMb: integer("memory_mb").notNull(),
+  diskMb: integer("disk_mb").notNull(),
+  cpuPercent: integer("cpu_percent").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: createdAt(),
+}, (tb) => [index("pools_owner_idx").on(tb.ownerId)]);
+
+/** 저장공간 추가 신청: 20GB 씩, 사양당 최대 100GB 까지 무료. 실제 사용량이 80% 이상이면 자동 승인 */
+export const storageRequests = pgTable("storage_requests", {
+  id: id(),
+  poolId: text("pool_id").notNull().references(() => resourcePools.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  amountMb: integer("amount_mb").notNull(),
+  status: text("status").notNull().default("PENDING"), // PENDING | APPROVED | REJECTED
+  auto: boolean("auto").notNull().default(false),
+  usagePct: integer("usage_pct").notNull().default(0),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("storage_req_pool_idx").on(tb.poolId, tb.status)]);
+
+/** 사양 공유: 소유자가 초대한 사람도 같은 사양 안에서 서버를 만들고 나눠 쓴다 */
+export const poolMembers = pgTable("pool_members", {
+  id: id(),
+  poolId: text("pool_id").notNull().references(() => resourcePools.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("pool_member_unique").on(tb.poolId, tb.userId), index("pool_members_user_idx").on(tb.userId)]);
+
+// ───────────────────────── 서버 ─────────────────────────
+export const servers = pgTable("servers", {
+  id: id(),
+  name: text("name").notNull(),
+  ownerId: text("owner_id").notNull().references(() => users.id),
+  planId: text("plan_id").notNull().references(() => plans.id),
+  poolId: text("pool_id").references(() => resourcePools.id),
+  nodeId: text("node_id").references(() => nodes.id),
+  eggId: text("egg_id").references(() => eggs.id),
+  category: serverCategory("category").notNull(),
+  backend: nodeBackend("backend").notNull(),
+  status: serverStatus("status").notNull().default("PROVISIONING"),
+  pteroServerId: integer("ptero_server_id").unique(),
+  pteroIdentifier: text("ptero_identifier").unique(),
+  lxcName: text("lxc_name").unique(),
+  lxcIp: text("lxc_ip"),
+  sshUser: text("ssh_user"),
+  extraMemoryMb: integer("extra_memory_mb").notNull().default(0),
+  extraDiskMb: integer("extra_disk_mb").notNull().default(0),
+  extraCpuPercent: integer("extra_cpu_percent").notNull().default(0),
+  extraExpiresAt: ts("extra_expires_at"),
+  expiresAt: ts("expires_at").notNull(),
+  maintenance: boolean("maintenance").notNull().default(false),
+  maintenanceMsg: text("maintenance_msg"),
+  statusSlug: text("status_slug").unique(),
+  statusPublic: boolean("status_public").notNull().default(false),
+  discordInvite: text("discord_invite"),
+  staticMode: boolean("static_mode").notNull().default(false),
+  autoRestartCrash: boolean("auto_restart_crash").notNull().default(false),
+  healthcheckType: text("healthcheck_type"),
+  healthcheckTarget: text("healthcheck_target"),
+  healthcheckAutoRestart: boolean("healthcheck_auto_restart").notNull().default(false),
+  healthFailCount: integer("health_fail_count").notNull().default(0),
+  lastHealthAt: ts("last_health_at"),
+  lastHealthOk: boolean("last_health_ok"),
+  mcLoader: text("mc_loader"),
+  botMode: text("bot_mode"), // 텔레그램: POLLING | WEBHOOK
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (tb) => [index("servers_owner_idx").on(tb.ownerId), index("servers_expires_idx").on(tb.expiresAt)]);
+
+export const serverMembers = pgTable("server_members", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: memberRole("role").notNull(),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("member_unique").on(tb.serverId, tb.userId)]);
+
+export const serverInvites = pgTable("server_invites", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  role: memberRole("role").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: createdAt(),
+});
+
+export const serverTransfers = pgTable("server_transfers", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  fromUserId: text("from_user_id").notNull(),
+  toEmail: text("to_email").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: ts("expires_at").notNull(),
+  acceptedAt: ts("accepted_at"),
+  createdAt: createdAt(),
+});
+
+export const domains = pgTable("domains", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  type: domainType("type").notNull(),
+  hostname: text("hostname").notNull().unique(),
+  cfRecordIds: text("cf_record_ids").array().notNull().default([]),
+  cfCustomHostId: text("cf_custom_host_id"),
+  sslStatus: text("ssl_status"),
+  verified: boolean("verified").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const serverWebhooks = pgTable("server_webhooks", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  events: text("events").array().notNull(),
+  secret: text("secret").notNull(),
+  createdAt: createdAt(),
+});
+
+export const activityLogs = pgTable("activity_logs", {
+  id: id(),
+  serverId: text("server_id").references(() => servers.id, { onDelete: "set null" }),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  meta: jsonb("meta"),
+  ip: text("ip"),
+  createdAt: createdAt(),
+}, (tb) => [index("act_server_idx").on(tb.serverId, tb.createdAt), index("act_user_idx").on(tb.userId, tb.createdAt)]);
+
+export const resourceSamples = pgTable("resource_samples", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  cpu: real("cpu").notNull(),
+  memoryMb: real("memory_mb").notNull(),
+  diskMb: real("disk_mb").notNull(),
+  netRxKb: real("net_rx_kb").notNull().default(0),
+  netTxKb: real("net_tx_kb").notNull().default(0),
+  createdAt: createdAt(),
+}, (tb) => [index("res_server_idx").on(tb.serverId, tb.createdAt)]);
+
+export const uptimeChecks = pgTable("uptime_checks", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  ok: boolean("ok").notNull(),
+  latencyMs: integer("latency_ms"),
+  createdAt: createdAt(),
+}, (tb) => [index("uptime_server_idx").on(tb.serverId, tb.createdAt)]);
+
+export const envGroups = pgTable("env_groups", {
+  id: id(),
+  ownerId: text("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  vars: jsonb("vars").$type<Record<string, string>>().notNull(),
+  createdAt: createdAt(),
+});
+
+export const envGroupLinks = pgTable("env_group_links", {
+  envGroupId: text("env_group_id").notNull().references(() => envGroups.id, { onDelete: "cascade" }),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+}, (tb) => [primaryKey({ columns: [tb.envGroupId, tb.serverId] })]);
+
+export const communityPresets = pgTable("community_presets", {
+  id: id(),
+  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  category: serverCategory("category").notNull(),
+  eggId: text("egg_id").references(() => eggs.id),
+  dockerImage: text("docker_image"),
+  startup: text("startup"),
+  environment: jsonb("environment").$type<Record<string, string>>(),
+  thumbnail: text("thumbnail"),
+  approved: boolean("approved").notNull().default(false),
+  uses: integer("uses").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const presetReports = pgTable("preset_reports", {
+  id: id(),
+  presetId: text("preset_id").notNull().references(() => communityPresets.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reason: text("reason").notNull(),
+  resolved: boolean("resolved").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const gitConfigs = pgTable("git_configs", {
+  serverId: text("server_id").primaryKey().references(() => servers.id, { onDelete: "cascade" }),
+  repo: text("repo").notNull(),
+  branch: text("branch").notNull(),
+  buildCommand: text("build_command"),
+  deployPath: text("deploy_path").notNull().default("/"),
+  autoDeploy: boolean("auto_deploy").notNull().default(true),
+  webhookSecret: text("webhook_secret").notNull(),
+  createdAt: createdAt(),
+});
+
+export const deployments = pgTable("deployments", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  commitSha: text("commit_sha").notNull(),
+  commitMsg: text("commit_msg"),
+  trigger: text("trigger").notNull(),
+  status: deploymentStatus("status").notNull().default("QUEUED"),
+  log: text("log").notNull().default(""),
+  backupRef: text("backup_ref"),
+  startedAt: ts("started_at"),
+  finishedAt: ts("finished_at"),
+  createdAt: createdAt(),
+});
+
+export const lxcBackups = pgTable("lxc_backups", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull().default(0),
+  locked: boolean("locked").notNull().default(false),
+  status: text("status").notNull().default("CREATING"),
+  createdAt: createdAt(),
+});
+
+export const sshLoginCodes = pgTable("ssh_login_codes", {
+  id: id(),
+  codeHash: text("code_hash").notNull().unique(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+  createdAt: createdAt(),
+});
+
+// ───────────────────────── 주문/결제 ─────────────────────────
+export const coupons = pgTable("coupons", {
+  id: id(),
+  code: text("code").notNull().unique(),
+  percentOff: integer("percent_off"),
+  amountOff: integer("amount_off"),
+  maxUses: integer("max_uses"),
+  perUser: integer("per_user").notNull().default(1),
+  usedCount: integer("used_count").notNull().default(0),
+  minAmount: integer("min_amount").notNull().default(0),
+  appliesTo: orderType("applies_to").array().notNull().default([]),
+  ownerUserId: text("owner_user_id"), // 포인트샵 개인 쿠폰
+  expiresAt: ts("expires_at"),
+  createdAt: createdAt(),
+});
+
+export type OrderPayload = {
+  planId?: string;
+  serverId?: string;
+  serverName?: string;
+  eggId?: string;
+  presetId?: string;
+  nodeId?: string;
+  newPlanId?: string;
+  days?: number;
+  credits?: number;
+  points?: number;
+  poolId?: string;
+  memoryMb?: number;
+  diskMb?: number;
+  cpuPercent?: number;
+};
+
+export const orders = pgTable("orders", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id),
+  type: orderType("type").notNull(),
+  status: orderStatus("status").notNull().default("PENDING"),
+  method: paymentMethod("method").notNull(),
+  amountKrw: integer("amount_krw").notNull(),
+  discountKrw: integer("discount_krw").notNull().default(0),
+  payload: jsonb("payload").$type<OrderPayload>().notNull(),
+  depositorName: text("depositor_name"),
+  couponId: text("coupon_id").references(() => coupons.id),
+  grobleOrderId: text("groble_order_id").unique(),
+  paidAt: ts("paid_at"),
+  fulfilledAt: ts("fulfilled_at"),
+  expiresAt: ts("expires_at").notNull(),
+  adminNote: text("admin_note"),
+  failReason: text("fail_reason"),
+  createdAt: createdAt(),
+}, (tb) => [index("orders_user_idx").on(tb.userId, tb.createdAt), index("orders_status_idx").on(tb.status)]);
+
+export const bankAccounts = pgTable("bank_accounts", {
+  id: id(),
+  bankName: text("bank_name").notNull(),
+  accountNo: text("account_no").notNull(),
+  holder: text("holder").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const bankDeposits = pgTable("bank_deposits", {
+  id: id(),
+  externalId: text("external_id").notNull().unique(),
+  depositorName: text("depositor_name").notNull(),
+  amountKrw: integer("amount_krw").notNull(),
+  depositedAt: ts("deposited_at").notNull(),
+  orderId: text("order_id").unique().references(() => orders.id),
+  raw: jsonb("raw").notNull(),
+  createdAt: createdAt(),
+});
+
+export const cryptoWallets = pgTable("crypto_wallets", {
+  id: id(),
+  asset: cryptoAsset("asset").notNull().unique(),
+  address: text("address").notNull(),
+  active: boolean("active").notNull().default(true),
+});
+
+export const cryptoPayments = pgTable("crypto_payments", {
+  id: id(),
+  orderId: text("order_id").notNull().unique().references(() => orders.id),
+  asset: cryptoAsset("asset").notNull(),
+  address: text("address").notNull(),
+  amountCrypto: numeric("amount_crypto", { precision: 30, scale: 10 }).notNull(),
+  rateKrw: numeric("rate_krw", { precision: 30, scale: 4 }).notNull(),
+  status: cryptoStatus("status").notNull().default("AWAITING"),
+  txHash: text("tx_hash").unique(),
+  receivedAmount: numeric("received_amount", { precision: 30, scale: 10 }),
+  confirmations: integer("confirmations").notNull().default(0),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: createdAt(),
+});
+
+export const couponUses = pgTable("coupon_uses", {
+  id: id(),
+  couponId: text("coupon_id").notNull().references(() => coupons.id),
+  userId: text("user_id").notNull().references(() => users.id),
+  orderId: text("order_id"),
+  createdAt: createdAt(),
+});
+
+export const preorders = pgTable("preorders", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id),
+  orderId: text("order_id").notNull().unique().references(() => orders.id),
+  planId: text("plan_id").notNull(),
+  status: preorderStatus("status").notNull().default("WAITING"),
+  createdAt: createdAt(),
+  fulfilledAt: ts("fulfilled_at"),
+});
+
+// ───────────────────────── 포인트/프로모션 ─────────────────────────
+export const pointLogs = pgTable("point_logs", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  delta: integer("delta").notNull(),
+  reason: text("reason").notNull(),
+  refId: text("ref_id"),
+  createdAt: createdAt(),
+}, (tb) => [index("points_user_idx").on(tb.userId, tb.createdAt), index("points_ref_idx").on(tb.reason, tb.refId)]);
+
+export const surveys = pgTable("surveys", {
+  id: id(),
+  title: text("title").notNull(),
+  question: text("question").notNull(),
+  options: text("options").array().notNull(),
+  multi: boolean("multi").notNull().default(false),
+  channelId: text("channel_id"),
+  messageId: text("message_id"),
+  closesAt: ts("closes_at"),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const surveyResponses = pgTable("survey_responses", {
+  id: id(),
+  surveyId: text("survey_id").notNull().references(() => surveys.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  choices: integer("choices").array().notNull(),
+  text: text("text"),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("survey_resp_unique").on(tb.surveyId, tb.userId)]);
+
+export const discordRewardKeys = pgTable("discord_reward_keys", {
+  key: text("key").primaryKey(),
+  createdAt: createdAt(),
+});
+
+// ───────────────────────── 지원 ─────────────────────────
+export const supportTickets = pgTable("support_tickets", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id),
+  subject: text("subject").notNull(),
+  status: ticketStatus("status").notNull().default("OPEN"),
+  serverId: text("server_id"),
+  discordChannelId: text("discord_channel_id"),
+  claimedBy: text("claimed_by"),
+  /** 고객지원 채팅: AI 가 답하는 중(AI) / 상담원 연결됨(HUMAN). 일반 티켓은 null */
+  chatMode: text("chat_mode"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const supportMessages = pgTable("support_messages", {
+  id: id(),
+  ticketId: text("ticket_id").notNull().references(() => supportTickets.id, { onDelete: "cascade" }),
+  authorId: text("author_id").notNull().references(() => users.id),
+  isStaff: boolean("is_staff").notNull().default(false),
+  /** AI 상담 답변 (authorId 는 문의한 사용자) */
+  isAi: boolean("is_ai").notNull().default(false),
+  body: text("body").notNull(),
+  createdAt: createdAt(),
+});
+
+// ───────────────────────── AI ─────────────────────────
+export const aiChats = pgTable("ai_chats", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  model: text("model").notNull(),
+  messages: jsonb("messages").$type<unknown[]>().notNull().default([]),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const aiActions = pgTable("ai_actions", {
+  id: id(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  chatId: text("chat_id"),
+  tool: text("tool").notNull(),
+  input: jsonb("input").notNull(),
+  risk: text("risk").notNull(),
+  status: aiActionStatus("status").notNull(),
+  output: jsonb("output"),
+  createdAt: createdAt(),
+  decidedAt: ts("decided_at"),
+});
+
+export const pluginBuildJobs = pgTable("plugin_build_jobs", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  prompt: text("prompt").notNull(),
+  status: text("status").notNull().default("QUEUED"),
+  source: jsonb("source").$type<Record<string, string>>(),
+  log: text("log").notNull().default(""),
+  jarPath: text("jar_path"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// ───────────────────────── 관리자/사이트 ─────────────────────────
+export const adminRoleAssignments = pgTable("admin_role_assignments", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  area: text("area").notNull(),
+}, (tb) => [uniqueIndex("admin_role_unique").on(tb.userId, tb.area)]);
+
+export const announcements = pgTable("announcements", {
+  id: id(),
+  message: text("message").notNull(),
+  level: text("level").notNull().default("info"),
+  active: boolean("active").notNull().default(true),
+  startsAt: ts("starts_at").notNull().defaultNow(),
+  endsAt: ts("ends_at"),
+  createdAt: createdAt(),
+});
+
+export const blogPosts = pgTable("blog_posts", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  title: text("title").notNull(),
+  excerpt: text("excerpt").notNull(),
+  content: text("content").notNull(),
+  published: boolean("published").notNull().default(false),
+  publishedAt: ts("published_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const events = pgTable("events", {
+  id: id(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  startsAt: ts("starts_at").notNull(),
+  endsAt: ts("ends_at").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const siteSettings = pgTable("site_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});
+
+export const systemLogs = pgTable("system_logs", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  level: text("level").notNull(),
+  source: text("source").notNull(),
+  message: text("message").notNull(),
+  meta: jsonb("meta"),
+  createdAt: createdAt(),
+}, (tb) => [index("syslog_created_idx").on(tb.createdAt)]);
+
+export const pendingGrants = pgTable("pending_grants", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // POINTS | AI_CREDIT | EXTRA_RESOURCE | SERVER_DAYS
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").notNull().default("PENDING"),
+  requestedBy: text("requested_by").notNull(),
+  decidedBy: text("decided_by"),
+  createdAt: createdAt(),
+});
+
+export const linktreeLinks = pgTable("linktree_links", {
+  id: id(),
+  label: text("label").notNull(),
+  url: text("url").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const discordConfig = pgTable("discord_config", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
+export const userMessages = pgTable("user_messages", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  readAt: ts("read_at"),
+  createdAt: createdAt(),
+});
+
+export const modLogs = pgTable("mod_logs", {
+  id: id(),
+  guildId: text("guild_id").notNull(),
+  targetId: text("target_id").notNull(),
+  moderatorId: text("moderator_id"), // null = AI/자동
+  action: text("action").notNull(),
+  reason: text("reason"),
+  createdAt: createdAt(),
+});
+
+// ───────────────────────── relations ─────────────────────────
+export const usersRelations = relations(users, ({ many }) => ({
+  servers: many(servers),
+  orders: many(orders),
+}));
+
+export const serversRelations = relations(servers, ({ one, many }) => ({
+  owner: one(users, { fields: [servers.ownerId], references: [users.id] }),
+  plan: one(plans, { fields: [servers.planId], references: [plans.id] }),
+  node: one(nodes, { fields: [servers.nodeId], references: [nodes.id] }),
+  egg: one(eggs, { fields: [servers.eggId], references: [eggs.id] }),
+  members: many(serverMembers),
+  domains: many(domains),
+}));
+
+export const serverMembersRelations = relations(serverMembers, ({ one }) => ({
+  server: one(servers, { fields: [serverMembers.serverId], references: [servers.id] }),
+  user: one(users, { fields: [serverMembers.userId], references: [users.id] }),
+}));
+
+export const domainsRelations = relations(domains, ({ one }) => ({
+  server: one(servers, { fields: [domains.serverId], references: [servers.id] }),
+}));
+
+export const plansRelations = relations(plans, ({ one }) => ({
+  egg: one(eggs, { fields: [plans.eggId], references: [eggs.id] }),
+}));
+
+export const ordersRelations = relations(orders, ({ one }) => ({
+  user: one(users, { fields: [orders.userId], references: [users.id] }),
+  coupon: one(coupons, { fields: [orders.couponId], references: [coupons.id] }),
+  crypto: one(cryptoPayments, { fields: [orders.id], references: [cryptoPayments.orderId] }),
+}));
+
+export const cryptoPaymentsRelations = relations(cryptoPayments, ({ one }) => ({
+  order: one(orders, { fields: [cryptoPayments.orderId], references: [orders.id] }),
+}));
+
+export const supportTicketsRelations = relations(supportTickets, ({ one, many }) => ({
+  user: one(users, { fields: [supportTickets.userId], references: [users.id] }),
+  messages: many(supportMessages),
+}));
+
+export const supportMessagesRelations = relations(supportMessages, ({ one }) => ({
+  ticket: one(supportTickets, { fields: [supportMessages.ticketId], references: [supportTickets.id] }),
+  author: one(users, { fields: [supportMessages.authorId], references: [users.id] }),
+}));
+
+// ───────────────────────── 웹사이트 호스팅 ─────────────────────────
+export const sites = pgTable("sites", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  spa: boolean("spa").notNull().default(false),
+  fileCount: integer("file_count").notNull().default(0),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull().default(0),
+  deployedAt: ts("deployed_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (x) => [index("sites_user_idx").on(x.userId)]);
+
+export const siteDomains = pgTable("site_domains", {
+  id: id(),
+  siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  type: domainType("type").notNull(),
+  hostname: text("hostname").notNull().unique(),
+  verified: boolean("verified").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const sitesRelations = relations(sites, ({ many }) => ({
+  domains: many(siteDomains),
+}));
+export const siteDomainsRelations = relations(siteDomains, ({ one }) => ({
+  site: one(sites, { fields: [siteDomains.siteId], references: [sites.id] }),
+}));

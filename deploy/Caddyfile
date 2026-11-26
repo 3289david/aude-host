@@ -1,0 +1,18 @@
+# 대시보드와 사용자 사이트를 한 앱(3000)으로 보내고, 사용자 도메인 인증서는 필요할 때 발급한다
+{
+	on_demand_tls {
+		ask http://127.0.0.1:3000/api/sites/allow
+	}
+}
+
+aude.host {
+	reverse_proxy 127.0.0.1:3000
+}
+
+# *.mine.pub 와 *.(SUBDOMAIN_BASES) 는 DNS 와일드카드(*) 를 이 서버로 향하게 한다
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy 127.0.0.1:3000
+}
