@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, dt } from "@/lib/api";
 import { Button, Card, Input, Field, Select, Toggle, useApi, useAction, Copy, Badge, cx } from "@/components/ui";
 import type { TabProps } from "../types";
+import { Schedules } from "./Schedules";
 
 type Hook = { id: string; url: string; events: string[] };
 type Sftp = { kind: "sftp" | "ssh"; host: string | null; port: number | null; username: string | null; note: string };
@@ -37,13 +38,16 @@ export function General(p: TabProps) {
   );
 }
 
-/** 자동화: 크래시 재시작 · 헬스체크 · 알림 웹훅 */
+/** 자동화: 크래시 재시작 · 헬스체크 · 알림 웹훅 · 예약 작업 */
 export function Automation(p: TabProps) {
   const { s } = p;
   const { patch } = usePatch(p);
   const [hc, setHc] = useState({ type: s.healthcheck.type ?? "", target: s.healthcheck.target ?? "", autoRestart: s.healthcheck.autoRestart });
+  const canSet = s.permissions.settings;
+  const canSchedule = s.permissions.schedules && s.backend === "PTERODACTYL";
   return (
     <div className="space-y-5">
+      {canSet && <>
       <Card title="꺼지면 다시 켜기">
         <Toggle checked={s.autoRestartCrash} onChange={(v) => patch({ autoRestartCrash: v })} label="서버가 갑자기 꺼지면 자동으로 다시 켜요" />
       </Card>
@@ -57,6 +61,14 @@ export function Automation(p: TabProps) {
         <Button className="mt-4" onClick={() => patch({ healthcheck: { type: hc.type || null, target: hc.target || null, autoRestart: hc.autoRestart } })}>저장</Button>
       </Card>
       <Webhooks serverId={s.id} />
+      </>}
+      {canSchedule && (
+        <div className={cx(canSet && "border-t border-line pt-8")}>
+          <h2 className="mb-1 text-xl font-bold">예약 작업</h2>
+          <p className="mb-5 text-sm text-muted">정한 시간마다 재시작 · 백업 · 명령어를 자동으로 실행해요.</p>
+          <Schedules {...p} />
+        </div>
+      )}
     </div>
   );
 }

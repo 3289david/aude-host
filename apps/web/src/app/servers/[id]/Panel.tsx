@@ -7,7 +7,6 @@ import type { ServerInfo } from "./types";
 import { Overview } from "./tabs/Overview";
 import { Files } from "./tabs/Files";
 import { Backups } from "./tabs/Backups";
-import { Schedules } from "./tabs/Schedules";
 import { Startup } from "./tabs/Startup";
 import { Network } from "./tabs/Network";
 import { Players } from "./tabs/Players";
@@ -65,8 +64,7 @@ export function Panel({ id }: { id: string }) {
       { id: "startup", label: s.category === "MINECRAFT" ? "버전 · Java" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
-      { id: "automation", label: "자동화", show: p.settings, el: (x) => <Automation {...x} /> },
-      { id: "schedules", label: "예약 작업", show: p.schedules && ptero, el: (x) => <Schedules {...x} /> },
+      { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => <Automation {...x} /> },
       { id: "status", label: "상태 페이지", show: p.settings, el: (x) => <StatusPage {...x} /> },
       { id: "access", label: "SFTP · SSH", show: p["files.read"], el: (x) => <Access {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
