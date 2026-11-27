@@ -12,6 +12,7 @@ export const GET = route(async () => {
     discord: u.discordId ? { id: u.discordId, username: u.discordUsername } : null,
     github: u.githubLogin ? { login: u.githubLogin } : null,
     points: u.points,
+    avatar: u.avatar, oauthAvatars: u.oauthAvatars ?? {},
     unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash,
   };
 });
@@ -21,6 +22,8 @@ const Patch = z.object({
   locale: z.enum(["ko", "en"]).optional(),
   currentPassword: z.string().optional(),
   newPassword: z.string().min(8).max(200).optional(),
+  // 직접 올린 사진(작은 data URL) · 소셜 계정 사진 · null(기본 글자)
+  avatar: z.string().max(200_000).nullable().optional(),
 });
 
 export const PATCH = route(async (req) => {
@@ -29,6 +32,11 @@ export const PATCH = route(async (req) => {
   const set: Partial<typeof t.users.$inferInsert> = {};
   if (b.name) set.name = b.name.trim();
   if (b.locale) set.locale = b.locale;
+  if (b.avatar !== undefined) {
+    const own = b.avatar === null || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.avatar) || Object.values(u.oauthAvatars ?? {}).includes(b.avatar);
+    if (!own) throw bad("이 사진은 쓸 수 없어요.");
+    set.avatar = b.avatar;
+  }
   if (b.newPassword) {
     if (u.passwordHash && !verifyPassword(b.currentPassword ?? "", u.passwordHash)) throw bad("현재 비밀번호가 올바르지 않습니다.");
     set.passwordHash = hashPassword(b.newPassword);

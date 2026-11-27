@@ -50,6 +50,8 @@ export const users = pgTable("users", {
   googleId: text("google_id").unique(),
   githubToken: text("github_token"),
   githubLogin: text("github_login"),
+  avatar: text("avatar"), // 프로필 사진: 직접 올린 data URL 또는 소셜 계정 사진 주소
+  oauthAvatars: jsonb("oauth_avatars").$type<Partial<Record<"discord" | "github" | "google", string>>>(),
   points: integer("points").notNull().default(0),
   locale: text("locale").notNull().default("ko"),
   banned: boolean("banned").notNull().default(false),

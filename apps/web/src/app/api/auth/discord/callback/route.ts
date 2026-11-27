@@ -6,8 +6,9 @@ import { safeEqual } from "@aude/core/security";
 import { route } from "@/lib/http";
 import { getUser, createSession } from "@/lib/session";
 import { recordLogin } from "@/lib/auth";
+import { rememberAvatar } from "@/lib/oauth";
 
-type DUser = { id: string; username: string; global_name: string | null; email: string | null; verified: boolean };
+type DUser = { id: string; username: string; global_name: string | null; email: string | null; verified: boolean; avatar: string | null };
 
 export const GET = route(async (req) => {
   const jar = await cookies();
@@ -42,12 +43,14 @@ export const GET = route(async (req) => {
     }).catch(() => undefined);
   }
 
+  const pic = du.avatar ? `https://cdn.discordapp.com/avatars/${du.id}/${du.avatar}.png?size=256` : null;
   const current = await getUser();
   const owner = await db.query.users.findFirst({ where: eq(t.users.discordId, du.id) });
 
   if (current) {
     if (owner && owner.id !== current.id) return NextResponse.redirect(appUrl("/account?error=discord_taken"));
     await db.update(t.users).set({ discordId: du.id, discordUsername: du.username }).where(eq(t.users.id, current.id));
+    await rememberAvatar(current.id, "discord", pic);
     return NextResponse.redirect(appUrl("/account?linked=discord"));
   }
 
@@ -67,6 +70,7 @@ export const GET = route(async (req) => {
       .returning();
     user = created!;
   }
+  await rememberAvatar(user.id, "discord", pic);
   if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));
   if (user.totpEnabled) return NextResponse.redirect(appUrl("/login?error=totp_required"));
   await createSession(user.id);

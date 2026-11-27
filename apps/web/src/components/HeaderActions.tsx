@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { Avatar } from "./Avatar";
 
-export function HeaderActions({ user, locale, labels }: { user: { name: string; points: number; verified: boolean } | null; locale: string; labels: { login: string; register: string; logout: string; account: string } }) {
+export function HeaderActions({ user, locale, labels }: { user: { name: string; points: number; verified: boolean; avatar?: string | null } | null; locale: string; labels: { login: string; register: string; logout: string; account: string } }) {
   const router = useRouter();
   const switchLocale = async () => {
     const next = locale === "ko" ? "en" : "ko";
@@ -17,7 +18,7 @@ export function HeaderActions({ user, locale, labels }: { user: { name: string; 
       {user ? (
         <>
           <Link href="/points" className="hidden text-xs text-muted sm:inline">{user.points.toLocaleString()} P</Link>
-          <Link href="/account" className="hover:text-brand2">{user.name}</Link>
+          <Link href="/account" className="flex items-center gap-2 hover:text-brand2"><Avatar name={user.name} src={user.avatar} size={28} />{user.name}</Link>
           <button className="text-muted hover:text-white" onClick={async () => { await api("/api/auth/logout", { method: "POST" }); router.push("/"); router.refresh(); }}>{labels.logout}</button>
         </>
       ) : (

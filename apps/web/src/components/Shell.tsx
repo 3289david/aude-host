@@ -36,7 +36,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
             {!stars && <Link href="/support" className="hover:text-white">{L("nav.support")}</Link>}
             {user?.role === "ADMIN" && <Link href="/admin" className="text-warn hover:text-white">{L("nav.admin")}</Link>}
           </nav>
-          <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />
+          <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />
         </div>
       </header>
       {user && !user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요합니다. <Link href="/account" className="underline">다시 보내기</Link></div>}

@@ -14,7 +14,7 @@ export const GET = route(async (req) => {
     body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID ?? "", client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "", code, grant_type: "authorization_code", redirect_uri: appUrl("/api/auth/google/callback") }),
   })).json()) as { access_token?: string };
   if (!tok.access_token) return NextResponse.redirect(appUrl("/login?error=oauth_token"));
-  const me = (await (await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${tok.access_token}` } })).json()) as { sub: string; email?: string; email_verified?: boolean; name?: string };
+  const me = (await (await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${tok.access_token}` } })).json()) as { sub: string; email?: string; email_verified?: boolean; name?: string; picture?: string };
   if (!me.sub) return NextResponse.redirect(appUrl("/login?error=oauth_token"));
-  return finishOAuthLogin({ provider: "google", providerId: me.sub, email: me.email ?? null, emailVerified: !!me.email_verified, name: me.name ?? me.email?.split("@")[0] ?? "" }, next);
+  return finishOAuthLogin({ provider: "google", providerId: me.sub, email: me.email ?? null, emailVerified: !!me.email_verified, name: me.name ?? me.email?.split("@")[0] ?? "", avatar: me.picture }, next);
 });

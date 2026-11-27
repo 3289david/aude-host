@@ -27,7 +27,15 @@ export async function checkOAuthState(provider: string, state: string): Promise<
   return next;
 }
 
-type Ident = { provider: "google" | "github"; providerId: string; email: string | null; emailVerified: boolean; name: string };
+type Ident = { provider: "google" | "github"; providerId: string; email: string | null; emailVerified: boolean; name: string; avatar?: string | null };
+
+/** 소셜 계정 사진 기억하기. 프로필 사진이 비어 있으면 그 사진을 바로 쓴다 */
+export async function rememberAvatar(userId: string, provider: "discord" | "github" | "google", url: string | null | undefined) {
+  if (!url) return;
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { avatar: true, oauthAvatars: true } });
+  if (!u) return;
+  await db.update(t.users).set({ oauthAvatars: { ...(u.oauthAvatars ?? {}), [provider]: url }, ...(u.avatar ? {} : { avatar: url }) }).where(eq(t.users.id, userId));
+}
 
 /** 제공자 계정으로 로그인. 연결된 계정 → 같은 이메일 계정에 연결 → 새 계정 순서 */
 export async function finishOAuthLogin(id: Ident, next: string) {
@@ -43,6 +51,7 @@ export async function finishOAuthLogin(id: Ident, next: string) {
     const [created] = await db.insert(t.users).values({ email: id.email.toLowerCase(), name: id.name.slice(0, 30) || "사용자", emailVerifiedAt: new Date(), ...link }).returning();
     user = created!;
   }
+  await rememberAvatar(user.id, id.provider, id.avatar);
   if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));
   if (user.totpEnabled) return NextResponse.redirect(appUrl("/login?error=totp_required"));
   await createSession(user.id);

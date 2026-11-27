@@ -16,7 +16,8 @@ import { Telegram } from "./tabs/Telegram";
 import { Deploy } from "./tabs/Deploy";
 import { Ai } from "./tabs/Ai";
 import { Team } from "./tabs/Team";
-import { Settings } from "./tabs/Settings";
+import { General, Automation, StatusPage, Access } from "./tabs/Settings";
+import { Env } from "./tabs/Env";
 import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
 import { AutoSetup } from "./AutoSetup";
@@ -60,10 +61,14 @@ export function Panel({ id }: { id: string }) {
       ] },
     { id: "helper", label: "AI", subs: [{ id: "ai", label: "AI", show: p.ai, el: (x) => <Ai {...x} /> }] },
     { id: "settings", label: "설정", subs: [
-      { id: "startup", label: "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
+      { id: "general", label: "일반", show: p.settings, el: (x) => <General {...x} /> },
+      { id: "startup", label: s.category === "MINECRAFT" ? "버전 · Java" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
+      { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
-      { id: "settings", label: "자동화", show: p.settings, el: (x) => <Settings {...x} /> },
+      { id: "automation", label: "자동화", show: p.settings, el: (x) => <Automation {...x} /> },
       { id: "schedules", label: "예약 작업", show: p.schedules && ptero, el: (x) => <Schedules {...x} /> },
+      { id: "status", label: "상태 페이지", show: p.settings, el: (x) => <StatusPage {...x} /> },
+      { id: "access", label: "SFTP · SSH", show: p["files.read"], el: (x) => <Access {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },
       { id: "danger", label: "삭제 · 재설치", show: p.danger, el: (x) => <Danger {...x} /> },

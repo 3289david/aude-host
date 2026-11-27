@@ -25,9 +25,12 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 }
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" onClick={() => onChange(!checked)} className="flex items-center gap-3 text-sm">
-      <span className={cx("relative h-5 w-9 rounded-full transition", checked ? "bg-brand" : "bg-line")}><span className={cx("absolute top-0.5 h-4 w-4 rounded-full bg-white transition", checked ? "left-4.5" : "left-0.5")} /></span>
-      {label}
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex items-center gap-3 text-left text-sm">
+      {/* 켜짐: 보라색 + 빛, 꺼짐: 회색 테두리 */}
+      <span className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", checked ? "bg-accent shadow-[0_0_16px_rgba(139,107,255,.6)]" : "bg-white/10 ring-1 ring-inset ring-white/20")}>
+        <span className={cx("absolute left-1 top-1 h-5 w-5 rounded-full shadow transition-transform duration-200", checked ? "translate-x-5 bg-white" : "translate-x-0 bg-white/60")} />
+      </span>
+      {label && <span className={checked ? "text-white" : "text-muted"}>{label}</span>}
     </button>
   );
 }

@@ -2,11 +2,11 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, dt } from "@/lib/api";
-import { Loading, useApi, useAction, Copy, cx } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast } from "@/components/ui";
+import { Avatar } from "@/components/Avatar";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; hasPassword: boolean; referralCode: string };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; hasPassword: boolean; referralCode: string; avatar: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
-type Env = { id: string; name: string; vars: Record<string, string> };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "links" | "dev";
 
@@ -36,9 +36,9 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
   const me = useApi<Me>("/api/me");
   const sp = useSearchParams();
   const [tab, setTab] = useState<Tab>((sp.get("tab") as Tab) ?? "me");
-  // #tokens · #env 로 들어오면 개발자 탭
+  // #tokens 로 들어오면 개발자 탭
   useEffect(() => {
-    const check = () => { if (["#tokens", "#env"].includes(window.location.hash)) setTab("dev"); };
+    const check = () => { if (window.location.hash === "#tokens") setTab("dev"); };
     check();
     window.addEventListener("hashchange", check);
     return () => window.removeEventListener("hashchange", check);
@@ -52,7 +52,7 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
       {/* 한 줄: 나 · 탭 */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-accent to-[#c4b2ff] text-2xl font-extrabold text-[#05060a]">{u.name.slice(0, 1)}</div>
+          <Avatar name={u.name} src={u.avatar} size={56} />
           <div><div className="text-2xl font-extrabold">{u.name}</div><div className="text-sm text-muted">{u.email}</div></div>
         </div>
         <div className="flex rounded-full border border-line bg-white/[0.03] p-1 text-sm">
@@ -66,7 +66,7 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
         {tab === "me" && <Profile u={u} reload={me.reload} portoneCode={portoneCode} />}
         {tab === "security" && <Security u={u} reload={me.reload} />}
         {tab === "links" && <Links u={u} />}
-        {tab === "dev" && <><Tokens /><EnvGroups /></>}
+        {tab === "dev" && <Tokens />}
       </div>
     </div>
   );
@@ -85,6 +85,7 @@ function Profile({ u, reload, portoneCode }: { u: Me; reload: () => Promise<unkn
   };
   return (
     <Box title="내 정보">
+      <Photo u={u} reload={reload} />
       <label className="text-sm text-muted">이름</label>
       <div className="mt-2 flex gap-2">
         <input value={name} onChange={(e) => setName(e.target.value)} className={input} />
@@ -99,6 +100,57 @@ function Profile({ u, reload, portoneCode }: { u: Me; reload: () => Promise<unkn
         </Row>
       </div>
     </Box>
+  );
+}
+
+const PROVIDER: Record<string, string> = { discord: "디스코드", github: "GitHub", google: "Google" };
+
+/** 사진 줄이기: 가운데를 정사각형으로 잘라 256px webp */
+async function shrink(file: File) {
+  const img = await createImageBitmap(file);
+  const n = Math.min(img.width, img.height);
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  c.getContext("2d")!.drawImage(img, (img.width - n) / 2, (img.height - n) / 2, n, n, 0, 0, 256, 256);
+  return c.toDataURL("image/webp", 0.85);
+}
+
+/** 프로필 사진: 소셜 계정 사진을 고르거나 직접 올리기 */
+function Photo({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const save = async (avatar: string | null) => {
+    setBusy(true);
+    try { await api("/api/me", { method: "PATCH", body: { avatar } }); await reload(); toast.ok("사진을 바꿨어요."); }
+    catch (e) { toast.err(e); } finally { setBusy(false); }
+  };
+  const social = Object.entries(u.oauthAvatars ?? {}).filter(([, v]) => !!v) as [string, string][];
+  const choice = (key: string, src: string | null, label: string) => (
+    <button key={key} disabled={busy} onClick={() => void save(src)} title={label}
+      className={cx("flex flex-col items-center gap-1.5 rounded-2xl p-2 text-xs transition", u.avatar === src ? "bg-accent/15 text-white ring-2 ring-accent" : "text-muted hover:bg-white/5 hover:text-white")}>
+      <Avatar name={u.name} src={src} size={48} />{label}
+    </button>
+  );
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-5 border-b border-line pb-6">
+      <Avatar name={u.name} src={u.avatar} size={88} />
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold">프로필 사진</div>
+        <div className="mt-2 flex flex-wrap items-end gap-1">
+          {social.map(([k, v]) => choice(k, v, PROVIDER[k] ?? k))}
+          {choice("none", null, "기본")}
+          <label className={cx("flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 text-xs text-muted transition hover:bg-white/5 hover:text-white", busy && "pointer-events-none opacity-50")}>
+            <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-dashed border-white/25 text-xl">+</span>올리기
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={async (e) => {
+              const f = e.target.files?.[0]; e.target.value = "";
+              if (!f) return;
+              if (f.size > 10 * 1024 * 1024) return toast.err(new Error("10MB 이하 사진만 올릴 수 있어요."));
+              try { await save(await shrink(f)); } catch (err) { toast.err(err); }
+            }} />
+          </label>
+        </div>
+        {social.length === 0 && <p className="mt-1 text-xs text-muted">디스코드 · GitHub · Google 로 로그인하면 그 사진도 고를 수 있어요.</p>}
+      </div>
+    </div>
   );
 }
 
@@ -191,35 +243,6 @@ function Tokens() {
             {tokens.map((t) => (
               <Row key={t.id} label={<div className="min-w-0"><div className="font-semibold">{t.name} <span className="font-mono text-xs text-muted">{t.prefix}…</span></div><div className="truncate text-xs text-muted">{t.scopes.map((s) => SCOPE[s] ?? s).join(" · ")}{t.serverId ? " · 서버 하나만" : ""} · {t.lastUsedAt ? `${dt(t.lastUsedAt)} 사용` : "아직 안 씀"}</div></div>}>
                 <button className="text-sm text-muted hover:text-bad" onClick={() => { if (confirm(`"${t.name}" 토큰을 지울까요?`)) void run("d", async () => { await api(`/api/me/tokens/${t.id}`, { method: "DELETE" }); await d.reload(); }); }}>지우기</button>
-              </Row>
-            ))}
-          </div>
-        )}
-      </Box>
-    </div>
-  );
-}
-
-function EnvGroups() {
-  const d = useApi<Env[]>("/api/env-groups");
-  const { run } = useAction();
-  const [name, setName] = useState("");
-  const [text, setText] = useState("");
-  const parse = (t: string) => Object.fromEntries(t.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]));
-  const groups = d.data ?? [];
-  return (
-    <div id="env">
-      <Box title="환경변수 묶음" sub="여러 서버에 같은 값을 한 번에 넣을 수 있어요.">
-        <div className="space-y-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="묶음 이름" className={input} />
-          <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={"DATABASE_URL=...\nAPI_KEY=..."} className={cx(input, "resize-none font-mono text-sm")} />
-          <button disabled={!name.trim() || !Object.keys(parse(text)).length} className={primary} onClick={() => run("c", async () => { await api("/api/env-groups", { body: { name, vars: parse(text) } }); setName(""); setText(""); await d.reload(); }, "만들었어요.")}>만들기</button>
-        </div>
-        {groups.length > 0 && (
-          <div className="mt-5 divide-y divide-line border-t border-line">
-            {groups.map((g) => (
-              <Row key={g.id} label={<div className="min-w-0"><div className="font-semibold">{g.name}</div><div className="truncate font-mono text-xs text-muted">{Object.keys(g.vars).join(", ")}</div></div>}>
-                <button className="text-sm text-muted hover:text-bad" onClick={() => { if (confirm(`"${g.name}" 묶음을 지울까요?`)) void run("d", async () => { await api(`/api/env-groups/${g.id}`, { method: "DELETE" }); await d.reload(); }); }}>지우기</button>
               </Row>
             ))}
           </div>

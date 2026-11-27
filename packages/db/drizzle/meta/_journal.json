@@ -78,6 +78,13 @@
       "when": 1795697368344,
       "tag": "0010_backups_default_10",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795767533769,
+      "tag": "0011_user_avatar",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { appUrl } from "@aude/core/env";
 import { githubExchange, saveGithubConnection } from "@aude/core/github";
 import { safeEqual } from "@aude/core/security";
 import { route, requireUser } from "@/lib/http";
-import { checkOAuthState, finishOAuthLogin } from "@/lib/oauth";
+import { checkOAuthState, finishOAuthLogin, rememberAvatar } from "@/lib/oauth";
 
 export const GET = route(async (req) => {
   const jar = await cookies();
@@ -21,7 +21,7 @@ export const GET = route(async (req) => {
     if (!conn) return NextResponse.redirect(appUrl("/login?error=oauth_token"));
     const emails = (await (await fetch("https://api.github.com/user/emails", { headers: { Authorization: `Bearer ${conn.token}`, Accept: "application/vnd.github+json" } })).json().catch(() => [])) as { email: string; primary: boolean; verified: boolean }[];
     const primary = Array.isArray(emails) ? emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified) : undefined;
-    return finishOAuthLogin({ provider: "github", providerId: conn.id, email: primary?.email ?? null, emailVerified: !!primary, name: conn.login }, next);
+    return finishOAuthLogin({ provider: "github", providerId: conn.id, email: primary?.email ?? null, emailVerified: !!primary, name: conn.login, avatar: `https://avatars.githubusercontent.com/u/${conn.id}?s=256` }, next);
   }
 
   // 2) 계정 설정의 GitHub 연결 (배포용)
@@ -33,5 +33,6 @@ export const GET = route(async (req) => {
   const other = await db.query.users.findFirst({ where: and(eq(t.users.githubId, conn.id), ne(t.users.id, u.id)) });
   if (other) return NextResponse.redirect(appUrl("/account?error=github_taken"));
   await saveGithubConnection(u.id, conn);
+  await rememberAvatar(u.id, "github", `https://avatars.githubusercontent.com/u/${conn.id}?s=256`);
   return NextResponse.redirect(appUrl("/account?linked=github"));
 });
