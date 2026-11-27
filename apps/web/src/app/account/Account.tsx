@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, dt } from "@/lib/api";
-import { Loading, useApi, useAction, Copy, cx, toast } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast, Select } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
 
 type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; hasPassword: boolean; referralCode: string; avatar: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
@@ -221,9 +221,9 @@ function Tokens() {
       <Box title="API 토큰" sub="GitHub Actions 같은 곳에서 서버를 다룰 때 써요.">
         <div className="grid gap-2 sm:grid-cols-[1fr_180px_auto]">
           <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="토큰 이름" className={input} />
-          <select value={f.serverId} onChange={(e) => setF({ ...f, serverId: e.target.value })} className={cx(input, "bg-[#0b0a14]")}>
-            <option value="">모든 서버</option>{servers.data?.filter((s) => s.owner).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          <Select value={f.serverId} onChange={(e) => setF({ ...f, serverId: e.target.value })} className="rounded-2xl py-3 text-base">
+            <option value="">모든 서버</option>{servers.data?.filter((x) => x.owner).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
           <button disabled={!f.name.trim() || !f.scopes.length} className={primary} onClick={() => run("c", async () => { const r = await api<{ token: string }>("/api/me/tokens", { body: { name: f.name, scopes: f.scopes, serverId: f.serverId || undefined } }); setCreated(r.token); setF({ ...f, name: "" }); await d.reload(); })}>만들기</button>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">

@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactNode, type ReactElement, type ChangeEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
 
 export function cx(...c: (string | false | null | undefined)[]) { return c.filter(Boolean).join(" "); }
@@ -17,8 +18,103 @@ export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
 export function Textarea(p: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...p} className={cx("w-full rounded-xl border border-line bg-white/[0.04] px-3.5 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30 font-mono", p.className)} />;
 }
-export function Select(p: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={cx("w-full rounded-xl border border-line bg-panel2 px-3.5 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30", p.className)} />;
+type Opt = { value: string; label: ReactNode; text: string; disabled: boolean };
+const textOf = (n: ReactNode): string => typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(textOf).join("") : isValidElement(n) ? textOf((n.props as { children?: ReactNode }).children) : "";
+/** <option> 들을 꺼내기 (배열 · Fragment 안에 있어도) */
+function optionsOf(children: ReactNode): Opt[] {
+  const out: Opt[] = [];
+  Children.forEach(children, (c) => {
+    if (!isValidElement(c)) return;
+    const el = c as ReactElement<{ value?: string | number; children?: ReactNode; disabled?: boolean }>;
+    if (el.type === "option") out.push({ value: String(el.props.value ?? textOf(el.props.children)), label: el.props.children, text: textOf(el.props.children), disabled: !!el.props.disabled });
+    else if (el.props.children) out.push(...optionsOf(el.props.children));
+  });
+  return out;
+}
+
+/**
+ * 직접 만든 선택창. <select> 와 똑같이 쓴다: value · onChange(e => e.target.value) · <option> 자식.
+ * 항목이 많으면 맨 위에 검색칸이 생긴다.
+ */
+export function Select({ value, onChange, children, disabled, className, placeholder }: SelectHTMLAttributes<HTMLSelectElement> & { placeholder?: string }) {
+  const opts = optionsOf(children);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [hi, setHi] = useState(0);
+  const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const cur = opts.find((o) => o.value === String(value ?? ""));
+  const search = opts.length > 8;
+  const shown = q ? opts.filter((o) => o.text.toLowerCase().includes(q.toLowerCase())) : opts;
+
+  const place = () => {
+    const r = btn.current?.getBoundingClientRect();
+    if (!r) return;
+    const up = window.innerHeight - r.bottom < 300 && r.top > window.innerHeight - r.bottom;
+    setPos({ left: r.left, top: up ? r.top - 6 : r.bottom + 6, width: Math.max(r.width, 200), up });
+  };
+  const show = () => { if (disabled) return; place(); setQ(""); setHi(Math.max(0, opts.findIndex((o) => o === cur))); setOpen(true); };
+  const pick = (o: Opt) => {
+    if (o.disabled) return;
+    setOpen(false);
+    btn.current?.focus();
+    if (o.value !== String(value ?? "")) onChange?.({ target: { value: o.value }, currentTarget: { value: o.value } } as unknown as ChangeEvent<HTMLSelectElement>);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false); };
+    const move = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", away);
+    window.addEventListener("scroll", move, true);
+    window.addEventListener("resize", move);
+    return () => { document.removeEventListener("mousedown", away); window.removeEventListener("scroll", move, true); window.removeEventListener("resize", move); };
+  }, [open]);
+  useEffect(() => { if (open) box.current?.querySelector(`[data-i="${hi}"]`)?.scrollIntoView({ block: "nearest" }); }, [hi, open]);
+
+  const key = (e: React.KeyboardEvent) => {
+    if (!open) { if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); show(); } return; }
+    if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(shown.length - 1, h + 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
+    else if (e.key === "Enter") { e.preventDefault(); const o = shown[hi]; if (o) pick(o); }
+  };
+
+  return (
+    <>
+      <button ref={btn} type="button" disabled={disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key} aria-haspopup="listbox" aria-expanded={open}
+        className={cx("flex w-full items-center justify-between gap-2 rounded-xl border bg-white/[0.04] px-3.5 py-2.5 text-left text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-50", open ? "border-accent ring-2 ring-accent/30" : "border-line hover:border-white/30 focus:border-accent focus:ring-2 focus:ring-accent/30", className)}>
+        <span className={cx("min-w-0 truncate", !cur?.value && "text-white/40")}>{cur ? cur.label : placeholder ?? "선택"}</span>
+        <svg viewBox="0 0 20 20" className={cx("h-4 w-4 shrink-0 text-muted transition-transform", open && "rotate-180")} fill="currentColor" aria-hidden><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" /></svg>
+      </button>
+      {open && pos && createPortal(
+        <div ref={box} role="listbox" onKeyDown={key}
+          style={{ left: pos.left, width: pos.width, ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}
+          className={cx("fixed z-[60] overflow-hidden rounded-2xl text-white border border-white/15 bg-[#0f0d1a]/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,.8)] backdrop-blur-xl", pos.up ? "origin-bottom" : "origin-top", "sub-in")}>
+          {search && (
+            <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setHi(0); }} placeholder="검색"
+              className="mb-1.5 w-full rounded-xl bg-white/[0.06] px-3 py-2 text-sm outline-none placeholder:text-white/30" />
+          )}
+          <div className="max-h-64 overflow-y-auto">
+            {shown.length === 0 && <div className="px-3 py-3 text-sm text-muted">없어요</div>}
+            {shown.map((o, i) => {
+              const sel = o.value === String(value ?? "");
+              return (
+                <button key={o.value + i} type="button" data-i={i} role="option" aria-selected={sel} disabled={o.disabled}
+                  onMouseEnter={() => setHi(i)} onClick={() => pick(o)}
+                  className={cx("flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition disabled:opacity-40", i === hi ? "bg-white/[0.08] text-white" : "text-white/80", sel && "font-semibold text-white")}>
+                  <span className="min-w-0 truncate">{o.label}</span>
+                  {sel && <span className="text-accent">✓</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
 }
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return <label className="block space-y-1.5"><span className="text-xs font-medium text-muted">{label}</span>{children}{hint && <span className="block text-xs text-muted">{hint}</span>}</label>;

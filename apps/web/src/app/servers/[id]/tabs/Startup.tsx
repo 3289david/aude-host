@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { useApi, useAction, cx } from "@/components/ui";
+import { useApi, useAction, cx, Select } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type V = { name: string; description: string; env_variable: string; server_value: string; default_value: string; is_editable: boolean; rules: string };
@@ -62,11 +62,11 @@ export function Startup({ s }: TabProps) {
       {mc && (
         <Box title="마인크래프트 버전" sub="고르면 그 버전의 Paper 서버 파일을 받고, 맞는 Java 로 같이 바꿔요.">
           <div className="flex flex-wrap gap-2">
-            <select value={pv} onChange={(e) => setPv(e.target.value)} disabled={!paper.data}
-              className="min-w-[180px] flex-1 rounded-2xl border border-line bg-[#0b0a14] px-4 py-3 outline-none focus:border-accent">
-              <option value="">{paper.data ? "버전 고르기" : "버전 목록 불러오는 중…"}</option>
-              {[...(paper.data?.versions ?? [])].reverse().map((v) => <option key={v}>{v}</option>)}
-            </select>
+            <div className="min-w-[200px] flex-1">
+              <Select value={pv} onChange={(e) => setPv(e.target.value)} disabled={!paper.data} placeholder={paper.data ? "버전 고르기" : "버전 목록 불러오는 중…"} className="rounded-2xl py-3 text-base">
+                {[...(paper.data?.versions ?? [])].reverse().map((v) => <option key={v} value={v}>{v} · Java {javaFor(v)}</option>)}
+              </Select>
+            </div>
             <button disabled={!pv || offline || busy === "paper"} onClick={() => void run("paper", async () => {
               await api(`/api/servers/${s.id}/mc/paper`, { body: { version: pv } });
               const img = want ? javaImg(want) : undefined;
