@@ -1,7 +1,7 @@
 // Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import {
-  scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, runHealthcheck,
+  scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer,
   processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl,
 } from "@aude/core";
 
@@ -83,7 +83,7 @@ every("expiry", 10 * 60_000, async () => {
   for (const s of extras) await clearExpiredExtras(s).catch((e) => systemLog("error", "extras", String(e), { serverId: s.id }));
 });
 
-// ── 리소스 수집 + 크래시 감지 ──
+// ── 리소스 수집 + 헬스체크(가동률) + 크래시 감지 ──
 const lastState = new Map<string, string>();
 every("metrics", 60_000, async () => {
   const servers = await db.select().from(t.servers).where(eq(t.servers.status, "ACTIVE"));
@@ -93,6 +93,7 @@ every("metrics", 60_000, async () => {
       try {
         const r = await ops.resources(s);
         await db.insert(t.resourceSamples).values({ serverId: s.id, cpu: r.cpuPercent, memoryMb: r.memoryMb, diskMb: r.diskMb, netRxKb: r.netRxBytes / 1024, netTxKb: r.netTxBytes / 1024 });
+        await checkServer(s, r.state).catch(() => undefined);
         const prev = lastState.get(s.id);
         lastState.set(s.id, r.state);
         if (prev === "running" && r.state === "offline" && !s.maintenance) {
@@ -111,11 +112,6 @@ every("metrics", 60_000, async () => {
     }
   });
   await Promise.all(workers);
-});
-
-every("health", 60_000, async () => {
-  const servers = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), isNotNull(t.servers.healthcheckType)));
-  await Promise.all(servers.map((s) => runHealthcheck(s).catch(() => undefined)));
 });
 
 // ── 작업 큐 ──

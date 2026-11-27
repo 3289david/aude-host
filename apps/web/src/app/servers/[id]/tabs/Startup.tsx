@@ -57,10 +57,10 @@ export function Startup({ s }: TabProps) {
 
   return (
     <div className="space-y-5">
-      {offline && <div className="rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">지금 서버 설정을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>}
+      {offline && <div className="rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">설정을 불러오지 못했어요.</div>}
 
       {mc && (
-        <Box title="마인크래프트 버전" sub="고르면 그 버전의 Paper 서버 파일을 받고, 맞는 Java 로 같이 바꿔요.">
+        <Box title="마인크래프트 버전" sub="맞는 Java 로 같이 바꿔요.">
           <div className="flex flex-wrap gap-2">
             <div className="min-w-[200px] flex-1">
               <Select value={pv} onChange={(e) => setPv(e.target.value)} disabled={!paper.data} placeholder={paper.data ? "버전 고르기" : "버전 목록 불러오는 중…"} className="rounded-2xl py-3 text-base">
@@ -74,12 +74,12 @@ export function Startup({ s }: TabProps) {
               await st.reload();
             }, `${pv} 으로 바꿨어요. 서버를 다시 켜 주세요.`)} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">{busy === "paper" ? "받는 중…" : "이 버전으로"}</button>
           </div>
-          {want && <p className="mt-3 text-sm text-muted">{pv} 에는 <b className="text-white">Java {want}</b> 가 맞아요. 같이 바꿔 드려요.</p>}
+          {want && <p className="mt-3 text-sm text-muted">→ <b className="text-white">Java {want}</b></p>}
         </Box>
       )}
 
-      <Box title={mc ? "Java 버전" : "런타임 버전"} sub={mc ? "버전이 안 맞으면 서버가 켜지지 않아요. 1.20.5 이상은 Java 21, 1.17 ~ 1.20.4 는 Java 17." : "앱이 돌아가는 언어 버전이에요."}>
-        {list.length === 0 ? <p className="text-sm text-muted">이 서버는 고를 수 있는 버전이 하나예요.</p> : (
+      <Box title={mc ? "Java 버전" : "런타임 버전"} sub={mc ? "안 맞으면 서버가 안 켜져요." : undefined}>
+        {list.length === 0 ? <p className="text-sm text-muted">고를 수 있는 버전이 하나예요.</p> : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {list.map(([label, img]) => {
               const on = current === img;
@@ -95,7 +95,7 @@ export function Startup({ s }: TabProps) {
       </Box>
 
       {st.data && (
-        <Box title="고급" sub="시작 명령과 템플릿 변수예요. 잘 모르면 그대로 두세요." right={<button onClick={() => setAdv(!adv)} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:text-white">{adv ? "접기" : "펼치기"}</button>}>
+        <Box title="고급" sub="잘 모르면 그대로 두세요." right={<button onClick={() => setAdv(!adv)} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:text-white">{adv ? "접기" : "펼치기"}</button>}>
           {adv ? (
             <div className="space-y-5">
               <div><div className="mb-2 text-sm text-muted">시작 명령</div><code className="block break-all rounded-2xl bg-black/30 p-4 font-mono text-xs">{st.data.meta.startup_command}</code></div>

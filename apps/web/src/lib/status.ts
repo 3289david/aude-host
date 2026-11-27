@@ -23,6 +23,6 @@ export async function publicStatus(slug: string) {
     maintenanceMsg: s.maintenanceMsg, discordInvite: s.discordInvite,
     uptime90d: total ? okN / total : null, lastLatencyMs: checks[0]?.latencyMs ?? null,
     days: Object.entries(days).sort().map(([day, v]) => ({ day, ratio: v.ok / v.total })),
-    monitored: !!s.healthcheckType,
+    monitored: true,
   };
 }

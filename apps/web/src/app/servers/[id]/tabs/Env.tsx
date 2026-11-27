@@ -46,7 +46,7 @@ export function Env({ s }: TabProps) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">환경변수</h2>
-          <p className="mt-1 text-sm text-muted">토큰 · 비밀번호 같은 값을 코드에 적지 말고 여기에 넣으세요. 서버 폴더의 <span className="font-mono">.env</span> 로 저장돼요.</p>
+          <p className="mt-1 text-sm text-muted">토큰 · 비밀번호는 여기에. <span className="font-mono">.env</span> 로 저장돼요.</p>
         </div>
         <button onClick={() => { if (!bulk) setText(dump(rows)); else setRows(parse(text).length ? parse(text) : [{ k: "", v: "" }]); setBulk(!bulk); }} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-white/30 hover:text-white">
           {bulk ? "한 줄씩 보기" : ".env 붙여넣기"}

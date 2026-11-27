@@ -41,7 +41,7 @@ const Patch = z.object({
   discordInvite: z.string().regex(/^(https:\/\/)?(discord\.gg|discord\.com\/invite)\/[\w-]+$/, "디스코드 초대 링크 형식이 아닙니다.").nullable().optional(),
   staticMode: z.boolean().optional(),
   autoRestartCrash: z.boolean().optional(),
-  healthcheck: z.object({ type: z.enum(["TCP", "HTTP"]).nullable(), target: z.string().max(300).nullable(), autoRestart: z.boolean() }).optional(),
+  healthcheck: z.object({ autoRestart: z.boolean() }).optional(),
 });
 
 export const PATCH = route<{ id: string }>(async (req, { id }) => {
@@ -59,10 +59,8 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
   if (b.staticMode !== undefined) set.staticMode = b.staticMode;
   if (b.autoRestartCrash !== undefined) set.autoRestartCrash = b.autoRestartCrash;
   if (b.healthcheck) {
-    const h = b.healthcheck;
-    if (h.type === "HTTP" && h.target && !/^https?:\/\/[^\s]+$/.test(h.target)) throw bad("HTTP 헬스체크 주소는 http(s):// 로 시작해야 합니다.");
-    if (h.type === "TCP" && h.target && !/^[\w.-]+:\d{1,5}$/.test(h.target)) throw bad("TCP 헬스체크 대상은 host:port 형식입니다.");
-    Object.assign(set, { healthcheckType: h.type, healthcheckTarget: h.target, healthcheckAutoRestart: h.autoRestart, healthFailCount: 0 });
+    // 헬스체크는 항상 이 서버를 직접 확인한다. 여기서는 응답 없을 때 다시 켤지만 정한다
+    Object.assign(set, { healthcheckType: "SELF", healthcheckTarget: null, healthcheckAutoRestart: b.healthcheck.autoRestart, healthFailCount: 0 });
   }
   await db.update(t.servers).set(set).where(eq(t.servers.id, id));
   await logActivity({ serverId: id, userId: a.user.id, action: "server.settings_updated", meta: Object.keys(set) });

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Button, Card, Input, Field, Select, Toggle, useApi, useAction, Copy, Badge, cx } from "@/components/ui";
+import { Button, Card, Input, Toggle, useApi, useAction, Copy, Badge, cx } from "@/components/ui";
 import type { TabProps } from "../types";
 import { Schedules } from "./Schedules";
 
@@ -26,12 +26,12 @@ export function General(p: TabProps) {
         <div className="flex gap-2"><Input value={name} onChange={(e) => setName(e.target.value)} /><Button disabled={!name.trim() || name === s.name} onClick={() => patch({ name })}>저장</Button></div>
       </Card>
       <Card title="유지보수 모드">
-        <Toggle checked={s.maintenance} onChange={(v) => patch({ maintenance: v }, v ? "유지보수 모드를 켰어요." : "유지보수 모드를 껐어요.")} label="켜면 함께 관리하는 사람은 서버를 켤 수 없고, 상태 페이지에 안내가 떠요" />
-        <div className="mt-4 flex gap-2"><Input value={mmsg} onChange={(e) => setMmsg(e.target.value)} placeholder="안내 문구 (예: 업데이트 중이에요, 30분 뒤에 열려요)" /><Button variant="subtle" onClick={() => patch({ maintenanceMsg: mmsg || null })}>저장</Button></div>
+        <Toggle checked={s.maintenance} onChange={(v) => patch({ maintenance: v }, v ? "유지보수 모드를 켰어요." : "유지보수 모드를 껐어요.")} label="켜면 상태 페이지에 안내가 떠요" />
+        <div className="mt-4 flex gap-2"><Input value={mmsg} onChange={(e) => setMmsg(e.target.value)} placeholder="안내 문구 (예: 업데이트 중)" /><Button variant="subtle" onClick={() => patch({ maintenanceMsg: mmsg || null })}>저장</Button></div>
       </Card>
       {(s.category === "APP" || s.category === "GENERAL") && (
         <Card title="정적 파일 서버">
-          <Toggle checked={s.staticMode} onChange={(v) => patch({ staticMode: v })} label="HTML · CSS · JS 파일을 그대로 보여 주는 모드" />
+          <Toggle checked={s.staticMode} onChange={(v) => patch({ staticMode: v })} label="HTML 파일을 그대로 보여 줘요" />
         </Card>
       )}
     </div>
@@ -42,30 +42,24 @@ export function General(p: TabProps) {
 export function Automation(p: TabProps) {
   const { s } = p;
   const { patch } = usePatch(p);
-  const [hc, setHc] = useState({ type: s.healthcheck.type ?? "", target: s.healthcheck.target ?? "", autoRestart: s.healthcheck.autoRestart });
   const canSet = s.permissions.settings;
   const canSchedule = s.permissions.schedules && s.backend === "PTERODACTYL";
   return (
     <div className="space-y-5">
       {canSet && <>
       <Card title="꺼지면 다시 켜기">
-        <Toggle checked={s.autoRestartCrash} onChange={(v) => patch({ autoRestartCrash: v })} label="서버가 갑자기 꺼지면 자동으로 다시 켜요" />
+        <Toggle checked={s.autoRestartCrash} onChange={(v) => patch({ autoRestartCrash: v })} label="갑자기 꺼지면 다시 켜기" />
       </Card>
-      <Card title="헬스체크" actions={s.healthcheck.lastAt ? <span className="text-xs text-muted">{dt(s.healthcheck.lastAt)} · {s.healthcheck.lastOk ? <Badge tone="ok">정상</Badge> : <Badge tone="bad">실패</Badge>}</span> : undefined}>
-        <p className="mb-3 text-sm text-muted">1분마다 주소에 접속해 살아 있는지 확인해요. 상태 페이지 가동률도 이걸로 계산해요.</p>
-        <div className="grid gap-2 md:grid-cols-[120px_1fr]">
-          <Select value={hc.type} onChange={(e) => setHc({ ...hc, type: e.target.value })}><option value="">끄기</option><option value="TCP">TCP</option><option value="HTTP">HTTP</option></Select>
-          <Input value={hc.target} disabled={!hc.type} onChange={(e) => setHc({ ...hc, target: e.target.value })} placeholder={hc.type === "HTTP" ? "https://app.example.com/health" : "host:port"} className="font-mono" />
-        </div>
-        <div className="mt-4"><Toggle checked={hc.autoRestart} onChange={(v) => setHc({ ...hc, autoRestart: v })} label="3번 연속 실패하면 다시 켜기" /></div>
-        <Button className="mt-4" onClick={() => patch({ healthcheck: { type: hc.type || null, target: hc.target || null, autoRestart: hc.autoRestart } })}>저장</Button>
+      <Card title="헬스체크" actions={s.healthcheck.lastAt ? <span className="text-xs text-muted">{dt(s.healthcheck.lastAt)} · {s.healthcheck.lastOk ? <Badge tone="ok">정상</Badge> : <Badge tone="bad">응답 없음</Badge>}</span> : undefined}>
+        <p className="mb-4 text-sm text-muted">1분마다 이 서버가 살아 있는지 확인해요.</p>
+        <Toggle checked={s.healthcheck.autoRestart} onChange={(v) => patch({ healthcheck: { autoRestart: v } })} label="3번 연속 응답이 없으면 다시 켜기" />
       </Card>
       <Webhooks serverId={s.id} />
       </>}
       {canSchedule && (
         <div className={cx(canSet && "border-t border-line pt-8")}>
           <h2 className="mb-1 text-xl font-bold">예약 작업</h2>
-          <p className="mb-5 text-sm text-muted">정한 시간마다 재시작 · 백업 · 명령어를 자동으로 실행해요.</p>
+          <p className="mb-5 text-sm text-muted">정한 시간에 자동으로 실행해요.</p>
           <Schedules {...p} />
         </div>
       )}
@@ -83,20 +77,19 @@ export function StatusPage(p: TabProps) {
   return (
     <div className="space-y-5">
       <Card title="공개 상태 페이지">
-        <Toggle checked={s.statusPublic} onChange={(v) => patch({ statusPublic: v }, v ? "상태 페이지를 공개했어요." : "상태 페이지를 닫았어요.")} label="누구나 서버가 켜져 있는지 볼 수 있는 페이지" />
+        <Toggle checked={s.statusPublic} onChange={(v) => patch({ statusPublic: v }, v ? "상태 페이지를 공개했어요." : "상태 페이지를 닫았어요.")} label="누구나 볼 수 있게 공개" />
         {s.statusPublic && s.statusSlug && (
           <div className="mt-5 space-y-3 text-sm">
             <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3"><a className="min-w-0 flex-1 truncate font-mono text-accent hover:underline" href={`/status/${s.statusSlug}`} target="_blank">{url}</a><Copy text={url} /></div>
             <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/badge/${s.statusSlug}`} alt="상태 배지" /><span className="flex-1 text-muted">README 에 붙이는 배지</span><Copy text={`![status](${origin}/api/badge/${s.statusSlug})`} />
+              <img src={`/api/badge/${s.statusSlug}`} alt="상태 배지" /><span className="flex-1 text-muted">README 배지</span><Copy text={`![status](${origin}/api/badge/${s.statusSlug})`} />
             </div>
           </div>
         )}
       </Card>
       <Card title="디스코드 참여 버튼">
         <div className="flex gap-2"><Input value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="https://discord.gg/xxxx" /><Button onClick={() => patch({ discordInvite: invite || null })}>저장</Button></div>
-        <p className="mt-2 text-xs text-muted">상태 페이지에 디스코드 참여 버튼이 생겨요.</p>
       </Card>
     </div>
   );
@@ -110,7 +103,7 @@ function Webhooks({ serverId }: { serverId: string }) {
   const hooks = d.data?.webhooks ?? [];
   return (
     <Card title="알림 보내기 (웹훅)">
-      <p className="mb-3 text-sm text-muted">서버가 켜지거나 꺼질 때 알려 줘요. 디스코드 웹훅 주소를 그대로 넣어도 돼요.</p>
+      <p className="mb-3 text-sm text-muted">켜지거나 꺼지면 알려 줘요. 디스코드 웹훅도 돼요.</p>
       <div className="flex gap-2"><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://discord.com/api/webhooks/..." /><Button disabled={!url} onClick={() => run("add", async () => { await api(`/api/servers/${serverId}/webhooks`, { body: { url, events: ev } }); setUrl(""); await d.reload(); }, "추가했어요.")}>추가</Button></div>
       <div className="mt-3 flex flex-wrap gap-1.5">{d.data?.events.map((e) => <button key={e} onClick={() => setEv(ev.includes(e) ? ev.filter((x) => x !== e) : [...ev, e])} className={cx("rounded-full border px-3 py-1 text-xs transition", ev.includes(e) ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>{e === "*" ? "전부" : e}</button>)}</div>
       {hooks.length > 0 && (
@@ -152,7 +145,7 @@ export function Access({ s }: TabProps) {
       </Card>
       {s.permissions["console.write"] && (
         <Card title="터미널로 바로 접속">
-          <p className="text-sm text-muted">5분 동안 한 번만 쓰는 명령어를 받아 터미널에 붙여 넣으세요.</p>
+          <p className="text-sm text-muted">5분 동안 한 번 쓸 수 있어요.</p>
           <Button className="mt-3" onClick={() => run("code", async () => setCode(await api(`/api/servers/${s.id}/ssh-code`, { method: "POST" })))}>명령어 받기</Button>
           {code && <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{code.command}</span><Copy text={code.command} /></div>}
         </Card>

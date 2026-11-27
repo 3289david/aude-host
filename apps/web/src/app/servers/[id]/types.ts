@@ -10,7 +10,7 @@ export type ServerInfo = {
   node: { name: string; location: string; publicIp: string | null } | null;
   line: string; maintenance: boolean; maintenanceMsg: string | null; statusSlug: string | null; statusPublic: boolean; discordInvite: string | null;
   staticMode: boolean; autoRestartCrash: boolean;
-  healthcheck: { type: "TCP" | "HTTP" | null; target: string | null; autoRestart: boolean; lastOk: boolean | null; lastAt: string | null };
+  healthcheck: { type: string | null; target: string | null; autoRestart: boolean; lastOk: boolean | null; lastAt: string | null };
   mcLoader: string | null; botMode: string | null; lxcIp: string | null; sshUser: string | null;
   permissions: Perms;
 };
