@@ -1,4 +1,4 @@
-import { db, t, sql, eq, and, gte, count, sum, inArray } from "@aude/db";
+import { db, t, sql, eq, and, gte, lt, count, sum, inArray, desc } from "@aude/db";
 import { route, requireAdmin } from "@/lib/http";
 
 export const GET = route(async () => {
@@ -12,6 +12,12 @@ export const GET = route(async () => {
   const [rev30] = await db.select({ s: sum(t.orders.amountKrw) }).from(t.orders).where(and(inArray(t.orders.status, ["PAID", "FULFILLED"]), gte(t.orders.paidAt, d30)));
   const [rev1] = await db.select({ s: sum(t.orders.amountKrw) }).from(t.orders).where(and(inArray(t.orders.status, ["PAID", "FULFILLED"]), gte(t.orders.paidAt, d1)));
   const daily = await db.execute(sql`select to_char(date_trunc('day', paid_at at time zone 'Asia/Seoul'), 'YYYY-MM-DD') as day, coalesce(sum(amount_krw),0)::int as krw, count(*)::int as orders from orders where status in ('PAID','FULFILLED') and paid_at >= ${d30.toISOString()}::timestamptz group by 1 order by 1`);
+  const d60 = new Date(Date.now() - 60 * 86400_000);
+  const [revPrev] = await db.select({ s: sum(t.orders.amountKrw) }).from(t.orders).where(and(inArray(t.orders.status, ["PAID", "FULFILLED"]), gte(t.orders.paidAt, d60), lt(t.orders.paidAt, d30)));
+  const signups = await db.execute(sql`select to_char(date_trunc('day', created_at at time zone 'Asia/Seoul'), 'YYYY-MM-DD') as day, count(*)::int as n from users where created_at >= ${d30.toISOString()}::timestamptz group by 1 order by 1`);
+  const recentOrders = await db.select({ id: t.orders.id, type: t.orders.type, status: t.orders.status, amountKrw: t.orders.amountKrw, createdAt: t.orders.createdAt, email: t.users.email })
+    .from(t.orders).innerJoin(t.users, eq(t.users.id, t.orders.userId)).orderBy(desc(t.orders.createdAt)).limit(6);
+  const recentUsers = await db.select({ id: t.users.id, email: t.users.email, name: t.users.name, createdAt: t.users.createdAt }).from(t.users).orderBy(desc(t.users.createdAt)).limit(6);
   const [pendingOrders] = await db.select({ n: count() }).from(t.orders).where(eq(t.orders.status, "PENDING"));
   const [openTickets] = await db.select({ n: count() }).from(t.supportTickets).where(inArray(t.supportTickets.status, ["OPEN"]));
   const [cryptoReview] = await db.select({ n: count() }).from(t.cryptoPayments).where(eq(t.cryptoPayments.status, "REVIEW"));
@@ -19,7 +25,7 @@ export const GET = route(async () => {
   const [grants] = await db.select({ n: count() }).from(t.pendingGrants).where(eq(t.pendingGrants.status, "PENDING"));
   return {
     users: users?.n ?? 0, newUsers30d: newUsers?.n ?? 0, serversByStatus: byStatus, activeByCategory: byCat,
-    revenue30d: Number(rev30?.s ?? 0), revenue24h: Number(rev1?.s ?? 0), daily: daily as unknown as { day: string; krw: number; orders: number }[],
+    revenue30d: Number(rev30?.s ?? 0), revenuePrev30d: Number(revPrev?.s ?? 0), signups: signups as unknown as { day: string; n: number }[], recentOrders, recentUsers, revenue24h: Number(rev1?.s ?? 0), daily: daily as unknown as { day: string; krw: number; orders: number }[],
     queues: { pendingOrders: pendingOrders?.n ?? 0, openTickets: openTickets?.n ?? 0, cryptoReview: cryptoReview?.n ?? 0, preorders: preorders?.n ?? 0, grants: grants?.n ?? 0 },
   };
 });

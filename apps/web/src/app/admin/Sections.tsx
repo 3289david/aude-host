@@ -5,31 +5,6 @@ import { api, dt, krw, mb } from "@/lib/api";
 import { ko } from "./ko";
 import { Button, Card, Input, Select, Textarea, Field, Table, Loading, useApi, useAction, StatusBadge, STATUS_KO, Badge, Modal, Empty, Sparkline } from "@/components/ui";
 
-type Stat = { users: number; newUsers30d: number; serversByStatus: { status: string; n: number }[]; activeByCategory: { category: string; n: number }[]; revenue30d: number; revenue24h: number; daily: { day: string; krw: number; orders: number }[]; queues: Record<string, number> };
-
-export function Stats({ go }: { go: (id: string) => void }) {
-  const d = useApi<Stat>("/api/admin/stats");
-  if (!d.data) return <Loading error={d.error} />;
-  const s = d.data;
-  const q: Record<string, [string, string]> = { pendingOrders: ["결제 대기", "orders"], openTickets: ["답변 대기 문의", "tickets"], cryptoReview: ["코인 검수", "crypto"], preorders: ["선주문", "preorders"], grants: ["지급 승인", "grants"] };
-  return (
-    <>
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card><div className="text-xs text-muted">회원</div><div className="text-2xl font-bold">{s.users.toLocaleString()}</div><div className="text-xs text-muted">30일 신규 {s.newUsers30d}</div></Card>
-        <Card><div className="text-xs text-muted">매출 24시간</div><div className="text-2xl font-bold">{krw(s.revenue24h)}</div></Card>
-        <Card><div className="text-xs text-muted">매출 30일</div><div className="text-2xl font-bold">{krw(s.revenue30d)}</div></Card>
-        <Card><div className="text-xs text-muted">켜진 서버</div><div className="text-2xl font-bold">{s.serversByStatus.find((x) => x.status === "ACTIVE")?.n ?? 0}</div></Card>
-      </div>
-      {s.daily.length > 1 && <Card title="일별 매출 (30일)"><Sparkline points={s.daily.map((x) => x.krw)} height={120} /><div className="mt-1 flex justify-between text-xs text-muted"><span>{s.daily[0]?.day}</span><span>{s.daily.at(-1)?.day}</span></div></Card>}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card title="처리 대기">{Object.entries(s.queues).map(([k, v]) => <button key={k} onClick={() => q[k] && go(q[k]![1])} className="flex w-full justify-between rounded-lg px-1 py-1 text-sm transition hover:bg-white/[0.04]"><span>{q[k]?.[0] ?? k}</span><Badge tone={v ? "warn" : "muted"}>{v}</Badge></button>)}</Card>
-        <Card title="서버 상태">{s.serversByStatus.map((x) => <div key={x.status} className="flex justify-between py-1 text-sm"><StatusBadge s={x.status} /><span>{x.n}</span></div>)}</Card>
-        <Card title="종류별 켜진 서버">{s.activeByCategory.map((x) => <div key={x.category} className="flex justify-between py-1 text-sm"><span>{ko(x.category)}</span><span>{x.n}</span></div>)}</Card>
-      </div>
-    </>
-  );
-}
-
 type OrderRow = { o: { id: string; type: string; status: string; method: string; amountKrw: number; depositorName: string | null; createdAt: string; adminNote: string | null; failReason: string | null }; email: string };
 type Dep = { id: string; depositorName: string; amountKrw: number; depositedAt: string };
 

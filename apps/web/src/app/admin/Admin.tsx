@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { cx, useApi } from "@/components/ui";
 import { Resource, type FieldDef } from "./Resource";
-import { Stats, Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests } from "./Sections";
+import { AdminDashboard } from "./AdminDashboard";
+import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests } from "./Sections";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
 const F: Record<string, FieldDef[]> = {
@@ -24,7 +25,7 @@ const F: Record<string, FieldDef[]> = {
 };
 
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
-  { group: "운영", items: [{ id: "stats", label: "통계" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
+  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
   { group: "인프라", items: [{ id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }] },
   { group: "결제", items: [{ id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
@@ -65,7 +66,7 @@ export function Admin() {
         ))}
       </aside>
       <div key={sec} className="sub-in min-w-0 space-y-5">
-        {sec === "stats" && <Stats go={setSec} />}
+        {sec === "stats" && <AdminDashboard go={setSec} />}
         {sec === "orders" && <Orders />}
         {sec === "crypto" && <CryptoReview />}
         {sec === "preorders" && <Preorders />}
