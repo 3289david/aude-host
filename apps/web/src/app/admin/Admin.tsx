@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
-import { cx } from "@/components/ui";
+import { useEffect, useState } from "react";
+import { cx, useApi } from "@/components/ui";
 import { Resource, type FieldDef } from "./Resource";
 import { Stats, Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests } from "./Sections";
 
@@ -24,24 +24,48 @@ const F: Record<string, FieldDef[]> = {
 };
 
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
-  { group: "운영", items: [{ id: "stats", label: "통계" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "크립토 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
+  { group: "운영", items: [{ id: "stats", label: "통계" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
   { group: "인프라", items: [{ id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }] },
-  { group: "결제", items: [{ id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "크립토 지갑" }] },
+  { group: "결제", items: [{ id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
   { group: "콘텐츠", items: [{ id: "announcements", label: "공지 배너" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
   { group: "설정", items: [{ id: "discordConfig", label: "디스코드 설정" }, { id: "linktreeLinks", label: "링크트리" }, { id: "siteSettings", label: "사이트 설정 · 약관" }, { id: "adminRoles", label: "관리자 권한" }, { id: "logs", label: "로그" }] },
 ];
 const LABEL = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.id, i.label])));
 
+/** 메뉴 옆에 띄울 처리 대기 수 */
+const QUEUE: Record<string, string> = { orders: "pendingOrders", crypto: "cryptoReview", preorders: "preorders", grants: "grants", tickets: "openTickets" };
+
 export function Admin() {
-  const [sec, setSec] = useState("stats");
+  const [sec, setSecState] = useState("stats");
+  const stats = useApi<{ queues: Record<string, number> }>("/api/admin/stats");
+  // 주소(#orders)와 메뉴를 맞춘다: 새로고침 · 뒤로 가기에도 그 메뉴가 열려 있게
+  useEffect(() => {
+    const read = () => { const h = location.hash.slice(1); if (LABEL[h]) setSecState(h); };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const setSec = (id: string) => { setSecState(id); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); };
   return (
     <div className="grid gap-6 lg:grid-cols-[200px_1fr]">
-      <aside className="space-y-4">
-        {NAV.map((g) => <div key={g.group}><div className="mb-1 px-2 text-xs font-semibold text-muted">{g.group}</div>{g.items.map((i) => <button key={i.id} onClick={() => setSec(i.id)} className={cx("block w-full rounded-md px-2 py-1.5 text-left text-sm", sec === i.id ? "bg-brand/20 text-white" : "text-muted hover:bg-panel2")}>{i.label}</button>)}</div>)}
+      <aside className="no-bar flex gap-1 overflow-x-auto lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:space-y-5 lg:self-start lg:overflow-y-auto lg:pb-6">
+        {NAV.map((g) => (
+          <div key={g.group} className="flex gap-1 lg:block lg:space-y-0.5">
+            <div className="hidden px-4 pb-1 text-xs font-semibold text-muted/70 lg:block">{g.group}</div>
+            {g.items.map((i) => {
+              const n = QUEUE[i.id] ? stats.data?.queues[QUEUE[i.id]!] ?? 0 : 0;
+              return (
+                <button key={i.id} onClick={() => setSec(i.id)} className={cx("flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-left text-sm font-semibold transition", sec === i.id ? "bg-accent/20 text-white" : "text-muted hover:bg-white/[0.04] hover:text-white")}>
+                  {i.label}{n > 0 && <span className="rounded-full bg-warn/20 px-2 text-xs text-warn">{n}</span>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </aside>
-      <div className="min-w-0 space-y-5">
-        {sec === "stats" && <Stats />}
+      <div key={sec} className="sub-in min-w-0 space-y-5">
+        {sec === "stats" && <Stats go={setSec} />}
         {sec === "orders" && <Orders />}
         {sec === "crypto" && <CryptoReview />}
         {sec === "preorders" && <Preorders />}
@@ -53,7 +77,7 @@ export function Admin() {
         {sec === "nodes" && <><NodesStatus /><Resource res="nodes" title="노드" fields={F.nodes!} columns={["name", "location", "backend", "pteroNodeId", "publicIp", "memoryMb", "maintenance"]} /></>}
         {sec === "eggs" && <><EggImport /><Resource res="eggs" title="서버 템플릿" fields={F.eggs!} columns={["name", "category", "variant", "pteroEggId", "lxcImage", "allowCustomImage", "enabled"]} /></>}
         {sec === "logs" && <Logs />}
-        {F[sec] && !["nodes", "eggs"].includes(sec) && <Resource key={sec} res={sec} title={LABEL[sec]!} fields={F[sec]!} pk={sec === "discordConfig" || sec === "siteSettings" ? "key" : "id"} />}
+        {F[sec] && !["nodes", "eggs"].includes(sec) && <Resource key={sec} res={sec} title={LABEL[sec]!} fields={F[sec]!} columns={sec === "plans" ? ["name", "category", "memoryMb", "diskMb", "cpuPercent", "priceKrw", "isFree", "active"] : undefined} pk={sec === "discordConfig" || sec === "siteSettings" ? "key" : "id"} />}
       </div>
     </div>
   );

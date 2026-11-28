@@ -234,3 +234,7 @@ input[type="range"].range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 
 .tab-in-l { animation: tabInL .42s cubic-bezier(.2,.8,.2,1) both; }
 .sub-in { animation: subIn .3s cubic-bezier(.2,.8,.2,1) both; }
 @media (prefers-reduced-motion: reduce) { .tab-in-r, .tab-in-l, .sub-in { animation: none; } }
+
+/* 스크롤은 되지만 막대는 안 보이게 */
+.no-bar { scrollbar-width: none; }
+.no-bar::-webkit-scrollbar { display: none; }

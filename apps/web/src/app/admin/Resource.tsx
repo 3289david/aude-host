@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
+import { ko } from "./ko";
 import { Button, Card, Input, Field, Select, Textarea, Toggle, Table, Modal, Loading, useApi, useAction } from "@/components/ui";
 
 export type FieldDef = { name: string; label: string; type?: "text" | "number" | "bool" | "textarea" | "json" | "select" | "date" | "list"; options?: string[]; hint?: string };
@@ -11,6 +12,7 @@ const fmt = (v: unknown, f: FieldDef) => {
   if (f.type === "bool") return v ? "예" : "아니오";
   if (f.type === "date") return dt(v as string);
   if (f.type === "json") return JSON.stringify(v).slice(0, 60);
+  if (f.type === "select") return ko(String(v));
   if (Array.isArray(v)) return v.join(", ");
   return String(v).slice(0, 80);
 };
@@ -43,7 +45,7 @@ export function Resource({ res, title, fields, columns, pk = "id" }: { res: stri
     else await api(`/api/admin/r/${res}`, { body });
     setEdit(null);
     await list.reload();
-  }, "저장했습니다.");
+  }, "저장했어요.");
 
   return (
     <Card title={title} actions={<Button size="sm" onClick={() => setEdit({ id: null, data: blank() })}>추가</Button>}>
@@ -52,7 +54,7 @@ export function Resource({ res, title, fields, columns, pk = "id" }: { res: stri
           ...cols.map((c) => <span key={c.name} className="text-xs">{fmt(r[c.name], c)}</span>),
           <span key="a" className="flex justify-end gap-2 text-xs">
             <button className="text-brand2" onClick={() => setEdit({ id: String(r[pk]), data: Object.fromEntries(fields.map((f) => [f.name, toInput(r[f.name], f)])) })}>수정</button>
-            <button className="text-bad" onClick={() => { if (confirm("삭제할까요?")) void run("del", async () => { await api(`/api/admin/r/${res}/${encodeURIComponent(String(r[pk]))}`, { method: "DELETE" }); await list.reload(); }); }}>삭제</button>
+            <button className="text-bad" onClick={() => { if (confirm("지울까요?")) void run("del", async () => { await api(`/api/admin/r/${res}/${encodeURIComponent(String(r[pk]))}`, { method: "DELETE" }); await list.reload(); }); }}>삭제</button>
           </span>,
         ])} />
       )}
@@ -64,7 +66,7 @@ export function Resource({ res, title, fields, columns, pk = "id" }: { res: stri
             return (
               <Field key={f.name} label={f.label} hint={f.hint}>
                 {f.type === "bool" ? <Toggle checked={!!v} onChange={set} label="" />
-                  : f.type === "select" ? <Select value={String(v ?? "")} onChange={(e) => set(e.target.value)}>{f.options!.map((o) => <option key={o}>{o}</option>)}</Select>
+                  : f.type === "select" ? <Select value={String(v ?? "")} onChange={(e) => set(e.target.value)}>{f.options!.map((o) => <option key={o} value={o}>{ko(o)}</option>)}</Select>
                   : f.type === "textarea" || f.type === "json" || (f.type === "list" && f.name === "options") ? <Textarea rows={f.type === "textarea" ? 10 : 5} value={String(v ?? "")} onChange={(e) => set(e.target.value)} />
                   : <Input type={f.type === "number" ? "number" : f.type === "date" ? "datetime-local" : "text"} value={String(v ?? "")} onChange={(e) => set(e.target.value)} />}
               </Field>

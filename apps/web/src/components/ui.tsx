@@ -164,7 +164,7 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">{children}</div>;
 }
 
-export function Table({ head, rows, empty = "항목이 없습니다." }: { head: ReactNode[]; rows: ReactNode[][]; empty?: string }) {
+export function Table({ head, rows, empty = "아직 없어요." }: { head: ReactNode[]; rows: ReactNode[][]; empty?: string }) {
   if (rows.length === 0) return <Empty>{empty}</Empty>;
   return (
     <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -183,14 +183,16 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
 }
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
-        <header className="flex items-center justify-between border-b border-line px-4 py-3"><h3 className="font-semibold">{title}</h3><button onClick={onClose} className="text-muted hover:text-white">닫기</button></header>
-        <div className="p-4">{children}</div>
+  if (!open || typeof document === "undefined") return null;
+  // body 로 띄운다: 움직이는(transform) 부모 안에 있으면 fixed 가 화면이 아니라 부모 기준이 되어 버림
+  return createPortal(
+    <div className="theme-dark fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 text-white backdrop-blur-sm" onClick={onClose}>
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
+        <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5"><h3 className="font-semibold">{title}</h3><button onClick={onClose} className="text-muted hover:text-white">닫기</button></header>
+        <div className="no-bar overflow-y-auto p-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
