@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { StatusBadge, STATUS_KO, Loading, useApi, cx } from "@/components/ui";
 import { mb, dt, krw } from "@/lib/api";
 import { AdBanner } from "@/components/AdBanner";
@@ -13,7 +13,6 @@ type Msg = { id: string; title: string; body: string; readAt: string | null };
 type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 type Pool = Spec & { id: string; expiresAt: string; used: Spec };
 type Overview = {
-  usage: Record<string, { hour: string; cpu: number; mem: number }[]>;
   uptime: Record<string, { ratio: number; lastOk: boolean }>;
   activity: { id: string; serverId: string | null; server: string; action: string; at: string; who: string | null }[];
 };
@@ -45,34 +44,6 @@ function Bar({ label, used, total, fmt }: { label: string; used: number; total: 
     <div>
       <div className="flex items-baseline justify-between text-xs"><span className="text-muted">{label}</span><span className="tabular-nums"><b>{fmt(used)}</b><span className="text-muted"> / {fmt(total)}</span></span></div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={cx("h-full rounded-full", pct > 90 ? "bg-warn" : "bg-gradient-to-r from-accent to-[#c4b2ff]")} style={{ width: `${pct}%` }} /></div>
-    </div>
-  );
-}
-
-/** 최근 24시간 RAM (한 시간에 막대 하나) + 아래 줄은 CPU 진하기 */
-function Usage({ rows, s }: { rows: { hour: string; cpu: number; mem: number }[]; s: Srv }) {
-  const [hover, setHover] = useState<number | null>(null);
-  if (rows.length < 2) return <div className="grid h-[76px] place-items-center rounded-xl bg-white/[0.02] text-xs text-muted">사용량 기록을 모으는 중</div>;
-  const memMax = s.plan.memoryMb || Math.max(...rows.map((r) => r.mem), 1);
-  const cpuMax = s.plan.cpuPercent || 100;
-  const h = hover ?? rows.length - 1;
-  const r = rows[h]!;
-  return (
-    <div onMouseLeave={() => setHover(null)}>
-      <div className="mb-1.5 flex justify-between text-xs text-muted">
-        <span>RAM <b className="text-white">{mb(r.mem)}</b> · CPU <b className="text-white">{r.cpu}%</b></span>
-        <span>{hover === null ? "지금" : `${Number(r.hour.slice(11))}시`}</span>
-      </div>
-      <div className="flex h-12 items-end gap-[2px]">
-        {rows.map((x, i) => (
-          <div key={x.hour} onMouseEnter={() => setHover(i)} className="flex h-full flex-1 items-end">
-            <div className={cx("w-full rounded-t-[3px] transition-colors", hover === i ? "bg-[#b4a0ff]" : "bg-accent/70")} style={{ height: `${Math.max(4, Math.min(100, (x.mem / memMax) * 100))}%` }} />
-          </div>
-        ))}
-      </div>
-      <div className="mt-1 flex h-1.5 gap-[2px]">
-        {rows.map((x) => <div key={x.hour} className="flex-1 rounded-full" style={{ background: `rgba(139,107,255,${0.12 + Math.min(1, x.cpu / cpuMax) * 0.8})` }} />)}
-      </div>
     </div>
   );
 }
@@ -199,7 +170,6 @@ export function Dashboard() {
                       <div className="truncate text-lg font-bold group-hover:text-accent">{s.name}</div>
                       <div className="mt-0.5 text-sm text-muted">{k?.name ?? s.category} · RAM {mb(s.plan.memoryMb)} · <span className={cx(left <= 3 && "text-warn")}>{s.plan.isFree ? "무료" : left <= 0 ? "만료" : `${left}일 남음`}</span></div>
                     </div>
-                    <div className="px-5 pt-4"><Usage rows={ov.data?.usage[s.id] ?? []} s={s} /></div>
                   </Link>
                   <div className="px-5 pb-5 pt-4">
                     <Link href={`/servers/${s.id}`} className="block rounded-full bg-white py-2 text-center text-sm font-bold text-[#05060a] transition hover:-translate-y-px">관리하기</Link>
