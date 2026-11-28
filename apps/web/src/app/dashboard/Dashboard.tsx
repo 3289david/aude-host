@@ -46,9 +46,9 @@ export function Dashboard() {
       {fresh && (
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ["1", "사양 고르기", "RAM · CPU 묶음을 골라 결제해요. 무료 서버로 먼저 시작해도 돼요.", "/order?mode=pool", "사양 고르기"],
-            ["2", "서버 만들기", "산 사양 안에서 마크, 봇, DB 등 원하는 서버를 만들어요.", "/servers", "내 서버 보기"],
-            ["3", "접속하기", "만들어진 주소로 접속하거나 웹 콘솔에서 바로 관리해요.", "/order?mode=free", "무료 서버 받기"],
+            ["1", "사양 고르기", "무료로 먼저 시작해도 돼요.", "/order?mode=pool", "사양 고르기"],
+            ["2", "서버 만들기", "마크 · 봇 · DB 뭐든지.", "/servers", "내 서버 보기"],
+            ["3", "접속하기", "주소로 접속하거나 웹에서 관리해요.", "/order?mode=free", "무료 서버 받기"],
           ].map(([n, t, d, href, cta]) => (
             <Card key={n} className="relative overflow-hidden">
               <div className="text-5xl font-extrabold text-accent/40">{n}</div>
@@ -61,34 +61,26 @@ export function Dashboard() {
       )}
 
       {/* 한눈에 보기 */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Link href="/points" className="group"><Card className="h-full transition group-hover:border-accent/50">
-          <div className="text-sm text-muted">보유 포인트</div>
-          <div className="mt-1 text-3xl font-extrabold">{me.data?.points.toLocaleString() ?? "-"}<span className="text-base text-muted"> P</span></div>
-          <div className="mt-2 text-xs text-accent">충전 · 내역 →</div>
-        </Card></Link>
-        <Link href="/servers" className="group"><Card className="h-full transition group-hover:border-accent/50">
-          <div className="text-sm text-muted">내 사양 RAM</div>
-          {hasPool ? <div className="mt-3"><Meter label={`${mb(used.memoryMb)} / ${mb(total.memoryMb)}`} value={used.memoryMb} max={total.memoryMb} unit={mb} /></div> : <div className="mt-1 text-3xl font-extrabold text-muted">없음</div>}
-          <div className="mt-2 text-xs text-accent">{hasPool ? "나눠 쓰기 →" : "사양 구매 →"}</div>
-        </Card></Link>
-        <Card>
-          <div className="text-sm text-muted">서버</div>
-          <div className="mt-1 text-3xl font-extrabold">{running}<span className="text-base text-muted"> / {list.length} 실행 중</span></div>
-          {hasPool && <div className="mt-2 text-xs text-muted">CPU {used.cpuPercent}% / {total.cpuPercent}% 사용</div>}
-        </Card>
-        <Card className={cx(soonest !== undefined && soonest <= 3 && "border-warn/50")}>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Link href="/servers" className="rounded-2xl border border-line bg-white/[0.02] px-5 py-4 transition hover:border-accent/50">
+          <div className="text-sm text-muted">RAM</div>
+          {hasPool ? <div className="mt-3"><Meter label="사용 중" value={used.memoryMb} max={total.memoryMb} unit={mb} /></div> : <div className="mt-1 text-2xl font-extrabold text-muted">없음</div>}
+        </Link>
+        <div className="rounded-2xl border border-line bg-white/[0.02] px-5 py-4">
+          <div className="text-sm text-muted">켜진 서버</div>
+          <div className="mt-1 text-2xl font-extrabold">{running}<span className="text-base text-muted"> / {list.length}</span></div>
+        </div>
+        <Link href="/servers" className={cx("rounded-2xl border bg-white/[0.02] px-5 py-4 transition hover:border-accent/50", soonest !== undefined && soonest <= 3 ? "border-warn/50" : "border-line")}>
           <div className="text-sm text-muted">다음 만료</div>
-          <div className="mt-1 text-3xl font-extrabold">{soonest === undefined ? "-" : soonest <= 0 ? "만료됨" : `${soonest}일`}</div>
-          {soonest !== undefined && <Link href="/servers" className="mt-2 inline-block text-xs text-accent">갱신하기 →</Link>}
-        </Card>
+          <div className={cx("mt-1 text-2xl font-extrabold", soonest !== undefined && soonest <= 3 && "text-warn")}>{soonest === undefined ? "-" : soonest <= 0 ? "만료됨" : `${soonest}일 뒤`}</div>
+        </Link>
       </div>
 
       {/* 해야 할 일 */}
       {(pending.length > 0 || unread.length > 0) && (
         <div className="grid gap-4 md:grid-cols-2">
           {pending.length > 0 && <Card title={`결제 대기 ${pending.length}건`} className="border-warn/40">{pending.map((o) => <Link key={o.id} href={`/orders/${o.id}`} className="flex justify-between border-b border-line py-2.5 text-sm last:border-0"><span>{ORDER_TYPE[o.type] ?? o.type} · {krw(o.amountKrw)}</span><span className="text-accent">결제하기 →</span></Link>)}</Card>}
-          {unread.length > 0 && <Card title={`새 알림 ${unread.length}개`}>{unread.map((m) => <div key={m.id} className="border-b border-line py-2.5 text-sm last:border-0"><b>{m.title}</b> <span className="text-muted">{m.body}</span></div>)}</Card>}
+          {unread.length > 0 && <Card title={`새 알림 ${unread.length}개`}>{unread.map((m) => <div key={m.id} className="border-b border-line py-2.5 text-sm last:border-0"><b>{m.title}</b> <span className="text-muted line-clamp-1">{m.body}</span></div>)}</Card>}
         </div>
       )}
 
@@ -96,7 +88,7 @@ export function Dashboard() {
       <section>
         <div className="mb-4 flex items-end justify-between"><h2 className="text-xl font-bold">내 서버</h2>{list.length > 0 && <Link href="/servers" className="text-sm text-accent">크기 나누기 →</Link>}</div>
         {!servers.data ? <Loading error={servers.error} /> : list.length === 0 ? (
-          <Empty>아직 서버가 없어요. <Link href={hasPool ? "/servers?new=MINECRAFT" : "/order?mode=free"} className="text-accent underline">{hasPool ? "사양 안에서 첫 서버 만들기" : "무료 서버로 시작하기"}</Link></Empty>
+          <Empty>아직 없어요. <Link href={hasPool ? "/servers?new=MINECRAFT" : "/order?mode=free"} className="text-accent underline">{hasPool ? "첫 서버 만들기" : "무료로 시작하기"}</Link></Empty>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {list.map((s) => {
@@ -114,7 +106,6 @@ export function Dashboard() {
                     <div className="rounded-lg bg-panel2 py-2"><div className="text-muted">CPU</div><div className="font-bold">{s.plan.cpuPercent}%</div></div>
                     <div className="rounded-lg bg-panel2 py-2"><div className="text-muted">남은 기간</div><div className={cx("font-bold", left <= 3 && "text-warn")}>{left <= 0 ? "만료" : `${left}일`}</div></div>
                   </div>
-                  <div className="mt-4 text-sm font-semibold text-accent opacity-0 transition group-hover:opacity-100">관리하기 →</div>
                 </Link>
               );
             })}
@@ -128,7 +119,7 @@ export function Dashboard() {
       {(orders.data?.length ?? 0) > 0 && (
         <Card title="최근 주문">
           <div className="divide-y divide-line">
-            {orders.data!.slice(0, 6).map((o) => (
+            {orders.data!.slice(0, 5).map((o) => (
               <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent">
                 <span>{ORDER_TYPE[o.type] ?? o.type}</span>
                 <span className="flex items-center gap-3"><span className="font-semibold">{krw(o.amountKrw)}</span><StatusBadge s={o.status} /><span className="hidden text-xs text-muted sm:inline">{dt(o.createdAt)}</span></span>
