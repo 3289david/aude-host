@@ -15,8 +15,12 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "schedules");
   if (a.server.backend !== "PTERODACTYL") throw bad("지원하지 않는 서버입니다.");
-  const b = await body(req, z.object({ name: z.string().min(1).max(100), minute: cronPart, hour: cronPart, day_of_month: cronPart, month: cronPart, day_of_week: cronPart, is_active: z.boolean().default(true), only_when_online: z.boolean().default(false) }));
-  const s = await pteroClient.createSchedule(a.server.pteroIdentifier!, b);
+  const b = await body(req, z.object({ name: z.string().min(1).max(100), minute: cronPart, hour: cronPart, day_of_month: cronPart, month: cronPart, day_of_week: cronPart, is_active: z.boolean().default(true), only_when_online: z.boolean().default(false),
+    tasks: z.array(z.object({ action: z.enum(["command", "power", "backup"]), payload: z.string().max(1000), time_offset: z.number().int().min(0).max(900) })).max(5).default([]) }));
+  const { tasks, ...sch } = b;
+  const s = await pteroClient.createSchedule(a.server.pteroIdentifier!, sch);
+  // 만들면서 할 일까지 한 번에 넣는다
+  for (const tk of tasks) await pteroClient.createTask(a.server.pteroIdentifier!, s.id, { ...tk, continue_on_failure: true });
   await logActivity({ serverId: id, userId: a.user.id, action: "schedule.create", meta: { name: b.name } });
   return s;
 });

@@ -1,43 +1,133 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Button, Card, Input, Field, Select, Loading, useApi, useAction, Toggle, Empty, Badge } from "@/components/ui";
+import { Input, Select, Loading, useApi, useAction, cx } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type Task = { id: number; sequence_id: number; action: string; payload: string; time_offset: number };
-type Sch = { id: number; name: string; cron: { minute: string; hour: string; day_of_month: string; month: string; day_of_week: string }; is_active: boolean; only_when_online: boolean; last_run_at: string | null; next_run_at: string | null; tasks: Task[] };
+type Sch = { id: number; name: string; cron: { minute: string; hour: string; day_of_month: string; month: string; day_of_week: string }; is_active: boolean; last_run_at: string | null; next_run_at: string | null; tasks: Task[] };
+
+const WHAT = [
+  { id: "restart", label: "재시작" },
+  { id: "backup", label: "백업" },
+  { id: "start", label: "켜기" },
+  { id: "stop", label: "끄기" },
+  { id: "command", label: "명령어" },
+] as const;
+type What = (typeof WHAT)[number]["id"];
+const WHEN = [
+  { id: "daily", label: "매일" },
+  { id: "weekly", label: "매주" },
+  { id: "hourly", label: "매시간" },
+  { id: "every", label: "몇 시간마다" },
+] as const;
+type When = (typeof WHEN)[number]["id"];
+const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+const hourLabel = (h: number) => `${h < 6 ? "새벽" : h < 12 ? "오전" : h < 18 ? "오후" : "밤"} ${h % 12 || 12}시`;
+const timeLabel = (h: number, m: number) => `${hourLabel(h)}${m ? ` ${m}분` : ""}`;
+const isNum = (x: string) => /^\d+$/.test(x);
+
+/** cron 을 사람이 읽는 말로. 못 읽으면 null */
+function describe(c: Sch["cron"]): string | null {
+  if (!isNum(c.minute) || c.day_of_month !== "*" || c.month !== "*") return null;
+  const m = Number(c.minute);
+  if (c.hour === "*" && c.day_of_week === "*") return `매시간 ${m}분`;
+  const every = c.hour.match(/^\*\/(\d+)$/);
+  if (every && c.day_of_week === "*") return `${every[1]}시간마다`;
+  if (!isNum(c.hour)) return null;
+  const t = timeLabel(Number(c.hour), m);
+  if (c.day_of_week === "*") return `매일 ${t}`;
+  if (/^[0-6](,[0-6])*$/.test(c.day_of_week)) return `매주 ${c.day_of_week.split(",").map((d) => DAYS[Number(d)]).join("·")} ${t}`;
+  return null;
+}
+function taskLabel(t: { action: string; payload: string }) {
+  if (t.action === "backup") return "백업";
+  if (t.action === "power") return ({ restart: "재시작", start: "켜기", stop: "끄기", kill: "강제 종료" } as Record<string, string>)[t.payload] ?? t.payload;
+  return `명령어 ${t.payload}`;
+}
+
+const chip = (on: boolean) => cx("rounded-full border px-4 py-2 text-sm transition", on ? "border-accent bg-accent/15 text-white ring-2 ring-accent/30" : "border-line text-muted hover:border-white/30 hover:text-white");
 
 export function Schedules({ s }: TabProps) {
   const list = useApi<Sch[]>(`/api/servers/${s.id}/schedules`);
   const { busy, run } = useAction();
-  const [f, setF] = useState({ name: "", minute: "0", hour: "4", day_of_month: "*", month: "*", day_of_week: "*", is_active: true, only_when_online: false });
-  const [task, setTask] = useState<Record<number, { action: string; payload: string; time_offset: number }>>({});
+  const [what, setWhat] = useState<What>("restart");
+  const [cmd, setCmd] = useState("");
+  const [when, setWhen] = useState<When>("daily");
+  const [hour, setHour] = useState(4);
+  const [minute, setMinute] = useState(0);
+  const [days, setDays] = useState<number[]>([1]);
+  const [gap, setGap] = useState(6);
+
+  const whenText = when === "daily" ? `매일 ${timeLabel(hour, minute)}` : when === "weekly" ? `매주 ${[...days].sort().map((d) => DAYS[d]).join("·")} ${timeLabel(hour, minute)}` : when === "hourly" ? `매시간 ${minute}분` : `${gap}시간마다`;
+  const whatText = what === "command" ? `명령어 ${cmd || "…"}` : WHAT.find((w) => w.id === what)!.label;
+  const ready = (what !== "command" || cmd.trim()) && (when !== "weekly" || days.length > 0);
+
+  const create = () => run("c", async () => {
+    const cron = {
+      minute: String(when === "every" ? 0 : minute),
+      hour: when === "hourly" ? "*" : when === "every" ? `*/${gap}` : String(hour),
+      day_of_month: "*", month: "*",
+      day_of_week: when === "weekly" ? [...days].sort().join(",") : "*",
+    };
+    const task = what === "backup" ? { action: "backup", payload: "" } : what === "command" ? { action: "command", payload: cmd.trim() } : { action: "power", payload: what };
+    await api(`/api/servers/${s.id}/schedules`, { body: { name: `${whenText} ${whatText}`, ...cron, is_active: true, only_when_online: what === "restart" || what === "command", tasks: [{ ...task, time_offset: 0 }] } });
+    setCmd("");
+    await list.reload();
+  }, "만들었어요.");
+
   return (
     <div className="space-y-5">
-      <Card title="새 예약 작업">
-        <div className="grid gap-3 md:grid-cols-6">
-          <div className="md:col-span-2"><Field label="이름"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="매일 새벽 재시작" /></Field></div>
-          {(["minute", "hour", "day_of_month", "month", "day_of_week"] as const).map((k) => <Field key={k} label={{ minute: "분", hour: "시", day_of_month: "일", month: "월", day_of_week: "요일" }[k]}><Input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className="font-mono" /></Field>)}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-6"><Toggle checked={f.is_active} onChange={(v) => setF({ ...f, is_active: v })} label="활성" /><Toggle checked={f.only_when_online} onChange={(v) => setF({ ...f, only_when_online: v })} label="서버가 켜져 있을 때만" />
-          <Button className="ml-auto" disabled={!f.name} loading={busy === "c"} onClick={() => run("c", async () => { await api(`/api/servers/${s.id}/schedules`, { body: f }); await list.reload(); }, "만들었습니다.")}>만들기</Button></div>
-        <p className="mt-2 text-xs text-muted">시간은 노드(서버) 시간대 기준 cron 식입니다.</p>
-      </Card>
-      {!list.data ? <Loading error={list.error} /> : list.data.length === 0 ? <Empty>예약 작업이 없습니다.</Empty> : list.data.map((sc) => (
-        <Card key={sc.id} title={<span>{sc.name} {!sc.is_active && <Badge>비활성</Badge>} <span className="ml-2 font-mono text-xs text-muted">{sc.cron.minute} {sc.cron.hour} {sc.cron.day_of_month} {sc.cron.month} {sc.cron.day_of_week}</span></span>} actions={<>
-          <Button size="sm" variant="ghost" onClick={() => run("x", () => api(`/api/servers/${s.id}/schedules/${sc.id}`, { method: "POST" }), "실행했습니다.")}>지금 실행</Button>
-          <Button size="sm" variant="danger" onClick={() => { if (confirm("삭제할까요?")) void run("d", async () => { await api(`/api/servers/${s.id}/schedules/${sc.id}`, { method: "DELETE" }); await list.reload(); }); }}>삭제</Button>
-        </>}>
-          <div className="text-xs text-muted">마지막 실행 {dt(sc.last_run_at)} · 다음 실행 {dt(sc.next_run_at)}</div>
-          <ul className="mt-3 space-y-1 text-sm">{sc.tasks.sort((a, b) => a.sequence_id - b.sequence_id).map((t) => <li key={t.id} className="flex justify-between rounded bg-panel2 px-3 py-1.5"><span><Badge tone="brand">{t.action}</Badge> <span className="font-mono">{t.payload}</span> <span className="text-xs text-muted">+{t.time_offset}s</span></span><button className="text-xs text-bad" onClick={() => run("dt", async () => { await api(`/api/servers/${s.id}/schedules/${sc.id}/tasks/${t.id}`, { method: "DELETE" }); await list.reload(); })}>삭제</button></li>)}</ul>
-          <div className="mt-3 grid gap-2 md:grid-cols-[140px_1fr_100px_auto]">
-            <Select value={task[sc.id]?.action ?? "command"} onChange={(e) => setTask({ ...task, [sc.id]: { ...(task[sc.id] ?? { payload: "", time_offset: 0 }), action: e.target.value } })}><option value="command">명령</option><option value="power">전원</option><option value="backup">백업</option></Select>
-            <Input placeholder="명령 / start·stop·restart·kill / 백업 제외 파일" value={task[sc.id]?.payload ?? ""} onChange={(e) => setTask({ ...task, [sc.id]: { ...(task[sc.id] ?? { action: "command", time_offset: 0 }), payload: e.target.value } })} />
-            <Input type="number" min={0} max={900} value={task[sc.id]?.time_offset ?? 0} onChange={(e) => setTask({ ...task, [sc.id]: { ...(task[sc.id] ?? { action: "command", payload: "" }), time_offset: Number(e.target.value) } })} />
-            <Button size="sm" onClick={() => run("t", async () => { await api(`/api/servers/${s.id}/schedules/${sc.id}/tasks`, { body: task[sc.id] ?? { action: "command", payload: "", time_offset: 0 } }); await list.reload(); }, "작업을 추가했습니다.")}>작업 추가</Button>
+      <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
+        <div className="space-y-5">
+          <div>
+            <div className="mb-2 text-sm text-muted">무엇을</div>
+            <div className="flex flex-wrap gap-2">{WHAT.map((w) => <button key={w.id} onClick={() => setWhat(w.id)} className={chip(what === w.id)}>{w.label}</button>)}</div>
+            {what === "command" && <Input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder={s.category === "MINECRAFT" ? "say 곧 재시작해요" : "실행할 명령어"} className="mt-3 font-mono" />}
           </div>
-        </Card>
-      ))}
+          <div>
+            <div className="mb-2 text-sm text-muted">언제</div>
+            <div className="flex flex-wrap gap-2">{WHEN.map((w) => <button key={w.id} onClick={() => setWhen(w.id)} className={chip(when === w.id)}>{w.label}</button>)}</div>
+            {when === "weekly" && (
+              <div className="mt-3 flex gap-1.5">{DAYS.map((d, i) => <button key={d} onClick={() => setDays(days.includes(i) ? days.filter((x) => x !== i) : [...days, i])} className={cx("grid h-10 w-10 place-items-center rounded-full border text-sm transition", days.includes(i) ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>{d}</button>)}</div>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(when === "daily" || when === "weekly") && (
+                <div className="w-40"><Select value={String(hour)} onChange={(e) => setHour(Number(e.target.value))}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}</Select></div>
+              )}
+              {when !== "every" && (
+                <div className="w-28"><Select value={String(minute)} onChange={(e) => setMinute(Number(e.target.value))}>{[0, 10, 15, 20, 30, 40, 45, 50].map((m) => <option key={m} value={m}>{m}분</option>)}</Select></div>
+              )}
+              {when === "every" && (
+                <div className="w-40"><Select value={String(gap)} onChange={(e) => setGap(Number(e.target.value))}>{[2, 3, 4, 6, 8, 12].map((g) => <option key={g} value={g}>{g}시간마다</option>)}</Select></div>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+            <div className="flex-1 text-sm"><b className="text-white">{whenText}</b> <span className="text-muted">에</span> <b className="text-white">{whatText}</b></div>
+            <button disabled={!ready || busy === "c"} onClick={() => void create()} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">{busy === "c" ? "만드는 중…" : "만들기"}</button>
+          </div>
+        </div>
+      </section>
+
+      {!list.data ? <Loading error={list.error} /> : list.data.length === 0 ? <p className="px-1 text-sm text-muted">아직 없어요.</p> : (
+        <div className="space-y-2">
+          {list.data.map((sc) => {
+            const tasks = [...sc.tasks].sort((a, b) => a.sequence_id - b.sequence_id);
+            return (
+              <div key={sc.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white/[0.02] px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{describe(sc.cron) ?? sc.name}{tasks.length > 0 && <span className="text-muted"> · {tasks.map(taskLabel).join(" → ")}</span>}{!sc.is_active && <span className="ml-2 text-xs text-warn">꺼짐</span>}</div>
+                  <div className="mt-0.5 text-xs text-muted">다음 {dt(sc.next_run_at)}</div>
+                </div>
+                <button onClick={() => void run("x", () => api(`/api/servers/${s.id}/schedules/${sc.id}`, { method: "POST" }), "실행했어요.")} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-white/30 hover:text-white">지금 실행</button>
+                <button onClick={() => { if (confirm("지울까요?")) void run("d", async () => { await api(`/api/servers/${s.id}/schedules/${sc.id}`, { method: "DELETE" }); await list.reload(); }); }} className="rounded-full px-3 py-2 text-sm text-muted transition hover:text-bad">지우기</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -95,6 +95,12 @@ export function StatusPage(p: TabProps) {
   );
 }
 
+const EV: Record<string, string> = {
+  "*": "전부", "power.start": "켜짐", "power.stop": "꺼짐", "power.restart": "재시작", "power.kill": "강제 종료",
+  "server.crashed": "크래시", "health.down": "응답 없음", "health.recovered": "복구", "backup.create": "백업",
+  "deploy.success": "배포 성공", "deploy.failed": "배포 실패", "server.expired": "기간 만료", "server.renewed": "연장",
+};
+
 function Webhooks({ serverId }: { serverId: string }) {
   const d = useApi<{ webhooks: Hook[]; events: string[] }>(`/api/servers/${serverId}/webhooks`);
   const [url, setUrl] = useState("");
@@ -105,12 +111,12 @@ function Webhooks({ serverId }: { serverId: string }) {
     <Card title="알림 보내기 (웹훅)">
       <p className="mb-3 text-sm text-muted">켜지거나 꺼지면 알려 줘요. 디스코드 웹훅도 돼요.</p>
       <div className="flex gap-2"><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://discord.com/api/webhooks/..." /><Button disabled={!url} onClick={() => run("add", async () => { await api(`/api/servers/${serverId}/webhooks`, { body: { url, events: ev } }); setUrl(""); await d.reload(); }, "추가했어요.")}>추가</Button></div>
-      <div className="mt-3 flex flex-wrap gap-1.5">{d.data?.events.map((e) => <button key={e} onClick={() => setEv(ev.includes(e) ? ev.filter((x) => x !== e) : [...ev, e])} className={cx("rounded-full border px-3 py-1 text-xs transition", ev.includes(e) ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>{e === "*" ? "전부" : e}</button>)}</div>
+      <div className="mt-3 flex flex-wrap gap-1.5">{d.data?.events.map((e) => <button key={e} onClick={() => setEv(ev.includes(e) ? ev.filter((x) => x !== e) : [...ev, e])} className={cx("rounded-full border px-3 py-1 text-xs transition", ev.includes(e) ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>{EV[e] ?? e}</button>)}</div>
       {hooks.length > 0 && (
         <div className="mt-4 divide-y divide-line border-t border-line">
           {hooks.map((h) => (
             <div key={h.id} className="flex items-center gap-3 py-3 text-sm">
-              <div className="min-w-0 flex-1"><div className="truncate font-mono text-xs">{h.url}</div><div className="text-xs text-muted">{h.events.join(", ")}</div></div>
+              <div className="min-w-0 flex-1"><div className="truncate font-mono text-xs">{h.url}</div><div className="text-xs text-muted">{h.events.map((e) => EV[e] ?? e).join(", ")}</div></div>
               <button className="text-xs text-accent" onClick={() => run("t", async () => { const r = await api<{ ok: boolean; status: number }>(`/api/servers/${serverId}/webhooks/${h.id}`, { method: "POST" }); if (!r.ok) throw new Error(`응답 ${r.status}`); }, "테스트 알림을 보냈어요.")}>테스트</button>
               <button className="text-xs text-muted hover:text-bad" onClick={() => run("d", async () => { await api(`/api/servers/${serverId}/webhooks/${h.id}`, { method: "DELETE" }); await d.reload(); })}>지우기</button>
             </div>
