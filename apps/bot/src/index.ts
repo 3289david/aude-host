@@ -1,13 +1,13 @@
-// Aude Host 디스코드 봇
+// Aude Host 디스코드 봇 (모든 메시지는 Components V2)
 import { Client, GatewayIntentBits, Partials, Events, REST, Routes, type TextChannel } from "discord.js";
 import { db, t, eq } from "@aude/db";
 import { env } from "@aude/core";
-import { COMMANDS, handleCommand, autocomplete, power } from "./commands";
+import { COMMANDS, handleCommand, autocomplete, power, refreshStatus } from "./commands";
 import { moderate, onAuditLog } from "./moderation";
 import { openTicket, ticketAction } from "./tickets";
 import { onTempVoice, smartRename } from "./voice";
 import { nodePanel, statsPanel, linktreePanel, rulesPanel, crashWatch } from "./panels";
-import { linkedUser } from "./util";
+import { linkedUser, cfg, card, note, eph, linkBtn, voxel } from "./util";
 
 const client = new Client({
   intents: [
@@ -34,6 +34,26 @@ client.once(Events.ClientReady, async (c) => {
   loop("smartRename", 5 * 60_000, () => smartRename(c));
 });
 
+// 새로 들어온 사람 환영 (welcomeChannelId 가 정해져 있을 때)
+client.on(Events.GuildMemberAdd, (m) => void safe("welcome", async () => {
+  const chId = await cfg("welcomeChannelId");
+  if (!chId || m.user.bot) return;
+  const ch = (await m.guild.channels.fetch(chId).catch(() => null)) as TextChannel | null;
+  const linked = await linkedUser(m.id);
+  await ch?.send(card({
+    title: `${m.displayName} 님, 반가워요!`,
+    body: linked
+      ? `웹 계정 **${linked.name}** 과 이미 연결돼 있어요.\n\`/서버목록\` 으로 내 서버를 바로 볼 수 있어요.`
+      : "마크 · 봇 · DB 서버를 몇 초 만에 만들 수 있어요.\n계정을 연동하면 여기서 서버를 켜고 끌 수 있어요.",
+    thumb: m.user.displayAvatarURL({ size: 128 }),
+    gallery: linked ? undefined : [voxel("minecraft")],
+    buttons: linked
+      ? [linkBtn("대시보드", "/dashboard")]
+      : [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("계정 연동", "/api/auth/discord?next=/account")],
+    footer: `${m.guild.memberCount.toLocaleString()}번째 멤버`,
+  })).catch(() => undefined);
+}));
+
 client.on(Events.MessageCreate, (m) => void safe("message", async () => {
   if (await moderate(m)) return;
 }));
@@ -47,25 +67,25 @@ client.on(Events.InteractionCreate, (i) => void safe("interaction", async () => 
     const [kind, a, b] = i.customId.split(":");
     if (kind === "ticket" && a === "open") return openTicket(i);
     if (kind === "ticket" && a && b) return ticketAction(i, a, b);
+    if (kind === "srv" && a === "refresh" && b) return refreshStatus(i, b);
     if (kind === "srv" && a && b) return power(i, b, a as "start");
     if (kind === "notify" && a === "off") {
       const u = await linkedUser(i.user.id);
       if (u) await db.update(t.users).set({ discordNotify: false }).where(eq(t.users.id, u.id));
-      return i.reply({ content: "DM 알림을 껐습니다. /알림설정 으로 다시 켤 수 있습니다." });
+      return i.reply(note("🔕 DM 알림을 껐어요. `/알림설정` 으로 다시 켤 수 있어요."));
     }
   }
   if (i.isStringSelectMenu() && i.customId.startsWith("survey:")) {
     const id = i.customId.slice(7);
     const u = await linkedUser(i.user.id);
-    if (!u) return i.reply({ content: "웹 계정 연동 후 참여할 수 있습니다. /연동", ephemeral: true });
+    if (!u) return i.reply(eph(card({ title: "먼저 연동해 주세요", body: "웹 계정과 연동하면 설문에 참여할 수 있어요.", buttons: [linkBtn("연동하기", "/api/auth/discord?next=/account")], tone: "warn" })));
     const s = await db.query.surveys.findFirst({ where: eq(t.surveys.id, id) });
-    if (!s?.active || (s.closesAt && s.closesAt < new Date())) return i.reply({ content: "마감된 설문입니다.", ephemeral: true });
+    if (!s?.active || (s.closesAt && s.closesAt < new Date())) return i.reply(eph(note("마감된 설문이에요.", "warn")));
     const ins = await db.insert(t.surveyResponses).values({ surveyId: id, userId: u.id, choices: i.values.map(Number) }).onConflictDoNothing().returning();
-    if (!ins.length) return i.reply({ content: "이미 응답했습니다.", ephemeral: true });
-    return i.reply({ content: "응답해 주셔서 감사합니다.", ephemeral: true });
+    if (!ins.length) return i.reply(eph(note("이미 답했어요.", "warn")));
+    return i.reply(eph(note("✅ 답해 주셔서 고마워요!", "ok")));
   }
 }));
 
 process.on("unhandledRejection", (e) => console.error("[bot] unhandled", e));
 void client.login(env("DISCORD_BOT_TOKEN"));
-void (null as unknown as TextChannel);
