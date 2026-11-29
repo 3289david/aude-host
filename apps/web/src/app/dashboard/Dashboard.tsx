@@ -18,7 +18,7 @@ type Overview = {
 };
 
 const CATEGORY: Record<string, string> = { MINECRAFT: "마인크래프트", DISCORD_BOT: "디스코드 봇", TELEGRAM_BOT: "텔레그램 봇", GAME: "게임", APP: "앱", DATABASE: "DB", LAVALINK: "Lavalink", VOICE: "음성", GENERAL: "VPS" };
-const ORDER_TYPE: Record<string, string> = { POOL: "사양 구매", POOL_RENEWAL: "사양 연장", POINT_CHARGE: "포인트 충전", NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧" };
+const ORDER_TYPE: Record<string, string> = { POOL: "사양 구매", POOL_RENEWAL: "사양 연장", POOL_UPGRADE: "사양 늘리기", POINT_CHARGE: "포인트 충전", NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧" };
 const ACTION: Record<string, string> = {
   "power.start": "켰어요", "power.stop": "껐어요", "power.restart": "재시작했어요", "power.kill": "강제 종료했어요",
   "server.crashed": "갑자기 꺼졌어요", "server.auto_restarted": "자동으로 다시 켰어요", "health.down": "응답이 없어요", "health.recovered": "다시 응답해요", "health.auto_restart": "응답이 없어 다시 켰어요",

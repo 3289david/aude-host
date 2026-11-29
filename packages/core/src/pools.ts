@@ -163,6 +163,36 @@ export async function extendPool(poolId: string, days: number, actorId: string |
   await logActivity({ userId: actorId, action: "pool.renewed", meta: { poolId, days, reason, expiresAt } });
 }
 
+// ───── 사양 늘리기 (추가금 결제) ─────
+/**
+ * 지금 사양에서 RAM · CPU 를 늘릴 때 낼 돈: (새 사양 월 요금 - 지금 월 요금) × 남은 날 / 30.
+ * 만료일은 그대로, 저장공간도 그대로 둔다. 사양 주인만 늘릴 수 있다.
+ */
+export async function quotePoolUpgrade(userId: string, poolId: string, want: { memoryMb: number; cpuPercent: number }) {
+  const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
+  if (!pool || pool.ownerId !== userId) throw new Error("내 사양만 늘릴 수 있어요.");
+  if (pool.expiresAt < new Date()) throw new Error("만료된 사양은 먼저 연장해 주세요.");
+  const L = POOL_LIMITS.pool;
+  const ok = (v: number, l: { min: number; max: number; step: number }) => Number.isInteger(v) && v >= l.min && v <= l.max && v % l.step === 0;
+  if (!ok(want.memoryMb, L.memoryMb) || !ok(want.cpuPercent, L.cpuPercent)) throw new Error("고를 수 없는 크기예요.");
+  if (want.memoryMb < pool.memoryMb || want.cpuPercent < pool.cpuPercent) throw new Error("줄이기는 할 수 없어요.");
+  if (want.memoryMb === pool.memoryMb && want.cpuPercent === pool.cpuPercent) throw new Error("늘릴 만큼 골라 주세요.");
+  const p = poolPrices();
+  const monthly = (m: number, c: number) => (m / 1024) * p.ramPerGbKrw + (c / 100) * p.cpuPer100Krw;
+  const days = Math.max(1, Math.ceil((pool.expiresAt.getTime() - Date.now()) / DAY));
+  const raw = ((monthly(want.memoryMb, want.cpuPercent) - monthly(pool.memoryMb, pool.cpuPercent)) * Math.min(days, POOL_PERIOD_DAYS)) / POOL_PERIOD_DAYS;
+  return { krw: raw <= 0 ? 0 : Math.max(10, Math.ceil(raw / 10) * 10), days };
+}
+
+export async function upgradePool(poolId: string, want: { memoryMb: number; cpuPercent: number }, actorId: string | null, reason: string) {
+  const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
+  if (!pool) throw new Error("사양을 찾을 수 없습니다.");
+  // 결제 사이에 다른 결제로 이미 더 커졌으면 큰 쪽을 남긴다
+  const memoryMb = Math.max(pool.memoryMb, want.memoryMb), cpuPercent = Math.max(pool.cpuPercent, want.cpuPercent);
+  await db.update(t.resourcePools).set({ memoryMb, cpuPercent }).where(eq(t.resourcePools.id, poolId));
+  await logActivity({ userId: actorId, action: "pool.upgraded", meta: { poolId, from: { memoryMb: pool.memoryMb, cpuPercent: pool.cpuPercent }, to: { memoryMb, cpuPercent }, reason } });
+}
+
 // ───── 저장공간 무료 추가 (20GB 씩, 최대 100GB) ─────
 export const STORAGE_STEP_MB = 20 * 1024;
 export const STORAGE_MAX_MB = 100 * 1024;

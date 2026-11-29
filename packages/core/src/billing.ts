@@ -3,11 +3,11 @@ import { db, t, eq, and, sql, count } from "@aude/db";
 import type { OrderPayload } from "@aude/db/schema";
 import { provisionServer, extendServer, changePlan, CapacityError, hasCapacity, PAID_PERIOD_DAYS } from "./provisioning";
 import { changePoints } from "./points";
-import { quotePool, createPool, extendPool, poolAccess } from "./pools";
+import { quotePool, createPool, extendPool, poolAccess, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
 
-export type OrderType = "NEW_SERVER" | "RENEWAL" | "UPGRADE" | "AI_CREDIT" | "POINT_CHARGE" | "POOL" | "POOL_RENEWAL";
+export type OrderType = "NEW_SERVER" | "RENEWAL" | "UPGRADE" | "AI_CREDIT" | "POINT_CHARGE" | "POOL" | "POOL_RENEWAL" | "POOL_UPGRADE";
 export type PaymentMethod = "BANK_TRANSFER" | "GROBLE" | "CRYPTO" | "POINTS" | "FREE";
 type OrderRow = typeof t.orders.$inferSelect;
 
@@ -57,6 +57,8 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
       const { pool } = await poolAccess(userId, payload.poolId ?? ""); // 공유받은 사람도 갱신(결제)할 수 있다
       return quotePool(pool, { renewal: true });
     }
+    case "POOL_UPGRADE":
+      return (await quotePoolUpgrade(userId, payload.poolId ?? "", { memoryMb: Number(payload.memoryMb), cpuPercent: Number(payload.cpuPercent) })).krw;
     case "AI_CREDIT":
       throw new Error("AI 는 무료예요. 따로 살 필요가 없어요.");
     case "POINT_CHARGE": {
@@ -174,6 +176,9 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
       }
       case "POOL_RENEWAL":
         await extendPool(p.poolId!, 30, order.userId, `order:${order.id}`);
+        break;
+      case "POOL_UPGRADE":
+        await upgradePool(p.poolId!, { memoryMb: Number(p.memoryMb), cpuPercent: Number(p.cpuPercent) }, order.userId, `order:${order.id}`);
         break;
       case "POINT_CHARGE":
         await changePoints(order.userId, p.points ?? 0, "charge", order.id, { dedupe: true });
