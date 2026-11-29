@@ -12,7 +12,7 @@ type Kind = "minecraft" | "bedrock" | "teamspeak" | "web" | "tcp";
 type Srv = { id: string; name: string; category: string; status: string; kind: Kind; endpoint: string | null; defaultAddress: string | null; domains: Dom[] };
 type Data = { servers: Srv[]; bases: string[]; used: number; limit: number };
 
-const KIND_LABEL: Record<Kind, string> = { minecraft: "SRV 자동 · 포트 없이 접속", bedrock: "주소:포트", teamspeak: "SRV 자동 · 포트 없이 접속", web: "HTTPS", tcp: "주소:포트" };
+const KIND_LABEL: Record<Kind, string> = { minecraft: "포트 없이 접속", bedrock: "주소:포트로 접속", teamspeak: "포트 없이 접속", web: "HTTPS 자동", tcp: "주소:포트로 접속" };
 const clean = (v: string) => v.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32);
 
 export function Domains() {
@@ -108,7 +108,14 @@ export function Domains() {
 function ServerCard({ s, reload }: { s: Srv; reload: () => Promise<void> }) {
   const { busy, run } = useAction();
   const [checks, setChecks] = useState<Record<string, Check[]>>({});
+  const [own, setOwn] = useState("");
   const k = KINDS.find((x) => x.id === s.category);
+  const ownOk = /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(own);
+  const connect = () => run("own", async () => {
+    await api(`/api/servers/${s.id}/domains`, { body: { type: "CUSTOM", name: own } });
+    setOwn("");
+    await reload();
+  }, "추가했어요. 아래 DNS 설정을 넣어 주세요.");
 
 
   const verify = (dom: Dom) => run(`v${dom.id}`, async () => {
@@ -145,7 +152,7 @@ function ServerCard({ s, reload }: { s: Srv; reload: () => Promise<void> }) {
               </div>
               {dom.records.length > 0 && (
                 <div className="mt-3 overflow-x-auto">
-                  <p className="mb-2 text-xs text-muted">도메인을 산 곳(가비아·카페24·Cloudflare 등)의 DNS 설정에 아래를 넣어 주세요.</p>
+                  <p className="mb-2 text-xs text-muted">도메인 산 곳의 DNS 설정에 넣어 주세요.</p>
                   <table className="w-full text-left font-mono text-xs">
                     <thead className="text-muted"><tr><th className="py-1 pr-3">종류</th><th className="py-1 pr-3">이름</th><th className="py-1 pr-3">값</th><th /></tr></thead>
                     <tbody>
@@ -169,6 +176,12 @@ function ServerCard({ s, reload }: { s: Srv; reload: () => Promise<void> }) {
         </div>
       )}
 
+      <div className="flex gap-2 border-t border-line px-6 py-4">
+        <input value={own} onChange={(e) => setOwn(e.target.value.toLowerCase().replace(/^https?:\/\//, "").replace(/[^a-z0-9.-]/g, ""))} onKeyDown={(e) => { if (e.key === "Enter" && ownOk) void connect(); }}
+          placeholder="내 도메인 연결 (예: mc.mydomain.com)" spellCheck={false}
+          className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.03] px-5 py-2.5 font-mono text-sm outline-none transition focus:border-accent" />
+        <button disabled={!ownOk || busy === "own"} onClick={() => void connect()} className="shrink-0 rounded-full border border-line px-5 text-sm font-semibold transition hover:border-white/40 disabled:opacity-40">{busy === "own" ? "추가 중…" : "연결"}</button>
+      </div>
     </article>
   );
 }
