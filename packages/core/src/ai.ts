@@ -1,6 +1,6 @@
-// AI 서버 어시스턴트: Anthropic Messages API + 도구 사용 + 위험도 기반 승인 대기열 + 무료 (티어별 하루 사용량 제한)
+// AI 서버 어시스턴트: OpenRouter (OpenAI 호환) + 도구 사용 + 위험도 기반 승인 대기열 + 무료 (사용량 제한)
 import { db, t, eq, and, sql, gte } from "@aude/db";
-import { env } from "./env";
+import { chat as orChat, defaultModel, visionModel, type OrMessage, type OrTool } from "./llm";
 import { ops, type ServerRow } from "./serverOps";
 import { modrinth, installModrinthVersion, onlinePlayers, playerLists, playerActions, detectLoader } from "./minecraft";
 import { can, type MemberRole } from "./permissions";
@@ -9,9 +9,10 @@ import { logActivity } from "./activity";
 export type AiTier = "fast" | "balanced" | "smart";
 
 export const AI_TIERS: Record<AiTier, { label: string; model: () => string; creditsPerMTokIn: number; creditsPerMTokOut: number }> = {
-  fast: { label: "빠름", model: () => process.env.AI_MODEL_FAST ?? "claude-haiku-5-5", creditsPerMTokIn: 100, creditsPerMTokOut: 500 },
-  balanced: { label: "균형", model: () => process.env.AI_MODEL_BALANCED ?? "claude-sonnet-5-5", creditsPerMTokIn: 300, creditsPerMTokOut: 1500 },
-  smart: { label: "고성능", model: () => process.env.AI_MODEL_SMART ?? "claude-opus-5-5", creditsPerMTokIn: 1500, creditsPerMTokOut: 7500 },
+  // 모두 OpenRouter 모델 ID. 따로 안 정하면 OPENROUTER_MODEL 하나로 쓴다
+  fast: { label: "빠름", model: () => process.env.AI_MODEL_FAST || defaultModel(), creditsPerMTokIn: 100, creditsPerMTokOut: 500 },
+  balanced: { label: "균형", model: () => process.env.AI_MODEL_BALANCED || defaultModel(), creditsPerMTokIn: 300, creditsPerMTokOut: 1500 },
+  smart: { label: "고성능", model: () => process.env.AI_MODEL_SMART || defaultModel(), creditsPerMTokIn: 1500, creditsPerMTokOut: 7500 },
 };
 
 type Risk = "LOW" | "MEDIUM" | "HIGH";
@@ -55,27 +56,25 @@ function riskOf(tool: ToolDef, input: Record<string, unknown>): Risk {
   return typeof tool.risk === "function" ? tool.risk(input) : tool.risk;
 }
 
-type ContentBlock =
-  | { type: "text"; text: string }
-  | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
-  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
-type Msg = { role: "user" | "assistant"; content: string | ContentBlock[] };
-
-async function anthropic(model: string, system: string, messages: Msg[], tools: ToolDef[]) {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({
-      model, max_tokens: 4096, system, messages,
-      tools: tools.map((x) => ({ name: x.name, description: x.description, input_schema: x.input_schema })),
-    }),
-  });
-  if (!res.ok) throw new Error(`AI 호출 실패: ${res.status} ${await res.text()}`);
-  return (await res.json()) as { content: ContentBlock[]; stop_reason: string; usage: { input_tokens: number; output_tokens: number } };
+/** 대화 기록은 OpenAI 형식으로 저장한다 */
+type Msg = OrMessage;
+const asTools = (tools: ToolDef[]): OrTool[] => tools.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.input_schema } }));
+/** 예전(Anthropic 형식) 기록이 섞여 있으면 글만 남긴다 */
+function cleanHistory(raw: unknown): Msg[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Msg[] = [];
+  for (const m of raw as { role?: string; content?: unknown; tool_calls?: unknown; tool_call_id?: unknown }[]) {
+    if (m.role === "tool" && typeof m.tool_call_id === "string") out.push(m as Msg);
+    else if (m.role === "assistant" && (typeof m.content === "string" || m.content === null)) out.push(m as Msg);
+    else if (m.role === "user" && typeof m.content === "string") out.push(m as Msg);
+  }
+  // 도구 결과로 시작하면 짝이 안 맞으니 첫 사용자 말부터
+  const first = out.findIndex((m) => m.role === "user");
+  return first < 0 ? [] : out.slice(first);
 }
 
 /**
- * AI 는 모두 무료. 대신 Claude 처럼 "사용량" 으로 제한한다:
+ * AI 는 모두 무료. 대신 "사용량" 으로 제한한다:
  * 실제로 쓴 토큰을 단위로 바꿔 더하고, 지난 5시간 동안 AI_USAGE_BUDGET 을 넘으면 잠시 멈춘다.
  * 긴 작업(파일을 많이 읽는 일)은 많이, 짧은 질문은 조금 쓴다.
  * 환경변수: AI_USAGE_BUDGET (기본 300), AI_LIMIT_WINDOW_HOURS (기본 5)
@@ -143,7 +142,7 @@ export async function aiChatTurn(input: { serverId: string; userId: string; role
     const [c] = await db.insert(t.aiChats).values({ serverId: server.id, userId: user.id, model: input.tier, messages: [] }).returning();
     chat = c!;
   }
-  const messages = [...(chat.messages as Msg[]), { role: "user" as const, content: input.message }];
+  const messages: Msg[] = [...cleanHistory(chat.messages), { role: "user", content: input.message }];
   const tools = TOOLS.filter((x) => can(input.role, x.perm));
   const system = `당신은 Aude Host 의 서버 관리 어시스턴트입니다. 서버 이름: ${server.name}, 종류: ${server.category}, 백엔드: ${server.backend}${server.mcLoader ? `, 로더: ${server.mcLoader}` : ""}.
 사용자의 서버만 다룹니다. 도구 결과를 근거로 답하고, 모르는 것은 모른다고 말합니다. 위험한 작업(삭제, 복원, 정지, 밴)은 실행 전에 이유를 설명합니다. 한국어로 답합니다.`;
@@ -152,41 +151,38 @@ export async function aiChatTurn(input: { serverId: string; userId: string; role
   let creditsUsed = 0;
   let reply = "";
   for (let step = 0; step < 8; step++) {
-    const r = await anthropic(AI_TIERS[input.tier].model(), system, messages, tools);
+    const r = await orChat({ model: AI_TIERS[input.tier].model(), messages: [{ role: "system", content: system }, ...messages], tools: asTools(tools), maxTokens: 4096 });
     creditsUsed += usageUnits(input.tier, r.usage);
-    messages.push({ role: "assistant", content: r.content });
-    reply = r.content.filter((b): b is { type: "text"; text: string } => b.type === "text").map((b) => b.text).join("\n");
-    const uses = r.content.filter((b): b is Extract<ContentBlock, { type: "tool_use" }> => b.type === "tool_use");
-    if (r.stop_reason !== "tool_use" || uses.length === 0) break;
+    messages.push({ role: "assistant", content: r.text || null, ...(r.toolCalls.length ? { tool_calls: r.toolCalls } : {}) });
+    if (r.text) reply = r.text;
+    if (r.toolCalls.length === 0) break;
 
-    const results: ContentBlock[] = [];
-    for (const u of uses) {
-      const tool = tools.find((x) => x.name === u.name);
-      if (!tool) {
-        results.push({ type: "tool_result", tool_use_id: u.id, content: "권한이 없거나 존재하지 않는 도구입니다.", is_error: true });
-        continue;
-      }
-      const risk = riskOf(tool, u.input);
+    for (const call of r.toolCalls) {
+      let args: Record<string, unknown> = {};
+      try { args = call.function.arguments ? (JSON.parse(call.function.arguments) as Record<string, unknown>) : {}; } catch { /* 깨진 인자는 빈 값으로 */ }
+      const tool = tools.find((x) => x.name === call.function.name);
+      const result = (content: string) => messages.push({ role: "tool", tool_call_id: call.id, content });
+      if (!tool) { result("권한이 없거나 존재하지 않는 도구입니다."); continue; }
+      const risk = riskOf(tool, args);
       if (RANK[risk] > RANK[AUTO_MAX]) {
-        const [a] = await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: u.input, risk, status: "PENDING_APPROVAL" }).returning();
-        pending.push({ id: a!.id, tool: tool.name, input: u.input, risk });
-        results.push({ type: "tool_result", tool_use_id: u.id, content: `위험도 ${risk} 작업이라 사용자 승인 대기열에 등록했습니다(ID ${a!.id}). 승인 후 실행됩니다.` });
+        const [a] = await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: args, risk, status: "PENDING_APPROVAL" }).returning();
+        pending.push({ id: a!.id, tool: tool.name, input: args, risk });
+        result(`위험도 ${risk} 작업이라 사용자 승인 대기열에 등록했습니다(ID ${a!.id}). 승인 후 실행됩니다.`);
         continue;
       }
       try {
-        const out = await tool.run(server, u.input);
-        await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: u.input, risk, status: "EXECUTED", output: (out ?? null) as never });
-        results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out ?? { ok: true }).slice(0, 20_000) });
+        const out = await tool.run(server, args);
+        await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: args, risk, status: "EXECUTED", output: (out ?? null) as never });
+        result(JSON.stringify(out ?? { ok: true }).slice(0, 20_000));
       } catch (e) {
-        await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: u.input, risk, status: "FAILED", output: { error: String(e) } });
-        results.push({ type: "tool_result", tool_use_id: u.id, content: String(e), is_error: true });
+        await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: args, risk, status: "FAILED", output: { error: String(e) } });
+        result(`오류: ${String(e)}`);
       }
     }
-    messages.push({ role: "user", content: results });
   }
 
   await recordAiUse(user.id, server.id, creditsUsed);
-  await db.update(t.aiChats).set({ messages: messages.slice(-60) }).where(eq(t.aiChats.id, chat.id));
+  await db.update(t.aiChats).set({ messages: cleanHistory(messages.slice(-60)) as never }).where(eq(t.aiChats.id, chat.id));
   await logActivity({ serverId: server.id, userId: user.id, action: "ai.chat", meta: { creditsUsed, pending: pending.length } });
   return { chatId: chat.id, reply, pending, creditsUsed };
 }
@@ -214,32 +210,23 @@ export async function decideAiAction(actionId: string, approverId: string, appro
 
 /** 단발성 AI 호출 (모더레이션/요약/자동세팅/플러그인 생성 등) */
 export async function aiComplete(tier: AiTier, system: string, user: string, maxTokens = 2048): Promise<{ text: string; usage: { input_tokens: number; output_tokens: number } }> {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: AI_TIERS[tier].model(), max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }),
-  });
-  if (!res.ok) throw new Error(`AI 호출 실패: ${res.status} ${await res.text()}`);
-  const data = (await res.json()) as { content: { type: string; text?: string }[]; usage: { input_tokens: number; output_tokens: number } };
-  return { text: data.content.filter((c) => c.type === "text").map((c) => c.text).join(""), usage: data.usage };
+  const r = await orChat({ model: AI_TIERS[tier].model(), messages: [{ role: "system", content: system }, { role: "user", content: user }], maxTokens });
+  return { text: r.text, usage: r.usage };
 }
 
 /** 이미지 분류용 (디스코드 AI 모더레이션) */
 export async function aiClassifyImage(imageUrl: string): Promise<{ flagged: boolean; category: string; reason: string }> {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({
-      model: AI_TIERS.fast.model(), max_tokens: 200,
-      system: '디스코드 커뮤니티 이미지 검수. JSON 한 줄로만 답한다: {"flagged":bool,"category":"none|sexual|gore|hate|scam|other","reason":"짧은 이유"}',
-      messages: [{ role: "user", content: [{ type: "image", source: { type: "url", url: imageUrl } }, { type: "text", text: "이 이미지를 분류하라." }] }],
-    }),
+  const r = await orChat({
+    model: visionModel(),
+    maxTokens: 200,
+    temperature: 0,
+    messages: [
+      { role: "system", content: '디스코드 커뮤니티 이미지 검수. JSON 한 줄로만 답한다: {"flagged":bool,"category":"none|sexual|gore|hate|scam|other","reason":"짧은 이유"}' },
+      { role: "user", content: [{ type: "image_url", image_url: { url: imageUrl } }, { type: "text", text: "이 이미지를 분류하라." }] },
+    ],
   });
-  if (!res.ok) throw new Error(`AI 이미지 분류 실패: ${res.status}`);
-  const data = (await res.json()) as { content: { type: string; text?: string }[] };
-  const text = data.content.map((c) => c.text ?? "").join("");
   try {
-    return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    return JSON.parse(r.text.slice(r.text.indexOf("{"), r.text.lastIndexOf("}") + 1));
   } catch {
     return { flagged: false, category: "none", reason: "분류 결과 해석 실패" };
   }

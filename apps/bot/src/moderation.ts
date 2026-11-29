@@ -7,7 +7,7 @@ import { cfg, isStaff, card, ago } from "./util";
 
 const recent = new Map<string, { at: number; content: string }[]>();
 
-/** monken → OpenRouter 순서로 한 번 묻고 답만 받는다 */
+/** OpenRouter 에 한 번 묻고 답만 받는다 */
 const ask = (system: string, user: string, maxTokens: number) =>
   streamChat({ messages: [{ role: "system", content: system }, { role: "user", content: user }], maxTokens, temperature: 0.1 });
 
@@ -70,7 +70,7 @@ export async function moderate(msg: Message): Promise<boolean> {
       const v = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { flagged: boolean; severity: number; category: string; reason: string };
       if (v.flagged && v.severity >= 2) { await punish(msg, `AI 검수 (${v.category})`, v.reason, v.severity >= 3 ? 60 : 10); return true; }
     }
-    if (process.env.ANTHROPIC_API_KEY) {
+    if (llmReady()) {
       for (const a of msg.attachments.values()) {
         if (!a.contentType?.startsWith("image/") || a.size > 5_000_000) continue;
         const v = await aiClassifyImage(a.url);
@@ -94,7 +94,7 @@ export async function onAuditLog(entry: GuildAuditLogsEntry, guild: Guild) {
   await modLog(guild, { targetId: entry.targetId, action: label, reason: entry.reason ?? "-", moderatorId: entry.executorId });
 }
 
-/** 채널 최근 대화 요약 (monken → OpenRouter) */
+/** 채널 최근 대화 요약 (OpenRouter) */
 export async function summarize(channel: TextChannel, count: number): Promise<string> {
   const msgs = await channel.messages.fetch({ limit: Math.min(100, Math.max(10, count)) });
   const text = [...msgs.values()].reverse().filter((m) => !m.author.bot && m.content).map((m) => `${m.member?.displayName ?? m.author.username}: ${m.content}`).join("\n").slice(-12000);
