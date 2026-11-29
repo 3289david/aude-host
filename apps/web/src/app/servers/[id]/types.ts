@@ -11,7 +11,7 @@ export type ServerInfo = {
   line: string; maintenance: boolean; maintenanceMsg: string | null; statusSlug: string | null; statusPublic: boolean; discordInvite: string | null;
   staticMode: boolean; autoRestartCrash: boolean;
   healthcheck: { type: string | null; target: string | null; autoRestart: boolean; lastOk: boolean | null; lastAt: string | null };
-  mcLoader: string | null; botMode: string | null; lxcIp: string | null; sshUser: string | null;
+  mcLoader: string | null; bedrock: string | null; botMode: string | null; lxcIp: string | null; sshUser: string | null;
   permissions: Perms;
 };
 export type TabProps = { s: ServerInfo; reload: () => Promise<void> };

@@ -259,3 +259,46 @@ async function waitFor(server: ServerRow, dir: string, name: string) {
   }
   throw new Error("다운로드 시간 초과");
 }
+
+// ───────── Bedrock 접속 (Geyser + Floodgate) ─────────
+const GEYSER_DL = (p: "geyser" | "floodgate") => `https://download.geysermc.org/v2/projects/${p}/versions/latest/builds/latest/downloads/spigot`;
+const GEYSER_CONFIG = "/plugins/Geyser-Spigot/config.yml";
+/** 플러그인을 쓰는 자바 서버 종류: 여기에만 Bedrock 을 기본으로 붙인다 */
+export const BEDROCK_VARIANTS = ["paper", "purpur", "spigot", "folia"];
+
+/**
+ * Geyser 설정을 Bedrock 이 자바와 같은 포트로 들어오고 Floodgate 로 로그인하게 바꾼다.
+ * Geyser 가 처음 켜질 때 만든 파일을 고치므로 버전이 바뀌어도 키 이름만 맞으면 된다.
+ */
+export function patchGeyserConfig(text: string): string {
+  return text
+    .replace(/^(\s*clone-remote-port:\s*)false\b/m, "$1true")
+    .replace(/^(\s*auth-type:\s*)\S+/m, "$1floodgate");
+}
+
+/**
+ * 한 단계씩 진행한다 (worker 가 1분마다 부름). 돌려주는 값이 새 상태.
+ * PENDING: 설치가 끝나면 Geyser · Floodgate 를 plugins 에 받는다 → INSTALLED
+ * INSTALLED: 서버를 한 번 켜서 Geyser 설정 파일이 생기면 고치고, 켜져 있으면 다시 켠다 → ON
+ */
+export async function bedrockStep(server: ServerRow): Promise<string> {
+  if (server.backend !== "PTERODACTYL" || !server.pteroIdentifier) return "FAILED";
+  const { pteroClient } = await import("./pterodactyl");
+  if (server.bedrock === "PENDING") {
+    const d = (await pteroClient.details(server.pteroIdentifier)) as { is_installing?: boolean; status?: string | null };
+    if (d.is_installing || d.status === "installing") return "PENDING";
+    await ops.files.pull(server, GEYSER_DL("geyser"), "/plugins", "Geyser-Spigot.jar");
+    await ops.files.pull(server, GEYSER_DL("floodgate"), "/plugins", "floodgate-spigot.jar");
+    return "INSTALLED";
+  }
+  if (server.bedrock === "INSTALLED") {
+    const text = await ops.files.read(server, GEYSER_CONFIG).catch(() => null);
+    if (text === null) return "INSTALLED"; // 아직 한 번도 안 켰음
+    const next = patchGeyserConfig(text);
+    if (next !== text) await ops.files.write(server, GEYSER_CONFIG, next);
+    const state = await ops.resources(server).then((r) => r.state).catch(() => "offline");
+    if (state === "running") await ops.power(server, "restart").catch(() => undefined);
+    return "ON";
+  }
+  return server.bedrock ?? "FAILED";
+}

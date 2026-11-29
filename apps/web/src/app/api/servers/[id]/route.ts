@@ -28,7 +28,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
     statusSlug: s.statusSlug, statusPublic: s.statusPublic, discordInvite: s.discordInvite,
     staticMode: s.staticMode, autoRestartCrash: s.autoRestartCrash,
     healthcheck: { type: s.healthcheckType, target: s.healthcheckTarget, autoRestart: s.healthcheckAutoRestart, lastOk: s.lastHealthOk, lastAt: s.lastHealthAt },
-    mcLoader: s.mcLoader, botMode: s.botMode, lxcIp: s.lxcIp, sshUser: s.sshUser,
+    mcLoader: s.mcLoader, bedrock: s.bedrock, botMode: s.botMode, lxcIp: s.lxcIp, sshUser: s.sshUser,
     permissions: Object.fromEntries(perms.map((p) => [p, can(a.role, p)])),
   };
 });

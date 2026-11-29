@@ -85,6 +85,13 @@
       "when": 1795767533769,
       "tag": "0011_user_avatar",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795937223847,
+      "tag": "0012_server_bedrock",
+      "breakpoints": true
     }
   ]
 }

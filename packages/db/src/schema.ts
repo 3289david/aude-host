@@ -253,6 +253,8 @@ export const servers = pgTable("servers", {
   lastHealthAt: ts("last_health_at"),
   lastHealthOk: boolean("last_health_ok"),
   mcLoader: text("mc_loader"),
+  /** Bedrock 접속(Geyser): PENDING 설치 대기 → INSTALLED 첫 실행 대기 → ON, 실패면 FAILED, 안 쓰면 null */
+  bedrock: text("bedrock"),
   botMode: text("bot_mode"), // 텔레그램: POLLING | WEBHOOK
   createdAt: createdAt(),
   updatedAt: updatedAt(),

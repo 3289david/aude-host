@@ -28,6 +28,7 @@ const ACTION: Record<string, string> = {
   "plugin.install": "플러그인을 설치했어요", "paper.install": "버전을 바꿨어요", "modpack.install": "모드팩을 설치했어요", "startup.update": "시작 설정을 바꿨어요",
   "file.write": "파일을 고쳤어요", "console.command": "명령어를 보냈어요", "member.invite": "멤버를 초대했어요", "member.joined": "멤버가 들어왔어요",
   "domain.removed": "도메인을 뺐어요", "domain.custom_added": "도메인을 연결했어요", "domain.subdomain_created": "주소를 만들었어요", "member.remove": "멤버를 뺐어요", "member.role": "멤버 권한을 바꿨어요",
+  "bedrock.enable": "Bedrock 접속을 켰어요", "bedrock.ready": "Bedrock 접속이 준비됐어요",
   "schedule.create": "예약 작업을 만들었어요", "schedule.execute": "예약 작업을 실행했어요", "ai.use": "AI 를 썼어요",
 };
 const BAD = new Set(["server.crashed", "health.down", "deploy.failed", "server.expired"]);

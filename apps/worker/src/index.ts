@@ -1,7 +1,7 @@
 // Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import {
-  scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer,
+  scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
   processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl,
 } from "@aude/core";
 
@@ -112,6 +112,18 @@ every("metrics", 60_000, async () => {
     }
   });
   await Promise.all(workers);
+});
+
+// ── Bedrock 접속(Geyser) 준비: 설치 끝 → 플러그인 받기 → 첫 실행 뒤 설정 고치기 ──
+every("bedrock", 60_000, async () => {
+  const list = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), inArray(t.servers.bedrock, ["PENDING", "INSTALLED"])));
+  for (const s of list) {
+    const next = await bedrockStep(s).catch((e) => { systemLog("warn", "bedrock", String(e), { serverId: s.id }); return s.bedrock; });
+    if (next !== s.bedrock) {
+      await db.update(t.servers).set({ bedrock: next }).where(eq(t.servers.id, s.id));
+      if (next === "ON") await logActivity({ serverId: s.id, action: "bedrock.ready" });
+    }
+  }
 });
 
 // ── 작업 큐 ──

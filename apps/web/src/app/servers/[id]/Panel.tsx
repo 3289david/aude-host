@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Loading, useApi, useAction, Copy, cx } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast } from "@/components/ui";
 import { api } from "@/lib/api";
-import type { ServerInfo } from "./types";
+import type { ServerInfo, TabProps } from "./types";
 import { Overview } from "./tabs/Overview";
 import { Files } from "./tabs/Files";
 import { Backups } from "./tabs/Backups";
@@ -79,6 +79,8 @@ export function Panel({ id }: { id: string }) {
   const [label, dot] = STATUS[s.status] ?? [s.status, "bg-muted"];
   const def = net.data?.allocations.find((a) => a.is_default);
   const addr = net.data?.domains[0]?.hostname ?? (def ? `${net.data?.connectHost ?? net.data?.publicIp ?? def.ip}:${def.port}` : s.lxcIp ?? null);
+  const bedrockAddr = def ? { host: net.data?.connectHost ?? net.data?.publicIp ?? def.ip, port: def.port } : null;
+  const bedrockAble = s.category === "MINECRAFT" && s.backend === "PTERODACTYL" && ["paper", "purpur", "spigot", "folia"].includes((s.egg?.variant ?? "").toLowerCase());
   const goBilling = () => { setMain("settings"); setSub((x) => ({ ...x, settings: "billing" })); };
 
   return (
@@ -102,6 +104,7 @@ export function Panel({ id }: { id: string }) {
                 <Copy text={addr} />
               </div>
             )}
+            {bedrockAble && <Bedrock s={s} addr={bedrockAddr} reload={reload} />}
             <div className="mt-3 text-sm text-muted">
               {s.egg?.name ?? s.line} · <button onClick={goBilling} className="underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
             </div>
@@ -215,4 +218,26 @@ function Slide({ k, index, children }: { k: string; index: number; children: Rea
   const dir = useRef<"r" | "l">("r");
   if (prev.current !== index) { dir.current = index > prev.current ? "r" : "l"; prev.current = index; }
   return <div key={k} className={dir.current === "r" ? "tab-in-r" : "tab-in-l"}>{children}</div>;
+}
+
+/** Bedrock(모바일 · 콘솔) 접속: 켜져 있으면 주소 · 포트, 준비 중이면 안내, 꺼져 있으면 켜기 버튼 */
+function Bedrock({ s, addr, reload }: { s: TabProps["s"]; addr: { host: string; port: number } | null; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  if (s.bedrock === "ON" && addr) return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+      <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold">Bedrock</span>
+      <span className="font-mono">{addr.host}</span><Copy text={addr.host} />
+      <span className="text-muted">포트</span><span className="font-mono">{addr.port}</span><Copy text={String(addr.port)} />
+    </div>
+  );
+  if (s.bedrock === "PENDING" || s.bedrock === "INSTALLED") return (
+    <div className="mt-2 text-sm text-muted"><span className="mr-2 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white">Bedrock</span>{s.bedrock === "PENDING" ? "준비 중이에요" : "서버를 한 번 켜면 연결돼요"}</div>
+  );
+  if (!s.permissions.plugins) return null;
+  return (
+    <button disabled={busy} onClick={async () => { setBusy(true); try { await api(`/api/servers/${s.id}/bedrock`, { method: "POST" }); toast.ok("Bedrock 접속을 준비할게요."); await reload(); } catch (e) { toast.err(e); } finally { setBusy(false); } }}
+      className="mt-2 rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-50">
+      {busy ? "켜는 중…" : "+ Bedrock(모바일) 접속 켜기"}
+    </button>
+  );
 }

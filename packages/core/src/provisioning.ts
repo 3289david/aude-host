@@ -1,4 +1,5 @@
 // 서버 생성/리소스 변경/정지/삭제/노드 이전
+import { BEDROCK_VARIANTS } from "./minecraft";
 import { db, t, eq, and, ne, sql, inArray } from "@aude/db";
 import { ptero, type PteroServer } from "./pterodactyl";
 import { lxc } from "./lxc";
@@ -129,7 +130,9 @@ export async function provisionServer(input: { userId: string; planId: string; n
         allocation: { default: allocs[0]!.id, additional: allocs.slice(1).map((a) => a.id) },
         external_id: server.id,
       });
-      await db.update(t.servers).set({ pteroServerId: ps.id, pteroIdentifier: ps.identifier, status: "ACTIVE" }).where(eq(t.servers.id, server.id));
+      // 플러그인 쓰는 자바 마크 서버는 Bedrock 접속(Geyser)을 기본으로 붙인다. 설치가 끝나면 worker 가 진행
+      const bedrock = plan.category === "MINECRAFT" && BEDROCK_VARIANTS.includes((egg.variant ?? "").toLowerCase()) ? "PENDING" : null;
+      await db.update(t.servers).set({ pteroServerId: ps.id, pteroIdentifier: ps.identifier, status: "ACTIVE", bedrock }).where(eq(t.servers.id, server.id));
     } else {
       const lxcName = `aude-${server.id.replace(/-/g, "").slice(0, 16)}`;
       const ipRow = await db.query.lxcIps.findFirst({ where: and(eq(t.lxcIps.nodeId, node.id), sql`${t.lxcIps.serverId} is null`) });
