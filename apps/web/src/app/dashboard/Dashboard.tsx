@@ -51,7 +51,7 @@ const MAKE = [
   { href: "/servers?new=MINECRAFT", img: "minecraft", label: "마크 서버" },
   { href: "/servers?new=DISCORD_BOT", img: "discord-bot", label: "디스코드 봇" },
   { href: "/servers?new=DATABASE", img: "database", label: "데이터베이스" },
-  { href: "/servers?new=APP", img: "apps", label: "웹사이트" },
+  { href: "/servers?new=APP", img: "apps", label: "Node.js · Python 앱" },
   { href: "/sites", img: "sites", label: "주소 달기" },
 ];
 

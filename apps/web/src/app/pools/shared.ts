@@ -19,7 +19,7 @@ export const KINDS: { id: string; name: string; img: string; desc: string }[] = 
   { id: "DISCORD_BOT", name: "디스코드 봇", img: "discord-bot", desc: "내가 만든 디스코드 봇을 24시간 켜 두기" },
   { id: "TELEGRAM_BOT", name: "텔레그램 봇", img: "telegram-bot", desc: "텔레그램 봇을 24시간 켜 두기" },
   { id: "DATABASE", name: "데이터베이스", img: "database", desc: "MySQL · PostgreSQL · Redis 저장소" },
-  { id: "APP", name: "웹사이트 · 프로그램", img: "apps", desc: "Node.js · Python 으로 만든 웹사이트나 API 를 24시간 켜 두기" },
+  { id: "APP", name: "Node.js · Python 앱", img: "apps", desc: "웹사이트 · API · 프로그램을 24시간 켜 두기" },
   { id: "GAME", name: "다른 게임", img: "games", desc: "테라리아 · 발헤임 등 게임 서버" },
   { id: "GENERAL", name: "VPS", img: "vps", desc: "내 마음대로 쓰는 리눅스 컴퓨터" },
   { id: "LAVALINK", name: "음악 봇 노드", img: "lavalink", desc: "디스코드 음악 봇용 Lavalink" },
