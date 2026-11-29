@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { StatusBadge, STATUS_KO, Loading, useApi, cx } from "@/components/ui";
-import { mb, dt, krw } from "@/lib/api";
+import { mb, krw } from "@/lib/api";
 import { AdBanner } from "@/components/AdBanner";
 import { KINDS } from "../pools/shared";
 
@@ -36,6 +36,24 @@ const ago = (d: string) => {
   const m = Math.floor((Date.now() - new Date(d).getTime()) / 60000);
   return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
 };
+
+/** 오늘 / 어제 / 11월 25일 */
+const dayLabel = (d: string) => {
+  const k = (x: Date) => x.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" });
+  const t = new Date();
+  if (k(new Date(d)) === k(t)) return "오늘";
+  if (k(new Date(d)) === k(new Date(t.getTime() - 86_400_000))) return "어제";
+  return new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+};
+const time = (d: string) => new Date(d).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
+/** 새로 만들 수 있는 것 (복셀 이미지 카드) */
+const MAKE = [
+  { href: "/servers?new=MINECRAFT", img: "minecraft", label: "마크 서버" },
+  { href: "/servers?new=DISCORD_BOT", img: "discord-bot", label: "디스코드 봇" },
+  { href: "/servers?new=DATABASE", img: "database", label: "데이터베이스" },
+  { href: "/servers?new=APP", img: "apps", label: "웹 · 앱" },
+  { href: "/sites", img: "sites", label: "주소 달기" },
+];
 
 /** 얇은 사용량 막대 (내 서버 화면과 같은 모양) */
 function Bar({ label, used, total, fmt }: { label: string; used: number; total: number; fmt: (n: number) => string }) {
@@ -75,7 +93,17 @@ export function Dashboard() {
     if (last && last.serverId === a.serverId && last.action === a.action && last.who === a.who) last.n++;
     else acc.push({ ...a, n: 1 });
     return acc;
-  }, []).slice(0, 6);
+  }, []).slice(0, 8);
+  const byDay = activity.reduce<{ day: string; items: typeof activity }[]>((acc, a) => {
+    const d = dayLabel(a.at);
+    if (acc[acc.length - 1]?.day === d) acc[acc.length - 1]!.items.push(a);
+    else acc.push({ day: d, items: [a] });
+    return acc;
+  }, []);
+  const catOf = new Map(list.map((x) => [x.id, x.category]));
+  const paid = (orders.data ?? []).filter((o) => o.status === "PAID" || o.status === "FULFILLED");
+  const monthKey = (d: string) => new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric" });
+  const thisMonth = paid.filter((o) => monthKey(o.createdAt) === monthKey(new Date().toISOString())).reduce((a, o) => a + o.amountKrw, 0);
 
   const todo: { href: string; label: string; n?: number }[] = [
     ...(pending.length ? [{ href: `/orders/${pending[0]!.id}`, label: "결제 대기", n: pending.length }] : []),
@@ -183,29 +211,66 @@ export function Dashboard() {
 
       {onlyFree && <AdBanner />}
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <section>
+        <h2 className="mb-3 text-sm font-semibold tracking-widest text-muted">새로 만들기</h2>
+        <div className="no-bar -mx-5 flex gap-3 overflow-x-auto px-5 sm:mx-0 sm:grid sm:grid-cols-5 sm:px-0">
+          {MAKE.map((m) => (
+            <Link key={m.href} href={m.href} className="group w-40 shrink-0 overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60 sm:w-auto">
+              <div className="overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/img/thumb/${m.img}.webp`} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
+              </div>
+              <div className="flex items-center justify-between px-4 py-3 text-sm font-bold">{m.label}<span className="text-muted transition group-hover:translate-x-0.5 group-hover:text-white">+</span></div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
         <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
-          <h2 className="mb-3 font-bold">최근 활동</h2>
-          {!ov.data ? <Loading error={ov.error} /> : activity.length === 0 ? <p className="text-sm text-muted">아직 없어요.</p> : (
-            <div className="divide-y divide-line">
-              {activity.map((a) => (
-                <Link key={a.id} href={a.serverId ? `/servers/${a.serverId}` : "/servers"} className="flex items-center gap-3 py-2.5 text-sm transition hover:text-accent">
-                  <i className={cx("h-1.5 w-1.5 shrink-0 rounded-full", BAD.has(a.action) ? "bg-bad" : "bg-accent/60")} />
-                  <span className="min-w-0 flex-1 truncate"><b>{a.server}</b> <span className={cx(BAD.has(a.action) ? "text-bad" : "text-muted")}>{a.who && !BAD.has(a.action) ? `${a.who}님이 ` : ""}{ACTION[a.action] ?? a.action}</span>{a.n > 1 && <span className="ml-1.5 rounded-full bg-white/[0.06] px-1.5 text-xs text-muted">×{a.n}</span>}</span>
-                  <span className="shrink-0 text-xs text-muted">{ago(a.at)}</span>
-                </Link>
+          <h2 className="mb-4 font-bold">최근 활동</h2>
+          {!ov.data ? <Loading error={ov.error} /> : byDay.length === 0 ? <p className="text-sm text-muted">아직 없어요.</p> : (
+            <div className="space-y-5">
+              {byDay.map((g) => (
+                <div key={g.day}>
+                  <div className="mb-2 text-xs font-semibold text-muted">{g.day}</div>
+                  <div className="relative space-y-1 before:absolute before:bottom-3 before:left-[19px] before:top-3 before:w-px before:bg-white/10">
+                    {g.items.map((a) => {
+                      const k = KINDS.find((x) => x.id === catOf.get(a.serverId ?? ""));
+                      const bad = BAD.has(a.action);
+                      return (
+                        <Link key={a.id} href={a.serverId ? `/servers/${a.serverId}` : "/servers"} className="relative flex items-center gap-3 rounded-2xl px-1 py-1.5 transition hover:bg-white/[0.03]">
+                          <span className={cx("relative grid h-[38px] w-[38px] shrink-0 place-items-center overflow-hidden rounded-xl border", bad ? "border-bad/60" : "border-line")}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            {k ? <img src={`/img/thumb/${k.img}.webp`} alt="" className="h-full w-full object-cover" /> : <i className="h-2 w-2 rounded-full bg-accent" />}
+                            {bad && <i className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0b0b12] bg-bad" />}
+                          </span>
+                          <span className="min-w-0 flex-1 text-sm">
+                            <span className="block truncate"><b>{a.server}</b> <span className={bad ? "text-bad" : "text-muted"}>{a.who && !bad ? `${a.who}님이 ` : ""}{ACTION[a.action] ?? a.action}</span>{a.n > 1 && <span className="ml-1.5 rounded-full bg-white/[0.06] px-1.5 text-xs text-muted">×{a.n}</span>}</span>
+                          </span>
+                          <span className="shrink-0 text-xs text-muted">{g.day === "오늘" ? ago(a.at) : time(a.at)}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
             </div>
           )}
         </section>
-        <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">최근 주문</h2><Link href="/points" className="text-sm text-accent hover:underline">내역 →</Link></div>
-          {(orders.data?.length ?? 0) === 0 ? <p className="text-sm text-muted">아직 없어요.</p> : (
-            <div className="divide-y divide-line">
-              {orders.data!.slice(0, 5).map((o) => (
-                <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center gap-3 py-2.5 text-sm transition hover:text-accent">
-                  <div className="min-w-0 flex-1"><div className="truncate">{ORDER_TYPE[o.type] ?? o.type}</div><div className="text-xs text-muted">{dt(o.createdAt)}</div></div>
-                  <b className="whitespace-nowrap">{krw(o.amountKrw)}</b>
+
+        <section className="overflow-hidden rounded-3xl border border-line bg-white/[0.02]">
+          <div className="bg-[radial-gradient(80%_140%_at_100%_0%,rgba(139,107,255,.16),transparent)] p-6">
+            <div className="flex items-center justify-between"><h2 className="font-bold">결제</h2><Link href="/points" className="text-sm text-accent hover:underline">내역 →</Link></div>
+            <div className="mt-4 text-xs font-semibold tracking-widest text-muted">이번 달 쓴 돈</div>
+            <div className="mt-1 text-3xl font-extrabold tracking-tight">{krw(thisMonth)}</div>
+          </div>
+          {(orders.data?.length ?? 0) === 0 ? <p className="px-6 pb-6 text-sm text-muted">아직 없어요.</p> : (
+            <div className="divide-y divide-line border-t border-line px-6">
+              {orders.data!.slice(0, 4).map((o) => (
+                <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center gap-3 py-3 text-sm transition hover:text-accent">
+                  <div className="min-w-0 flex-1"><div className="truncate font-semibold">{ORDER_TYPE[o.type] ?? o.type}</div><div className="text-xs text-muted">{dayLabel(o.createdAt)}</div></div>
+                  <b className="whitespace-nowrap tabular-nums">{krw(o.amountKrw)}</b>
                   <StatusBadge s={o.status} />
                 </Link>
               ))}
