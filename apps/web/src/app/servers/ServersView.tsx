@@ -59,7 +59,8 @@ function ServerCard({ id, name, status, category, sub, owner, actions }: { id: s
 
 export function ServersView() {
   const router = useRouter();
-  const want = useSearchParams().get("new");
+  const sp = useSearchParams();
+  const want = sp.get("new");
   const pools = useApi<Pool[]>("/api/pools");
   const all = useApi<Solo[]>("/api/servers");
   const { busy, run } = useAction();
@@ -79,6 +80,14 @@ export function ServersView() {
     if (usable) router.push(`/pools/${usable.id}/new${category ? `?category=${category}` : ""}`);
     else router.push(`/order?mode=pool${category ? `&for=${category}` : ""}`);
   };
+
+  // 주문 화면에서 "추가금 결제로 늘리기" 로 넘어온 경우 (?upgrade=1)
+  useEffect(() => {
+    if (sp.get("upgrade") !== "1" || !pools.data) return;
+    const p = pools.data.find((x) => x.isOwner && new Date(x.expiresAt) > new Date());
+    if (p) setUpgrading(p);
+    router.replace("/servers", { scroll: false });
+  }, [sp, pools.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 홈 상품 카드에서 넘어온 경우 (?new=MINECRAFT)
   const [handled, setHandled] = useState(false);

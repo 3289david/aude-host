@@ -18,6 +18,8 @@ const PRESETS: (Spec & { name: string; best?: boolean })[] = [4, 8, 12, 16, 20, 
   name: `${gb}GB`, memoryMb: gb * 1024, diskMb: 20480, cpuPercent: gb * 50, best: gb === 4,
 }));
 const METHODS: [Method, string][] = [["GROBLE", "카드"], ["POINTS", "포인트"], ["BANK_TRANSFER", "무통장"], ["CRYPTO", "가상화폐"]];
+/** 새로 만들 때 안 보여 주는 종류 */
+const HIDDEN = ["LAVALINK", "VOICE"];
 const priceOf = (s: Spec, p?: Prices["prices"]) => (p ? Math.max(10, Math.ceil(((s.memoryMb / 1024) * p.ramPerGbKrw + (s.cpuPercent / 100) * p.cpuPer100Krw) / 10) * 10) : 0);
 
 /** 오른쪽 요약 한 줄 */
@@ -33,6 +35,8 @@ export function OrderFlow() {
   // 사양 구매
   const prices = useApi<Prices>("/api/pools/prices");
   const me = useApi<{ points: number }>("/api/me");
+  const pools = useApi<{ id: string; memoryMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean }[]>("/api/pools");
+  const [another, setAnother] = useState(false);
   const [pick, setPick] = useState(0);
   const [method, setMethod] = useState<Method>("GROBLE");
   const [depositor, setDepositor] = useState("");
@@ -46,7 +50,7 @@ export function OrderFlow() {
   const [busy, setBusy] = useState(false);
 
   const freePlan = useMemo(() => (plans.data ?? []).find((p) => p.category === line && p.isFree), [plans.data, line]);
-  const freeLines = useMemo(() => (catalog.data ?? []).filter((l) => (plans.data ?? []).some((p) => p.category === l.category && p.isFree)), [catalog.data, plans.data]);
+  const freeLines = useMemo(() => (catalog.data ?? []).filter((l) => !HIDDEN.includes(l.category) && (plans.data ?? []).some((p) => p.category === l.category && p.isFree)), [catalog.data, plans.data]);
   const lineEggs = useMemo(() => (eggs.data ?? []).filter((e) => e.category === line), [eggs.data, line]);
   useEffect(() => { if (!lineEggs.some((e) => e.id === eggId)) setEggId(lineEggs[0]?.id ?? ""); }, [lineEggs, eggId]);
 
@@ -59,6 +63,9 @@ export function OrderFlow() {
   const canFree = !!name.trim() && !!freePlan && !!eggId;
   const cheapest = priceOf(PRESETS[0]!, prices.data.prices);
   const freeMem = freePlan?.memoryMb ?? 4096, freeDisk = freePlan?.diskMb ?? 20480;
+  /** 이미 내 사양이 있으면 새로 사지 말고 추가금으로 늘리게 */
+  const mine = (pools.data ?? []).find((p) => p.isOwner && new Date(p.expiresAt) > new Date());
+  const upsell = mode === "pool" && !!mine && !another;
 
   const go = async () => {
     setBusy(true);
@@ -99,6 +106,17 @@ export function OrderFlow() {
         ))}
       </div>
 
+      {upsell ? (
+        <div className="rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(139,107,255,.2),transparent)] p-8 text-center">
+          <div className="text-xs font-semibold tracking-widest text-muted">이미 내 사양이 있어요</div>
+          <div className="mt-2 text-3xl font-extrabold">RAM {mb(mine!.memoryMb)} · CPU {mine!.cpuPercent}%</div>
+          <p className="mt-2 text-muted">새로 사지 말고, 남은 기간만큼만 내고 늘리세요.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link href="/servers?upgrade=1" className="rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">추가금 결제로 늘리기</Link>
+            <button onClick={() => setAnother(true)} className="rounded-full border border-white/20 px-7 py-3 font-bold transition hover:border-white/50">그래도 새로 사기</button>
+          </div>
+        </div>
+      ) : (
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         {/* 왼쪽: 고르기 */}
         <div className="space-y-6">
@@ -178,6 +196,7 @@ export function OrderFlow() {
           </div>
         </aside>
       </div>
+      )}
     </div>
   );
 }
