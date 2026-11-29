@@ -14,29 +14,10 @@ type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 type Pool = Spec & { id: string; expiresAt: string; used: Spec };
 type Overview = {
   uptime: Record<string, { ratio: number; lastOk: boolean }>;
-  activity: { id: string; serverId: string | null; server: string; action: string; at: string; who: string | null }[];
 };
 
-const CATEGORY: Record<string, string> = { MINECRAFT: "마인크래프트", DISCORD_BOT: "디스코드 봇", TELEGRAM_BOT: "텔레그램 봇", GAME: "게임", APP: "앱", DATABASE: "DB", LAVALINK: "Lavalink", VOICE: "음성", GENERAL: "VPS" };
 const ORDER_TYPE: Record<string, string> = { POOL: "사양 구매", POOL_RENEWAL: "사양 연장", POOL_UPGRADE: "사양 늘리기", POINT_CHARGE: "포인트 충전", NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧" };
-const ACTION: Record<string, string> = {
-  "power.start": "켰어요", "power.stop": "껐어요", "power.restart": "재시작했어요", "power.kill": "강제 종료했어요",
-  "server.crashed": "갑자기 꺼졌어요", "server.auto_restarted": "자동으로 다시 켰어요", "health.down": "응답이 없어요", "health.recovered": "다시 응답해요", "health.auto_restart": "응답이 없어 다시 켰어요",
-  "server.created": "만들었어요", "server.reinstall": "재설치했어요", "server.expired": "기간이 끝났어요", "server.renewed": "연장했어요", "server.settings_updated": "설정을 바꿨어요",
-  "backup.create": "백업했어요", "backup.delete": "백업을 지웠어요", "backup.restore": "백업을 되돌렸어요",
-  "deploy.success": "배포했어요", "deploy.failed": "배포에 실패했어요", "deploy.queued": "배포를 시작했어요",
-  "plugin.install": "플러그인을 설치했어요", "paper.install": "버전을 바꿨어요", "modpack.install": "모드팩을 설치했어요", "startup.update": "시작 설정을 바꿨어요",
-  "file.write": "파일을 고쳤어요", "console.command": "명령어를 보냈어요", "member.invite": "멤버를 초대했어요", "member.joined": "멤버가 들어왔어요",
-  "domain.removed": "도메인을 뺐어요", "domain.custom_added": "도메인을 연결했어요", "domain.subdomain_created": "주소를 만들었어요", "member.remove": "멤버를 뺐어요", "member.role": "멤버 권한을 바꿨어요",
-  "bedrock.enable": "Bedrock 접속을 켰어요", "bedrock.ready": "Bedrock 접속이 준비됐어요",
-  "schedule.create": "예약 작업을 만들었어요", "schedule.execute": "예약 작업을 실행했어요", "ai.use": "AI 를 썼어요",
-};
-const BAD = new Set(["server.crashed", "health.down", "deploy.failed", "server.expired"]);
 const daysLeft = (d: string) => Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000);
-const ago = (d: string) => {
-  const m = Math.floor((Date.now() - new Date(d).getTime()) / 60000);
-  return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
-};
 
 /** 오늘 / 어제 / 11월 25일 */
 const dayLabel = (d: string) => {
@@ -46,7 +27,6 @@ const dayLabel = (d: string) => {
   if (k(new Date(d)) === k(new Date(t.getTime() - 86_400_000))) return "어제";
   return new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 };
-const time = (d: string) => new Date(d).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
 /** 새로 만들 수 있는 것 (복셀 이미지 카드) */
 const MAKE = [
   { href: "/servers?new=MINECRAFT", img: "minecraft", label: "마크 서버" },
@@ -55,6 +35,9 @@ const MAKE = [
   { href: "/servers?new=APP", img: "apps", label: "Node.js · Python 앱" },
   { href: "/sites", img: "sites", label: "주소 달기" },
 ];
+
+/** CPU 100% = 1 vCPU */
+const vcpu = (n: number) => `${+(n / 100).toFixed(2)} vCPU`;
 
 /** 얇은 사용량 막대 (내 서버 화면과 같은 모양) */
 function Bar({ label, used, total, fmt }: { label: string; used: number; total: number; fmt: (n: number) => string }) {
@@ -88,20 +71,6 @@ export function Dashboard() {
   const fresh = servers.data && pools.data && list.length === 0 && !hasPool;
   const onlyFree = list.length > 0 && list.every((s) => s.plan.isFree);
 
-  // 같은 일이 연달아 있으면 한 줄로 묶는다
-  const activity = (ov.data?.activity ?? []).reduce<(Overview["activity"][number] & { n: number })[]>((acc, a) => {
-    const last = acc[acc.length - 1];
-    if (last && last.serverId === a.serverId && last.action === a.action && last.who === a.who) last.n++;
-    else acc.push({ ...a, n: 1 });
-    return acc;
-  }, []).slice(0, 8);
-  const byDay = activity.reduce<{ day: string; items: typeof activity }[]>((acc, a) => {
-    const d = dayLabel(a.at);
-    if (acc[acc.length - 1]?.day === d) acc[acc.length - 1]!.items.push(a);
-    else acc.push({ day: d, items: [a] });
-    return acc;
-  }, []);
-  const catOf = new Map(list.map((x) => [x.id, x.category]));
   const paid = (orders.data ?? []).filter((o) => o.status === "PAID" || o.status === "FULFILLED");
   const monthKey = (d: string) => new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric" });
   const thisMonth = paid.filter((o) => monthKey(o.createdAt) === monthKey(new Date().toISOString())).reduce((a, o) => a + o.amountKrw, 0);
@@ -148,7 +117,7 @@ export function Dashboard() {
         {hasPool && (
           <div className="mt-6 grid gap-5 sm:grid-cols-3">
             <Bar label="RAM" used={sum("memoryMb", true)} total={sum("memoryMb")} fmt={mb} />
-            <Bar label="CPU" used={sum("cpuPercent", true)} total={sum("cpuPercent")} fmt={(n) => `${n}%`} />
+            <Bar label="CPU" used={sum("cpuPercent", true)} total={sum("cpuPercent")} fmt={vcpu} />
             <Bar label="저장공간" used={sum("diskMb", true)} total={sum("diskMb")} fmt={mb} />
           </div>
         )}
@@ -227,39 +196,7 @@ export function Dashboard() {
         </div>
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
-          <h2 className="mb-4 font-bold">최근 활동</h2>
-          {!ov.data ? <Loading error={ov.error} /> : byDay.length === 0 ? <p className="text-sm text-muted">아직 없어요.</p> : (
-            <div className="space-y-5">
-              {byDay.map((g) => (
-                <div key={g.day}>
-                  <div className="mb-2 text-xs font-semibold text-muted">{g.day}</div>
-                  <div className="relative space-y-1 before:absolute before:bottom-3 before:left-[19px] before:top-3 before:w-px before:bg-white/10">
-                    {g.items.map((a) => {
-                      const k = KINDS.find((x) => x.id === catOf.get(a.serverId ?? ""));
-                      const bad = BAD.has(a.action);
-                      return (
-                        <Link key={a.id} href={a.serverId ? `/servers/${a.serverId}` : "/servers"} className="relative flex items-center gap-3 rounded-2xl px-1 py-1.5 transition hover:bg-white/[0.03]">
-                          <span className={cx("relative grid h-[38px] w-[38px] shrink-0 place-items-center overflow-hidden rounded-xl border", bad ? "border-bad/60" : "border-line")}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            {k ? <img src={`/img/thumb/${k.img}.webp`} alt="" className="h-full w-full object-cover" /> : <i className="h-2 w-2 rounded-full bg-accent" />}
-                            {bad && <i className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0b0b12] bg-bad" />}
-                          </span>
-                          <span className="min-w-0 flex-1 text-sm">
-                            <span className="block truncate"><b>{a.server}</b> <span className={bad ? "text-bad" : "text-muted"}>{a.who && !bad ? `${a.who}님이 ` : ""}{ACTION[a.action] ?? a.action}</span>{a.n > 1 && <span className="ml-1.5 rounded-full bg-white/[0.06] px-1.5 text-xs text-muted">×{a.n}</span>}</span>
-                          </span>
-                          <span className="shrink-0 text-xs text-muted">{g.day === "오늘" ? ago(a.at) : time(a.at)}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
+      <div className="grid items-start gap-5">
         <section className="overflow-hidden rounded-3xl border border-line bg-white/[0.02]">
           <div className="bg-[radial-gradient(80%_140%_at_100%_0%,rgba(139,107,255,.16),transparent)] p-6">
             <div className="flex items-center justify-between"><h2 className="font-bold">결제</h2><Link href="/points" className="text-sm text-accent hover:underline">내역 →</Link></div>

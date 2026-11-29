@@ -47,8 +47,12 @@ export function quotePool(s: Spec, opts: { renewal?: boolean } = {}): number {
   return Math.max(10, Math.ceil(raw / 10) * 10);
 }
 
-export async function createPool(userId: string, s: Spec) {
-  validatePoolSpec(s);
+/** CPU 는 RAM 과 같게: RAM 1GB 당 1 vCPU (100%). 이보다 작으면 올려 준다 */
+export const cpuForRam = (memoryMb: number) => Math.floor(memoryMb / 1024) * 100;
+
+export async function createPool(userId: string, input: Spec) {
+  validatePoolSpec(input);
+  const s = { ...input, cpuPercent: Math.max(input.cpuPercent, cpuForRam(input.memoryMb)) };
   const [pool] = await db.insert(t.resourcePools).values({ ownerId: userId, ...s, expiresAt: new Date(Date.now() + POOL_PERIOD_DAYS * DAY) }).returning();
   if (!pool) throw new Error("사양 생성 실패");
   await logActivity({ userId, action: "pool.created", meta: { poolId: pool.id, ...s } });
@@ -188,7 +192,7 @@ export async function upgradePool(poolId: string, want: { memoryMb: number; cpuP
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
   if (!pool) throw new Error("사양을 찾을 수 없습니다.");
   // 결제 사이에 다른 결제로 이미 더 커졌으면 큰 쪽을 남긴다
-  const memoryMb = Math.max(pool.memoryMb, want.memoryMb), cpuPercent = Math.max(pool.cpuPercent, want.cpuPercent);
+  const memoryMb = Math.max(pool.memoryMb, want.memoryMb), cpuPercent = Math.max(pool.cpuPercent, want.cpuPercent, cpuForRam(memoryMb));
   await db.update(t.resourcePools).set({ memoryMb, cpuPercent }).where(eq(t.resourcePools.id, poolId));
   await logActivity({ userId: actorId, action: "pool.upgraded", meta: { poolId, from: { memoryMb: pool.memoryMb, cpuPercent: pool.cpuPercent }, to: { memoryMb, cpuPercent }, reason } });
 }

@@ -12,15 +12,19 @@ type Plan = { id: string; category: string; memoryMb: number; diskMb: number; cp
 type Egg = { id: string; name: string; category: string };
 type Prices = { prices: { ramPerGbKrw: number; cpuPer100Krw: number } };
 type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
+type MyPool = { id: string; memoryMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean };
 
-/** RAM 은 4GB 부터 4GB 씩. CPU 는 RAM 1GB 당 50% */
+/** RAM 은 4GB 부터 4GB 씩. CPU 는 RAM 과 같게: 1GB 당 1 vCPU (100%) */
 const PRESETS: (Spec & { name: string; best?: boolean })[] = [4, 8, 12, 16, 20, 24, 28, 32].map((gb) => ({
-  name: `${gb}GB`, memoryMb: gb * 1024, diskMb: 20480, cpuPercent: gb * 50, best: gb === 4,
+  name: `${gb}GB`, memoryMb: gb * 1024, diskMb: 20480, cpuPercent: gb * 100, best: gb === 4,
 }));
 const METHODS: [Method, string][] = [["GROBLE", "카드"], ["POINTS", "포인트"], ["BANK_TRANSFER", "무통장"], ["CRYPTO", "가상화폐"]];
 /** 새로 만들 때 안 보여 주는 종류 */
 const HIDDEN = ["LAVALINK", "VOICE"];
-const priceOf = (s: Spec, p?: Prices["prices"]) => (p ? Math.max(10, Math.ceil(((s.memoryMb / 1024) * p.ramPerGbKrw + (s.cpuPercent / 100) * p.cpuPer100Krw) / 10) * 10) : 0);
+/** CPU 100% = 1 vCPU */
+const vcpu = (n: number) => `${+(n / 100).toFixed(2)} vCPU`;
+const round10 = (n: number) => Math.max(10, Math.ceil(n / 10) * 10);
+const monthly = (s: { memoryMb: number; cpuPercent: number }, p: Prices["prices"]) => (s.memoryMb / 1024) * p.ramPerGbKrw + (s.cpuPercent / 100) * p.cpuPer100Krw;
 
 /** 오른쪽 요약 한 줄 */
 const Row = ({ k, v, sub }: { k: string; v: ReactNode; sub?: string }) => (
@@ -32,11 +36,10 @@ export function OrderFlow() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(sp.get("mode") === "free" || sp.get("line") ? "free" : "pool");
 
-  // 사양 구매
+  // 사양 구매 / 추가금 결제
   const prices = useApi<Prices>("/api/pools/prices");
   const me = useApi<{ points: number }>("/api/me");
-  const pools = useApi<{ id: string; memoryMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean }[]>("/api/pools");
-  const [another, setAnother] = useState(false);
+  const pools = useApi<MyPool[]>("/api/pools");
   const [pick, setPick] = useState(0);
   const [method, setMethod] = useState<Method>("GROBLE");
   const [depositor, setDepositor] = useState("");
@@ -54,18 +57,35 @@ export function OrderFlow() {
   const lineEggs = useMemo(() => (eggs.data ?? []).filter((e) => e.category === line), [eggs.data, line]);
   useEffect(() => { if (!lineEggs.some((e) => e.id === eggId)) setEggId(lineEggs[0]?.id ?? ""); }, [lineEggs, eggId]);
 
-  if (!prices.data || !catalog.data || !plans.data || !eggs.data) return <Loading error={prices.error ?? catalog.error ?? plans.error ?? eggs.error} />;
+  /** 이미 내 사양이 있으면 같은 화면이 "추가금 결제" 가 된다: 고른 크기까지 남은 기간만큼만 낸다 */
+  const mine = (pools.data ?? []).find((p) => p.isOwner && new Date(p.expiresAt) > new Date());
+  // 처음 고른 크기: 지금보다 한 단계 큰 것
+  useEffect(() => {
+    if (!mine) return;
+    const i = PRESETS.findIndex((p) => p.memoryMb > mine.memoryMb);
+    setPick(i < 0 ? PRESETS.length - 1 : i);
+  }, [mine?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!prices.data || !catalog.data || !plans.data || !eggs.data || !pools.data) return <Loading error={prices.error ?? catalog.error ?? plans.error ?? eggs.error ?? pools.error} />;
+
+  const pr = prices.data.prices;
+  const up = mode === "pool" && !!mine;
+  const daysLeft = mine ? Math.max(1, Math.ceil((new Date(mine.expiresAt).getTime() - Date.now()) / 86_400_000)) : 30;
+  const target = (p: Spec) => (mine ? { memoryMb: p.memoryMb, cpuPercent: Math.max(p.cpuPercent, mine.cpuPercent) } : p);
+  const smaller = (p: Spec) => up && p.memoryMb <= mine!.memoryMb;
+  const costOf = (p: Spec) => {
+    if (!up) return round10(monthly(p, pr));
+    const raw = ((monthly(target(p), pr) - monthly(mine!, pr)) * Math.min(daysLeft, 30)) / 30;
+    return raw <= 0 ? 0 : round10(raw);
+  };
 
   const spec = PRESETS[pick]!;
-  const total = priceOf(spec, prices.data.prices);
-  const lack = method === "POINTS" && (me.data?.points ?? 0) < total;
-  const canPay = !lack && (method !== "BANK_TRANSFER" || !!depositor.trim());
+  const amount = costOf(spec);
+  const lack = method === "POINTS" && (me.data?.points ?? 0) < amount;
+  const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim());
   const canFree = !!name.trim() && !!freePlan && !!eggId;
-  const cheapest = priceOf(PRESETS[0]!, prices.data.prices);
+  const cheapest = round10(monthly(PRESETS[0]!, pr));
   const freeMem = freePlan?.memoryMb ?? 4096, freeDisk = freePlan?.diskMb ?? 20480;
-  /** 이미 내 사양이 있으면 새로 사지 말고 추가금으로 늘리게 */
-  const mine = (pools.data ?? []).find((p) => p.isOwner && new Date(p.expiresAt) > new Date());
-  const upsell = mode === "pool" && !!mine && !another;
 
   const go = async () => {
     setBusy(true);
@@ -74,7 +94,9 @@ export function OrderFlow() {
         const r = await api<{ id: string }>("/api/servers", { body: { planId: freePlan!.id, name, eggId } });
         router.push(`/servers/${r.id}`);
       } else {
-        const r = await api<{ id: string; status: string }>("/api/orders", { body: { type: "POOL", method, payload: { memoryMb: spec.memoryMb, diskMb: spec.diskMb, cpuPercent: spec.cpuPercent }, depositorName: method === "BANK_TRANSFER" ? depositor : undefined } });
+        const payload = up ? { poolId: mine!.id, ...target(spec) } : { memoryMb: spec.memoryMb, diskMb: spec.diskMb, cpuPercent: spec.cpuPercent };
+        const r = await api<{ id: string; status: string }>("/api/orders", { body: { type: up ? "POOL_UPGRADE" : "POOL", method, payload, depositorName: method === "BANK_TRANSFER" ? depositor : undefined } });
+        if (r.status === "FULFILLED") { router.refresh(); if (up) toast.ok("사양을 늘렸어요."); }
         const want = sp.get("for");
         router.push(r.status === "FULFILLED" ? (want ? `/servers?new=${want}` : "/servers") : `/orders/${r.id}`);
       }
@@ -86,13 +108,15 @@ export function OrderFlow() {
 
   return (
     <div className="space-y-8">
-      {/* 무료 서버 / 사양 구매: 같은 크기로 나란히 */}
+      {/* 무료 서버 / 사양 구매(또는 추가금 결제): 같은 크기로 나란히 */}
       <div className="grid gap-4 md:grid-cols-2">
         {([
           ["free", "무료 서버", "0원", `RAM ${mb(freeMem)} · 저장공간 ${mb(freeDisk)} · 7일마다 무료 연장`, "/img/thumb/minecraft.webp"],
-          ["pool", "사양 구매", `${krw(cheapest)}~`, "RAM 4GB 부터 4GB 씩 · 서버 여러 개를 한 사양으로", "/img/thumb/vps.webp"],
+          mine
+            ? ["pool", "추가금 결제", `RAM ${mb(mine.memoryMb)}`, "지금 사양을 늘려요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
+            : ["pool", "사양 구매", `${krw(cheapest)}~`, "RAM 4GB · 4 vCPU 부터 · 트래픽 무제한", "/img/thumb/vps.webp"],
         ] as const).map(([m, t, p, d, img]) => (
-          <button key={m} type="button" onClick={() => setMode(m)}
+          <button key={m} type="button" onClick={() => setMode(m as Mode)}
             className={cx("group relative flex items-center gap-5 overflow-hidden rounded-3xl border p-6 text-left transition", mode === m ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={img} alt="" className="h-20 w-24 shrink-0 rounded-2xl object-cover" />
@@ -106,32 +130,29 @@ export function OrderFlow() {
         ))}
       </div>
 
-      {upsell ? (
-        <div className="rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(139,107,255,.2),transparent)] p-8 text-center">
-          <div className="text-xs font-semibold tracking-widest text-muted">이미 내 사양이 있어요</div>
-          <div className="mt-2 text-3xl font-extrabold">RAM {mb(mine!.memoryMb)} · CPU {mine!.cpuPercent}%</div>
-          <p className="mt-2 text-muted">새로 사지 말고, 남은 기간만큼만 내고 늘리세요.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link href="/servers?upgrade=1" className="rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">추가금 결제로 늘리기</Link>
-            <button onClick={() => setAnother(true)} className="rounded-full border border-white/20 px-7 py-3 font-bold transition hover:border-white/50">그래도 새로 사기</button>
-          </div>
-        </div>
-      ) : (
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         {/* 왼쪽: 고르기 */}
         <div className="space-y-6">
           {mode === "pool" ? (
             <>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {PRESETS.map((p, i) => (
-                  <button key={p.name} type="button" onClick={() => setPick(i)}
-                    className={cx("relative rounded-3xl border p-5 text-left transition", pick === i ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25")}>
-                    {p.best && <span className="absolute right-4 top-4 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">추천</span>}
-                    <div className="text-sm text-muted">RAM</div>
-                    <div className="mt-1 text-2xl font-extrabold">{mb(p.memoryMb)}</div>
-                    <div className="mt-2 whitespace-nowrap font-bold">{krw(priceOf(p, prices.data!.prices))}<span className="text-xs font-normal text-muted"> /30일</span></div>
-                  </button>
-                ))}
+                {PRESETS.map((p, i) => {
+                  const off = smaller(p);
+                  const now = up && p.memoryMb === mine!.memoryMb;
+                  return (
+                    <button key={p.name} type="button" disabled={off} onClick={() => setPick(i)}
+                      className={cx("relative rounded-3xl border p-5 text-left transition disabled:cursor-default disabled:opacity-35", pick === i && !off ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] enabled:hover:-translate-y-0.5 enabled:hover:border-white/25")}>
+                      {now ? <span className="absolute right-4 top-4 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">지금</span>
+                        : !up && p.best && <span className="absolute right-4 top-4 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">추천</span>}
+                      <div className="text-sm text-muted">RAM · CPU</div>
+                      <div className="mt-1 text-2xl font-extrabold">{mb(p.memoryMb)}</div>
+                      <div className="text-xs text-muted">{vcpu(p.cpuPercent)}</div>
+                      <div className="mt-2 whitespace-nowrap font-bold">
+                        {off ? <span className="font-normal text-muted">-</span> : up ? <>+{krw(costOf(p))}</> : <>{krw(costOf(p))}<span className="text-xs font-normal text-muted"> /30일</span></>}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
               <div className="flex flex-wrap gap-2">
                 {METHODS.map(([id, label]) => (
@@ -163,12 +184,22 @@ export function OrderFlow() {
         {/* 오른쪽: 무엇을 받는지 + 버튼 */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-3xl border border-line bg-white/[0.03] p-6">
-            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : `사양 · RAM ${spec.name}`}</div>
+            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : up ? `추가금 · RAM ${mb(mine!.memoryMb)} → ${spec.name}` : `사양 · RAM ${spec.name}`}</div>
             <dl className="mt-3 divide-y divide-line">
-              {mode === "pool" ? (
+              {up ? (
+                <>
+                  <Row k="RAM" v={`${mb(mine!.memoryMb)} → ${mb(spec.memoryMb)}`} />
+                  <Row k="CPU" v={`${vcpu(mine!.cpuPercent)} → ${vcpu(target(spec).cpuPercent)}`} />
+                  <Row k="트래픽" v="무제한" />
+                  <Row k="저장공간" v="그대로" sub="100GB 까지 무료 추가" />
+                  <Row k="남은 기간" v={`${daysLeft}일`} sub="이 기간만큼만 내요 · 만료일 그대로" />
+                  <Row k="안의 서버" v="그대로" sub="끄지 않고 바로 늘어나요" />
+                </>
+              ) : mode === "pool" ? (
                 <>
                   <Row k="RAM" v={mb(spec.memoryMb)} />
-                  <Row k="CPU" v={`${spec.cpuPercent}%`} />
+                  <Row k="CPU" v={vcpu(spec.cpuPercent)} />
+                  <Row k="트래픽" v="무제한" />
                   <Row k="저장공간" v="20GB" sub="100GB 까지 무료 추가" />
                   <Row k="포트" v="서버마다 100개" />
                   <Row k="DB" v="무제한" />
@@ -182,21 +213,21 @@ export function OrderFlow() {
                   <Row k="종류" v={freeLines.find((l) => l.category === line)?.title ?? "-"} />
                   <Row k="RAM" v={mb(freeMem)} />
                   <Row k="저장공간" v={mb(freeDisk)} />
+                  <Row k="트래픽" v="무제한" />
                   <Row k="백업" v="10개" />
                   <Row k="공격 차단" v="기본 포함" />
                   <Row k="기간" v="7일" sub="버튼 한 번으로 무료 연장" />
                 </>
               )}
             </dl>
-            <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">결제 금액</span><span className="text-3xl font-extrabold text-accent">{mode === "free" ? "무료" : krw(total)}</span></div>
+            <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "추가금" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{mode === "free" ? "무료" : krw(amount)}</span></div>
             <button onClick={go} disabled={busy || (mode === "free" ? !canFree : !canPay)}
               className="mt-5 w-full rounded-full bg-white py-3.5 text-base font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">
-              {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : "결제하기"}
+              {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "추가금 결제하기" : "결제하기"}
             </button>
           </div>
         </aside>
       </div>
-      )}
     </div>
   );
 }

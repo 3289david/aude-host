@@ -67,7 +67,6 @@ export function ServersView() {
   const [resizing, setResizing] = useState<{ pool: Pool; server: PoolServer } | null>(null);
   const [alloc, setAlloc] = useState<Spec>({ memoryMb: 1024, diskMb: 5120, cpuPercent: 50 });
   const [renewing, setRenewing] = useState<Pool | null>(null);
-  const [upgrading, setUpgrading] = useState<Pool | null>(null);
   const [method, setMethod] = useState<(typeof METHODS)[number][0]>("POINTS");
   const [depositor, setDepositor] = useState("");
   const [sharingId, setSharingId] = useState<string | null>(null);
@@ -81,13 +80,8 @@ export function ServersView() {
     else router.push(`/order?mode=pool${category ? `&for=${category}` : ""}`);
   };
 
-  // 주문 화면에서 "추가금 결제로 늘리기" 로 넘어온 경우 (?upgrade=1)
-  useEffect(() => {
-    if (sp.get("upgrade") !== "1" || !pools.data) return;
-    const p = pools.data.find((x) => x.isOwner && new Date(x.expiresAt) > new Date());
-    if (p) setUpgrading(p);
-    router.replace("/servers", { scroll: false });
-  }, [sp, pools.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 예전 링크 (?upgrade=1) 는 추가금 결제 화면으로
+  useEffect(() => { if (sp.get("upgrade") === "1") router.replace("/order?mode=pool"); }, [sp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 홈 상품 카드에서 넘어온 경우 (?new=MINECRAFT)
   const [handled, setHandled] = useState(false);
@@ -109,8 +103,7 @@ export function ServersView() {
       {/* 맨 위: 할 일 두 가지 */}
       <div className="flex flex-wrap justify-center gap-3">
         <button onClick={() => createServer()} className="rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">+ 서버 만들기</button>
-        {mine ? <button onClick={() => setUpgrading(mine)} className="rounded-full border border-white/20 px-7 py-3 font-bold transition hover:border-white/50">추가금 결제</button>
-          : <Link href="/order?mode=pool" className="rounded-full border border-white/20 px-7 py-3 font-bold transition hover:border-white/50">사양 사기</Link>}
+        <Link href="/order?mode=pool" className="rounded-full border border-white/20 px-7 py-3 font-bold transition hover:border-white/50">{mine ? "추가금 결제" : "사양 사기"}</Link>
       </div>
 
       {empty && (
@@ -135,18 +128,18 @@ export function ServersView() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? "내 사양" : `${p.ownerName} 님의 사양`}</div>
-                  <div className="mt-1 text-2xl font-extrabold">RAM {mb(p.memoryMb)}</div>
+                  <div className="mt-1 text-2xl font-extrabold">RAM {mb(p.memoryMb)} · {+(p.cpuPercent / 100).toFixed(2)} vCPU</div>
                   <div className={cx("mt-1 text-sm", expired ? "text-bad" : left <= 3 ? "text-warn" : "text-muted")}>{expired ? "만료됨 · 갱신하면 다시 켜져요" : `${day(p.expiresAt)}까지 · ${left}일 남음`}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 text-sm">
                   <button onClick={() => { setShareEmail(""); setSharingId(p.id); }} className="rounded-full border border-line px-4 py-2 font-semibold transition hover:border-white/40">함께 쓰기{p.members.length > 0 && ` · ${p.members.length + 1}명`}</button>
-                  {p.isOwner && !expired && <button onClick={() => setUpgrading(p)} className="rounded-full border border-line px-4 py-2 font-semibold transition hover:border-white/40">사양 늘리기</button>}
+                  {p.isOwner && !expired && <Link href="/order?mode=pool" className="rounded-full border border-line px-4 py-2 font-semibold transition hover:border-white/40">사양 늘리기</Link>}
                   <button onClick={() => setRenewing(p)} className={cx("rounded-full px-4 py-2 font-semibold transition", expired || left <= 3 ? "bg-accent text-white" : "border border-line hover:border-white/40")}>30일 연장</button>
                 </div>
               </div>
               <div className="mt-6 grid gap-5 sm:grid-cols-3">
                 <Bar label="RAM" used={p.used.memoryMb} total={p.memoryMb} fmt={mb} />
-                <Bar label="CPU" used={p.used.cpuPercent} total={p.cpuPercent} fmt={(n) => `${n}%`} />
+                <Bar label="CPU" used={p.used.cpuPercent} total={p.cpuPercent} fmt={(n) => `${+(n / 100).toFixed(2)} vCPU`} />
                 <div>
                   <Bar label="저장공간" used={p.used.diskMb} total={p.diskMb} fmt={mb} />
                   <div className="mt-2 text-right text-xs">
@@ -237,8 +230,6 @@ export function ServersView() {
         })()}
       </Modal>
 
-      <Upgrade pool={upgrading} onClose={() => setUpgrading(null)} done={reload} />
-
       <Modal open={!!renewing} onClose={() => setRenewing(null)} title="30일 연장">
         {renewing && (
           <div className="space-y-4">
@@ -262,77 +253,3 @@ export function ServersView() {
   );
 }
 
-type Lim = { min: number; max: number; step: number };
-/** 추가금 결제: 지금 사양에서 RAM · CPU 를 늘리고, 남은 기간만큼만 낸다 */
-function Upgrade({ pool, onClose, done }: { pool: Pool | null; onClose: () => void; done: () => Promise<void> }) {
-  const router = useRouter();
-  const [ram, setRam] = useState(0);
-  const [cpu, setCpu] = useState(0);
-  const [method, setMethod] = useState<(typeof METHODS)[number][0]>("POINTS");
-  const [depositor, setDepositor] = useState("");
-  const [quote, setQuote] = useState<{ krw: number; days: number } | { error: string } | null>(null);
-  const [lim, setLim] = useState<{ memoryMb: Lim; cpuPercent: Lim } | null>(null);
-  const { busy, run } = useAction();
-
-  useEffect(() => { if (pool) { setRam(Math.min(pool.memoryMb + 4096, 32768)); setCpu(pool.cpuPercent); setQuote(null); } }, [pool]);
-  useEffect(() => {
-    if (!pool || !ram) return;
-    if (ram === pool.memoryMb && cpu === pool.cpuPercent) { setQuote(null); return; }
-    let off = false;
-    const t = setTimeout(() => {
-      api<{ krw: number; days: number; limits: { memoryMb: Lim; cpuPercent: Lim } }>(`/api/pools/${pool.id}/upgrade?memoryMb=${ram}&cpuPercent=${cpu}`)
-        .then((r) => { if (!off) { setQuote({ krw: r.krw, days: r.days }); setLim(r.limits); } })
-        .catch((e) => { if (!off) setQuote({ error: e instanceof Error ? e.message : String(e) }); });
-    }, 200);
-    return () => { off = true; clearTimeout(t); };
-  }, [pool, ram, cpu]);
-
-  if (!pool) return null;
-  const maxRam = lim?.memoryMb.max ?? 32768, maxCpu = lim?.cpuPercent.max ?? 3200;
-  const rams = Array.from({ length: Math.floor((maxRam - pool.memoryMb) / 4096) }, (_, i) => pool.memoryMb + (i + 1) * 4096);
-  const cpus = [0, 50, 100, 200, 400].map((d) => pool.cpuPercent + d).filter((c) => c <= maxCpu);
-  const price = quote && "krw" in quote ? quote : null;
-  const chip = (on: boolean) => cx("rounded-2xl border px-3 py-3 text-center transition", on ? "border-accent bg-accent/15 ring-2 ring-accent/40" : "border-line hover:border-white/30");
-
-  return (
-    <Modal open onClose={onClose} title="추가금 결제 · 사양 늘리기">
-      <div className="space-y-6">
-        <div>
-          <div className="mb-2 flex justify-between text-sm"><span className="text-muted">RAM</span><span>지금 <b>{mb(pool.memoryMb)}</b></span></div>
-          {rams.length === 0 ? <p className="text-sm text-muted">이미 가장 큰 크기예요.</p> : (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              <button onClick={() => setRam(pool.memoryMb)} className={chip(ram === pool.memoryMb)}><div className="font-bold">그대로</div></button>
-              {rams.map((r) => <button key={r} onClick={() => setRam(r)} className={chip(ram === r)}><div className="font-bold">{mb(r)}</div><div className="text-xs text-muted">+{mb(r - pool.memoryMb)}</div></button>)}
-            </div>
-          )}
-        </div>
-        <div>
-          <div className="mb-2 flex justify-between text-sm"><span className="text-muted">CPU</span><span>지금 <b>{pool.cpuPercent}%</b></span></div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {cpus.map((c) => <button key={c} onClick={() => setCpu(c)} className={chip(cpu === c)}><div className="font-bold">{c === pool.cpuPercent ? "그대로" : `${c}%`}</div>{c !== pool.cpuPercent && <div className="text-xs text-muted">+{c - pool.cpuPercent}%</div>}</button>)}
-          </div>
-        </div>
-
-        <div className="rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(139,107,255,.18),transparent)] p-5">
-          <div className="text-xs font-semibold tracking-widest text-muted">추가금</div>
-          <div className="mt-1 text-3xl font-extrabold">{price ? krw(price.krw) : "-"}</div>
-          <div className="mt-1 text-sm text-muted">
-            {quote && "error" in quote ? <span className="text-bad">{quote.error}</span> : price ? `남은 ${price.days}일만큼만 내요 · 만료일은 그대로` : "늘릴 만큼 골라 주세요"}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-4 gap-2">
-          {METHODS.map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setMethod(id)} className={cx("rounded-xl border py-2.5 text-sm font-semibold transition", method === id ? "border-accent bg-accent/15 ring-2 ring-accent/40" : "border-line hover:bg-panel2")}>{label}</button>
-          ))}
-        </div>
-        {method === "BANK_TRANSFER" && <Input placeholder="입금자명" value={depositor} onChange={(e) => setDepositor(e.target.value)} />}
-        <Button className="w-full" loading={busy === "up"} disabled={!price || (method === "BANK_TRANSFER" && !depositor.trim())} onClick={() => run("up", async () => {
-          const r = await api<{ id: string; status: string }>("/api/orders", { body: { type: "POOL_UPGRADE", method, payload: { poolId: pool.id, memoryMb: ram, cpuPercent: cpu }, depositorName: method === "BANK_TRANSFER" ? depositor : undefined } });
-          onClose();
-          if (r.status === "FULFILLED") { await done(); router.refresh(); toast.ok("사양을 늘렸어요."); } else router.push(`/orders/${r.id}`);
-        })}>{price ? `${krw(price.krw)} 결제하기` : "결제하기"}</Button>
-      </div>
-    </Modal>
-  );
-}
