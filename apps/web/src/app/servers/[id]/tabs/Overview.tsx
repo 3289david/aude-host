@@ -2,14 +2,15 @@
 import { useEffect, useState } from "react";
 import { api, mb, bytes } from "@/lib/api";
 import { Card, Meter, Sparkline, useApi } from "@/components/ui";
-import { Console, type LiveStats } from "./Console";
+import type { LiveStats } from "./Console";
+import { Workbench } from "./Workbench";
 import type { TabProps } from "../types";
 
 type Metrics = { samples: { cpu: number; memoryMb: number; diskMb: number; at: string }[] };
 
 const STATE: Record<string, string> = { running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" };
 
-export function Overview({ s }: TabProps) {
+export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
   const [live, setLive] = useState<Partial<LiveStats>>({});
   const metrics = useApi<Metrics>(`/api/servers/${s.id}/metrics?hours=24`);
 
@@ -32,7 +33,7 @@ export function Overview({ s }: TabProps) {
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
       <div className="space-y-5">
-        {s.permissions["console.read"] ? <Console serverId={s.id} canWrite={s.permissions["console.write"]} onStats={(x) => setLive((p) => ({ ...p, ...x }))} /> : <Card>콘솔 권한이 없습니다.</Card>}
+        <Workbench s={s} startAi={startAi} onStats={(x) => setLive((p) => ({ ...p, ...x }))} />
       </div>
       <div className="space-y-5">
         <Card title="지금 상태">

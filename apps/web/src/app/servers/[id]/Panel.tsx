@@ -13,10 +13,10 @@ import { Players } from "./tabs/Players";
 import { Plugins } from "./tabs/Plugins";
 import { Telegram } from "./tabs/Telegram";
 import { Deploy } from "./tabs/Deploy";
-import { Ai } from "./tabs/Ai";
 import { Team } from "./tabs/Team";
 import { General, Automation, StatusPage, Access } from "./tabs/Settings";
 import { Env } from "./tabs/Env";
+import { GameRules, MotdIcon, LiveMap, JoinLink, Korean } from "./tabs/World";
 import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
 import { AutoSetup } from "./AutoSetup";
@@ -36,6 +36,7 @@ export function Panel({ id }: { id: string }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
   const [main, setMain] = useState("console");
+  const [startAi, setStartAi] = useState(false);
   const [sub, setSub] = useState<Record<string, string>>({});
   if (!s) return <Loading error={error} />;
   const p = s.permissions;
@@ -44,7 +45,7 @@ export function Panel({ id }: { id: string }) {
 
   // 큰 메뉴 5개 + 그 안의 작은 메뉴. 권한·종류에 안 맞는 것은 숨긴다
   const mains: Main[] = ([
-    { id: "console", label: "콘솔", subs: [{ id: "console", label: "콘솔", show: true, el: (x) => <Overview {...x} /> }] },
+    { id: "console", label: "콘솔 · AI", subs: [{ id: "console", label: "콘솔", show: true, el: (x) => <Overview {...x} startAi={startAi} /> }] },
     { id: "files", label: "파일", subs: [
       { id: "files", label: "파일", show: p["files.read"], el: (x) => <Files {...x} /> },
       { id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> },
@@ -58,7 +59,13 @@ export function Panel({ id }: { id: string }) {
         { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
         { id: "telegram", label: "텔레그램", show: p.settings && s.category === "TELEGRAM_BOT", el: (x) => <Telegram {...x} /> },
       ] },
-    { id: "helper", label: "AI", subs: [{ id: "ai", label: "AI", show: p.ai, el: (x) => <Ai {...x} /> }] },
+    { id: "world", label: "월드", subs: mc ? [
+      { id: "rules", label: "게임 규칙", show: p.settings, el: (x) => <GameRules {...x} /> },
+      { id: "motd", label: "MOTD · 아이콘", show: p.settings, el: (x) => <MotdIcon {...x} /> },
+      { id: "map", label: "실시간 지도", show: p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
+      { id: "join", label: "화이트리스트 링크", show: p.players, el: (x) => <JoinLink {...x} /> },
+      { id: "korean", label: "한국어 패치", show: p.settings, el: (x) => <Korean {...x} /> },
+    ] : [] },
     { id: "settings", label: "설정", subs: [
       { id: "general", label: "일반", show: p.settings, el: (x) => <General {...x} /> },
       { id: "startup", label: s.category === "MINECRAFT" ? "버전 · Java" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
@@ -85,7 +92,7 @@ export function Panel({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
-      <AutoSetup s={s} onStarted={() => setMain("helper")} />
+      <AutoSetup s={s} onStarted={() => { setStartAi(true); setMain("console"); }} />
       {/* 머리: 이름 · 상태 · 주소 · 전원 */}
       <header className="rounded-[2rem] border border-line bg-[radial-gradient(60%_140%_at_0%_0%,rgba(139,107,255,.2),transparent)] p-6 md:p-8">
         <Link href="/servers" className="text-sm text-muted transition hover:text-white">← 내 서버</Link>
@@ -121,7 +128,7 @@ export function Panel({ id }: { id: string }) {
       {/* 큰 메뉴와 작은 메뉴(파일·백업 등)를 한 줄에. 설정의 작은 메뉴는 왼쪽 목록으로 */}
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1"><MainNav items={mains.map((m) => ({ id: m.id, label: m.label }))} value={cur.id} onChange={setMain} /></div>
-        {cur.subs.length > 1 && cur.id !== "settings" && (
+        {cur.subs.length > 1 && cur.id !== "settings" && cur.id !== "world" && (
           <div key={cur.id} className="sub-in flex shrink-0 gap-1 rounded-full border border-line bg-white/[0.03] p-1">
             {cur.subs.map((x) => (
               <button key={x.id} onClick={() => setSub((v) => ({ ...v, [cur.id]: x.id }))}
@@ -133,7 +140,7 @@ export function Panel({ id }: { id: string }) {
 
       {/* 작은 메뉴 (2개 이상일 때만) */}
       <Slide k={cur.id} index={mains.findIndex((m) => m.id === cur.id)}>
-      {cur.id === "settings" && cur.subs.length > 1 ? (
+      {(cur.id === "settings" || cur.id === "world") && cur.subs.length > 1 ? (
         <div className="grid gap-6 md:grid-cols-[200px_1fr]">
           <div className="flex gap-1 overflow-x-auto md:flex-col">
             {cur.subs.map((x) => (

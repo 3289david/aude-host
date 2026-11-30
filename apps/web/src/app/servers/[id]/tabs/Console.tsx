@@ -9,7 +9,8 @@ type Conn = { kind: "ptero"; socket: string; token: string; canWrite: boolean } 
 export type LiveStats = { state: string; cpu: number; memoryMb: number; diskMb: number; netRx: number; netTx: number; uptimeMs: number };
 
 /** Pterodactyl Wings 웹소켓 / LXC 에이전트 pty 웹소켓에 직접 연결하는 터미널 */
-export function Console({ serverId, canWrite, onStats }: { serverId: string; canWrite?: boolean; onStats?: (s: Partial<LiveStats>) => void }) {
+/** hideInput: 입력창을 밖(작업창)에서 그릴 때. onSender 로 "명령 보내기" 함수를 넘겨준다 */
+export function Console({ serverId, canWrite, onStats, hideInput, onSender, height = 420 }: { serverId: string; canWrite?: boolean; onStats?: (s: Partial<LiveStats>) => void; hideInput?: boolean; onSender?: (send: (cmd: string) => void) => void; height?: number }) {
   const el = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -86,13 +87,13 @@ export function Console({ serverId, canWrite, onStats }: { serverId: string; can
   }, [serverId]);
 
   /** 명령 보내기: 실시간 연결이 열려 있으면 그쪽으로, 아니면 서버 API 로 */
-  const send = async () => {
-    const c = cmd.trim();
+  const send = async (raw?: string) => {
+    const c = (raw ?? cmd).trim();
     if (!c) return;
     const ws = wsRef.current;
     history.current.unshift(c);
     hIdx.current = -1;
-    setCmd("");
+    if (raw === undefined) setCmd("");
     if (conn?.kind === "ptero" && ws?.readyState === 1) { ws.send(JSON.stringify({ event: "send command", args: [c] })); return; }
     if (conn?.kind === "lxc" && ws?.readyState === 1) { ws.send(JSON.stringify({ type: "input", data: c + "\r" })); return; }
     termRef.current?.writeln(`\x1b[36m> ${c}\x1b[0m`);
@@ -105,11 +106,16 @@ export function Console({ serverId, canWrite, onStats }: { serverId: string; can
     }
   };
 
+  // 밖에서 쓰는 "명령 보내기": 늘 최신 연결을 쓰도록 매번 넘긴다
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => { onSender?.((c) => void sendRef.current(c)); }, [onSender]);
+
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-bg">
       <div className="flex items-center justify-between border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span>{status}</span></div>
-      <div ref={el} className="h-[420px] px-2 py-1" />
-      {(conn ? conn.canWrite : canWrite) && (
+      <div ref={el} className="px-2 py-1" style={{ height }} />
+      {!hideInput && (conn ? conn.canWrite : canWrite) && (
         <form className="flex items-center gap-2 border-t border-line bg-black/30 px-3 py-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <span className="font-mono text-sm font-bold text-accent">&gt;</span>
           <input value={cmd} onChange={(e) => setCmd(e.target.value)} autoComplete="off" spellCheck={false}
