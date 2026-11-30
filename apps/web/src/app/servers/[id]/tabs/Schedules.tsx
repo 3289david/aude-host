@@ -59,6 +59,8 @@ export function Schedules({ s }: TabProps) {
   const [minute, setMinute] = useState(0);
   const [days, setDays] = useState<number[]>([1]);
   const [gap, setGap] = useState(6);
+  const [warn, setWarn] = useState(true);
+  const mc = s.category === "MINECRAFT";
 
   const whenText = when === "daily" ? `매일 ${timeLabel(hour, minute)}` : when === "weekly" ? `매주 ${[...days].sort().map((d) => DAYS[d]).join("·")} ${timeLabel(hour, minute)}` : when === "hourly" ? `매시간 ${minute}분` : `${gap}시간마다`;
   const whatText = what === "command" ? `명령어 ${cmd || "…"}` : WHAT.find((w) => w.id === what)!.label;
@@ -72,7 +74,12 @@ export function Schedules({ s }: TabProps) {
       day_of_week: when === "weekly" ? [...days].sort().join(",") : "*",
     };
     const task = what === "backup" ? { action: "backup", payload: "" } : what === "command" ? { action: "command", payload: cmd.trim() } : { action: "power", payload: what };
-    await api(`/api/servers/${s.id}/schedules`, { body: { name: `${whenText} ${whatText}`, ...cron, is_active: true, only_when_online: what === "restart" || what === "command", tasks: [{ ...task, time_offset: 0 }] } });
+    // 마크 재시작 · 끄기는 1분 전에 게임 안에 알려 준다
+    const notice = mc && warn && (what === "restart" || what === "stop");
+    const tasks = notice
+      ? [{ action: "command", payload: `say 1분 뒤 서버를 ${what === "restart" ? "다시 켜요" : "꺼요"}. 하던 일을 저장해 주세요!`, time_offset: 0 }, { action: "command", payload: "save-all", time_offset: 50 }, { ...task, time_offset: 10 }]
+      : [{ ...task, time_offset: 0 }];
+    await api(`/api/servers/${s.id}/schedules`, { body: { name: `${whenText} ${whatText}`, ...cron, is_active: true, only_when_online: what === "restart" || what === "command" || what === "stop", tasks } });
     setCmd("");
     await list.reload();
   }, "만들었어요.");
@@ -84,6 +91,9 @@ export function Schedules({ s }: TabProps) {
           <div>
             <div className="mb-2 text-sm text-muted">무엇을</div>
             <div className="flex flex-wrap gap-2">{WHAT.map((w) => <button key={w.id} onClick={() => setWhat(w.id)} className={chip(what === w.id)}>{w.label}</button>)}</div>
+            {mc && (what === "restart" || what === "stop") && (
+              <label className="mt-3 flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={warn} onChange={(e) => setWarn(e.target.checked)} className="accent-[#8b6bff]" />1분 전에 게임 안에 알리고 저장하기</label>
+            )}
             {what === "command" && <Input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder={s.category === "MINECRAFT" ? "say 곧 재시작해요" : "실행할 명령어"} className="mt-3 font-mono" />}
           </div>
           <div>

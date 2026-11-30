@@ -3,7 +3,7 @@ import {
   type ChatInputCommandInteraction, type AutocompleteInteraction, type ButtonInteraction, type TextChannel, type Guild, type MessageActionRowComponentBuilder,
 } from "discord.js";
 import { db, t, eq, and, ne, inArray, gt, lte, or, isNull, asc } from "@aude/db";
-import { ops, extendServer, getServerAccess, can, appUrl, logActivity, FREE_PERIOD_DAYS } from "@aude/core";
+import { ops, extendServer, getServerAccess, can, appUrl, logActivity, FREE_PERIOD_DAYS, onlinePlayers } from "@aude/core";
 import { poolPrices } from "@aude/core/pools";
 import { card, note, eph, linkBtn, btn, linkedUser, isStaff, setCfg, voxel, kindImg, KIND_NAME, STATE_KO, ago, date, type V2 } from "./util";
 import { ticketPanel } from "./tickets";
@@ -28,6 +28,7 @@ export const GLOBAL_COMMANDS = [
   serverOpt(new SlashCommandBuilder().setName("서버재시작").setDescription("서버 재시작")),
   serverOpt(new SlashCommandBuilder().setName("서버갱신").setDescription("무료 서버 연장 / 유료 연장 안내")),
   serverOpt(new SlashCommandBuilder().setName("서버관리").setDescription("웹 관리 페이지 열기")),
+  serverOpt(new SlashCommandBuilder().setName("접속자").setDescription("지금 접속한 플레이어 (마크)")),
   new SlashCommandBuilder().setName("링크트리").setDescription("Aude Host 링크"),
   new SlashCommandBuilder().setName("규칙").setDescription("서버 규칙"),
   new SlashCommandBuilder().setName("포인트").setDescription("내 포인트"),
@@ -122,7 +123,8 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
         title: "명령어",
         thumb: voxel("sites"),
         items: [
-          { text: "### 서버\n`/서버목록` `/서버상태` `/서버시작` `/서버정지` `/서버재시작` `/서버갱신` `/서버관리`" },
+          { text: "### 서버\n`/서버목록` `/서버상태` `/접속자` `/서버시작` `/서버정지` `/서버재시작` `/서버갱신` `/서버관리`" },
+          { text: "### 내 디스코드에서\n`/초대` `/연결` `/채팅연동` `/op역할` `/닉네임` `/화이트리스트링크` `/지도`" },
           { text: "### 계정\n`/연동` `/내정보` `/포인트` `/휴대폰인증` `/알림설정`" },
           { text: "### 그 밖에\n`/요금제` `/이벤트` `/문의` `/링크트리` `/규칙` `/설문` `/투표` `/요약`" },
         ],
@@ -184,7 +186,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
         footer: servers.length > 10 ? `외 ${servers.length - 10}개는 웹에서 볼 수 있어요` : undefined,
       })));
     }
-    case "서버상태": case "서버시작": case "서버정지": case "서버재시작": case "서버갱신": case "서버관리": {
+    case "서버상태": case "서버시작": case "서버정지": case "서버재시작": case "서버갱신": case "서버관리": case "접속자": {
       const u = await linkedUser(i.user.id);
       if (!u) return i.reply(eph(needLink()));
       const sid = await serverFor(i);
@@ -193,6 +195,20 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
       if (!access) return i.reply(eph(note("서버를 찾을 수 없어요.", "bad")));
       const s = access.server;
       if (name === "서버관리") return i.reply(eph(card({ title: s.name, body: "콘솔 · 파일 · 백업은 웹에서 관리해요.", thumb: kindImg(s.category), buttons: [linkBtn("열기", `/servers/${s.id}`)] })));
+      if (name === "접속자") {
+        if (s.category !== "MINECRAFT") return i.reply(eph(note("마인크래프트 서버만 볼 수 있어요.", "warn")));
+        await i.deferReply();
+        const p = await onlinePlayers(s).catch(() => null);
+        if (!p) return i.editReply(note("지금 서버에 닿지 않아요. 켜져 있는지 확인해 주세요.", "warn"));
+        return i.editReply(card({
+          title: `${s.name} · ${p.count}/${p.max}명`,
+          body: p.count ? "" : "지금은 아무도 없어요.",
+          thumb: kindImg(s.category),
+          items: p.players.slice(0, 10).map((n) => ({ text: `**${n}**`, thumb: `https://mc-heads.net/avatar/${encodeURIComponent(n.replace(/^\./, ""))}/64` })),
+          footer: p.players.length > 10 ? `외 ${p.players.length - 10}명` : undefined,
+          tone: p.count ? "ok" : "brand",
+        }));
+      }
       if (name === "서버상태") {
         await i.deferReply(eph({ flags: 0 }));
         return i.editReply(await statusCard(s));
@@ -259,9 +275,10 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
 /** 서버 상태 카드: 상태 · 사용량 · 전원 버튼 */
 export async function statusCard(s: typeof t.servers.$inferSelect): Promise<V2> {
   const r = await ops.resources(s).catch(() => null);
+  const who = r?.state === "running" && s.category === "MINECRAFT" ? await onlinePlayers(s).catch(() => null) : null;
   const bar = (v: number, max: number) => { const n = max > 0 ? Math.round(Math.min(1, v / max) * 10) : 0; return "▰".repeat(n) + "▱".repeat(10 - n); };
   const body = r
-    ? [`**${STATE_KO[r.state] ?? r.state}**`, `CPU ${(r.cpuPercent / 100).toFixed(2)} vCPU 사용 중`, `RAM ${bar(r.memoryMb, r.memoryLimitMb)} ${Math.round(r.memoryMb)} / ${r.memoryLimitMb} MB`, `디스크 ${bar(r.diskMb, r.diskLimitMb)} ${(r.diskMb / 1024).toFixed(1)} / ${(r.diskLimitMb / 1024).toFixed(0)} GB`].join("\n")
+    ? [`**${STATE_KO[r.state] ?? r.state}**${who ? ` · 👥 ${who.count}/${who.max}명` : ""}`, `CPU ${(r.cpuPercent / 100).toFixed(2)} vCPU 사용 중`, `RAM ${bar(r.memoryMb, r.memoryLimitMb)} ${Math.round(r.memoryMb)} / ${r.memoryLimitMb} MB`, `디스크 ${bar(r.diskMb, r.diskLimitMb)} ${(r.diskMb / 1024).toFixed(1)} / ${(r.diskLimitMb / 1024).toFixed(0)} GB`].join("\n")
     : "지금 서버에 닿지 않아요. 잠시 뒤 다시 확인해 주세요.";
   return card({
     title: s.name,
