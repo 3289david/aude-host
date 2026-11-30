@@ -2,7 +2,8 @@
 import { Client, GatewayIntentBits, Partials, Events, REST, Routes, type TextChannel } from "discord.js";
 import { db, t, eq } from "@aude/db";
 import { env } from "@aude/core";
-import { COMMANDS, handleCommand, autocomplete, power, refreshStatus } from "./commands";
+import { GLOBAL_COMMANDS, HOME_COMMANDS, handleCommand, autocomplete, power, refreshStatus } from "./commands";
+import { isHome, refreshGuildPanels, keepChats, syncAllOps, chatToGame } from "./guilds";
 import { moderate, onAuditLog } from "./moderation";
 import { openTicket, ticketAction } from "./tickets";
 import { onTempVoice, smartRename } from "./voice";
@@ -24,7 +25,9 @@ const loop = (name: string, ms: number, fn: () => Promise<unknown>) => { setTime
 client.once(Events.ClientReady, async (c) => {
   console.log(`[bot] ${c.user.tag} 로그인`);
   const rest = new REST().setToken(env("DISCORD_BOT_TOKEN"));
-  await rest.put(Routes.applicationGuildCommands(c.user.id, env("DISCORD_GUILD_ID")), { body: COMMANDS.map((x) => x.toJSON()) });
+  // 누구나 쓰는 명령은 모든 디스코드에 (초대한 서버에서도), 운영 명령은 Aude Host 디스코드에만
+  await rest.put(Routes.applicationCommands(c.user.id), { body: GLOBAL_COMMANDS.map((x) => x.toJSON()) });
+  await rest.put(Routes.applicationGuildCommands(c.user.id, env("DISCORD_GUILD_ID")), { body: HOME_COMMANDS.map((x) => x.toJSON()) });
   for (const g of c.guilds.cache.values()) await g.members.fetch().catch(() => undefined);
   loop("nodePanel", 60_000, () => nodePanel(c));
   loop("statsPanel", 5 * 60_000, () => statsPanel(c));
@@ -32,10 +35,15 @@ client.once(Events.ClientReady, async (c) => {
   loop("rules", 10 * 60_000, () => rulesPanel(c));
   loop("crashWatch", 30_000, () => crashWatch(c));
   loop("smartRename", 5 * 60_000, () => smartRename(c));
+  // 초대한 디스코드들: 상태 패널 · 채팅 연동 · OP 역할
+  loop("guildPanels", 60_000, () => refreshGuildPanels(c));
+  loop("chatBridge", 60_000, () => keepChats(c));
+  loop("opSync", 5 * 60_000, () => syncAllOps(c));
 });
 
 // 새로 들어온 사람 환영 (welcomeChannelId 가 정해져 있을 때)
 client.on(Events.GuildMemberAdd, (m) => void safe("welcome", async () => {
+  if (!isHome(m.guild)) return;
   const chId = await cfg("welcomeChannelId");
   if (!chId || m.user.bot) return;
   const ch = (await m.guild.channels.fetch(chId).catch(() => null)) as TextChannel | null;
@@ -55,10 +63,16 @@ client.on(Events.GuildMemberAdd, (m) => void safe("welcome", async () => {
 }));
 
 client.on(Events.MessageCreate, (m) => void safe("message", async () => {
-  if (await moderate(m)) return;
+  // 검수는 Aude Host 디스코드에서만. 초대한 디스코드는 채팅 연동만
+  if (isHome(m.guild) && (await moderate(m))) return;
+  await chatToGame(m);
 }));
-client.on(Events.VoiceStateUpdate, (o, n) => { void safe("tempVoice", () => onTempVoice(o, n)); });
-client.on(Events.GuildAuditLogEntryCreate, (e, g) => void safe("audit", () => onAuditLog(e, g)));
+// 역할이 바뀌면 그 디스코드에 이어진 서버의 OP 를 다시 맞춘다
+client.on(Events.GuildMemberUpdate, (o, n) => {
+  if (o.roles.cache.size !== n.roles.cache.size || !o.roles.cache.every((r) => n.roles.cache.has(r.id))) void safe("opSync", () => syncAllOps(n.client, n.guild.id));
+});
+client.on(Events.VoiceStateUpdate, (o, n) => { if (isHome(n.guild)) void safe("tempVoice", () => onTempVoice(o, n)); });
+client.on(Events.GuildAuditLogEntryCreate, (e, g) => { if (isHome(g)) void safe("audit", () => onAuditLog(e, g)); });
 
 client.on(Events.InteractionCreate, (i) => void safe("interaction", async () => {
   if (i.isAutocomplete()) return autocomplete(i);

@@ -16,6 +16,7 @@ import { Deploy } from "./tabs/Deploy";
 import { Team } from "./tabs/Team";
 import { General, Automation, StatusPage, Access } from "./tabs/Settings";
 import { Env } from "./tabs/Env";
+import { Discord } from "./tabs/Discord";
 import { GameRules, MotdIcon, LiveMap, JoinLink, Korean } from "./tabs/World";
 import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
@@ -73,6 +74,7 @@ export function Panel({ id }: { id: string }) {
       { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => <Automation {...x} /> },
       { id: "status", label: "상태 페이지", show: p.settings, el: (x) => <StatusPage {...x} /> },
+      { id: "discord", label: "디스코드", show: ptero, el: (x) => <Discord {...x} /> },
       { id: "access", label: "SFTP · SSH", show: p["files.read"], el: (x) => <Access {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },

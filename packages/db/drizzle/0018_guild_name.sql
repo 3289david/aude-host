@@ -1,0 +1,1 @@
+ALTER TABLE "discord_guild_links" ADD COLUMN "guild_name" text;

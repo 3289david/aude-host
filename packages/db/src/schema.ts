@@ -725,6 +725,7 @@ export const linktreeLinks = pgTable("linktree_links", {
 export const discordGuildLinks = pgTable("discord_guild_links", {
   id: id(),
   guildId: text("guild_id").notNull(),
+  guildName: text("guild_name"),
   serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
   /** 상태 패널을 올린 채널 · 메시지 (자동 갱신) */
   channelId: text("channel_id"),

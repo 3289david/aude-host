@@ -5,7 +5,7 @@ import { api, dt } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, Select } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; hasPassword: boolean; referralCode: string; avatar: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "links" | "dev";
@@ -65,7 +65,7 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
       <div key={tab} className="tab-in-r mx-auto max-w-3xl space-y-5">
         {tab === "me" && <Profile u={u} reload={me.reload} portoneCode={portoneCode} />}
         {tab === "security" && <Security u={u} reload={me.reload} />}
-        {tab === "links" && <Links u={u} />}
+        {tab === "links" && <Links u={u} reload={me.reload} />}
         {tab === "dev" && <Tokens />}
       </div>
     </div>
@@ -196,14 +196,26 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
   );
 }
 
-function Links({ u }: { u: Me }) {
+function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
+  const [mc, setMc] = useState(u.mcName ?? "");
+  const { busy, run } = useAction();
   return (
-    <Box title="연결된 계정" sub="연결하면 그 계정으로 바로 로그인할 수 있어요.">
-      <div className="divide-y divide-line">
-        <Row label={<div className="font-semibold">디스코드</div>}>{u.discord ? <Ok>{u.discord.username}</Ok> : <a href="/api/auth/discord?next=/account" className={ghost}>연결하기</a>}</Row>
-        <Row label={<div className="font-semibold">GitHub</div>}>{u.github ? <Ok>{u.github.login}</Ok> : <a href="/api/auth/github" className={ghost}>연결하기</a>}</Row>
-      </div>
-    </Box>
+    <div className="space-y-5">
+      <Box title="연결된 계정" sub="연결하면 그 계정으로 바로 로그인할 수 있어요.">
+        <div className="divide-y divide-line">
+          <Row label={<div className="font-semibold">디스코드</div>}>{u.discord ? <Ok>{u.discord.username}</Ok> : <a href="/api/auth/discord?next=/account" className={ghost}>연결하기</a>}</Row>
+          <Row label={<div className="font-semibold">GitHub</div>}>{u.github ? <Ok>{u.github.login}</Ok> : <a href="/api/auth/github" className={ghost}>연결하기</a>}</Row>
+        </div>
+      </Box>
+      <Box title="마크 닉네임" sub="디스코드 역할로 OP 를 줄 때 · 채팅 연동에서 써요.">
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {/^[A-Za-z0-9_]{3,16}$/.test(mc) && <img src={`https://mc-heads.net/avatar/${mc}/48`} alt="" className="h-12 w-12 rounded-xl" />}
+          <input value={mc} onChange={(e) => setMc(e.target.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 16))} placeholder="Steve" className={input + " max-w-xs font-mono"} />
+          <button disabled={busy === "mc" || mc === (u.mcName ?? "") || (mc !== "" && mc.length < 3)} onClick={() => void run("mc", async () => { await api("/api/me", { method: "PATCH", body: { mcName: mc || null } }); await reload(); }, "저장했어요.")} className={primary}>저장</button>
+        </div>
+      </Box>
+    </div>
   );
 }
 

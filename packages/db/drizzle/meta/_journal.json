@@ -127,6 +127,13 @@
       "when": 1796021654366,
       "tag": "0017_guild_chat_op",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796022259978,
+      "tag": "0018_guild_name",
+      "breakpoints": true
     }
   ]
 }

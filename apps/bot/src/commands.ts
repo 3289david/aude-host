@@ -9,10 +9,12 @@ import { card, note, eph, linkBtn, btn, linkedUser, isStaff, setCfg, voxel, kind
 import { ticketPanel } from "./tickets";
 import { summarize } from "./moderation";
 import { nodePanel, statsPanel, linktreePanel, rulesPanel } from "./panels";
+import { handleGuildCommand, serverFor } from "./guilds";
 
-const serverOpt = (b: SlashCommandBuilder) => b.addStringOption((o) => o.setName("서버").setDescription("서버").setRequired(true).setAutocomplete(true));
+/** 서버 고르기. 이 디스코드에 서버가 하나만 이어져 있으면 생략해도 돼요 */
+const serverOpt = (b: SlashCommandBuilder) => b.addStringOption((o) => o.setName("서버").setDescription("서버 (이 디스코드에 하나만 이어져 있으면 생략)").setRequired(false).setAutocomplete(true));
 
-export const COMMANDS = [
+export const GLOBAL_COMMANDS = [
   new SlashCommandBuilder().setName("도움말").setDescription("명령어 안내"),
   new SlashCommandBuilder().setName("요금제").setDescription("가격 보기"),
   new SlashCommandBuilder().setName("이벤트").setDescription("진행 중인 이벤트"),
@@ -34,6 +36,22 @@ export const COMMANDS = [
   new SlashCommandBuilder().setName("설문").setDescription("진행 중인 설문에 참여"),
   new SlashCommandBuilder().setName("투표").setDescription("간단한 투표 만들기").addStringOption((o) => o.setName("질문").setDescription("질문").setRequired(true)).addStringOption((o) => o.setName("선택지").setDescription("쉼표로 구분 (2~10개)").setRequired(true)).addIntegerOption((o) => o.setName("시간").setDescription("진행 시간(시간)").setMinValue(1).setMaxValue(168)),
   new SlashCommandBuilder().setName("요약").setDescription("이 채널의 최근 대화 요약").addIntegerOption((o) => o.setName("개수").setDescription("메시지 수 (10~100)").setMinValue(10).setMaxValue(100)),
+  // 내 디스코드 서버에서 쓰는 명령
+  new SlashCommandBuilder().setName("초대").setDescription("봇을 내 디스코드 서버에 초대하기"),
+  serverOpt(new SlashCommandBuilder().setName("연결").setDescription("관리자: 이 디스코드에 내 서버를 잇고 상태 패널 올리기").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)),
+  serverOpt(new SlashCommandBuilder().setName("연결해제").setDescription("관리자: 이 디스코드와 서버 연결 끊기").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)),
+  serverOpt(new SlashCommandBuilder().setName("채팅연동").setDescription("관리자: 인게임 채팅을 이 채널과 잇기").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild))
+    .addChannelOption((o) => o.setName("채널").setDescription("이을 채널 (안 고르면 지금 채널)").addChannelTypes(ChannelType.GuildText))
+    .addBooleanOption((o) => o.setName("끄기").setDescription("연동 끄기")),
+  serverOpt(new SlashCommandBuilder().setName("op역할").setDescription("관리자: 이 역할이 있는 사람만 마크 OP").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild))
+    .addRoleOption((o) => o.setName("역할").setDescription("OP 를 줄 역할 (안 고르면 끄기)")),
+  new SlashCommandBuilder().setName("닉네임").setDescription("내 마크 닉네임 정하기 (OP · 채팅 연동용)").addStringOption((o) => o.setName("이름").setDescription("마인크래프트 닉네임").setRequired(true).setMaxLength(16)),
+  serverOpt(new SlashCommandBuilder().setName("화이트리스트링크").setDescription("닉네임만 넣으면 등록되는 링크")),
+  serverOpt(new SlashCommandBuilder().setName("지도").setDescription("실시간 월드 지도 링크")),
+];
+
+/** Aude Host 공식 디스코드에서만 */
+export const HOME_COMMANDS = [
   new SlashCommandBuilder().setName("패널").setDescription("관리자: 패널 게시").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption((o) => o.setName("종류").setDescription("패널 종류").setRequired(true).addChoices(
       { name: "문의", value: "ticket" }, { name: "노드 상태", value: "node" }, { name: "통계", value: "stats" }, { name: "링크트리", value: "linktree" },
@@ -55,6 +73,8 @@ async function myServers(discordId: string) {
 export async function autocomplete(i: AutocompleteInteraction) {
   const q = i.options.getFocused().toLowerCase();
   const { servers } = await myServers(i.user.id);
+  const linked = i.guildId ? new Set((await db.select({ id: t.discordGuildLinks.serverId }).from(t.discordGuildLinks).where(eq(t.discordGuildLinks.guildId, i.guildId))).map((x) => x.id)) : new Set<string>();
+  servers.sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id)));
   await i.respond(servers.filter((s) => s.name.toLowerCase().includes(q)).slice(0, 25).map((s) => ({ name: `${s.name} · ${KIND_NAME[s.category] ?? s.category}`.slice(0, 100), value: s.id })));
 }
 
@@ -94,6 +114,7 @@ export const welcomeCard = () => card({
 });
 
 export async function handleCommand(i: ChatInputCommandInteraction) {
+  if (await handleGuildCommand(i)) return;
   const name = i.commandName;
   switch (name) {
     case "도움말":
@@ -166,7 +187,9 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
     case "서버상태": case "서버시작": case "서버정지": case "서버재시작": case "서버갱신": case "서버관리": {
       const u = await linkedUser(i.user.id);
       if (!u) return i.reply(eph(needLink()));
-      const access = await getServerAccess(i.options.getString("서버", true), u);
+      const sid = await serverFor(i);
+      if (!sid) return i.reply(eph(note("서버를 골라 주세요.", "warn")));
+      const access = await getServerAccess(sid, u);
       if (!access) return i.reply(eph(note("서버를 찾을 수 없어요.", "bad")));
       const s = access.server;
       if (name === "서버관리") return i.reply(eph(card({ title: s.name, body: "콘솔 · 파일 · 백업은 웹에서 관리해요.", thumb: kindImg(s.category), buttons: [linkBtn("열기", `/servers/${s.id}`)] })));
