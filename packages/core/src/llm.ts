@@ -67,6 +67,28 @@ export async function chat(opts: { messages: OrMessage[]; model?: string; tools?
   };
 }
 
+// ───────── 그림 만들기 (서버 아이콘 등) ─────────
+export const imageModel = () => process.env.OPENROUTER_IMAGE_MODEL || "google/gemini-2.5-flash-image";
+
+/** 프롬프트로 그림 한 장을 만들어 바이트로 돌려준다 (OpenRouter 이미지 출력 모델) */
+export async function generateImage(prompt: string): Promise<Buffer> {
+  const res = await fetch(`${base()}/chat/completions`, {
+    method: "POST",
+    signal: AbortSignal.timeout(120_000),
+    headers: headers(),
+    body: JSON.stringify({ model: imageModel(), modalities: ["image", "text"], messages: [{ role: "user", content: prompt }] }),
+  });
+  if (!res.ok) throw new Error(`그림 만들기 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  const j = (await res.json()) as { choices?: { message?: { images?: { image_url?: { url?: string } }[] } }[]; error?: { message?: string } };
+  if (j.error) throw new Error(`그림 만들기 오류: ${j.error.message ?? ""}`);
+  const url = j.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+  if (!url) throw new Error("그림이 오지 않았어요. 다시 해 주세요.");
+  if (url.startsWith("data:")) return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
+  const img = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  if (!img.ok) throw new Error("그림을 받지 못했어요.");
+  return Buffer.from(await img.arrayBuffer());
+}
+
 // ───────── 글자가 오는 대로 받기 (고객지원 채팅 등) ─────────
 type StreamOpts = { messages: LlmMessage[]; model?: string; maxTokens?: number; temperature?: number; signal?: AbortSignal; onDelta?: (text: string) => void };
 

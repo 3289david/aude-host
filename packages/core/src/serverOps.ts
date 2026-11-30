@@ -89,6 +89,34 @@ export const ops = {
     });
   },
 
+  /** 명령 여러 개를 한 번에 보내고 출력을 모은다 (게임 규칙 읽기 등) */
+  async commandsWithOutput(s: ServerRow, commands: string[], waitMs = 2000): Promise<string[]> {
+    if (s.backend === "LXC") {
+      const out: string[] = [];
+      for (const c of commands) out.push(...(await ops.commandWithOutput(s, c, 0)));
+      return out;
+    }
+    const { token, socket } = await pteroClient.websocket(ident(s));
+    return new Promise((resolve, reject) => {
+      const lines: string[] = [];
+      let sent = false;
+      const ws = new WebSocket(socket, { headers: { Origin: env("PTERO_URL").replace(/\/$/, "") } });
+      const done = () => { try { ws.close(); } catch { /* ignore */ } resolve(lines); };
+      const timer = setTimeout(done, waitMs + 5000);
+      ws.on("open", () => ws.send(JSON.stringify({ event: "auth", args: [token] })));
+      ws.on("message", (raw) => {
+        const msg = JSON.parse(raw.toString()) as { event: string; args?: string[] };
+        if (msg.event === "auth success" && !sent) {
+          sent = true;
+          for (const c of commands) ws.send(JSON.stringify({ event: "send command", args: [c] }));
+          clearTimeout(timer);
+          setTimeout(done, waitMs);
+        } else if (msg.event === "console output" && sent && msg.args?.[0]) lines.push(stripAnsi(msg.args[0]));
+      });
+      ws.on("error", (e) => { clearTimeout(timer); reject(e); });
+    });
+  },
+
   /** 최근 콘솔 로그 (Wings "send logs" 이벤트 / LXC 는 journalctl) */
   async recentLogs(s: ServerRow): Promise<string[]> {
     if (s.backend === "LXC") {

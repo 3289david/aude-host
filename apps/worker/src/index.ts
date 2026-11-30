@@ -1,5 +1,6 @@
 // Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
+import { mapStep } from "@aude/core/mcExtras";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
   processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl,
@@ -124,6 +125,12 @@ every("bedrock", 60_000, async () => {
       if (next === "ON") await logActivity({ serverId: s.id, action: "bedrock.ready" });
     }
   }
+});
+
+// ── 실시간 지도(BlueMap) 마무리: 첫 실행으로 설정 파일이 생기면 포트 · 다운로드 동의를 넣는다 ──
+every("map", 60_000, async () => {
+  const list = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), sql`${t.servers.features}->'map'->>'state' = 'INSTALLED'`));
+  for (const s of list) await mapStep(s).catch((e) => systemLog("warn", "map", String(e), { serverId: s.id }));
 });
 
 // ── 작업 큐 ──

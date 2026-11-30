@@ -46,6 +46,8 @@ export const users = pgTable("users", {
   discordId: text("discord_id").unique(),
   discordUsername: text("discord_username"),
   discordNotify: boolean("discord_notify").notNull().default(true),
+  /** 마크 닉네임 (디스코드 관리자 → OP 동기화, 채팅 연동 이름) */
+  mcName: text("mc_name"),
   githubId: text("github_id").unique(),
   googleId: text("google_id").unique(),
   githubToken: text("github_token"),
@@ -218,6 +220,15 @@ export const poolMembers = pgTable("pool_members", {
 }, (tb) => [uniqueIndex("pool_member_unique").on(tb.poolId, tb.userId), index("pool_members_user_idx").on(tb.userId)]);
 
 // ───────────────────────── 서버 ─────────────────────────
+export type ServerFeatures = {
+  /** 실시간 지도 (BlueMap): PENDING 설치 대기 → INSTALLED 첫 실행 대기 → ON */
+  map?: { state: "PENDING" | "INSTALLED" | "ON" | "FAILED"; port?: number; allocationId?: number; slug: string; public: boolean };
+  /** 화이트리스트 신청 링크 */
+  join?: { token: string; on: boolean; bedrock?: boolean };
+  /** 한국어 패치를 적용한 시각 */
+  korean?: string;
+};
+
 export const servers = pgTable("servers", {
   id: id(),
   name: text("name").notNull(),
@@ -255,6 +266,8 @@ export const servers = pgTable("servers", {
   mcLoader: text("mc_loader"),
   /** Bedrock 접속(Geyser): PENDING 설치 대기 → INSTALLED 첫 실행 대기 → ON, 실패면 FAILED, 안 쓰면 null */
   bedrock: text("bedrock"),
+  /** 마크 부가 기능 상태: 실시간 지도 · 화이트리스트 신청 링크 */
+  features: jsonb("features").$type<ServerFeatures>().notNull().default({}),
   botMode: text("bot_mode"), // 텔레그램: POLLING | WEBHOOK
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -707,6 +720,22 @@ export const linktreeLinks = pgTable("linktree_links", {
   url: text("url").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
 });
+
+/** 사용자가 봇을 자기 디스코드 서버에 초대해 Aude 서버를 연결한 기록 */
+export const discordGuildLinks = pgTable("discord_guild_links", {
+  id: id(),
+  guildId: text("guild_id").notNull(),
+  serverId: text("server_id").notNull().references(() => servers.id, { onDelete: "cascade" }),
+  /** 상태 패널을 올린 채널 · 메시지 (자동 갱신) */
+  channelId: text("channel_id"),
+  messageId: text("message_id"),
+  /** 인게임 채팅과 이어 줄 채널 */
+  chatChannelId: text("chat_channel_id"),
+  /** 이 역할이 있는 사람만 마크 OP (연동된 마크 닉네임 기준) */
+  opRoleId: text("op_role_id"),
+  addedBy: text("added_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("dgl_guild_server_uq").on(tb.guildId, tb.serverId), index("dgl_guild_idx").on(tb.guildId)]);
 
 export const discordConfig = pgTable("discord_config", {
   key: text("key").primaryKey(),
