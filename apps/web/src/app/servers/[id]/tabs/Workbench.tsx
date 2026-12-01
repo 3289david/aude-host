@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { useApi, useAction, cx, toast } from "@/components/ui";
 import { Console, type LiveStats } from "./Console";
 import type { ServerInfo } from "../types";
+import { McCommandMenu } from "./McCommands";
 
 /** AI 대화 기록 (OpenRouter · OpenAI 형식) */
 type Msg =
@@ -14,39 +15,6 @@ type Action = { id: string; tool: string; input: unknown; risk: string; status: 
 type Usage = { pct: number; resetAt: string | null; windowHours: number };
 type Mode = "cmd" | "ai";
 
-/**
- * 마크 명령어 모음. run: 바로 실행 / fill: 입력칸에 넣고 이어서 쓰게 (닉네임 등)
- */
-type Cmd = { label: string; run?: string; fill?: string };
-const MC_COMMANDS: { group: string; items: Cmd[] }[] = [
-  { group: "시간 · 날씨", items: [
-    { label: "☀️ 아침", run: "time set day" }, { label: "🌞 정오", run: "time set noon" }, { label: "🌙 밤", run: "time set night" }, { label: "🌑 자정", run: "time set midnight" },
-    { label: "🌤️ 맑게", run: "weather clear" }, { label: "🌧️ 비", run: "weather rain" }, { label: "⛈️ 천둥", run: "weather thunder" },
-    { label: "⏸️ 시간 멈추기", run: "gamerule doDaylightCycle false" }, { label: "▶️ 시간 흐르기", run: "gamerule doDaylightCycle true" },
-  ] },
-  { group: "서버", items: [
-    { label: "💾 지금 저장", run: "save-all" }, { label: "👥 접속자", run: "list" }, { label: "📈 TPS", run: "tps" }, { label: "🩺 렉 진단 (spark)", run: "spark health" },
-    { label: "🧩 플러그인 목록", run: "plugins" }, { label: "🏷️ 버전", run: "version" }, { label: "📢 공지", fill: "say " },
-    { label: "🎬 화면 제목 공지", fill: 'title @a title {"text":"' }, { label: "🔇 자동 저장 끄기", run: "save-off" }, { label: "🔊 자동 저장 켜기", run: "save-on" },
-  ] },
-  { group: "플레이어", items: [
-    { label: "⭐ OP 주기", fill: "op " }, { label: "☆ OP 해제", fill: "deop " }, { label: "👢 추방", fill: "kick " }, { label: "⛔ 밴", fill: "ban " }, { label: "✅ 밴 해제", fill: "pardon " },
-    { label: "🛡️ 화이트리스트 추가", fill: "whitelist add " }, { label: "➖ 화이트리스트 빼기", fill: "whitelist remove " },
-    { label: "🗡️ 서바이벌", fill: "gamemode survival " }, { label: "🧱 크리에이티브", fill: "gamemode creative " }, { label: "👻 관전", fill: "gamemode spectator " }, { label: "🗺️ 모험", fill: "gamemode adventure " },
-    { label: "🌀 순간이동", fill: "tp " }, { label: "🎒 아이템 주기", fill: "give " }, { label: "✨ 경험치 주기", fill: "xp add " },
-    { label: "❤️ 회복", fill: "effect give " }, { label: "🍗 배고픔 채우기", fill: "effect give @a saturation 1 10" }, { label: "🧹 인벤토리 비우기", fill: "clear " },
-  ] },
-  { group: "월드", items: [
-    { label: "🕊️ 평화", run: "difficulty peaceful" }, { label: "🙂 쉬움", run: "difficulty easy" }, { label: "😐 보통", run: "difficulty normal" }, { label: "😈 어려움", run: "difficulty hard" },
-    { label: "📍 스폰 여기로", fill: "setworldspawn " }, { label: "🧱 월드 경계", fill: "worldborder set " },
-    { label: "🧹 떨어진 아이템 청소", run: "kill @e[type=minecraft:item]" }, { label: "💥 화살 · 경험치 구슬 청소", run: "kill @e[type=minecraft:arrow]" },
-    { label: "🎲 시드 보기", run: "seed" },
-  ] },
-  { group: "화이트리스트", items: [
-    { label: "🛡️ 켜기", run: "whitelist on" }, { label: "🔓 끄기", run: "whitelist off" }, { label: "📋 목록", run: "whitelist list" }, { label: "🔄 다시 읽기", run: "whitelist reload" },
-  ] },
-];
-
 /** 콘솔 + AI 한 창: 위에서 명령어 / AI 를 고르고, 아래 한 입력칸에 쓴다 */
 export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x: Partial<LiveStats>) => void; startAi?: boolean }) {
   const mc = s.category === "MINECRAFT";
@@ -55,7 +23,6 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const [mode, setMode] = useState<Mode>(startAi && canAi ? "ai" : canCmd ? "cmd" : "ai");
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
-  const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const sender = useRef<((c: string) => void) | null>(null);
@@ -95,11 +62,10 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
     if (!sender.current) return toast.err(new Error("콘솔에 연결하는 중이에요."));
     sender.current(c);
   };
-  const pick = (c: Cmd) => {
-    setMenu(false); setQ("");
-    if (c.run) { runCmd(c.run); return; }
-    setMode("cmd"); setText(c.fill ?? "");
-    setTimeout(() => { inputRef.current?.focus(); const n = inputRef.current?.value.length ?? 0; inputRef.current?.setSelectionRange(n, n); }, 0);
+  // 명령어 목록에서 고른 것 실행 (여러 줄이면 차례로)
+  const runPicked = (list: string[]) => {
+    setMenu(false);
+    list.forEach((c, i) => setTimeout(() => runCmd(c), i * 150));
   };
   const askAi = async (m: string) => {
     setSending(true);
@@ -121,7 +87,6 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   };
   const decide = (a: Action, approve: boolean) => run(a.id, async () => { await api(`/api/servers/${s.id}/ai/actions/${a.id}`, { body: { approve } }); await actions.reload(); }, approve ? "실행했어요." : "취소했어요.");
   const resetAt = u?.resetAt ? new Date(u.resetAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) : "";
-  const groups = MC_COMMANDS.map((g) => ({ ...g, items: g.items.filter((c) => !q.trim() || `${c.label} ${c.run ?? c.fill}`.toLowerCase().includes(q.trim().toLowerCase())) })).filter((g) => g.items.length);
 
   return (
     <div className="overflow-hidden rounded-3xl border border-line bg-white/[0.02]">
@@ -169,26 +134,12 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
           {/* 위로 열리는 명령어 목록 */}
           {menu && (
             <div ref={menuRef} className="absolute inset-x-2.5 bottom-full z-30 mb-2 max-h-[min(60vh,440px)] overflow-y-auto rounded-2xl border border-line bg-[#0e1018] p-3 shadow-[0_-20px_60px_-20px_rgba(0,0,0,.8)]">
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="명령어 찾기" className="mb-3 w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm outline-none focus:border-accent" />
-              {groups.map((g) => (
-                <div key={g.group} className="mb-3 last:mb-0">
-                  <div className="mb-1.5 px-1 text-[11px] font-semibold text-muted">{g.group}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {g.items.map((c) => (
-                      <button key={c.label} onClick={() => pick(c)} title={c.run ?? `${c.fill}…`}
-                        className="rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:border-accent/60 hover:text-white">
-                        {c.label}{c.fill && <span className="ml-1 text-muted">…</span>}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {!groups.length && <p className="py-4 text-center text-sm text-muted">찾는 명령어가 없어요.</p>}
+              <McCommandMenu serverId={s.id} onRun={runPicked} />
             </div>
           )}
           <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
             {canCmd && mc && (
-              <button type="button" onClick={() => setMenu((v) => !v)} className={cx("shrink-0 rounded-xl border px-3 py-2 text-sm font-semibold transition", menu ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>⚡ 명령어 {menu ? "▾" : "▴"}</button>
+              <button type="button" onClick={() => setMenu((v) => !v)} className={cx("shrink-0 rounded-xl border px-3 py-2 text-sm font-semibold transition", menu ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>명령어 {menu ? "▾" : "▴"}</button>
             )}
             {mode === "cmd" && <span className="font-mono text-sm font-bold text-accent">&gt;</span>}
             <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" spellCheck={false} maxLength={mode === "cmd" ? 1000 : 4000}
