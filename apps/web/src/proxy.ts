@@ -8,6 +8,8 @@ import { NextResponse, type NextRequest } from "next/server";
  * MARKETING_URL 이 없으면 (로컬 개발) 한 호스트에서 전부 보여준다.
  */
 const hostOf = (u: string | undefined) => { try { return u ? new URL(u).hostname.toLowerCase() : ""; } catch { return ""; } };
+// 포트까지 포함한 호스트 (로컬에서 3000 / 3001 로 나눠 볼 때)
+const hostPortOf = (u: string | undefined) => { try { return u ? new URL(u).host.toLowerCase() : ""; } catch { return ""; } };
 
 function ownHosts(): Set<string> {
   const set = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -23,26 +25,31 @@ const PUBLIC = [/^\/$/, /^\/blog(\/|$)/, /^\/legal(\/|$)/, /^\/status(\/|$)/, /^
 const SHARED = [/^\/api\//, /^\/img\//, /^\/video\//, /^\/serve\//, /^\/[^/]+\.(ico|svg|png|jpg|webp|txt|xml|webmanifest)$/];
 
 export function proxy(req: NextRequest) {
-  const host = (req.headers.get("host") ?? "").split(":")[0]!.toLowerCase();
+  const full = (req.headers.get("host") ?? "").toLowerCase();
+  const host = full.split(":")[0]!;
   const path = req.nextUrl.pathname;
   if (!host || !ownHosts().has(host)) return site(req, host);
 
   const mkUrl = process.env.MARKETING_URL, appUrl = process.env.APP_URL;
-  const mk = hostOf(mkUrl);
+  const mk = hostPortOf(mkUrl);
   if (!mk || !appUrl || SHARED.some((r) => r.test(path))) return NextResponse.next();
   const isPublic = PUBLIC.some((r) => r.test(path));
 
-  if (host === mk) {
+  if (full === mk || host === mk) {
     // aude.kr/shield 는 Aude Shield 소개 페이지
     if (path === "/shield") { const u = req.nextUrl.clone(); u.pathname = "/about/shield"; return NextResponse.rewrite(u); }
     if (isPublic) return NextResponse.next();
-    return NextResponse.redirect(new URL(path + req.nextUrl.search, appUrl), 308);
+    return go(new URL(path + req.nextUrl.search, appUrl), 308);
   }
   // dash: 첫 화면은 대시보드, 소개 페이지는 aude.kr 로
-  if (path === "/") return NextResponse.redirect(new URL("/dashboard", appUrl), 307);
-  if (isPublic && path !== "/shield") return NextResponse.redirect(new URL(path + req.nextUrl.search, mkUrl), 308);
+  if (path === "/") return go(new URL("/dashboard", appUrl), 307);
+  if (isPublic && path !== "/shield") return go(new URL(path + req.nextUrl.search, mkUrl), 308);
   return NextResponse.next();
 }
+
+// 다른 호스트로 보낸다. 로컬(같은 localhost, 다른 포트)에선 Next 가 주소를 상대 경로로 바꿔서
+// scripts/marketing-port.mjs 가 x-aude-location 으로 되돌린다
+const go = (u: URL, status: number) => new NextResponse(null, { status, headers: { Location: u.toString(), "x-aude-location": u.toString() } });
 
 function site(req: NextRequest, host: string) {
   if (!host) return NextResponse.next();

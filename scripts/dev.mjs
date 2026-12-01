@@ -41,7 +41,7 @@ const envFile = resolve(root, "apps/web/.env.local");
 if (!existsSync(envFile)) {
   const sites = resolve(root, ".sites"); mkdirSync(sites, { recursive: true });
   writeFileSync(envFile, [
-    `DATABASE_URL=${dbUrl}`, "APP_URL=http://localhost:3000",
+    `DATABASE_URL=${dbUrl}`, "APP_URL=http://localhost:3000", "MARKETING_URL=http://localhost:3001",
     `ENCRYPTION_KEY=${randomBytes(32).toString("hex")}`,
     "SUBDOMAIN_BASES=krl.kr,mine.pub", `SITES_DIR=${sites}`, "SITES_CNAME_TARGET=sites.aude.host",
     "SMTP_HOST=127.0.0.1", `SMTP_PORT=${SMTP_PORT}`, "SMTP_SECURE=false", "SMTP_USER=dev", "SMTP_PASS=dev",
@@ -51,8 +51,10 @@ if (!existsSync(envFile)) {
 }
 
 await run("npm run db:migrate", { DATABASE_URL: dbUrl });
-console.log("[dev] open http://localhost:3000");
+console.log("[dev] open http://localhost:3000 (dash) · http://localhost:3001 (aude.kr)");
 const web = spawn("npm run dev:web", { cwd: root, shell: true, stdio: "inherit" });
-const stop = async () => { web.kill(); await pg.stop(); process.exit(0); };
+// 3001: 로그인 없이 보는 쪽 (MARKETING_URL=http://localhost:3001 일 때 나뉜다)
+const mk = spawn("node scripts/marketing-port.mjs", { cwd: root, shell: true, stdio: "inherit" });
+const stop = async () => { web.kill(); mk.kill(); await pg.stop(); process.exit(0); };
 process.on("SIGINT", stop); process.on("SIGTERM", stop);
 web.on("exit", stop);
