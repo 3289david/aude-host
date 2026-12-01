@@ -222,7 +222,7 @@ export default async function Home() {
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
             <h2 className="fp-h font-extrabold tracking-tight">숫자 IP 대신,<br /><span className="text-grad-accent">기억나는 주소.</span></h2>
-            <p className="mt-7 fp-lead text-muted">서버마다 짧은 주소를 무료로 드려요. 친구에게는 주소 하나만 알려주면 끝.</p>
+            <p className="mt-7 whitespace-nowrap fp-lead text-muted">서버마다 짧은 주소를 무료로, 친구에겐 주소 하나만.</p>
             <ul className="mt-10 space-y-5 fp-lead text-muted">
               <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.map((d) => `*.${d}`).join(" · ")} 무료</li>
               <li className="flex gap-3"><span className="text-accent">●</span>마인크래프트는 포트 없이 주소만으로 접속</li>
