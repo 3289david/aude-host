@@ -95,7 +95,7 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
         <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
           <div className="flex rounded-full bg-white/[0.06] p-0.5 text-sm font-semibold">
             {(["cmd", "ai"] as const).map((m) => (
-              <button key={m} type="button" onClick={() => { setMode(m); inputRef.current?.focus(); }}
+              <button key={m} type="button" onClick={() => { setMode(m); setMenu(false); inputRef.current?.focus(); }}
                 className={cx("rounded-full px-4 py-1.5 transition", mode === m ? (m === "ai" ? "bg-accent text-white" : "bg-white text-[#05060a]") : "text-muted hover:text-white")}>{m === "cmd" ? "명령어" : "AI"}</button>
             ))}
           </div>
@@ -108,14 +108,17 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
         </div>
       )}
 
-      {s.permissions["console.read"]
-        ? <Console serverId={s.id} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height={mode === "ai" ? 220 : 400} />
-        : <div className="grid h-40 place-items-center text-sm text-muted">콘솔을 볼 권한이 없어요.</div>}
+      {/* 콘솔은 AI 모드에서도 연결을 유지하려고 숨기기만 한다 */}
+      <div className={cx(mode === "ai" && "hidden")}>
+        {s.permissions["console.read"]
+          ? <Console serverId={s.id} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height={400} />
+          : <div className="grid h-40 place-items-center text-sm text-muted">콘솔을 볼 권한이 없어요.</div>}
+      </div>
 
       {/* AI 대화 (AI 모드) */}
       {mode === "ai" && canAi && (
-        <div ref={scroller} className="max-h-80 min-h-[120px] space-y-3 overflow-y-auto border-t border-line bg-black/20 px-4 py-3">
-          {msgs.length === 0 && !sending && <p className="py-6 text-center text-sm text-muted">무엇이든 부탁해 보세요.</p>}
+        <div ref={scroller} className="h-[460px] space-y-3 overflow-y-auto bg-black/20 px-4 py-4">
+          {msgs.length === 0 && !sending && <p className="grid h-full place-items-center text-sm text-muted">무엇이든 부탁해 보세요.</p>}
           {msgs.map((m, i) => <Line key={i} m={m} />)}
           {sending && <div className="flex gap-1 pl-1"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/60" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/60 [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/60 [animation-delay:240ms]" /></div>}
           {pending.map((a) => (
@@ -138,7 +141,7 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
             </div>
           )}
           <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-            {canCmd && mc && (
+            {canCmd && mc && mode === "cmd" && (
               <button type="button" onClick={() => setMenu((v) => !v)} className={cx("shrink-0 rounded-xl border px-3 py-2 text-sm font-semibold transition", menu ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>명령어 {menu ? "▾" : "▴"}</button>
             )}
             {mode === "cmd" && <span className="font-mono text-sm font-bold text-accent">&gt;</span>}

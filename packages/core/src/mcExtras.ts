@@ -31,34 +31,18 @@ export const GAMERULES: GameRule[] = [
   { group: "플레이어", key: "naturalRegeneration", label: "자연 회복", desc: "배부르면 체력이 차요" },
   { group: "플레이어", key: "doImmediateRespawn", label: "바로 부활", desc: "죽으면 화면 없이 바로 부활" },
   { group: "플레이어", key: "fallDamage", label: "낙하 피해", desc: "떨어지면 다쳐요" },
-  { group: "플레이어", key: "drowningDamage", label: "익사 피해", desc: "물속에서 숨이 막혀요" },
-  { group: "플레이어", key: "fireDamage", label: "불 피해", desc: "불 · 용암에 다쳐요" },
-  { group: "플레이어", key: "freezeDamage", label: "얼음 피해", desc: "가루눈에 얼어요" },
   { group: "플레이어", key: "playersSleepingPercentage", label: "잠자기 인원 %", desc: "이만큼 자면 아침이 와요 (0~100)", type: "int", min: 0, max: 100 },
-  { group: "플레이어", key: "spawnRadius", label: "스폰 범위", desc: "처음 나타나는 범위 (블록)", type: "int", min: 0, max: 100 },
   // 월드
   { group: "월드", key: "doDaylightCycle", label: "낮밤 바뀜", desc: "끄면 시간이 멈춰요" },
   { group: "월드", key: "doWeatherCycle", label: "날씨 바뀜", desc: "끄면 날씨가 그대로" },
   { group: "월드", key: "doFireTick", label: "불 번짐", desc: "끄면 불이 퍼지지 않아요" },
   { group: "월드", key: "randomTickSpeed", label: "작물 자라는 속도", desc: "기본 3. 높을수록 빨리 자라요", type: "int", min: 0, max: 100 },
-  { group: "월드", key: "doTileDrops", label: "블록 아이템 떨어짐", desc: "블록을 부수면 아이템이 나와요" },
-  { group: "월드", key: "doLimitedCrafting", label: "아는 조합만 제작", desc: "레시피를 열어야 만들 수 있어요" },
   // 몹
   { group: "몹", key: "doMobSpawning", label: "몹 생성", desc: "끄면 몹이 자연적으로 안 생겨요" },
   { group: "몹", key: "mobGriefing", label: "몹이 블록 부수기", desc: "크리퍼 폭발 · 엔더맨 블록 줍기" },
-  { group: "몹", key: "doMobLoot", label: "몹 아이템 떨어짐", desc: "몹을 잡으면 아이템이 나와요" },
-  { group: "몹", key: "doInsomnia", label: "팬텀 등장", desc: "잠을 안 자면 팬텀이 나와요" },
-  { group: "몹", key: "disableRaids", label: "습격 끄기", desc: "마을 습격이 안 일어나요" },
-  { group: "몹", key: "doPatrolSpawning", label: "약탈자 순찰대", desc: "약탈자 무리가 돌아다녀요" },
-  { group: "몹", key: "doTraderSpawning", label: "떠돌이 상인", desc: "떠돌이 상인이 찾아와요" },
-  { group: "몹", key: "doWardenSpawning", label: "워든 등장", desc: "고대 도시에서 워든이 나와요" },
-  { group: "몹", key: "forgiveDeadPlayers", label: "죽으면 몹 화 풀림", desc: "중립 몹이 죽은 사람을 잊어요" },
-  // 채팅 · 관리
+  // 채팅
   { group: "채팅", key: "announceAdvancements", label: "발전 과제 알림", desc: "채팅에 발전 과제 달성 표시" },
   { group: "채팅", key: "showDeathMessages", label: "죽음 메시지", desc: "채팅에 죽은 이유 표시" },
-  { group: "채팅", key: "sendCommandFeedback", label: "명령어 결과 표시", desc: "명령을 쓰면 결과를 알려 줘요" },
-  { group: "채팅", key: "commandBlockOutput", label: "명령 블록 알림", desc: "명령 블록 실행을 채팅에 표시" },
-  { group: "채팅", key: "logAdminCommands", label: "관리자 명령 기록", desc: "OP 명령을 다른 OP 에게 알려요" },
   { group: "채팅", key: "reducedDebugInfo", label: "좌표 숨기기", desc: "F3 화면에서 좌표를 가려요" },
 ];
 
