@@ -49,7 +49,6 @@ export function ShieldOverview() {
                 <img src={`/img/thumb/${IMG[x.category] ?? "sites"}.webp`} alt="" className="h-14 w-16 shrink-0 rounded-2xl object-cover" />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate">{x.name}</b>
-                  <span className="block truncate text-xs text-muted">{x.label}</span>
                   <span className="mt-1 flex items-center gap-2 text-xs">
                     <i className={cx("h-2 w-2 rounded-full", x.protected ? "bg-ok" : "bg-warn")} />{x.protected ? "보호 중" : "연결 확인 중"}
                     {x.underAttack && <span className="text-bad">· 공격 모드</span>}
