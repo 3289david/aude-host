@@ -40,7 +40,7 @@ export function OrderFlow() {
   const prices = useApi<Prices>("/api/pools/prices");
   const me = useApi<{ points: number }>("/api/me");
   const pools = useApi<MyPool[]>("/api/pools");
-  const [pick, setPick] = useState(0);
+  const [pick, setPick] = useState(() => Math.max(0, PRESETS.findIndex((p) => p.memoryMb === Number(sp.get("ram")) * 1024)));
   const [method, setMethod] = useState<Method>("GROBLE");
   const [depositor, setDepositor] = useState("");
   // 무료 서버

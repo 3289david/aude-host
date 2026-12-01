@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { db, t, eq, asc } from "@aude/db";
-import { PRODUCT_LINES } from "@aude/core/catalog";
+import { poolPrices } from "@aude/core/pools";
+import { subdomainBases } from "@aude/core/cloudflare";
 import { Shell } from "@/components/Shell";
 import { VoxelStage } from "@/components/VoxelStage";
 import { Typing } from "@/components/Typing";
@@ -49,7 +49,10 @@ const FEATURES = [
   ["공개 API", "토큰 하나로 내 서비스에서 서버를 제어."],
 ];
 
-const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "기능", "요금제", "디스코드", "지금 시작"];
+const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "기능", "도메인", "요금제", "디스코드", "지금 시작"];
+
+// 요금제 카드에 보여줄 RAM (GB)
+const TIERS = [4, 8, 16, 32];
 
 const WORDS = ["무료 마인크래프트 서버", "디스코드 봇 24시간 배포", "텔레그램 봇 배포", "GitHub 푸시 자동 배포", "AI로 코드 배포", "내 도메인 웹사이트"];
 
@@ -57,8 +60,9 @@ const WORDS = ["무료 마인크래프트 서버", "디스코드 봇 24시간 �
 export default async function Home() {
   const locale = await getLocale();
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
-  let plans: (typeof t.plans.$inferSelect)[] = [];
-  try { plans = await db.select().from(t.plans).where(eq(t.plans.active, true)).orderBy(asc(t.plans.sortOrder), asc(t.plans.priceKrw)); } catch { plans = []; }
+  const price = poolPrices();
+  const bases = subdomainBases();
+  const DOMAINS = (bases.length ? bases : ["krl.kr", "mine.pub"]).slice(0, 2);
 
   return (
     <Shell bare dark stars>
@@ -107,6 +111,7 @@ export default async function Home() {
           <div className="reveal text-center">
             <h2 className="fp-h font-extrabold tracking-tight">공격이 와도,<br /><span className="text-[#6ee7a0]">서버는 켜져 있어요.</span></h2>
             <p className="mx-auto mt-7 max-w-3xl fp-lead text-muted">서버를 마비시키려는 공격(DDoS)을 자동으로 막아줘요. 마인크래프트는 가짜 접속까지 한 번 더 걸러요.</p>
+            <Link href="/about/shield" className="mt-8 inline-block rounded-full border border-[#6ee7a0]/40 px-7 py-3 text-sm font-semibold text-[#6ee7a0] transition hover:bg-[#6ee7a0] hover:text-[#05060a]">Aude Shield 자세히 →</Link>
           </div>
           <div className="mt-14 grid gap-6 md:grid-cols-3">
             {[
@@ -211,30 +216,53 @@ export default async function Home() {
         <section className="border-t border-white/5"><div className="mx-auto max-w-7xl px-5 py-20"><video src={video("intro")!} autoPlay muted loop playsInline className="w-full rounded-3xl" /></div></section>
       )}
 
+      {/* 도메인 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_20%_50%,rgba(167,139,250,.14),transparent)]" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
+          <div className="reveal">
+            <h2 className="fp-h font-extrabold tracking-tight">숫자 IP 대신,<br /><span className="text-grad-accent">기억나는 주소.</span></h2>
+            <p className="mt-7 fp-lead text-muted">서버마다 짧은 주소를 무료로 드려요. 친구에게는 주소 하나만 알려주면 끝.</p>
+            <ul className="mt-10 space-y-5 fp-lead text-muted">
+              <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.map((d) => `*.${d}`).join(" · ")} 무료</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>마인크래프트는 포트 없이 주소만으로 접속</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>갖고 있는 내 도메인도 연결, HTTPS 자동</li>
+            </ul>
+          </div>
+          <div className="reveal space-y-3">
+            {DOMAINS.flatMap((d, i) => [[`play.${d}`, "마인크래프트"], [i ? `api.${d}` : `mybot.${d}`, i ? "웹 · API" : "웹사이트"]]).map(([addr, what]) => (
+              <div key={addr} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-5">
+                <i className="h-2.5 w-2.5 rounded-full bg-[#6ee7a0]" />
+                <span className="min-w-0 flex-1 truncate font-mono text-lg font-bold sm:text-xl">{addr}</span>
+                <span className="shrink-0 text-sm text-muted">{what}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* 요금제 */}
       <section id="plans" className="relative scroll-mt-20 border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-10">
-          <h2 className="fp-h font-extrabold tracking-tight">{L("landing.plans")}</h2>
-          {plans.length === 0 ? <p className="mt-8 text-muted">{L("landing.noPlans")}</p> : PRODUCT_LINES.filter((l) => plans.some((p) => p.category === l.category)).map((l) => (
-            <div key={l.slug} className="mt-14">
-              <h3 className="mb-4 text-sm font-medium text-muted">{l.title}</h3>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {plans.filter((p) => p.category === l.category).map((p) => (
-                  <div key={p.id} className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-                    <div className="text-sm text-muted">{p.name}</div>
-                    <div className="mt-3 text-3xl font-bold">{p.isFree ? L("landing.free") : `${p.priceKrw.toLocaleString()}원`}<span className="text-sm font-normal text-muted">{p.isFree ? " / 7일 갱신" : L("landing.perMonth")}</span></div>
-                    <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted">
-                      <li>RAM {p.memoryMb >= 1024 ? `${p.memoryMb / 1024} GB` : `${p.memoryMb} MB`}</li>
-                      <li>CPU {p.cpuPercent}%</li>
-                      <li>디스크 {p.diskMb >= 1024 ? `${p.diskMb / 1024} GB` : `${p.diskMb} MB`}</li>
-                      <li>백업 {p.backups}개 · 포트 {p.allocations}개{p.databases ? ` · DB ${p.databases}개` : ""}</li>
-                    </ul>
-                    <Link href={`/order?line=${p.category}&plan=${p.id}`} className="mt-6 rounded-full border border-white/20 py-2.5 text-center text-sm font-semibold hover:bg-white hover:text-[#05060a]">선택</Link>
-                  </div>
-                ))}
-              </div>
+          <h2 className="reveal fp-h font-extrabold tracking-tight">{L("landing.plans")}</h2>
+          <p className="reveal mt-4 fp-lead text-muted">RAM 만 고르면 돼요. 30일 단위로 결제해요.</p>
+          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="reveal flex flex-col rounded-2xl border border-[#8fc6ff]/40 bg-[#8fc6ff]/[0.06] p-6">
+              <div className="text-sm text-[#8fc6ff]">무료</div>
+              <div className="mt-3 text-3xl font-bold">0원<span className="text-sm font-normal text-muted"> / 7일 연장</span></div>
+              <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted"><li>RAM 4 GB</li><li>저장공간 20 GB</li><li>서버 1개</li></ul>
+              <Link href="/order?mode=free&line=MINECRAFT" className="mt-6 rounded-full bg-[#a9d4ff] py-2.5 text-center text-sm font-semibold text-[#05060a] hover:bg-[#c4e2ff]">무료로 시작</Link>
             </div>
-          ))}
+            {TIERS.map((gb) => (
+              <div key={gb} className={`reveal flex flex-col rounded-2xl border p-6 ${gb === 4 ? "border-accent/50 bg-accent/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
+                <div className="flex items-center justify-between text-sm text-muted">RAM {gb} GB{gb === 4 && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">인기</span>}</div>
+                <div className="mt-3 text-3xl font-bold">{(gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString()}원<span className="text-sm font-normal text-muted">{L("landing.perMonth")}</span></div>
+                <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted"><li>CPU {gb}코어</li><li>저장공간 {price.diskIncludedGb} GB</li><li>서버 여러 개로 나눠 쓰기</li></ul>
+                <Link href={`/order?mode=pool&ram=${gb}`} className={`mt-6 rounded-full py-2.5 text-center text-sm font-semibold ${gb === 4 ? "bg-white text-[#05060a] hover:bg-white/90" : "border border-white/20 hover:bg-white hover:text-[#05060a]"}`}>선택</Link>
+              </div>
+            ))}
+          </div>
+          <p className="reveal mt-6 text-sm text-muted">모든 요금제에 공격 차단 · 자동 백업 · 무료 주소 · AI 도우미 포함</p>
         </div>
       </section>
 

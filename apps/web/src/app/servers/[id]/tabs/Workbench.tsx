@@ -40,10 +40,10 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const scroller = useRef<HTMLDivElement>(null);
 
   // 이전 대화 목록 (첫 화면에서 골라 이어간다)
-  const [chats, setChats] = useState<{ id: string; title: string | null }[]>([]);
+  const [chats, setChats] = useState<{ id: string; title: string | null; updatedAt: string }[]>([]);
   const loadChats = useCallback(() => {
     if (!canAi) return;
-    void api<{ id: string; title: string | null }[]>(`/api/servers/${s.id}/ai/chat`).then(setChats).catch(() => undefined);
+    void api<{ id: string; title: string | null; updatedAt: string }[]>(`/api/servers/${s.id}/ai/chat`).then(setChats).catch(() => undefined);
   }, [s.id, canAi]);
   useEffect(loadChats, [loadChats]);
   const openChat = async (id: string) => {
@@ -124,33 +124,42 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
         <div ref={scroller} className="h-[460px] space-y-2.5 overflow-y-auto px-5 py-4 font-mono text-[13px] leading-6">
           {/* 첫 화면: 가운데에 사용량. 채팅을 시작하면 사라진다 */}
           {msgs.length === 0 && !sending && (
-            <div className="space-y-4 pb-2">
-              <pre className="select-none overflow-x-auto text-[9px] leading-[1.15] text-accent sm:text-[11px]">{BANNER}</pre>
-              <div className="text-white/85">Aude CLI <span className="text-muted">v1.0.0</span> — 서버 관리를 도와드릴게요. 무엇이든 물어보세요.</div>
-              {u && (
-                <div className="space-y-0.5 text-muted">
-                  <div className="flex items-center gap-2">
-                    <span>사용량</span>
-                    <span className="h-1.5 w-32 overflow-hidden rounded-full bg-white/10"><i className={cx("block h-full rounded-full", full ? "bg-bad" : "bg-accent")} style={{ width: `${Math.min(100, u.pct)}%` }} /></span>
-                    <span className={cx("tabular-nums", full ? "text-bad" : "text-white")}>{u.pct}%</span>
-                  </div>
-                  <div className="text-xs">{u.windowHours}시간마다 리셋{full && resetAt ? ` · ${resetAt}부터 다시 쓸 수 있어요` : ""}</div>
+            <div className="mx-auto max-w-2xl space-y-6 pt-4">
+              {/* 상태 상자 */}
+              <div className="rounded-xl border border-accent/30 bg-accent/[0.04]">
+                <div className="flex items-center gap-2 border-b border-accent/20 px-4 py-2 text-xs"><i className="h-2 w-2 rounded-full bg-accent" /><span className="font-bold text-white">aude ai</span><span className="text-muted">· {s.name}</span></div>
+                <div className="grid gap-1 px-4 py-3 text-xs text-muted">
+                  {u && (
+                    <div className="flex items-center gap-3">
+                      <span className="w-12">사용량</span>
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><i className={cx("block h-full rounded-full", full ? "bg-bad" : "bg-accent")} style={{ width: `${Math.min(100, u.pct)}%` }} /></span>
+                      <span className={cx("w-10 text-right tabular-nums", full ? "text-bad" : "text-white")}>{u.pct}%</span>
+                    </div>
+                  )}
+                  {u && <div className="flex gap-3"><span className="w-12">초기화</span><span>{full && resetAt ? `${resetAt}에 다시 쓸 수 있어요` : `${u.windowHours}시간 단위`}</span></div>}
                 </div>
-              )}
+              </div>
+
+              {/* 이렇게 부탁해 보세요 */}
+              <div className="flex flex-wrap gap-2">
+                {(mc ? ["렉 원인 찾아줘", "플러그인 추천해줘", "최근 오류 정리해줘"] : ["최근 오류 정리해줘", "메모리 사용량 확인해줘", "재시작해줘"]).map((q) => (
+                  <button key={q} onClick={() => { setText(q); inputRef.current?.focus(); }} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/70 transition hover:border-accent/50 hover:text-white">{q}</button>
+                ))}
+              </div>
+
+              {/* 최근 대화 */}
               {chats.length > 0 && (
                 <div>
-                  <div className="text-muted">이전 대화 (총 {chats.length}개) — 누르면 이어서 진행해요:</div>
-                  <div className="mt-1">
-                    {chats.slice(0, 8).map((c, i) => (
-                      <button key={c.id} onClick={() => void openChat(c.id)} className="group flex w-full gap-2 text-left text-white/75 hover:text-white">
-                        <span className="text-accent">[{i + 1}]</span><span className="truncate group-hover:underline">{c.title?.trim() || "제목 없는 대화"}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <div className="mb-1.5 text-xs text-muted">최근 대화</div>
+                  {chats.slice(0, 6).map((c) => (
+                    <button key={c.id} onClick={() => void openChat(c.id)} className="group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-white/[0.04]">
+                      <span className="text-accent/60 group-hover:text-accent">›</span>
+                      <span className="min-w-0 flex-1 truncate text-white/75 group-hover:text-white">{c.title?.trim() || "대화"}</span>
+                      <span className="shrink-0 text-xs text-muted">{ago(c.updatedAt)}</span>
+                    </button>
+                  ))}
                 </div>
               )}
-              <div className="text-muted">아래에 메시지를 입력하면 새 대화가 시작돼요.</div>
-              <div className="text-xs text-white/30">Aude AI 가 만든 답변이에요. 중요한 정보와 실행할 작업은 확인해 주세요.</div>
             </div>
           )}
           {msgs.map((m, i) => <Line key={i} m={m} />)}
@@ -200,13 +209,14 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   );
 }
 
-/** AI 첫 화면 배너 */
-const BANNER = ` █████╗ ██╗   ██╗██████╗ ███████╗    █████╗ ██╗
-██╔══██╗██║   ██║██╔══██╗██╔════╝   ██╔══██╗██║
-███████║██║   ██║██║  ██║█████╗     ███████║██║
-██╔══██║██║   ██║██║  ██║██╔══╝     ██╔══██║██║
-██║  ██║╚██████╔╝██████╔╝███████╗   ██║  ██║██║
-╚═╝  ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝   ╚═╝  ╚═╝╚═╝`;
+/** "3시간 전" 같은 짧은 시간 */
+function ago(iso: string) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 1) return "방금";
+  if (m < 60) return `${m}분 전`;
+  if (m < 1440) return `${Math.round(m / 60)}시간 전`;
+  return `${Math.round(m / 1440)}일 전`;
+}
 
 /** AI 대화 한 줄 (CLI 처럼) */
 function Line({ m }: { m: Msg }) {

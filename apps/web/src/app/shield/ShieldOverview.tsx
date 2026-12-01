@@ -62,16 +62,6 @@ export function ShieldOverview() {
         )}
       </section>
 
-      <section className="grid gap-3 md:grid-cols-4">
-        {[
-          ["웹 · API", "Cloudflare 프록시 · Tunnel 로 원본 IP 를 숨기고, 사이트마다 IP · 나라 · 요청 수 규칙"],
-          ["게임 · TCP/UDP", "게이트웨이에서 새 연결 · 동시 연결 · UDP 폭주를 막고, 넘으면 자동 차단"],
-          ["봇", "들어오는 연결 없이 프로세스와 트래픽을 지켜봐요"],
-          ["DB", "공개하지 않고 허용한 IP 만 들어올 수 있어요"],
-        ].map(([t, x]) => (
-          <div key={t} className="rounded-3xl border border-line bg-white/[0.02] p-5"><div className="font-bold">{t}</div><p className="mt-1 text-xs leading-relaxed text-muted">{x}</p></div>
-        ))}
-      </section>
     </div>
   );
 }
