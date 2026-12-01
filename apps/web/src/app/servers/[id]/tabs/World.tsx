@@ -16,39 +16,57 @@ const white = "rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] 
 const ghost = "rounded-full border border-line px-4 py-2 text-sm font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-40";
 
 // ───────── 게임 규칙 스위치 ─────────
-type Rules = { rules: { key: string; label: string; desc: string }[]; values: Record<string, boolean | null> };
+type Rule = { key: string; label: string; desc: string; group: string; type?: "int"; min?: number; max?: number };
+type Rules = { rules: Rule[]; values: Record<string, boolean | number | null> };
 
 export function GameRules({ s }: TabProps) {
   const d = useApi<Rules>(`/api/servers/${s.id}/mc/gamerules`);
-  const [vals, setVals] = useState<Record<string, boolean | null>>({});
+  const [vals, setVals] = useState<Record<string, boolean | number | null>>({});
   const [busy, setBusy] = useState("");
   useEffect(() => { if (d.data) setVals(d.data.values); }, [d.data]);
   if (!d.data) return <Loading error={d.error} />;
   const offline = Object.entries(vals).every(([k, v]) => k === "pvp" || v === null);
-  const flip = async (key: string, on: boolean) => {
+  const save = async (key: string, on: boolean | number, prev: boolean | number | null) => {
     setBusy(key); setVals((v) => ({ ...v, [key]: on }));
     try {
       const r = await api<{ restart: boolean }>(`/api/servers/${s.id}/mc/gamerules`, { method: "PUT", body: { key, on } });
       toast.ok(r.restart ? "바꿨어요. 서버를 다시 켜면 적용돼요." : "바로 적용했어요.");
-    } catch (e) { setVals((v) => ({ ...v, [key]: !on })); toast.err(e); } finally { setBusy(""); }
+    } catch (e) { setVals((v) => ({ ...v, [key]: prev })); toast.err(e); } finally { setBusy(""); }
   };
+  const groups = [...new Set(d.data.rules.map((r) => r.group))];
   return (
     <Box title="게임 규칙" sub="눌러서 바로 켜고 꺼요." right={<button onClick={() => void d.reload()} className={ghost}>새로고침</button>}>
       {offline && <div className="mb-4 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">서버를 켜면 지금 값을 보고 바꿀 수 있어요.</div>}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {d.data.rules.map((r) => {
-          const v = vals[r.key];
-          const off = v === null || busy === r.key;
-          return (
-            <button key={r.key} disabled={off} onClick={() => void flip(r.key, !v)}
-              className={cx("flex items-center gap-4 rounded-2xl border px-4 py-3 text-left transition disabled:opacity-50", v ? "border-accent/50 bg-accent/10" : "border-line hover:border-white/25")}>
-              <span className="min-w-0 flex-1"><span className="block font-semibold">{r.label}</span><span className="block text-xs text-muted">{r.desc}</span></span>
-              <span className={cx("relative h-7 w-12 shrink-0 rounded-full transition", v ? "bg-accent shadow-[0_0_16px_rgba(139,107,255,.6)]" : "bg-white/10 ring-1 ring-white/20")}>
-                <i className={cx("absolute top-1 h-5 w-5 rounded-full transition", v ? "left-6 bg-white" : "left-1 bg-white/60")} />
-              </span>
-            </button>
-          );
-        })}
+      <div className="space-y-6">
+        {groups.map((g) => (
+          <div key={g}>
+            <div className="mb-2 text-xs font-semibold tracking-widest text-muted">{g}</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {d.data!.rules.filter((r) => r.group === g).map((r) => {
+                const v = vals[r.key];
+                const off = v === null || v === undefined || busy === r.key;
+                if (r.type === "int") return (
+                  <div key={r.key} className={cx("flex items-center gap-4 rounded-2xl border border-line px-4 py-3", off && "opacity-50")}>
+                    <span className="min-w-0 flex-1"><span className="block font-semibold">{r.label}</span><span className="block text-xs text-muted">{r.desc}</span></span>
+                    <input type="number" min={r.min} max={r.max} disabled={off} defaultValue={typeof v === "number" ? v : ""} key={String(v)}
+                      onBlur={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && n !== v) void save(r.key, n, v ?? null); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                      className="w-20 rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-center outline-none focus:border-accent" />
+                  </div>
+                );
+                return (
+                  <button key={r.key} disabled={off} onClick={() => void save(r.key, !v, v ?? null)}
+                    className={cx("flex items-center gap-4 rounded-2xl border px-4 py-3 text-left transition disabled:opacity-50", v ? "border-accent/50 bg-accent/10" : "border-line hover:border-white/25")}>
+                    <span className="min-w-0 flex-1"><span className="block font-semibold">{r.label}</span><span className="block text-xs text-muted">{r.desc}</span></span>
+                    <span className={cx("relative h-7 w-12 shrink-0 rounded-full transition", v ? "bg-accent shadow-[0_0_16px_rgba(139,107,255,.6)]" : "bg-white/10 ring-1 ring-white/20")}>
+                      <i className={cx("absolute top-1 h-5 w-5 rounded-full transition", v ? "left-6 bg-white" : "left-1 bg-white/60")} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
     </Box>
   );
@@ -133,12 +151,24 @@ export function MotdIcon({ s }: TabProps) {
         </div>
       </Box>
 
-      <Box title="AI 서버 아이콘" sub="설명만 쓰면 복셀 그림으로 64×64 아이콘을 만들어 넣어요.">
+      <Box title="서버 아이콘" sub="그림을 올리거나, 설명을 쓰면 AI 가 그려요. 64×64 로 맞춰 넣어요.">
         <div className="flex flex-wrap items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {icon && <img src={icon} alt="" className="h-24 w-24 rounded-2xl ring-1 ring-white/10 [image-rendering:pixelated]" />}
+          <label className={ghost + " cursor-pointer"}>
+            그림 올리기
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              if (file.size > 5_000_000) { toast.err(new Error("5MB 보다 작은 그림을 골라 주세요.")); return; }
+              const r = new FileReader();
+              r.onload = () => void run("icon", async () => { const x = await api<{ image: string }>(`/api/servers/${s.id}/mc/icon`, { body: { image: String(r.result) } }); setIcon(x.image); }, "아이콘을 넣었어요. 서버를 다시 켜면 보여요.");
+              r.readAsDataURL(file);
+            }} />
+          </label>
           <div className="flex min-w-[260px] flex-1 gap-2">
-            <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="예: 보라색 수정이 박힌 떠 있는 섬" maxLength={300}
+            <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="AI 로 그리기: 보라색 수정이 박힌 떠 있는 섬" maxLength={300}
               className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.03] px-5 py-3 text-sm outline-none focus:border-accent" />
             <button disabled={desc.trim().length < 2 || busy === "icon"} onClick={() => void run("icon", async () => { const r = await api<{ image: string }>(`/api/servers/${s.id}/mc/icon`, { body: { description: desc } }); setIcon(r.image); }, "아이콘을 넣었어요. 서버를 다시 켜면 보여요.")} className={white}>{busy === "icon" ? "그리는 중…" : "만들기"}</button>
           </div>
@@ -214,19 +244,56 @@ export function JoinLink({ s }: TabProps) {
   );
 }
 
-// ───────── 전면 한국어 패치 ─────────
-export function Korean({ s }: TabProps) {
-  const [done, setDone] = useState<string[] | null>(null);
+// ───────── 자동 세팅 (Bedrock · 지도 · 음성 채팅 · spark · 한국어) ─────────
+type Auto = { auto: { state: string; installed?: string[]; voicePort?: number; at?: string } | null; korean: string | null; essentials: { slug: string; name: string; why: string }[] };
+const STEP: Record<string, [string, string]> = {
+  PENDING: ["설치를 기다리는 중", "서버 설치가 끝나면 필요한 것들을 깔아요."],
+  INSTALLED: ["서버를 한 번 켜 주세요", "켜지면 설정을 마치고 한 번 다시 켜요."],
+  DONE: ["다 됐어요", "Bedrock · 지도 · 음성 채팅 · 한국어가 켜져 있어요."],
+};
+
+export function AutoSetup({ s }: TabProps) {
+  const d = useApi<Auto>(`/api/servers/${s.id}/mc/auto`);
+  const { busy, run } = useAction();
+  if (!d.data) return <Loading error={d.error} />;
+  const a = d.data.auto;
+  const [title, sub] = a ? STEP[a.state] ?? [a.state, ""] : ["아직 안 했어요", "버튼 한 번으로 필요한 것들을 깔고 설정해요."];
+  const have = new Set(a?.installed ?? []);
+  const items = [
+    { name: "Bedrock 접속", why: "모바일 · 콘솔도 같은 주소로", on: have.has("Geyser") },
+    ...d.data.essentials.map((e) => ({ name: e.name, why: e.why, on: have.has(e.name) })),
+    { name: "전면 한국어", why: "서버 안내 문구를 한국어로", on: !!d.data.korean },
+  ];
+  return (
+    <Box title="자동 세팅" sub="새 서버는 처음부터 다 해 둬요."
+      right={<button disabled={busy === "auto" || a?.state === "PENDING" || a?.state === "INSTALLED"} onClick={() => void run("auto", async () => { await api(`/api/servers/${s.id}/mc/auto`, { method: "POST" }); await d.reload(); }, "다시 시작했어요. 1~2분 안에 진행돼요.")} className={ghost}>{a ? "다시 하기" : "지금 하기"}</button>}>
+      <div className={cx("mb-5 flex items-center gap-3 rounded-2xl px-4 py-3", a?.state === "DONE" ? "bg-ok/10 text-ok" : "bg-white/[0.04]")}>
+        <i className={cx("h-2.5 w-2.5 rounded-full", a?.state === "DONE" ? "bg-ok" : a ? "animate-pulse bg-warn" : "bg-white/30")} />
+        <span className="font-semibold">{title}</span><span className="text-sm text-muted">{sub}</span>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {items.map((x) => (
+          <div key={x.name} className="flex items-center gap-3 rounded-2xl border border-line px-4 py-3">
+            <span className={cx("grid h-7 w-7 place-items-center rounded-full text-sm font-bold", x.on ? "bg-ok/20 text-ok" : "bg-white/5 text-muted")}>{x.on ? "✓" : "·"}</span>
+            <span className="min-w-0"><span className="block font-semibold">{x.name}</span><span className="block text-xs text-muted">{x.why}</span></span>
+          </div>
+        ))}
+      </div>
+      {a?.voicePort && <p className="mt-4 text-xs text-muted">음성 채팅은 각자 Simple Voice Chat 모드를 깔면 바로 연결돼요. (포트 {a.voicePort})</p>}
+      <div className="mt-5 border-t border-line pt-5">
+        <Korean s={s} reload={async () => { await d.reload(); }} />
+      </div>
+    </Box>
+  );
+}
+
+/** 한국어 패치 다시 적용 (자동 세팅 안에) */
+function Korean({ s }: TabProps) {
   const { busy, run } = useAction();
   return (
-    <Box title="전면 한국어 패치" sub="서버가 보내는 안내 문구를 한국어로 바꿔요.">
-      <ul className="mb-5 space-y-1.5 text-sm text-muted">
-        <li>· 화이트리스트 · 인원 초과 · 버전 안 맞음 · 없는 명령어 안내</li>
-        <li>· 권한 없음 · 인증 서버 오류 · 비행 금지 안내 (Paper)</li>
-        <li>· EssentialsX · Bedrock(Geyser) 기본 언어</li>
-      </ul>
-      <button disabled={busy === "ko"} onClick={() => void run("ko", async () => { const r = await api<{ done: string[] }>(`/api/servers/${s.id}/mc/korean`, { method: "POST" }); setDone(r.done); }, "한국어로 바꿨어요. 서버를 다시 켜면 적용돼요.")} className={white}>{busy === "ko" ? "바꾸는 중…" : "🇰🇷 한국어로 바꾸기"}</button>
-      {done && <div className="mt-4 rounded-2xl border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">바꾼 것: {done.join(" · ")}</div>}
-    </Box>
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="min-w-0 flex-1 text-sm text-muted">플러그인을 새로 깔았다면 한국어 패치를 다시 적용해 보세요.</span>
+      <button disabled={busy === "ko"} onClick={() => void run("ko", () => api(`/api/servers/${s.id}/mc/korean`, { method: "POST" }), "한국어로 바꿨어요. 서버를 다시 켜면 적용돼요.")} className={ghost}>{busy === "ko" ? "바꾸는 중…" : "🇰🇷 한국어 다시 적용"}</button>
+    </div>
   );
 }

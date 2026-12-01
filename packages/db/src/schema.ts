@@ -227,6 +227,8 @@ export type ServerFeatures = {
   join?: { token: string; on: boolean; bedrock?: boolean };
   /** 한국어 패치를 적용한 시각 */
   korean?: string;
+  /** 새 마크 서버 자동 세팅: PENDING 설치 대기 → INSTALLED 첫 실행 대기 → DONE */
+  auto?: { state: "PENDING" | "INSTALLED" | "DONE"; voicePort?: number; voiceAllocId?: number; installed?: string[]; at?: string };
 };
 
 export const servers = pgTable("servers", {

@@ -12,7 +12,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 
 export const PUT = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "settings");
-  const b = await body(req, z.object({ key: z.string().max(40), on: z.boolean() }));
+  const b = await body(req, z.object({ key: z.string().max(40), on: z.union([z.boolean(), z.number().int()]) }));
   const r = await setGamerule(a.server, b.key, b.on);
   await logActivity({ serverId: id, userId: a.user.id, action: "mc.gamerule", meta: b });
   return { ok: true, ...r };

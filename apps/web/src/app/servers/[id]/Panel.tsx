@@ -17,7 +17,7 @@ import { Team } from "./tabs/Team";
 import { General, Automation, StatusPage, Access } from "./tabs/Settings";
 import { Env } from "./tabs/Env";
 import { Discord } from "./tabs/Discord";
-import { GameRules, MotdIcon, LiveMap, JoinLink, Korean } from "./tabs/World";
+import { GameRules, MotdIcon, LiveMap, JoinLink, AutoSetup as McAutoSetup } from "./tabs/World";
 import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
 import { AutoSetup } from "./AutoSetup";
@@ -61,7 +61,7 @@ export function Panel({ id }: { id: string }) {
       { id: "motd", label: "MOTD · 아이콘", show: p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
       { id: "join", label: "화이트리스트 링크", show: p.players, el: (x) => <JoinLink {...x} /> },
-      { id: "korean", label: "한국어 패치", show: p.settings, el: (x) => <Korean {...x} /> },
+      { id: "auto", label: "자동 세팅", show: p.plugins && ptero, el: (x) => <McAutoSetup {...x} /> },
     ] : [] },
     { id: "settings", label: "설정", subs: [
       { id: "general", label: "일반", show: p.settings, el: (x) => <General {...x} /> },
@@ -235,8 +235,8 @@ function Bedrock({ s, addr, reload }: { s: TabProps["s"]; addr: { host: string; 
       <span className="text-muted">포트</span><span className="font-mono">{addr.port}</span><Copy text={String(addr.port)} />
     </div>
   );
-  if (s.bedrock === "PENDING" || s.bedrock === "INSTALLED") return (
-    <div className="mt-2 text-sm text-muted"><span className="mr-2 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white">Bedrock</span>{s.bedrock === "PENDING" ? "준비 중이에요" : "서버를 한 번 켜면 연결돼요"}</div>
+  if (s.bedrock === "PENDING" || s.bedrock === "INSTALLED" || s.bedrock === "AUTO") return (
+    <div className="mt-2 text-sm text-muted"><span className="mr-2 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white">Bedrock</span>{s.bedrock === "INSTALLED" ? "서버를 한 번 켜면 연결돼요" : "준비 중이에요"}</div>
   );
   if (!s.permissions.plugins) return null;
   return (
