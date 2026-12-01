@@ -39,14 +39,19 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const { busy, run } = useAction();
   const scroller = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // 이전 대화 목록 (첫 화면에서 골라 이어간다)
+  const [chats, setChats] = useState<{ id: string; title: string | null }[]>([]);
+  const loadChats = useCallback(() => {
     if (!canAi) return;
-    void api<{ id: string }[]>(`/api/servers/${s.id}/ai/chat`).then(async (list) => {
-      if (!list[0]) return;
-      const c = await api<{ messages: Msg[] }>(`/api/servers/${s.id}/ai/chat?chatId=${list[0].id}`);
-      setChatId(list[0].id); setMsgs(Array.isArray(c.messages) ? c.messages : []);
-    }).catch(() => undefined);
+    void api<{ id: string; title: string | null }[]>(`/api/servers/${s.id}/ai/chat`).then(setChats).catch(() => undefined);
   }, [s.id, canAi]);
+  useEffect(loadChats, [loadChats]);
+  const openChat = async (id: string) => {
+    const c = await api<{ messages: Msg[] }>(`/api/servers/${s.id}/ai/chat?chatId=${id}`).catch((e) => { toast.err(e); return null; });
+    if (!c) return;
+    setChatId(id); setMsgs(Array.isArray(c.messages) ? c.messages : []);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs, sending, mode]);
   // 바깥을 누르면 명령어 목록 닫기
   useEffect(() => {
@@ -59,6 +64,7 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const u = usage.data;
   const full = (u?.pct ?? 0) >= 100;
   const pending = (actions.data ?? []).filter((a) => a.status === "PENDING_APPROVAL");
+  const ai = mode === "ai";
 
   const runCmd = (c: string) => {
     if (!sender.current) return toast.err(new Error("콘솔에 연결하는 중이에요."));
@@ -92,29 +98,17 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const resetAt = u?.resetAt ? new Date(u.resetAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) : "";
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-line bg-white/[0.02]">
-      {/* 위: 명령어 / AI 고르기 */}
+    <div className={cx("overflow-hidden rounded-3xl border border-line", ai ? "bg-[#07080c]" : "bg-white/[0.02]")}>
+      {/* 위: 명령어 / AI 고르기 (AI 모드에선 CLI 화면 안에 들어간다) */}
       {canCmd && canAi && (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-line px-3 py-2">
-          <div className="flex w-fit justify-self-start rounded-full bg-white/[0.06] p-0.5 text-sm font-semibold">
+        <div className={cx("flex items-center justify-between gap-3 px-3 py-2", !ai && "border-b border-line")}>
+          <div className={cx("flex w-fit rounded-full p-0.5 text-sm font-semibold", ai ? "bg-white/[0.04] font-mono text-xs" : "bg-white/[0.06]")}>
             {(["cmd", "ai"] as const).map((m) => (
               <button key={m} type="button" onClick={() => { setMode(m); setMenu(false); setPicked(null); inputRef.current?.focus(); }}
                 className={cx("rounded-full px-4 py-1.5 transition", mode === m ? (m === "ai" ? "bg-accent text-white" : "bg-white text-[#05060a]") : "text-muted hover:text-white")}>{m === "cmd" ? "명령어" : "AI"}</button>
             ))}
           </div>
-          {/* 가운데: AI 사용량 */}
-          <div className="justify-self-center">
-            {mode === "ai" && u && (
-              <div className="flex items-center gap-2 font-mono text-xs text-muted" title={`${u.windowHours}시간 기준`}>
-                <span>사용량</span>
-                <span className="h-1.5 w-24 overflow-hidden rounded-full bg-white/10"><i className={cx("block h-full rounded-full", full ? "bg-bad" : "bg-accent")} style={{ width: `${Math.min(100, u.pct)}%` }} /></span>
-                <span className={cx("tabular-nums", full && "text-bad")}>{u.pct}%</span>
-              </div>
-            )}
-          </div>
-          <div className="justify-self-end text-xs text-muted">
-            {mode === "ai" && msgs.length > 0 && <button onClick={() => { setChatId(undefined); setMsgs([]); }} className="font-mono hover:text-white">/new</button>}
-          </div>
+          {ai && msgs.length > 0 && <button onClick={() => { setChatId(undefined); setMsgs([]); loadChats(); }} className="px-2 font-mono text-xs text-muted hover:text-white">/new</button>}
         </div>
       )}
 
@@ -127,8 +121,38 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
 
       {/* AI 대화 (AI 모드) */}
       {mode === "ai" && canAi && (
-        <div ref={scroller} className="h-[460px] space-y-2.5 overflow-y-auto bg-[#07080c] px-5 py-4 font-mono text-[13px] leading-6">
-          {msgs.length === 0 && !sending && <p className="text-muted">Aude AI · 서버에 대해 무엇이든 물어보거나 부탁하세요.</p>}
+        <div ref={scroller} className="h-[460px] space-y-2.5 overflow-y-auto px-5 py-4 font-mono text-[13px] leading-6">
+          {/* 첫 화면: 가운데에 사용량. 채팅을 시작하면 사라진다 */}
+          {msgs.length === 0 && !sending && (
+            <div className="space-y-4 pb-2">
+              <pre className="select-none overflow-x-auto text-[9px] leading-[1.15] text-accent sm:text-[11px]">{BANNER}</pre>
+              <div className="text-white/85">Aude CLI <span className="text-muted">v1.0.0</span> — 서버 관리를 도와드릴게요. 무엇이든 물어보세요.</div>
+              {u && (
+                <div className="space-y-0.5 text-muted">
+                  <div className="flex items-center gap-2">
+                    <span>사용량</span>
+                    <span className="h-1.5 w-32 overflow-hidden rounded-full bg-white/10"><i className={cx("block h-full rounded-full", full ? "bg-bad" : "bg-accent")} style={{ width: `${Math.min(100, u.pct)}%` }} /></span>
+                    <span className={cx("tabular-nums", full ? "text-bad" : "text-white")}>{u.pct}%</span>
+                  </div>
+                  <div className="text-xs">{u.windowHours}시간마다 리셋{full && resetAt ? ` · ${resetAt}부터 다시 쓸 수 있어요` : ""}</div>
+                </div>
+              )}
+              {chats.length > 0 && (
+                <div>
+                  <div className="text-muted">이전 대화 (총 {chats.length}개) — 누르면 이어서 진행해요:</div>
+                  <div className="mt-1">
+                    {chats.slice(0, 8).map((c, i) => (
+                      <button key={c.id} onClick={() => void openChat(c.id)} className="group flex w-full gap-2 text-left text-white/75 hover:text-white">
+                        <span className="text-accent">[{i + 1}]</span><span className="truncate group-hover:underline">{c.title?.trim() || "제목 없는 대화"}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="text-muted">아래에 메시지를 입력하면 새 대화가 시작돼요.</div>
+              <div className="text-xs text-white/30">Aude AI 가 만든 답변이에요. 중요한 정보와 실행할 작업은 확인해 주세요.</div>
+            </div>
+          )}
           {msgs.map((m, i) => <Line key={i} m={m} />)}
           {sending && <div className="text-muted">생각하는 중 <i className="inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-accent" /></div>}
           {pending.map((a) => (
@@ -146,7 +170,7 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
 
       {/* 입력 */}
       {(canCmd || canAi) && (
-        <div className="relative border-t border-line bg-black/30 p-2.5">
+        <div className={cx("relative p-2.5", ai ? "mx-3 mb-3 rounded-2xl border border-white/10" : "border-t border-line bg-black/30")}>
           {/* 위로 열리는 명령어 목록 */}
           {menu && (
             <div ref={menuRef} className="absolute inset-x-2.5 bottom-full z-30 mb-2 max-h-[min(60vh,440px)] overflow-y-auto rounded-2xl border border-line bg-[#0e1018] p-3 shadow-[0_-20px_60px_-20px_rgba(0,0,0,.8)]">
@@ -175,6 +199,14 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
     </div>
   );
 }
+
+/** AI 첫 화면 배너 */
+const BANNER = ` █████╗ ██╗   ██╗██████╗ ███████╗    █████╗ ██╗
+██╔══██╗██║   ██║██╔══██╗██╔════╝   ██╔══██╗██║
+███████║██║   ██║██║  ██║█████╗     ███████║██║
+██╔══██║██║   ██║██║  ██║██╔══╝     ██╔══██║██║
+██║  ██║╚██████╔╝██████╔╝███████╗   ██║  ██║██║
+╚═╝  ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝   ╚═╝  ╚═╝╚═╝`;
 
 /** AI 대화 한 줄 (CLI 처럼) */
 function Line({ m }: { m: Msg }) {
