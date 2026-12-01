@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApi, cx } from "@/components/ui";
 
 /**
@@ -13,7 +13,7 @@ type Arg =
   | { k: "num"; label: string; min?: number; max?: number; def: number; unit?: string }
   | { k: "text"; label: string; placeholder?: string; opt?: boolean; max?: number }
   | { k: "item"; label: string };
-type Cmd = { label: string; desc?: string; args?: Arg[]; build: (v: string[]) => string | string[] };
+export type Cmd = { label: string; desc?: string; args?: Arg[]; build: (v: string[]) => string | string[] };
 
 const SELECTORS: Opt[] = [["@a", "모두"], ["@p", "가장 가까운 사람"], ["@r", "무작위 한 명"]];
 const ITEMS: Opt[] = [
@@ -93,46 +93,10 @@ export const MC_COMMANDS: { group: string; items: Cmd[] }[] = [
 
 type Players = { online: { players: string[] }; whitelist: { name: string }[]; banned: { name: string }[]; ops: { name: string }[] };
 
-/** 위로 열리는 명령어 목록 + 값 고르기 */
-export function McCommandMenu({ serverId, onRun }: { serverId: string; onRun: (commands: string[]) => void }) {
+/** 위로 열리는 명령어 목록. 값이 없는 건 바로 실행, 있는 건 입력줄로 넘긴다 */
+export function McCommandMenu({ onRun, onPick }: { onRun: (commands: string[]) => void; onPick: (c: Cmd) => void }) {
   const [q, setQ] = useState("");
-  const [cmd, setCmd] = useState<Cmd | null>(null);
-  const [vals, setVals] = useState<string[]>([]);
-  const players = useApi<Players>(`/api/servers/${serverId}/mc/players`);
-
   const groups = MC_COMMANDS.map((g) => ({ ...g, items: g.items.filter((c) => !q.trim() || `${g.group} ${c.label} ${c.desc ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) })).filter((g) => g.items.length);
-
-  const open = (c: Cmd) => {
-    if (!c.args?.length) { onRun([c.build([])].flat()); return; }
-    setCmd(c);
-    setVals(c.args.map((a) => a.k === "pick" ? a.def ?? a.options[0][0] : a.k === "num" ? String(a.def) : ""));
-  };
-  const set = (i: number, v: string) => setVals((x) => x.map((y, j) => (j === i ? v : y)));
-
-  const ready = cmd?.args?.every((a, i) => {
-    const v = (vals[i] ?? "").trim();
-    if (a.k === "num") return v !== "" && Number(v) >= (a.min ?? -Infinity) && Number(v) <= (a.max ?? Infinity);
-    if (a.k === "player") return a.opt || /^(@[aprs]|[A-Za-z0-9_.]{1,16})$/.test(v);
-    return ("opt" in a && a.opt) || v !== "";
-  }) ?? false;
-  const preview = cmd && ready ? [cmd.build(vals.map((v) => v.trim()))].flat() : [];
-
-  if (cmd) return (
-    <div>
-      <div className="mb-3 flex items-center gap-2">
-        <button onClick={() => setCmd(null)} className="rounded-lg px-2 py-1 text-sm text-muted hover:bg-white/5 hover:text-white">← 목록</button>
-        <b className="text-sm">{cmd.label}</b>
-      </div>
-      <div className="space-y-3">
-        {cmd.args!.map((a, i) => <Field key={i} a={a} v={vals[i] ?? ""} set={(v) => set(i, v)} players={players.data ?? undefined} />)}
-      </div>
-      <div className="mt-4 flex items-center gap-2 border-t border-line pt-3">
-        <code className="min-w-0 flex-1 truncate rounded-lg bg-black/40 px-3 py-2 font-mono text-xs text-white/70" title={preview.join("\n")}>{preview.length ? preview.map((c) => `/${c}`).join("  ·  ") : "값을 골라 주세요"}</code>
-        <button disabled={!ready} onClick={() => { onRun(preview); setCmd(null); }} className="shrink-0 rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#05060a] disabled:opacity-30">실행</button>
-      </div>
-    </div>
-  );
-
   return (
     <div>
       <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="명령어 찾기" className="mb-3 w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm outline-none focus:border-accent" />
@@ -141,7 +105,7 @@ export function McCommandMenu({ serverId, onRun }: { serverId: string; onRun: (c
           <div className="mb-1.5 px-1 text-[11px] font-semibold text-muted">{g.group}</div>
           <div className="flex flex-wrap gap-1.5">
             {g.items.map((c) => (
-              <button key={c.label} onClick={() => open(c)} title={c.args?.length ? "값 골라서 실행" : "바로 실행"}
+              <button key={c.label} onClick={() => (c.args?.length ? onPick(c) : onRun([c.build([])].flat()))} title={c.args?.length ? "값 골라서 실행" : "바로 실행"}
                 className="rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:border-accent/60 hover:text-white">
                 {c.label}{c.args?.length ? <span className="ml-1 text-muted">›</span> : null}
               </button>
@@ -154,49 +118,72 @@ export function McCommandMenu({ serverId, onRun }: { serverId: string; onRun: (c
   );
 }
 
-const chip = (on: boolean) => cx("rounded-full border px-3 py-1.5 text-xs font-semibold transition", on ? "border-accent bg-accent/20 text-white" : "border-line bg-white/[0.03] text-white/70 hover:text-white");
+const ctl = "h-9 rounded-lg border border-line bg-white/[0.04] px-2.5 text-sm outline-none focus:border-accent";
 
-function Field({ a, v, set, players }: { a: Arg; v: string; set: (v: string) => void; players?: Players }) {
-  const label = <div className="mb-1.5 text-xs font-semibold text-muted">{a.label}{"opt" in a && a.opt && <span className="ml-1 font-normal">(선택)</span>}</div>;
-  const names = useMemo(() => {
-    if (a.k !== "player" || !players) return [];
-    const list = a.from === "banned" ? players.banned.map((x) => x.name) : a.from === "whitelist" ? [...players.online.players, ...players.whitelist.map((x) => x.name)] : a.from === "ops" ? players.ops.map((x) => x.name) : players.online.players;
+/** 입력줄 안에서 값 고르기: [효과 지우기 ×] [누구 ▾] … ↑ */
+export function InlineCommand({ serverId, cmd, onRun, onCancel }: { serverId: string; cmd: Cmd; onRun: (commands: string[]) => void; onCancel: () => void }) {
+  const players = useApi<Players>(`/api/servers/${serverId}/mc/players`);
+  const args = cmd.args ?? [];
+  const [vals, setVals] = useState<string[]>(() => args.map((a) => a.k === "pick" ? a.def ?? a.options[0]![0] : a.k === "num" ? String(a.def) : ""));
+  const first = useRef<HTMLDivElement>(null);
+  useEffect(() => { first.current?.querySelector<HTMLElement>("input,select")?.focus(); }, []);
+  const set = (i: number, v: string) => setVals((x) => x.map((y, j) => (j === i ? v : y)));
+
+  const ok = args.every((a, i) => {
+    const v = (vals[i] ?? "").trim();
+    if (a.k === "num") return v !== "" && Number(v) >= (a.min ?? -Infinity) && Number(v) <= (a.max ?? Infinity);
+    if (a.k === "player") return !!a.opt || /^(@[aprs]|[A-Za-z0-9_.]{1,16})$/.test(v);
+    return ("opt" in a && !!a.opt) || v !== "";
+  });
+  const out = ok ? [cmd.build(vals.map((v) => v.trim()))].flat() : [];
+  const p = players.data;
+  const names = (a: Extract<Arg, { k: "player" }>) => {
+    if (!p) return [];
+    const list = a.from === "banned" ? p.banned.map((x) => x.name) : a.from === "whitelist" ? [...p.online.players, ...p.whitelist.map((x) => x.name)] : a.from === "ops" ? p.ops.map((x) => x.name) : p.online.players;
     return [...new Set(list)];
-  }, [a, players]);
+  };
 
-  if (a.k === "pick") return (
-    <div>{label}<div className="flex flex-wrap gap-1.5">{a.options.map(([val, l]) => <button key={val} type="button" onClick={() => set(val)} className={chip(v === val)}>{l}</button>)}</div></div>
-  );
-  if (a.k === "num") return (
-    <div>{label}
-      <div className="flex items-center gap-2">
-        <input type="number" value={v} min={a.min} max={a.max} onChange={(e) => set(e.target.value)} className="w-32 rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm outline-none focus:border-accent" />
-        {a.unit && <span className="text-xs text-muted">{a.unit}</span>}
-      </div>
-    </div>
-  );
-  if (a.k === "text") return (
-    <div>{label}<input value={v} maxLength={a.max ?? 200} onChange={(e) => set(e.target.value)} placeholder={a.placeholder} className="w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm outline-none focus:border-accent" /></div>
-  );
-  if (a.k === "item") return (
-    <div>{label}
-      <select value={ITEMS.some(([id]) => id === v) ? v : ""} onChange={(e) => set(e.target.value)} className="mb-1.5 w-full rounded-xl border border-line bg-[#0e1018] px-3 py-2 text-sm outline-none focus:border-accent">
-        <option value="">아이템 고르기</option>
-        {ITEMS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
-      </select>
-      <input value={v} onChange={(e) => set(e.target.value.replace(/\s/g, ""))} placeholder="또는 아이템 ID 직접 입력 (예: diamond_block)" className="w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 font-mono text-xs outline-none focus:border-accent" />
-    </div>
-  );
-  // player
   return (
-    <div>{label}
-      <div className="flex flex-wrap gap-1.5">
-        {names.map((n) => <button key={n} type="button" onClick={() => set(n)} className={chip(v === n)}>{n}</button>)}
-        {a.selectors && SELECTORS.map(([s, l]) => <button key={s} type="button" onClick={() => set(s)} className={chip(v === s)}>{l}</button>)}
-        {!names.length && !a.selectors && <span className="py-1.5 text-xs text-muted">{a.from === "banned" ? "밴된 사람이 없어요." : "접속한 사람이 없어요."}</span>}
+    <form className="flex min-w-0 flex-1 flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) onRun(out); }}
+      onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}>
+      <span className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent/20 pl-3 pr-1.5 text-sm font-bold text-white">
+        {cmd.label}
+        <button type="button" onClick={onCancel} aria-label="취소" className="grid h-6 w-6 place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white">×</button>
+      </span>
+      <div ref={first} className="contents">
+        {args.map((a, i) => {
+          const v = vals[i] ?? "";
+          if (a.k === "pick") return (
+            <select key={i} value={v} onChange={(e) => set(i, e.target.value)} aria-label={a.label} className={cx(ctl, "bg-[#0e1018]")}>
+              {a.options.map(([val, l]) => <option key={val} value={val}>{l}</option>)}
+            </select>
+          );
+          if (a.k === "num") return (
+            <label key={i} className="inline-flex items-center gap-1.5 text-xs text-muted">{a.label}
+              <input type="number" value={v} min={a.min} max={a.max} onChange={(e) => set(i, e.target.value)} className={cx(ctl, "w-20 text-white")} />{a.unit}
+            </label>
+          );
+          if (a.k === "text") return <input key={i} value={v} maxLength={a.max ?? 200} onChange={(e) => set(i, e.target.value)} placeholder={a.placeholder ? `${a.label} · ${a.placeholder}` : a.label} className={cx(ctl, "min-w-[160px] flex-1")} />;
+          if (a.k === "item") return (
+            <span key={i}>
+              <input list={`items-${i}`} value={v} onChange={(e) => set(i, e.target.value.replace(/\s/g, ""))} placeholder="아이템" className={cx(ctl, "w-44 font-mono")} />
+              <datalist id={`items-${i}`}>{ITEMS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</datalist>
+            </span>
+          );
+          const ns = names(a);
+          return (
+            <span key={i}>
+              <input list={`who-${i}`} value={v} onChange={(e) => set(i, e.target.value.trim())} maxLength={16} placeholder={a.label} className={cx(ctl, "w-36")} />
+              <datalist id={`who-${i}`}>
+                {ns.map((n) => <option key={n} value={n}>접속 중</option>)}
+                {a.selectors && SELECTORS.map(([s, l]) => <option key={s} value={s}>{l}</option>)}
+              </datalist>
+            </span>
+          );
+        })}
       </div>
-      <input value={names.includes(v) || SELECTORS.some(([s]) => s === v) ? "" : v} onChange={(e) => set(e.target.value.trim())} maxLength={16} placeholder="닉네임 직접 입력"
-        className="mt-1.5 w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm outline-none focus:border-accent" />
-    </div>
+      <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={out.join("\n")}>{out.length ? out.map((c) => `/${c}`).join("  ·  ") : ""}</span>
+      <button disabled={!ok} aria-label="실행" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-lg font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-30">↑</button>
+    </form>
   );
 }

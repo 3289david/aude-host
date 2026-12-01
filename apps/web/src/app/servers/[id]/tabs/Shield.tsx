@@ -49,6 +49,9 @@ export function Shield({ s }: TabProps) {
   const shown = search
     ? REGIONS.flatMap((r) => r.countries).filter(([cc, n]) => n.includes(search) || cc.toLowerCase() === search.toLowerCase())
     : REGIONS.find((r) => r.id === region)!.countries;
+  // 통째로 막은 지역은 한 칸으로 보여 준다
+  const fullRegions = REGIONS.map((r) => ({ id: r.id, name: r.name, ccs: r.countries.map(([cc]) => cc).filter((cc) => cc !== "KR") })).filter((r) => r.ccs.every((cc) => st.blockCountries.includes(cc)));
+  const single = st.blockCountries.filter((cc) => !fullRegions.some((r) => r.ccs.includes(cc)));
   const krOnly = st.allowCountries.length === 1 && st.allowCountries[0] === "KR";
 
   return (
@@ -107,11 +110,18 @@ export function Shield({ s }: TabProps) {
           <div className="mt-4 flex min-h-[44px] flex-wrap items-center gap-2 rounded-2xl border border-dashed border-line px-3 py-2">
             {st.blockCountries.length === 0
               ? <span className="px-1 text-sm text-muted">{krOnly ? "한국 밖에서는 모두 막혀요." : "막은 나라가 없어요."}</span>
-              : st.blockCountries.map((cc) => (
+              : <>
+                {fullRegions.map((r) => (
+                  <button key={r.id} disabled={!can} onClick={() => void save({ blockCountries: st.blockCountries.filter((cc) => !r.ccs.includes(cc)) }, `${r.name} 차단을 풀었어요.`)} className="group flex items-center gap-1.5 rounded-full bg-bad/20 py-1 pl-3 pr-2.5 text-sm font-semibold text-bad transition hover:bg-bad/30">
+                    {r.name} 전체<span className="text-bad/60 group-hover:text-bad">×</span>
+                  </button>
+                ))}
+                {single.map((cc) => (
                 <button key={cc} disabled={!can} onClick={() => toggleCountry(cc)} className="group flex items-center gap-1.5 rounded-full bg-bad/15 py-1 pl-2 pr-2.5 text-sm text-bad transition hover:bg-bad/25">
                   <span className="rounded bg-bad/20 px-1 font-mono text-[10px] font-bold">{cc}</span>{COUNTRY_NAME[cc] ?? cc}<span className="text-bad/60 group-hover:text-bad">×</span>
                 </button>
-              ))}
+                ))}
+              </>}
             {st.blockCountries.length > 0 && can && <button onClick={() => void save({ blockCountries: [] }, "모두 풀었어요.")} className="ml-auto px-2 text-xs text-muted hover:text-white">모두 풀기</button>}
           </div>
 
@@ -130,6 +140,18 @@ export function Shield({ s }: TabProps) {
               </div>
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="나라 찾기" className="ml-auto w-40 rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm outline-none focus:border-accent" />
             </div>
+            {!search && (() => {
+              const r = REGIONS.find((y) => y.id === region)!;
+              const ccs = r.countries.map(([cc]) => cc).filter((cc) => cc !== "KR");
+              const all = ccs.every((cc) => st.blockCountries.includes(cc));
+              return (
+                <div className="mt-3 flex items-center gap-3 rounded-2xl bg-black/20 px-4 py-2.5">
+                  <span className="min-w-0 flex-1 text-sm"><b>{r.name}</b> <span className="text-muted">{ccs.length}개 나라{r.id === "asia" ? " · 한국 제외" : ""}</span></span>
+                  <button disabled={!can || busy === "save"} onClick={() => void save({ blockCountries: all ? st.blockCountries.filter((cc) => !ccs.includes(cc)) : [...new Set([...st.blockCountries, ...ccs])] }, all ? `${r.name} 차단을 풀었어요.` : `${r.name} 전체를 막았어요.`)}
+                    className={cx("rounded-full px-4 py-1.5 text-sm font-bold transition disabled:opacity-40", all ? "border border-line text-muted hover:text-white" : "bg-bad text-white")}>{all ? "지역 차단 풀기" : "지역 전체 막기"}</button>
+                </div>
+              );
+            })()}
             <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {shown.map(([cc, n]) => {
                 const on = st.blockCountries.includes(cc);

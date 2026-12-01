@@ -106,14 +106,12 @@ export function Panel({ id }: { id: string }) {
               {s.maintenance && <span className="rounded-full bg-warn/15 px-3 py-1 text-xs font-semibold text-warn">일시정지됨</span>}
               {s.isStaff && <span className="rounded-full bg-warn/15 px-3 py-1 text-xs font-semibold text-warn">관리자 보기</span>}
             </div>
-            {addr && (
-              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-black/30 py-2 pl-4 pr-2">
-                <span className="text-xs text-muted">접속 주소</span>
-                <span className="font-mono text-base font-bold md:text-lg">{addr}</span>
-                <Copy text={addr} />
+            {(addr || bedrockAble) && (
+              <div className="mt-4 flex flex-wrap items-stretch gap-2">
+                <Addr label="서버 주소" value={addr} />
+                {bedrockAble && <Bedrock s={s} addr={bedrockAddr} reload={reload} />}
               </div>
             )}
-            {bedrockAble && <Bedrock s={s} addr={bedrockAddr} reload={reload} />}
             <div className="mt-3 text-sm text-muted">
               {s.egg?.name ?? s.line} · <button onClick={goBilling} className="underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
             </div>
@@ -229,24 +227,32 @@ function Slide({ k, index, children }: { k: string; index: number; children: Rea
   return <div key={k} className={dir.current === "r" ? "tab-in-r" : "tab-in-l"}>{children}</div>;
 }
 
-/** Bedrock(모바일 · 콘솔) 접속: 켜져 있으면 주소 · 포트, 준비 중이면 안내, 꺼져 있으면 켜기 버튼 */
-function Bedrock({ s, addr, reload }: { s: TabProps["s"]; addr: { host: string; port: number } | null; reload: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  if (s.bedrock === "ON" && addr) return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-      <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold">Bedrock</span>
-      <span className="font-mono">{addr.host}</span><Copy text={addr.host} />
-      <span className="text-muted">포트</span><span className="font-mono">{addr.port}</span><Copy text={String(addr.port)} />
+/** 접속 주소 한 칸 */
+function Addr({ label, value, port, note }: { label: string; value: string | null; port?: number; note?: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-black/30 py-2 pl-4 pr-2">
+      <span className="text-xs text-muted">{label}</span>
+      {value
+        ? <><span className="font-mono text-base font-bold md:text-lg">{value}</span><Copy text={value} /></>
+        : <span className="text-sm text-muted">준비 중</span>}
+      {value && port !== undefined && <><span className="text-xs text-muted">포트</span><span className="font-mono text-base font-bold md:text-lg">{port}</span><Copy text={String(port)} /></>}
+      {value && note && <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-semibold text-warn">{note}</span>}
     </div>
   );
-  if (s.bedrock === "PENDING" || s.bedrock === "INSTALLED" || s.bedrock === "AUTO") return (
-    <div className="mt-2 text-sm text-muted"><span className="mr-2 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white">Bedrock</span>{s.bedrock === "INSTALLED" ? "서버를 한 번 켜면 연결돼요" : "준비 중이에요"}</div>
-  );
+}
+
+/** Bedrock(모바일 · 콘솔) 서버 주소. 꺼져 있으면 켜기 버튼 */
+function Bedrock({ s, addr, reload }: { s: TabProps["s"]; addr: { host: string; port: number } | null; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  if (s.bedrock) {
+    const ready = s.bedrock === "ON";
+    return <Addr label="Bedrock 서버 주소" value={addr?.host ?? null} port={addr?.port} note={ready ? undefined : s.bedrock === "INSTALLED" ? "한 번 켜면 열려요" : "준비 중"} />;
+  }
   if (!s.permissions.plugins) return null;
   return (
     <button disabled={busy} onClick={async () => { setBusy(true); try { await api(`/api/servers/${s.id}/bedrock`, { method: "POST" }); toast.ok("Bedrock 접속을 준비할게요."); await reload(); } catch (e) { toast.err(e); } finally { setBusy(false); } }}
-      className="mt-2 rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-50">
-      {busy ? "켜는 중…" : "+ Bedrock(모바일) 접속 켜기"}
+      className="rounded-2xl border border-dashed border-line px-4 text-sm font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-50">
+      {busy ? "켜는 중…" : "+ Bedrock 서버 주소 만들기"}
     </button>
   );
 }
