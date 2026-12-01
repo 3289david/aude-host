@@ -10,20 +10,15 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 });
 
 const CC = z.string().regex(/^[A-Z]{2}$/);
-/** 보호 설정 바꾸기 */
+/** 보호 설정 바꾸기 (한도 · 자동 차단은 우리가 정해서 고객은 못 바꾼다) */
 export const PATCH = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "settings");
   await ensurePolicy(a.server);
   const b = await body(req, z.object({
-    connPerIp: z.number().int().min(1).max(500).optional(),
-    newConnPerSec: z.number().int().min(1).max(500).optional(),
-    udpPps: z.number().int().min(50).max(100000).optional(),
-    webRpm: z.number().int().min(10).max(100000).optional(),
-    blockCountries: z.array(CC).max(60).optional(),
-    allowCountries: z.array(CC).max(60).optional(),
+    blockCountries: z.array(CC).max(250).optional(),
+    allowCountries: z.array(CC).max(250).optional(),
     underAttack: z.boolean().optional(),
-    autoBan: z.boolean().optional(),
-    autoBanMinutes: z.number().int().min(1).max(1440).optional(),
+    autoAttack: z.boolean().optional(),
   }));
   const settings = await updateSettings(id, b);
   await logActivity({ serverId: id, userId: a.user.id, action: "shield.settings", meta: b });

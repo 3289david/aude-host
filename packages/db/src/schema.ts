@@ -862,6 +862,10 @@ export type ShieldSettings = {
   /** 자동 차단 (한도를 계속 넘는 IP 를 잠깐 막기) */
   autoBan: boolean;
   autoBanMinutes: number;
+  /** 공격이 감지되면 공격 모드를 알아서 켠다 (없으면 켜짐) */
+  autoAttack?: boolean;
+  /** 자동으로 켜진 공격 모드가 끝나는 때 (ISO) */
+  autoAttackUntil?: string | null;
 };
 export const shieldPolicies = pgTable("shield_policies", {
   serverId: text("server_id").primaryKey().references(() => servers.id, { onDelete: "cascade" }),

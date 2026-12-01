@@ -18,12 +18,12 @@ export type Profile = "web" | "api" | "game" | "tcp" | "udp" | "ssh" | "bot" | "
 /** 종류 → 프로필 · 보호 방식 */
 export function profileFor(s: Pick<ServerRow, "category">): { profile: Profile; mode: ShieldMode; label: string } {
   switch (s.category) {
-    case "APP": return { profile: "web", mode: "CLOUDFLARE", label: "Cloudflare 프록시 + Tunnel + 웹 Shield" };
+    case "APP": return { profile: "web", mode: "CLOUDFLARE", label: "웹 공격 · 봇 차단, 서버 IP 숨김" };
     case "DISCORD_BOT": case "TELEGRAM_BOT": return { profile: "bot", mode: "AGENT", label: "프로세스 · 트래픽 감시" };
     case "DATABASE": return { profile: "db", mode: "PRIVATE", label: "비공개 · 허용한 IP 만" };
-    case "GENERAL": return { profile: "ssh", mode: "GATEWAY", label: "게이트웨이 방화벽 + SSH 보호" };
-    case "VOICE": case "LAVALINK": return { profile: "udp", mode: "GATEWAY", label: "게이트웨이 TCP/UDP 보호" };
-    default: return { profile: "game", mode: "GATEWAY", label: "게이트웨이 + Game Shield" };
+    case "GENERAL": return { profile: "ssh", mode: "GATEWAY", label: "디도스 방어 · SSH 무차별 대입 차단" };
+    case "VOICE": case "LAVALINK": return { profile: "udp", mode: "GATEWAY", label: "디도스 방어" };
+    default: return { profile: "game", mode: "GATEWAY", label: "디도스 방어 · 봇 접속 차단" };
   }
 }
 
@@ -33,12 +33,17 @@ export const DEFAULT_SETTINGS: Record<Profile, ShieldSettings> = Object.fromEntr
   udpPps: p === "game" ? 600 : 1500,
   webRpm: p === "api" ? 300 : 600,
   blockCountries: [], allowCountries: [],
-  underAttack: false, autoBan: true, autoBanMinutes: 30,
+  underAttack: false, autoBan: true, autoBanMinutes: 30, autoAttack: true, autoAttackUntil: null,
 }])) as unknown as Record<Profile, ShieldSettings>;
+
+/** 자동 공격 모드가 지금 켜져 있나 */
+export const autoAttackActive = (st: ShieldSettings) => !!st.autoAttackUntil && new Date(st.autoAttackUntil).getTime() > Date.now();
+/** 지금 공격 모드인가 (직접 켬 · 자동 감지) */
+export const attackOn = (st: ShieldSettings) => st.underAttack || autoAttackActive(st);
 
 /** 공격 모드일 때 한도 (평소의 1/4, 최소값 보장) */
 export function effectiveLimits(st: ShieldSettings): ShieldSettings {
-  if (!st.underAttack) return st;
+  if (!attackOn(st)) return st;
   return { ...st, connPerIp: Math.max(2, Math.floor(st.connPerIp / 4)), newConnPerSec: Math.max(1, Math.floor(st.newConnPerSec / 4)), udpPps: Math.max(100, Math.floor(st.udpPps / 4)), webRpm: Math.max(30, Math.floor(st.webRpm / 4)) };
 }
 
@@ -128,7 +133,7 @@ export async function agentConfig(gatewayId: string) {
       .innerJoin(t.domains, eq(t.domains.serverId, t.shieldPolicies.serverId)).where(eq(t.shieldPolicies.mode, "CLOUDFLARE"));
     const rules = await activeRules([...new Set(rows.map((r) => r.p.serverId))]);
     const hosts = rows.map(({ p, d }) => {
-      const lim = effectiveLimits({ ...p.settings, underAttack: p.settings.underAttack || em });
+      const lim = effectiveLimits({ ...p.settings, underAttack: attackOn(p.settings) || em });
       const target = p.ports[0] ? `http://${p.ports[0].target}:${p.ports[0].targetPort}` : null;
       return { host: d.hostname, serverId: p.serverId, target, rpm: lim.webRpm, blockCountries: lim.blockCountries, allowCountries: lim.allowCountries, underAttack: lim.underAttack,
         block: rules.filter((r) => r.action === "block" && (!r.serverId || r.serverId === p.serverId)).map((r) => r.cidr),
@@ -140,7 +145,7 @@ export async function agentConfig(gatewayId: string) {
   const pols = await db.select().from(t.shieldPolicies).where(eq(t.shieldPolicies.gatewayId, g.id));
   const rules = await activeRules(pols.map((p) => p.serverId));
   const services = pols.filter((p) => p.mode === "GATEWAY" || p.mode === "PRIVATE").map((p) => {
-    const lim = effectiveLimits({ ...p.settings, underAttack: p.settings.underAttack || em });
+    const lim = effectiveLimits({ ...p.settings, underAttack: attackOn(p.settings) || em });
     return {
       serverId: p.serverId, profile: p.profile, private: p.mode === "PRIVATE", ports: p.ports,
       connPerIp: lim.connPerIp, newConnPerSec: lim.newConnPerSec, udpPps: lim.udpPps, underAttack: lim.underAttack,
@@ -169,6 +174,46 @@ export async function recordReport(gatewayId: string, r: AgentReport) {
   for (const b of (r.bans ?? []).slice(0, 200)) {
     await db.insert(t.shieldIpRules).values({ serverId: b.serverId ?? null, cidr: b.ip, action: "block", reason: b.reason.slice(0, 200), source: "auto", expiresAt: new Date(Date.now() + Math.min(1440, b.minutes) * 60_000) });
   }
+  await autoAttack(evs, r.bans ?? []);
+}
+
+/**
+ * 자동 공격 모드: 보고 한 번(약 15초)에 막은 양이 많거나 여러 IP 가 차단되면
+ * 그 서비스의 공격 모드를 15분 켠다. 계속 공격이 오면 15분씩 늘어나고, 조용해지면 저절로 꺼진다.
+ */
+const ATTACK_HITS = 300, ATTACK_BANS = 5, ATTACK_MS = 15 * 60_000;
+async function autoAttack(evs: NonNullable<AgentReport["events"]>, bans: NonNullable<AgentReport["bans"]>) {
+  const score = new Map<string, { hits: number; bans: number }>();
+  for (const e of evs) {
+    if (!e.serverId || !["blocked", "rate_limited", "flood", "banned"].includes(e.kind)) continue;
+    const x = score.get(e.serverId) ?? { hits: 0, bans: 0 };
+    x.hits += Math.max(1, Math.floor(e.count ?? 1));
+    score.set(e.serverId, x);
+  }
+  for (const b of bans) {
+    if (!b.serverId) continue;
+    const x = score.get(b.serverId) ?? { hits: 0, bans: 0 };
+    x.bans += 1;
+    score.set(b.serverId, x);
+  }
+  for (const [serverId, x] of score) {
+    if (x.hits < ATTACK_HITS && x.bans < ATTACK_BANS) continue;
+    const p = await db.query.shieldPolicies.findFirst({ where: eq(t.shieldPolicies.serverId, serverId) });
+    if (!p || p.settings.autoAttack === false) continue;
+    const was = autoAttackActive(p.settings);
+    await db.update(t.shieldPolicies).set({ settings: { ...p.settings, autoAttackUntil: new Date(Date.now() + ATTACK_MS).toISOString() } }).where(eq(t.shieldPolicies.serverId, serverId));
+    if (!was && !p.settings.underAttack) await db.insert(t.shieldEvents).values({ serverId, kind: "attack_start", count: x.hits, detail: { auto: true, bans: x.bans } as never });
+  }
+}
+
+/** 시간이 지난 자동 공격 모드 끄기 (worker 가 주기적으로) */
+export async function endAutoAttacks() {
+  const rows = await db.select().from(t.shieldPolicies).where(sql`${t.shieldPolicies.settings}->>'autoAttackUntil' is not null`);
+  for (const p of rows) {
+    if (autoAttackActive(p.settings)) continue;
+    await db.update(t.shieldPolicies).set({ settings: { ...p.settings, autoAttackUntil: null } }).where(eq(t.shieldPolicies.serverId, p.serverId));
+    await db.insert(t.shieldEvents).values({ serverId: p.serverId, kind: "attack_end", detail: { auto: true } as never });
+  }
 }
 
 // ───────── 웹 Shield (원본에서 고객별 규칙) ─────────
@@ -196,7 +241,8 @@ export async function serverShield(s: ServerRow) {
   const rules = await db.select().from(t.shieldIpRules).where(and(eq(t.shieldIpRules.serverId, s.id), or(isNull(t.shieldIpRules.expiresAt), gt(t.shieldIpRules.expiresAt, new Date())))).orderBy(desc(t.shieldIpRules.createdAt)).limit(200);
   const protectedNow = p.mode === "AGENT" || p.mode === "CLOUDFLARE" || (gw ? gatewayOnline(gw) : false);
   return {
-    mode: p.mode, profile: p.profile, label: info.label, settings: p.settings, ports: p.ports,
+    mode: p.mode, profile: p.profile, label: info.label, settings: { ...p.settings, autoAttack: p.settings.autoAttack !== false }, ports: p.ports,
+    autoAttackUntil: autoAttackActive(p.settings) ? p.settings.autoAttackUntil : null,
     gateway: gw ? { name: gw.name, region: gw.region, online: gatewayOnline(gw), ip: gw.publicIp } : null,
     protected: protectedNow, blocked24h: blocked?.n ?? 0, events, rules, emergency: await emergency(),
   };

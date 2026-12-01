@@ -1,7 +1,7 @@
 // Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import { mapStep, mcAutoStep } from "@aude/core/mcExtras";
-import { ensurePolicy, syncPorts, pickGateway, gatewayOnline } from "@aude/core/shield";
+import { ensurePolicy, syncPorts, pickGateway, gatewayOnline, endAutoAttacks } from "@aude/core/shield";
 import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
@@ -164,6 +164,7 @@ every("shield", 5 * 60_000, async () => {
   const orphan = await db.select().from(t.shieldPolicies).where(and(eq(t.shieldPolicies.mode, "GATEWAY"), sql`${t.shieldPolicies.gatewayId} is null`));
   for (const o of orphan) { const g = await pickGateway(); if (!g) break; await db.update(t.shieldPolicies).set({ gatewayId: g.id }).where(eq(t.shieldPolicies.serverId, o.serverId)); }
   // 정리
+  await endAutoAttacks();
   await db.delete(t.shieldIpRules).where(lt(t.shieldIpRules.expiresAt, new Date()));
   await db.delete(t.shieldEvents).where(lt(t.shieldEvents.createdAt, new Date(Date.now() - 30 * DAY)));
 });

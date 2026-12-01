@@ -1,5 +1,5 @@
 import { db, t, eq, and, ne, gt, inArray, sql } from "@aude/db";
-import { ensurePolicy, profileFor, gatewayOnline, emergency } from "@aude/core/shield";
+import { ensurePolicy, profileFor, gatewayOnline, emergency, attackOn } from "@aude/core/shield";
 import { route, requireUser } from "@/lib/http";
 
 /** 내 모든 서비스의 보안 현황 */
@@ -18,7 +18,7 @@ export const GET = route(async () => {
     const p = pols[i]!;
     const gw = gws.find((g) => g.id === p.gatewayId);
     const ok = p.mode === "AGENT" || p.mode === "CLOUDFLARE" || (gw ? gatewayOnline(gw) : false);
-    return { id: s.id, name: s.name, category: s.category, mode: p.mode, label: profileFor(s).label, underAttack: p.settings.underAttack, protected: ok, blocked24h: blocked.find((b) => b.s === s.id)?.n ?? 0, gateway: gw?.name ?? null };
+    return { id: s.id, name: s.name, category: s.category, mode: p.mode, label: profileFor(s).label, underAttack: attackOn(p.settings), protected: ok, blocked24h: blocked.find((b) => b.s === s.id)?.n ?? 0, gateway: gw?.name ?? null };
   });
   return {
     items, emergency: await emergency(),
