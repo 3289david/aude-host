@@ -134,6 +134,13 @@
       "when": 1796022259978,
       "tag": "0018_guild_name",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796113397473,
+      "tag": "0019_aude_shield",
+      "breakpoints": true
     }
   ]
 }

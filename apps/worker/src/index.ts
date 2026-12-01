@@ -1,6 +1,8 @@
 // Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import { mapStep, mcAutoStep } from "@aude/core/mcExtras";
+import { ensurePolicy, syncPorts, pickGateway, gatewayOnline } from "@aude/core/shield";
+import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
   processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl,
@@ -137,6 +139,36 @@ every("mcAuto", 60_000, async () => {
 every("map", 60_000, async () => {
   const list = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), sql`${t.servers.features}->'map'->>'state' = 'INSTALLED'`, sql`coalesce(${t.servers.features}->'auto'->>'state', 'DONE') = 'DONE'`));
   for (const s of list) await mapStep(s).catch((e) => systemLog("warn", "map", String(e), { serverId: s.id }));
+});
+
+// ── Aude Shield: 모든 서비스에 보호 정책 · 포트 맞추기 · 게이트웨이 장애 시 옮기기 ──
+every("shield", 5 * 60_000, async () => {
+  const servers = await db.select().from(t.servers).where(eq(t.servers.status, "ACTIVE"));
+  for (const s of servers) {
+    const p = await ensurePolicy(s).catch(() => null);
+    if (p && p.mode !== "AGENT") await syncPorts(s).catch(() => undefined);
+  }
+  // 게이트웨이가 꺼졌으면 다른 게이트웨이로
+  const gws = await db.select().from(t.shieldGateways).where(eq(t.shieldGateways.role, "gateway"));
+  const down = gws.filter((g) => !gatewayOnline(g)).map((g) => g.id);
+  if (down.length) {
+    const moved = await db.select().from(t.shieldPolicies).where(inArray(t.shieldPolicies.gatewayId, down));
+    for (const m of moved) {
+      const to = await pickGateway();
+      if (!to) break;
+      await db.update(t.shieldPolicies).set({ gatewayId: to.id }).where(eq(t.shieldPolicies.serverId, m.serverId));
+      await db.insert(t.shieldEvents).values({ serverId: m.serverId, gatewayId: to.id, kind: "failover", detail: { from: m.gatewayId, to: to.id } });
+    }
+  }
+  // 게이트웨이가 없던 서비스에 배정
+  const orphan = await db.select().from(t.shieldPolicies).where(and(eq(t.shieldPolicies.mode, "GATEWAY"), sql`${t.shieldPolicies.gatewayId} is null`));
+  for (const o of orphan) { const g = await pickGateway(); if (!g) break; await db.update(t.shieldPolicies).set({ gatewayId: g.id }).where(eq(t.shieldPolicies.serverId, o.serverId)); }
+  // 정리
+  await db.delete(t.shieldIpRules).where(lt(t.shieldIpRules.expiresAt, new Date()));
+  await db.delete(t.shieldEvents).where(lt(t.shieldEvents.createdAt, new Date(Date.now() - 30 * DAY)));
+});
+every("shieldTunnel", 10 * 60_000, async () => {
+  if (process.env.CF_API_TOKEN && process.env.CF_ACCOUNT_ID && process.env.CF_TUNNEL_ID) await syncTunnel();
 });
 
 // ── 작업 큐 ──

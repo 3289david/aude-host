@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { cx, useApi } from "@/components/ui";
 import { Resource, type FieldDef } from "./Resource";
 import { AdminDashboard } from "./AdminDashboard";
+import { AdminShield } from "./AdminShield";
 import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests } from "./Sections";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
@@ -26,7 +27,7 @@ const F: Record<string, FieldDef[]> = {
 
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
   { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
-  { group: "인프라", items: [{ id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }] },
+  { group: "인프라", items: [{ id: "shield", label: "Aude Shield" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }] },
   { group: "결제", items: [{ id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
   { group: "콘텐츠", items: [{ id: "announcements", label: "공지 배너" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
@@ -78,6 +79,7 @@ export function Admin() {
         {sec === "nodes" && <><NodesStatus /><Resource res="nodes" title="노드" fields={F.nodes!} columns={["name", "location", "backend", "pteroNodeId", "publicIp", "memoryMb", "maintenance"]} /></>}
         {sec === "eggs" && <><EggImport /><Resource res="eggs" title="서버 템플릿" fields={F.eggs!} columns={["name", "category", "variant", "pteroEggId", "lxcImage", "allowCustomImage", "enabled"]} /></>}
         {sec === "logs" && <Logs />}
+        {sec === "shield" && <AdminShield />}
         {F[sec] && !["nodes", "eggs"].includes(sec) && <Resource key={sec} res={sec} title={LABEL[sec]!} fields={F[sec]!} columns={sec === "plans" ? ["name", "category", "memoryMb", "diskMb", "cpuPercent", "priceKrw", "isFree", "active"] : undefined} pk={sec === "discordConfig" || sec === "siteSettings" ? "key" : "id"} />}
       </div>
     </div>

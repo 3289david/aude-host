@@ -840,3 +840,74 @@ export const sitesRelations = relations(sites, ({ many }) => ({
 export const siteDomainsRelations = relations(siteDomains, ({ one }) => ({
   site: one(sites, { fields: [siteDomains.siteId], references: [sites.id] }),
 }));
+
+// ───────── Aude Shield: 모든 호스팅 서비스 통합 보안 ─────────
+/** 서비스마다 자동으로 정하는 보호 방식 */
+export const shieldMode = pgEnum("shield_mode", ["CLOUDFLARE", "GATEWAY", "AGENT", "PRIVATE"]);
+export type ShieldSettings = {
+  /** 게이트웨이(TCP/UDP): IP 하나가 동시에 맺을 수 있는 연결 수 */
+  connPerIp: number;
+  /** IP 하나가 1초에 새로 맺을 수 있는 연결 수 */
+  newConnPerSec: number;
+  /** UDP: IP 하나가 1초에 보낼 수 있는 패킷 수 */
+  udpPps: number;
+  /** 웹: IP 하나가 1분에 보낼 수 있는 요청 수 */
+  webRpm: number;
+  /** 막을 나라 (ISO 2글자) */
+  blockCountries: string[];
+  /** 이 나라만 허용 (비우면 전부) */
+  allowCountries: string[];
+  /** 공격 모드: 한도를 크게 줄이고 새 IP 는 더 엄격하게 */
+  underAttack: boolean;
+  /** 자동 차단 (한도를 계속 넘는 IP 를 잠깐 막기) */
+  autoBan: boolean;
+  autoBanMinutes: number;
+};
+export const shieldPolicies = pgTable("shield_policies", {
+  serverId: text("server_id").primaryKey().references(() => servers.id, { onDelete: "cascade" }),
+  mode: shieldMode("mode").notNull(),
+  /** web · api · game · tcp · udp · ssh · bot · db */
+  profile: text("profile").notNull(),
+  settings: jsonb("settings").$type<ShieldSettings>().notNull(),
+  gatewayId: text("gateway_id"),
+  /** 게이트웨이에서 여는 포트: 공개 포트 → 집 서버 목적지 */
+  ports: jsonb("ports").$type<{ proto: "tcp" | "udp" | "both"; publicPort: number; target: string; targetPort: number; game?: "java" | "bedrock" }[]>().notNull().default([]),
+  updatedAt: updatedAt(),
+});
+export const shieldGateways = pgTable("shield_gateways", {
+  id: id(),
+  name: text("name").notNull(),
+  region: text("region"),
+  publicIp: text("public_ip").notNull(),
+  /** 에이전트가 부를 때 쓰는 토큰 (해시) */
+  tokenHash: text("token_hash").notNull(),
+  /** gateway: TCP/UDP 게이트웨이 · web: 집 서버의 웹 보호 프록시 */
+  role: text("role").notNull().default("gateway"),
+  enabled: boolean("enabled").notNull().default(true),
+  lastSeenAt: ts("last_seen_at"),
+  /** 마지막 보고: pps · bps · 연결 수 · CPU · 메모리 */
+  stats: jsonb("stats").$type<{ ppsIn: number; ppsOut: number; bpsIn: number; bpsOut: number; conns: number; cpu: number; memPct: number; bans: number; version?: string }>(),
+  createdAt: createdAt(),
+});
+export const shieldIpRules = pgTable("shield_ip_rules", {
+  id: id(),
+  /** 비우면 모든 서비스에 */
+  serverId: text("server_id").references(() => servers.id, { onDelete: "cascade" }),
+  cidr: text("cidr").notNull(),
+  action: text("action").notNull(), // allow | block
+  reason: text("reason"),
+  source: text("source").notNull().default("manual"), // manual | auto
+  expiresAt: ts("expires_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("shield_ip_server_idx").on(tb.serverId)]);
+export const shieldEvents = pgTable("shield_events", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  serverId: text("server_id").references(() => servers.id, { onDelete: "cascade" }),
+  gatewayId: text("gateway_id"),
+  /** blocked · banned · flood · attack_start · attack_end · scan · failover · rate_limited */
+  kind: text("kind").notNull(),
+  ip: text("ip"),
+  count: integer("count").notNull().default(1),
+  detail: jsonb("detail"),
+  createdAt: createdAt(),
+}, (tb) => [index("shield_ev_server_idx").on(tb.serverId, tb.createdAt), index("shield_ev_time_idx").on(tb.createdAt)]);

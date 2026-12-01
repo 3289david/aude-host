@@ -1,0 +1,203 @@
+// Aude Shield: 모든 호스팅 서비스에 맞는 보호를 자동으로 정하고, 게이트웨이 · 웹 프록시 에이전트에 정책을 내려준다.
+//
+// 보호 방식 (Cloudflare 무료 플랜 기준, Spectrum 없음)
+//   CLOUDFLARE  웹 · API: Cloudflare 프록시 + Tunnel(원본 IP 숨김) → 집 서버의 웹 Shield 프록시가 고객별 규칙 적용
+//   GATEWAY     마크 · 게임 · TCP/UDP · VPS: 게이트웨이 VPS 의 nftables + 게임 프록시(mc-shield)
+//   AGENT       봇: 들어오는 연결이 없으니 프로세스 · 트래픽 감시만
+//   PRIVATE     DB: 공개하지 않고 허용 목록 IP 만
+import { createHash } from "node:crypto";
+import { db, t, eq, and, gt, isNull, or, inArray, desc, sql, count } from "@aude/db";
+import type { ShieldSettings } from "@aude/db/schema";
+import type { ServerRow } from "./serverOps";
+import { pteroClient } from "./pterodactyl";
+import { randomToken } from "./security";
+
+export type ShieldMode = "CLOUDFLARE" | "GATEWAY" | "AGENT" | "PRIVATE";
+export type Profile = "web" | "api" | "game" | "tcp" | "udp" | "ssh" | "bot" | "db";
+
+/** 종류 → 프로필 · 보호 방식 */
+export function profileFor(s: Pick<ServerRow, "category">): { profile: Profile; mode: ShieldMode; label: string } {
+  switch (s.category) {
+    case "APP": return { profile: "web", mode: "CLOUDFLARE", label: "Cloudflare 프록시 + Tunnel + 웹 Shield" };
+    case "DISCORD_BOT": case "TELEGRAM_BOT": return { profile: "bot", mode: "AGENT", label: "프로세스 · 트래픽 감시" };
+    case "DATABASE": return { profile: "db", mode: "PRIVATE", label: "비공개 · 허용한 IP 만" };
+    case "GENERAL": return { profile: "ssh", mode: "GATEWAY", label: "게이트웨이 방화벽 + SSH 보호" };
+    case "VOICE": case "LAVALINK": return { profile: "udp", mode: "GATEWAY", label: "게이트웨이 TCP/UDP 보호" };
+    default: return { profile: "game", mode: "GATEWAY", label: "게이트웨이 + Game Shield" };
+  }
+}
+
+export const DEFAULT_SETTINGS: Record<Profile, ShieldSettings> = Object.fromEntries((["web", "api", "game", "tcp", "udp", "ssh", "bot", "db"] as Profile[]).map((p) => [p, {
+  connPerIp: p === "game" ? 8 : p === "ssh" ? 4 : 20,
+  newConnPerSec: p === "game" ? 4 : p === "ssh" ? 2 : 10,
+  udpPps: p === "game" ? 600 : 1500,
+  webRpm: p === "api" ? 300 : 600,
+  blockCountries: [], allowCountries: [],
+  underAttack: false, autoBan: true, autoBanMinutes: 30,
+}])) as unknown as Record<Profile, ShieldSettings>;
+
+/** 공격 모드일 때 한도 (평소의 1/4, 최소값 보장) */
+export function effectiveLimits(st: ShieldSettings): ShieldSettings {
+  if (!st.underAttack) return st;
+  return { ...st, connPerIp: Math.max(2, Math.floor(st.connPerIp / 4)), newConnPerSec: Math.max(1, Math.floor(st.newConnPerSec / 4)), udpPps: Math.max(100, Math.floor(st.udpPps / 4)), webRpm: Math.max(30, Math.floor(st.webRpm / 4)) };
+}
+
+/** 서버의 보호 정책 (없으면 종류에 맞게 만든다) */
+export async function ensurePolicy(s: ServerRow) {
+  const cur = await db.query.shieldPolicies.findFirst({ where: eq(t.shieldPolicies.serverId, s.id) });
+  if (cur) return cur;
+  const { profile, mode } = profileFor(s);
+  const gatewayId = mode === "GATEWAY" ? (await pickGateway())?.id ?? null : null;
+  const [row] = await db.insert(t.shieldPolicies).values({ serverId: s.id, profile, mode, settings: DEFAULT_SETTINGS[profile], gatewayId }).onConflictDoNothing().returning();
+  return row ?? (await db.query.shieldPolicies.findFirst({ where: eq(t.shieldPolicies.serverId, s.id) }))!;
+}
+
+export async function updateSettings(serverId: string, patch: Partial<ShieldSettings>) {
+  const cur = await db.query.shieldPolicies.findFirst({ where: eq(t.shieldPolicies.serverId, serverId) });
+  if (!cur) throw new Error("보호 정책이 없어요.");
+  const settings = { ...cur.settings, ...patch };
+  await db.update(t.shieldPolicies).set({ settings }).where(eq(t.shieldPolicies.serverId, serverId));
+  return settings;
+}
+
+// ───────── 게이트웨이 ─────────
+const hash = (x: string) => createHash("sha256").update(x).digest("hex");
+const ONLINE_MS = 90_000;
+export const gatewayOnline = (g: { lastSeenAt: Date | null; enabled: boolean }) => g.enabled && !!g.lastSeenAt && Date.now() - g.lastSeenAt.getTime() < ONLINE_MS;
+
+/** 게이트웨이(또는 웹 프록시) 등록 → 에이전트에 넣을 토큰은 이때 한 번만 보여 준다 */
+export async function createGateway(input: { name: string; publicIp: string; region?: string; role?: "gateway" | "web" }) {
+  const token = `ags_${randomToken(24)}`;
+  const [g] = await db.insert(t.shieldGateways).values({ name: input.name, publicIp: input.publicIp, region: input.region ?? null, role: input.role ?? "gateway", tokenHash: hash(token) }).returning();
+  return { gateway: g!, token };
+}
+export async function gatewayByToken(token: string) {
+  if (!token.startsWith("ags_")) return null;
+  return db.query.shieldGateways.findFirst({ where: eq(t.shieldGateways.tokenHash, hash(token)) });
+}
+
+/** 연결된 정책이 가장 적은, 켜져 있는 게이트웨이 */
+export async function pickGateway() {
+  const gws = (await db.select().from(t.shieldGateways).where(and(eq(t.shieldGateways.enabled, true), eq(t.shieldGateways.role, "gateway")))).filter(gatewayOnline);
+  if (!gws.length) return null;
+  const load = await db.select({ g: t.shieldPolicies.gatewayId, n: count() }).from(t.shieldPolicies).where(inArray(t.shieldPolicies.gatewayId, gws.map((g) => g.id))).groupBy(t.shieldPolicies.gatewayId);
+  const n = (id: string) => load.find((x) => x.g === id)?.n ?? 0;
+  return gws.sort((a, b) => n(a.id) - n(b.id))[0]!;
+}
+
+/** 집 서버(원본) 주소: 게이트웨이가 WireGuard 로 넘겨줄 곳 */
+const originIp = () => process.env.SHIELD_ORIGIN_IP || "10.66.0.1";
+
+/** 서버가 쓰는 포트들 → 게이트웨이 포트 목록 (같은 번호로 연다) */
+export async function syncPorts(s: ServerRow) {
+  if (s.backend !== "PTERODACTYL" || !s.pteroIdentifier) return [];
+  const allocs = await pteroClient.allocations(s.pteroIdentifier).catch(() => []);
+  const def = allocs.find((a) => a.is_default);
+  const ports = allocs.map((a) => ({
+    proto: "both" as const, publicPort: a.port, target: originIp(), targetPort: a.port,
+    ...(s.category === "MINECRAFT" && a.id === def?.id ? { game: "java" as const } : {}),
+  }));
+  await db.update(t.shieldPolicies).set({ ports }).where(eq(t.shieldPolicies.serverId, s.id));
+  return ports;
+}
+
+/** 지금 막혀 있는 · 허용된 IP (만료 안 된 것) */
+async function activeRules(serverIds: string[]) {
+  const now = new Date();
+  return db.select().from(t.shieldIpRules).where(and(
+    or(isNull(t.shieldIpRules.expiresAt), gt(t.shieldIpRules.expiresAt, now)),
+    serverIds.length ? or(isNull(t.shieldIpRules.serverId), inArray(t.shieldIpRules.serverId, serverIds)) : isNull(t.shieldIpRules.serverId),
+  ));
+}
+
+/** 긴급 방어: 모든 서비스를 공격 모드로 */
+export async function emergency(): Promise<boolean> {
+  const r = await db.query.discordConfig.findFirst({ where: eq(t.discordConfig.key, "shield.emergency") });
+  return r?.value === "on";
+}
+
+/** 에이전트가 15초마다 가져가는 설정 */
+export async function agentConfig(gatewayId: string) {
+  const g = await db.query.shieldGateways.findFirst({ where: eq(t.shieldGateways.id, gatewayId) });
+  if (!g) throw new Error("게이트웨이 없음");
+  const em = await emergency();
+
+  if (g.role === "web") {
+    // 웹 Shield: 호스트 → 앱 주소 + 규칙
+    const rows = await db.select({ p: t.shieldPolicies, d: t.domains }).from(t.shieldPolicies)
+      .innerJoin(t.domains, eq(t.domains.serverId, t.shieldPolicies.serverId)).where(eq(t.shieldPolicies.mode, "CLOUDFLARE"));
+    const rules = await activeRules([...new Set(rows.map((r) => r.p.serverId))]);
+    const hosts = rows.map(({ p, d }) => {
+      const lim = effectiveLimits({ ...p.settings, underAttack: p.settings.underAttack || em });
+      const target = p.ports[0] ? `http://${p.ports[0].target}:${p.ports[0].targetPort}` : null;
+      return { host: d.hostname, serverId: p.serverId, target, rpm: lim.webRpm, blockCountries: lim.blockCountries, allowCountries: lim.allowCountries, underAttack: lim.underAttack,
+        block: rules.filter((r) => r.action === "block" && (!r.serverId || r.serverId === p.serverId)).map((r) => r.cidr),
+        allow: rules.filter((r) => r.action === "allow" && r.serverId === p.serverId).map((r) => r.cidr) };
+    }).filter((h) => h.target);
+    return { role: "web" as const, emergency: em, hosts, version: hash(JSON.stringify(hosts)).slice(0, 12) };
+  }
+
+  const pols = await db.select().from(t.shieldPolicies).where(eq(t.shieldPolicies.gatewayId, g.id));
+  const rules = await activeRules(pols.map((p) => p.serverId));
+  const services = pols.filter((p) => p.mode === "GATEWAY" || p.mode === "PRIVATE").map((p) => {
+    const lim = effectiveLimits({ ...p.settings, underAttack: p.settings.underAttack || em });
+    return {
+      serverId: p.serverId, profile: p.profile, private: p.mode === "PRIVATE", ports: p.ports,
+      connPerIp: lim.connPerIp, newConnPerSec: lim.newConnPerSec, udpPps: lim.udpPps, underAttack: lim.underAttack,
+      autoBan: p.settings.autoBan, autoBanMinutes: p.settings.autoBanMinutes,
+      blockCountries: lim.blockCountries, allowCountries: lim.allowCountries,
+      allow: rules.filter((r) => r.action === "allow" && r.serverId === p.serverId).map((r) => r.cidr),
+      block: rules.filter((r) => r.action === "block" && r.serverId === p.serverId).map((r) => r.cidr),
+    };
+  });
+  const globalBlock = rules.filter((r) => r.action === "block" && !r.serverId).map((r) => r.cidr);
+  const body = { services, globalBlock };
+  return { role: "gateway" as const, emergency: em, ...body, version: hash(JSON.stringify(body)).slice(0, 12) };
+}
+
+/** 에이전트 보고: 상태 · 이벤트 · 자동 차단 */
+export type AgentReport = {
+  version?: string;
+  stats: { ppsIn: number; ppsOut: number; bpsIn: number; bpsOut: number; conns: number; cpu: number; memPct: number; bans: number };
+  events?: { serverId?: string; kind: string; ip?: string; count?: number; detail?: unknown }[];
+  bans?: { serverId?: string; ip: string; minutes: number; reason: string }[];
+};
+export async function recordReport(gatewayId: string, r: AgentReport) {
+  await db.update(t.shieldGateways).set({ lastSeenAt: new Date(), stats: { ...r.stats, version: r.version } }).where(eq(t.shieldGateways.id, gatewayId));
+  const evs = (r.events ?? []).slice(0, 200);
+  if (evs.length) await db.insert(t.shieldEvents).values(evs.map((e) => ({ gatewayId, serverId: e.serverId ?? null, kind: e.kind.slice(0, 40), ip: e.ip ?? null, count: Math.max(1, Math.floor(e.count ?? 1)), detail: (e.detail ?? null) as never })));
+  for (const b of (r.bans ?? []).slice(0, 200)) {
+    await db.insert(t.shieldIpRules).values({ serverId: b.serverId ?? null, cidr: b.ip, action: "block", reason: b.reason.slice(0, 200), source: "auto", expiresAt: new Date(Date.now() + Math.min(1440, b.minutes) * 60_000) });
+  }
+}
+
+// ───────── 웹 Shield (원본에서 고객별 규칙) ─────────
+const ipToInt = (ip: string) => ip.split(".").reduce((a, o) => (a << 8) + (Number(o) & 255), 0) >>> 0;
+/** IPv4 CIDR 또는 IP 하나 (IPv6 는 그대로 비교) */
+export function ipIn(ip: string, cidr: string) {
+  if (!cidr.includes("/")) return ip === cidr;
+  if (ip.includes(":")) return false;
+  const [net, bitsS] = cidr.split("/");
+  const bits = Number(bitsS);
+  if (!net || !Number.isInteger(bits) || bits < 0 || bits > 32) return false;
+  const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+  return (ipToInt(ip) & mask) === (ipToInt(net) & mask);
+}
+export const validCidr = (x: string) => /^(\d{1,3}\.){3}\d{1,3}(\/(\d|[12]\d|3[0-2]))?$/.test(x) && x.split("/")[0]!.split(".").every((o) => Number(o) <= 255) || /^[0-9a-f:]+(\/\d{1,3})?$/i.test(x);
+
+// ───────── 보기용 ─────────
+export async function serverShield(s: ServerRow) {
+  const p = await ensurePolicy(s);
+  const info = profileFor(s);
+  const gw = p.gatewayId ? await db.query.shieldGateways.findFirst({ where: eq(t.shieldGateways.id, p.gatewayId) }) : null;
+  const since = new Date(Date.now() - 86_400_000);
+  const [blocked] = await db.select({ n: sql<number>`coalesce(sum(${t.shieldEvents.count}),0)::int` }).from(t.shieldEvents).where(and(eq(t.shieldEvents.serverId, s.id), gt(t.shieldEvents.createdAt, since)));
+  const events = await db.select().from(t.shieldEvents).where(eq(t.shieldEvents.serverId, s.id)).orderBy(desc(t.shieldEvents.createdAt)).limit(30);
+  const rules = await db.select().from(t.shieldIpRules).where(and(eq(t.shieldIpRules.serverId, s.id), or(isNull(t.shieldIpRules.expiresAt), gt(t.shieldIpRules.expiresAt, new Date())))).orderBy(desc(t.shieldIpRules.createdAt)).limit(200);
+  const protectedNow = p.mode === "AGENT" || p.mode === "CLOUDFLARE" || (gw ? gatewayOnline(gw) : false);
+  return {
+    mode: p.mode, profile: p.profile, label: info.label, settings: p.settings, ports: p.ports,
+    gateway: gw ? { name: gw.name, region: gw.region, online: gatewayOnline(gw), ip: gw.publicIp } : null,
+    protected: protectedNow, blocked24h: blocked?.n ?? 0, events, rules, emergency: await emergency(),
+  };
+}

@@ -17,6 +17,7 @@ import { Team } from "./tabs/Team";
 import { General, Automation, StatusPage, Access } from "./tabs/Settings";
 import { Env } from "./tabs/Env";
 import { Discord } from "./tabs/Discord";
+import { Shield } from "./tabs/Shield";
 import { GameRules, MotdIcon, LiveMap, JoinLink, AutoSetup as McAutoSetup } from "./tabs/World";
 import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
@@ -37,6 +38,8 @@ export function Panel({ id }: { id: string }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
   const [main, setMain] = useState("console");
+  // ?tab=shield 처럼 바로 열 탭
+  useEffect(() => { const t = new URLSearchParams(location.search).get("tab"); if (t) setMain(t); }, []);
   const [startAi, setStartAi] = useState(false);
   const [sub, setSub] = useState<Record<string, string>>({});
   if (!s) return <Loading error={error} />;
@@ -63,6 +66,7 @@ export function Panel({ id }: { id: string }) {
       { id: "join", label: "화이트리스트 링크", show: p.players, el: (x) => <JoinLink {...x} /> },
       { id: "auto", label: "자동 세팅", show: p.plugins && ptero, el: (x) => <McAutoSetup {...x} /> },
     ] : [] },
+    { id: "shield", label: "보안", subs: [{ id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> }] },
     { id: "settings", label: "설정", subs: [
       { id: "general", label: "일반", show: p.settings, el: (x) => <General {...x} /> },
       { id: "startup", label: s.category === "MINECRAFT" ? "버전 · Java" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },

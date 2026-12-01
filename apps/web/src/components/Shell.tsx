@@ -32,6 +32,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
             {user && <Link href="/servers" className="hover:text-white">내 서버</Link>}
             {user && <Link href="/points" className="hover:text-white">{L("nav.points")}</Link>}
             {user && <Link href="/sites" className="hover:text-white">{L("nav.sites")}</Link>}
+            {user && <Link href="/shield" className="hover:text-white">Shield</Link>}
             <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>
             {!stars && <Link href="/support" className="hover:text-white">{L("nav.support")}</Link>}
             {user?.role === "ADMIN" && <Link href="/admin" className="text-warn hover:text-white">{L("nav.admin")}</Link>}

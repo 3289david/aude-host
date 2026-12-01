@@ -3,7 +3,7 @@ import { env } from "./env";
 
 type CfResp<T> = { success: boolean; errors: { code: number; message: string }[]; result: T };
 
-async function cf<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function cf<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
     method,
     headers: { Authorization: `Bearer ${env("CF_API_TOKEN")}`, "Content-Type": "application/json" },
@@ -21,7 +21,7 @@ export function subdomainBases(): string[] {
 }
 
 /** CF_ZONES="krl.kr=zoneId,mine.pub=zoneId" 로 도메인별 존을 지정. 없으면 CF_ZONE_ID */
-function zoneFor(base?: string): string {
+export function zoneFor(base?: string): string {
   const map = Object.fromEntries((process.env.CF_ZONES ?? "").split(",").map((x) => x.split("=").map((y) => y.trim())).filter((x) => x.length === 2 && x[0]) as [string, string][]);
   return (base && map[base]) || env("CF_ZONE_ID");
 }
