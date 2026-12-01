@@ -4,7 +4,7 @@ import { COMPANY_LINE } from "@/lib/company";
 
 export const metadata = {
   title: "Aude Shield · 서버 공격 차단",
-  description: "디도스 · 봇 접속 · 해외 공격을 자동으로 막아요. 모든 Aude 서버에 추가 요금 없이 기본 포함.",
+  description: "서버를 멈추게 하는 공격, 가짜 접속, 해외 공격을 자동으로 막아요. 모든 Aude 서버에 추가 요금 없이 기본 포함.",
 };
 
 const GREEN = "#6ee7a0";
@@ -14,13 +14,13 @@ const ROWS: { img: string; tag: string; title: React.ReactNode; body: string; po
     img: "/img/shield/gate.webp", tag: "봇 차단",
     title: <>진짜 플레이어만<br />들어와요.</>,
     body: "봇 수백 개가 한꺼번에 몰려와도 서버는 멀쩡해요. 사람은 평소처럼 바로 접속합니다.",
-    points: ["가짜 접속 · 봇 폭주 자동 차단", "서버 목록 새로고침 공격 차단", "반복해서 공격한 IP 는 알아서 밴"],
+    points: ["가짜 접속 · 봇 폭주 자동 차단", "서버 목록을 마구 새로고침하는 공격 차단", "계속 공격하는 사람은 알아서 차단"],
   },
   {
     img: "/img/shield/globe.webp", tag: "나라 · 지역 차단",
     title: <>원하는 곳만<br />열어 두세요.</>,
     body: "나라 하나, 대륙 전체, 또는 한국에서만. 버튼 몇 번이면 끝나요.",
-    points: ["170개 넘는 나라를 지역별로", "아시아 · 유럽처럼 지역 통째로 막기", "IP 하나만 따로 막기도 가능"],
+    points: ["170개 넘는 나라를 지역별로", "아시아 · 유럽처럼 지역 통째로 막기", "특정 사람만 따로 막기도 가능"],
   },
 ];
 
@@ -39,7 +39,7 @@ export default function ShieldLanding() {
               <span className="text-grad block">공격은 막고,</span>
               <span className="text-grad-accent block">플레이는 그대로.</span>
             </h1>
-            <p className="mx-auto mt-7 max-w-xl fp-lead leading-relaxed text-muted lg:mx-0">디도스부터 봇 접속까지, 서버를 노리는 공격을 알아서 막아요. 모든 Aude 서버에 기본으로 들어 있어요.</p>
+            <p className="mx-auto mt-7 max-w-xl fp-lead leading-relaxed text-muted lg:mx-0">서버를 멈추게 하는 공격부터 가짜 접속까지, 알아서 막아요. 모든 Aude 서버에 기본으로 들어 있어요.</p>
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
               <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-[#05060a] transition hover:-translate-y-0.5 hover:bg-white/90">무료 서버로 써보기</Link>
               <Link href="/#plans" className="rounded-full border border-white/20 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">요금 보기</Link>
@@ -101,9 +101,9 @@ export default function ShieldLanding() {
           <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["마인크래프트", "봇 접속 · 접속 폭주 차단"],
-              ["게임 서버", "대량 트래픽 차단"],
-              ["웹사이트 · API", "웹 공격 차단, 서버 주소 숨김"],
-              ["디스코드 봇 · DB", "외부 접속 최소화"],
+              ["게임 서버", "몰려드는 공격 차단"],
+              ["웹사이트", "해킹 시도 차단, 진짜 서버 위치는 숨김"],
+              ["디스코드 봇", "낯선 접속은 처음부터 막아요"],
             ].map(([a, b]) => (
               <div key={a} className="reveal rounded-3xl border border-white/10 bg-white/[0.03] p-7">
                 <ShieldIcon className="h-7 w-7 text-accent" />

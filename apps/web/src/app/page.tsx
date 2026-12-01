@@ -27,34 +27,35 @@ function photo(name: string) {
 }
 
 const ROWS: { slug: string; href: string; title: string; line: string; preset: Preset; seed?: number }[] = [
-  { slug: "minecraft", href: "/servers?new=MINECRAFT", title: "마인크래프트", line: "Java / Bedrock, 모드팩·플러그인 자동 설치.", preset: "island", seed: 3 },
-  { slug: "discord-bot", href: "/servers?new=DISCORD_BOT", title: "디스코드 · 텔레그램 봇", line: "Node.js · Python · Bun, 24시간 실행.", preset: "robot" },
+  { slug: "minecraft", href: "/servers?new=MINECRAFT", title: "마인크래프트", line: "PC · 모바일 모두 접속, 모드와 플러그인은 클릭 한 번.", preset: "island", seed: 3 },
+  { slug: "discord-bot", href: "/servers?new=DISCORD_BOT", title: "디스코드 · 텔레그램 봇", line: "내 컴퓨터를 꺼도 봇은 24시간 깨어 있어요.", preset: "robot" },
   { slug: "database", href: "/servers?new=DATABASE", title: "데이터베이스", line: "MySQL, PostgreSQL, Redis.", preset: "rack" },
-  { slug: "vps", href: "/servers?new=GENERAL", title: "VPS", line: "루트 권한 리눅스, 원하는 프로그램 마음껏 설치.", preset: "rack" },
-  { slug: "apps", href: "/servers?new=APP", title: "애플리케이션", line: "웹 서버, API, 워커를 그대로 올려요.", preset: "rack" },
+  { slug: "vps", href: "/servers?new=GENERAL", title: "가상 컴퓨터", line: "나만 쓰는 컴퓨터 한 대, 원하는 프로그램 마음껏.", preset: "rack" },
+  { slug: "apps", href: "/servers?new=APP", title: "웹사이트 · 앱", line: "만든 사이트나 앱을 인터넷에 바로 띄워요.", preset: "rack" },
   { slug: "games", href: "/servers?new=GAME", title: "게임 서버", line: "Terraria, Valheim 등 다른 게임.", preset: "island", seed: 5 },
 ];
 
 const FEATURES = [
   ["결제하면 1분 안에 시작", "주문 즉시 서버가 만들어지고 바로 켜집니다."],
   ["브라우저에서 콘솔까지", "켜기, 끄기, 명령 입력을 한 화면에서."],
-  ["파일 관리 · SFTP", "올리고, 고치고, 압축하고, 내려받기."],
+  ["파일 관리", "올리고, 고치고, 내려받기까지 브라우저에서."],
   ["자동 백업", "정해둔 시간에 저장하고 클릭 한 번에 복원."],
-  ["GitHub 자동 배포", "코드를 푸시하면 알아서 빌드하고 반영."],
-  ["내 주소 · SSL", "krl.kr, mine.pub 또는 내 도메인에 HTTPS까지."],
+  ["코드 자동 반영", "코드를 고치면 서버에도 알아서 반영돼요."],
+  ["내 주소", "krl.kr · mine.pub 무료 주소, 자물쇠 보안까지 자동."],
   ["공격 자동 차단", "모든 서버 기본 제공, 마인크래프트는 봇 접속까지 막아요."],
   ["자동 복구", "서버가 멈추면 스스로 다시 켜고 알려줍니다."],
-  ["포트 100개 · DB 무제한", "서버마다 포트 최대 100개, 데이터베이스는 개수 제한 없이."],
+  ["넉넉한 기본 제공", "데이터 저장 공간은 개수 제한 없이 만들어요."],
   ["친구와 함께 관리", "초대하고 역할별로 권한을 나눠요."],
-  ["공개 API", "토큰 하나로 내 서비스에서 서버를 제어."],
+  ["AI 도우미", "모르는 건 물어보면 대신 해줘요."],
 ];
 
 const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "기능", "도메인", "요금제", "디스코드", "지금 시작"];
 
 // 요금제 카드에 보여줄 RAM (GB)
 const TIERS = [4, 8, 16, 32];
+const FIT: Record<number, string> = { 4: "친구 몇 명과 가볍게", 8: "여럿이 함께 놀기 좋아요", 16: "모드 · 큰 월드도 넉넉하게", 32: "커뮤니티 서버용" };
 
-const WORDS = ["무료 마인크래프트 서버", "디스코드 봇 24시간 배포", "텔레그램 봇 배포", "GitHub 푸시 자동 배포", "AI로 코드 배포", "내 도메인 웹사이트"];
+const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
 
 export default async function Home() {
@@ -89,7 +90,7 @@ export default async function Home() {
         <div className="relative mx-auto max-w-5xl px-5 py-10 text-center">
           <h2 className="reveal fp-h-xl font-extrabold tracking-tight">이제, <span className="text-[#8fc6ff]">무료로.</span></h2>
           <div className="reveal mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:divide-x md:divide-white/10">
-            {([["RAM", 4096, "MB"], ["저장공간", 20480, "MB"], ["가동", "24/7", ""], ["시작 비용", 0, "원"]] as const).map(([a, b, unit]) => (
+            {([["메모리", 4096, "MB"], ["저장공간", 20480, "MB"], ["가동", "24/7", ""], ["시작 비용", 0, "원"]] as const).map(([a, b, unit]) => (
               <div key={a} className="min-w-0 px-2"><div className="text-sm tracking-widest text-white/50">{a}</div>
                 <div className="mt-3 whitespace-nowrap text-[clamp(1.3rem,min(2.6vw,5.5vh),2.8rem)] font-extrabold leading-none">
                   {typeof b === "number" ? <><CountUp to={b} /><span className="ml-1 text-[0.5em] font-bold text-white/60">{unit}</span></> : b}
@@ -110,7 +111,7 @@ export default async function Home() {
         <div className="relative mx-auto max-w-7xl px-5 py-10">
           <div className="reveal text-center">
             <h2 className="fp-h font-extrabold tracking-tight">공격이 와도,<br /><span className="text-[#6ee7a0]">서버는 켜져 있어요.</span></h2>
-            <p className="mx-auto mt-7 max-w-3xl fp-lead text-muted">서버를 마비시키려는 공격(DDoS)을 자동으로 막아줘요. 마인크래프트는 가짜 접속까지 한 번 더 걸러요.</p>
+            <p className="mx-auto mt-7 max-w-3xl fp-lead text-muted">서버를 일부러 멈추게 하려는 공격을 자동으로 막아줘요. 마인크래프트는 가짜 접속까지 한 번 더 걸러요.</p>
             <Link href="/about/shield" className="mt-8 inline-block rounded-full border border-[#6ee7a0]/40 px-7 py-3 text-sm font-semibold text-[#6ee7a0] transition hover:bg-[#6ee7a0] hover:text-[#05060a]">Aude Shield 자세히 →</Link>
           </div>
           <div className="mt-14 grid gap-6 md:grid-cols-3">
@@ -138,7 +139,7 @@ export default async function Home() {
           <div className="reveal">
             <h2 className="fp-h font-extrabold tracking-tight">사양을 사서,<br /><span className="text-grad-accent">원하는 대로</span><br />나눠 쓰세요.</h2>
             <ul className="mt-10 space-y-5 fp-lead text-muted">
-              <li className="flex gap-3"><span className="text-accent">●</span>RAM · 디스크 · CPU 를 필요한 만큼만 먼저 구매</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>필요한 크기만큼만 먼저 구매</li>
               <li className="flex gap-3"><span className="text-accent">●</span>마크, 봇, 웹사이트까지 한 사양 안에서 여러 서버 운영</li>
               <li className="flex gap-3"><span className="text-accent">●</span>서버마다 크기를 자유롭게 배분하고 언제든 다시 조정</li>
               <li className="flex gap-3"><span className="text-accent">●</span>친구와 최대 10명까지 사양을 공유해 함께 쓰기</li>
@@ -180,11 +181,11 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_80%_50%,rgba(111,180,255,.12),transparent)]" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
-            <h2 className="fp-h font-extrabold tracking-tight">말만 하세요.<br />배포는 <span className="text-grad-accent">AI</span>가 합니다.</h2>
+            <h2 className="fp-h font-extrabold tracking-tight">말만 하세요.<br />나머지는 <span className="text-grad-accent">AI</span>가 합니다.</h2>
             <ul className="mt-10 space-y-5 fp-lead text-white/70">
               <li className="flex gap-3"><span className="text-accent">●</span>“마크 서버 만들어줘” 한 마디로 생성부터 설치까지</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>GitHub 주소만 주면 빌드하고 서버에 알아서 배포</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>에러가 나면 로그를 읽고 원인과 해결 방법을 알려줘요</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>만든 코드를 알려주면 서버에 알아서 올려줘요</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>문제가 생기면 원인과 해결 방법을 쉽게 알려줘요</li>
               <li className="flex gap-3"><span className="text-accent">●</span>삭제처럼 위험한 작업은 반드시 승인을 받고 실행</li>
             </ul>
           </div>
@@ -221,16 +222,16 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_20%_50%,rgba(167,139,250,.14),transparent)]" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
-            <h2 className="fp-h font-extrabold tracking-tight">숫자 IP 대신,<br /><span className="text-grad-accent">기억나는 주소.</span></h2>
+            <h2 className="fp-h font-extrabold tracking-tight">복잡한 숫자 대신,<br /><span className="text-grad-accent">기억나는 주소.</span></h2>
             <p className="mt-7 whitespace-nowrap fp-lead text-muted">서버마다 짧은 주소를 무료로, 친구에겐 주소 하나만.</p>
             <ul className="mt-10 space-y-5 fp-lead text-muted">
               <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.map((d) => `*.${d}`).join(" · ")} 무료</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>마인크래프트는 포트 없이 주소만으로 접속</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>갖고 있는 내 도메인도 연결, HTTPS 자동</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>마인크래프트도 주소만 입력하면 바로 접속</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>갖고 있는 내 주소도 연결, 보안은 자동</li>
             </ul>
           </div>
           <div className="reveal space-y-3">
-            {DOMAINS.flatMap((d, i) => [[`play.${d}`, "마인크래프트"], [i ? `api.${d}` : `mybot.${d}`, i ? "웹 · API" : "웹사이트"]]).map(([addr, what]) => (
+            {DOMAINS.flatMap((d, i) => [[`play.${d}`, "마인크래프트"], [i ? `shop.${d}` : `mybot.${d}`, i ? "웹사이트" : "디스코드 봇"]]).map(([addr, what]) => (
               <div key={addr} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-5">
                 <i className="h-2.5 w-2.5 rounded-full bg-[#6ee7a0]" />
                 <span className="min-w-0 flex-1 truncate font-mono text-lg font-bold sm:text-xl">{addr}</span>
@@ -245,24 +246,24 @@ export default async function Home() {
       <section id="plans" className="relative scroll-mt-20 border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">{L("landing.plans")}</h2>
-          <p className="reveal mt-4 fp-lead text-muted">RAM 만 고르면 돼요. 30일 단위로 결제해요.</p>
+          <p className="reveal mt-4 fp-lead text-muted">크기만 고르면 끝. 30일 단위로 결제해요.</p>
           <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="reveal flex flex-col rounded-2xl border border-[#8fc6ff]/40 bg-[#8fc6ff]/[0.06] p-6">
               <div className="text-sm text-[#8fc6ff]">무료</div>
               <div className="mt-3 text-3xl font-bold">0원<span className="text-sm font-normal text-muted"> / 7일 연장</span></div>
-              <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted"><li>RAM 4 GB</li><li>저장공간 20 GB</li><li>서버 1개</li></ul>
+              <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted"><li>메모리 4 GB</li><li>저장공간 20 GB</li><li>서버 1개</li></ul>
               <Link href="/order?mode=free&line=MINECRAFT" className="mt-6 rounded-full bg-[#a9d4ff] py-2.5 text-center text-sm font-semibold text-[#05060a] hover:bg-[#c4e2ff]">무료로 시작</Link>
             </div>
             {TIERS.map((gb) => (
               <div key={gb} className={`reveal flex flex-col rounded-2xl border p-6 ${gb === 4 ? "border-accent/50 bg-accent/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
-                <div className="flex items-center justify-between text-sm text-muted">RAM {gb} GB{gb === 4 && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">인기</span>}</div>
+                <div className="flex items-center justify-between text-sm text-muted">메모리 {gb} GB{gb === 4 && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">인기</span>}</div>
                 <div className="mt-3 text-3xl font-bold">{(gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString()}원<span className="text-sm font-normal text-muted">{L("landing.perMonth")}</span></div>
-                <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted"><li>CPU {gb}코어</li><li>저장공간 {price.diskIncludedGb} GB</li><li>서버 여러 개로 나눠 쓰기</li></ul>
+                <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted"><li>{FIT[gb]}</li><li>저장공간 {price.diskIncludedGb} GB</li><li>서버 여러 개로 나눠 쓰기</li></ul>
                 <Link href={`/order?mode=pool&ram=${gb}`} className={`mt-6 rounded-full py-2.5 text-center text-sm font-semibold ${gb === 4 ? "bg-white text-[#05060a] hover:bg-white/90" : "border border-white/20 hover:bg-white hover:text-[#05060a]"}`}>선택</Link>
               </div>
             ))}
           </div>
-          <p className="reveal mt-6 text-sm text-muted">모든 요금제에 공격 차단 · 자동 백업 · 무료 주소 · AI 도우미 포함</p>
+          <p className="reveal mt-6 text-sm text-muted">모든 요금제에 공격 차단 · 자동 백업 · 무료 주소 · AI 도우미가 들어 있어요</p>
         </div>
       </section>
 
