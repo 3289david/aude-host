@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, bytes, dt } from "@/lib/api";
-import { Button, Card, Input, Select, Textarea, Field, Loading, useApi, useAction, Badge, Modal, Empty, StatusBadge, Tabs } from "@/components/ui";
+import { Button, Card, Input, Select, Textarea, Field, Loading, useApi, useAction, Badge, Modal, Empty, StatusBadge, Tabs, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type Hit = { project_id: string; title: string; description: string; downloads: number; icon_url: string | null; versions: string[] };
@@ -24,7 +24,8 @@ function Search({ s, type }: { s: TabProps["s"]; type?: "modpack" }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [gv, setGv] = useState("");
-  const url = type === "modpack" ? `https://api.modrinth.com/v2/search?query=${encodeURIComponent(query)}&limit=20&facets=${encodeURIComponent(JSON.stringify([["project_type:modpack"], ...(gv ? [[`versions:${gv}`]] : [])]))}` : `/api/servers/${s.id}/mc/plugins?q=${encodeURIComponent(query)}${gv ? `&version=${gv}` : ""}`;
+  // 모드팩도 우리 서버를 거쳐 Modrinth 에서 찾는다 (브라우저에서 바로 부르면 막혀요)
+  const url = `/api/servers/${s.id}/mc/plugins?q=${encodeURIComponent(query)}${type === "modpack" ? "&type=modpack" : ""}${gv ? `&version=${gv}` : ""}`;
   const res = useApi<{ hits: Hit[]; loader?: string }>(url, [url]);
   const [proj, setProj] = useState<Hit | null>(null);
   const vers = useApi<Ver[]>(proj ? `/api/servers/${s.id}/mc/plugin-versions?project=${proj.project_id}${type === "modpack" ? "&all=1" : ""}${gv ? `&version=${gv}` : ""}` : null, [proj?.project_id, gv]);
@@ -51,7 +52,7 @@ function Search({ s, type }: { s: TabProps["s"]; type?: "modpack" }) {
               <div key={v.id} className="flex items-center justify-between gap-3 rounded-lg bg-panel2 px-3 py-2 text-sm">
                 <span><b>{v.version}</b> <span className="text-xs text-muted">{v.gameVersions.slice(-3).join(", ")} · {v.loaders.join(", ")} · {dt(v.date)}</span></span>
                 <Button size="sm" loading={busy === v.id} onClick={() => run(v.id, async () => {
-                  if (type === "modpack") { if (!confirm("모드팩을 설치할까요? 기존 mods 와 설정이 덮어써집니다.")) return; const r = await api<{ logs: string[] }>(`/api/servers/${s.id}/mc/modpack`, { body: { versionId: v.id } }); setLogs(r.logs); }
+                  if (type === "modpack") { if (!await ask.confirm("모드팩을 설치할까요? 기존 mods 와 설정이 덮어써집니다.")) return; const r = await api<{ logs: string[] }>(`/api/servers/${s.id}/mc/modpack`, { body: { versionId: v.id } }); setLogs(r.logs); }
                   else await api(`/api/servers/${s.id}/mc/install`, { body: { versionId: v.id } });
                 }, type === "modpack" ? "모드팩을 설치했습니다." : "설치했습니다. 서버를 재시작하세요.")}>설치</Button>
               </div>
@@ -72,7 +73,7 @@ function Installed({ s }: { s: TabProps["s"] }) {
   return (
     <Card title={`설치됨 · ${d.data.loader}`}>
       {d.data.installed.length === 0 ? <Empty>{dir} 폴더에 jar 가 없습니다.</Empty> : d.data.installed.map((p) => (
-        <div key={p.name} className="flex justify-between border-b border-line py-2 text-sm last:border-0"><span>{p.name} <span className="text-xs text-muted">{bytes(p.size)}</span></span><button className="text-xs text-bad" onClick={() => { if (confirm(`${p.name} 을 삭제할까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/files/action`, { body: { action: "delete", root: dir, files: [p.name] } }); await d.reload(); }); }}>삭제</button></div>
+        <div key={p.name} className="flex justify-between border-b border-line py-2 text-sm last:border-0"><span>{p.name} <span className="text-xs text-muted">{bytes(p.size)}</span></span><button className="text-xs text-bad" onClick={async () => { if (await ask.confirm(`${p.name} 을 삭제할까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/files/action`, { body: { action: "delete", root: dir, files: [p.name] } }); await d.reload(); }); }}>삭제</button></div>
       ))}
     </Card>
   );

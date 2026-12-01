@@ -8,11 +8,12 @@ export type ModrinthHit = { project_id: string; slug: string; title: string; des
 export type ModrinthVersion = { id: string; name: string; version_number: string; game_versions: string[]; loaders: string[]; date_published: string; files: { url: string; filename: string; primary: boolean; size: number }[] };
 
 export const modrinth = {
-  async search(query: string, opts: { loader?: string; gameVersion?: string; type?: "plugin" | "mod" | "datapack"; offset?: number } = {}) {
+  async search(query: string, opts: { loader?: string; gameVersion?: string; type?: "plugin" | "mod" | "datapack" | "modpack"; offset?: number } = {}) {
     const facets: string[][] = [];
     if (opts.type === "plugin") facets.push(["project_type:plugin"]);
     else if (opts.type === "datapack") facets.push(["project_type:datapack"]);
     else if (opts.type === "mod") facets.push(["project_type:mod"]);
+    else if (opts.type === "modpack") facets.push(["project_type:modpack"]);
     if (opts.loader) facets.push([`categories:${opts.loader.toLowerCase()}`]);
     if (opts.gameVersion) facets.push([`versions:${opts.gameVersion}`]);
     const url = `${MODRINTH}/search?query=${encodeURIComponent(query)}&limit=20&offset=${opts.offset ?? 0}&facets=${encodeURIComponent(JSON.stringify(facets))}`;

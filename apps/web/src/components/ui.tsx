@@ -200,6 +200,58 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
 type Toast = { id: number; msg: string; tone: "ok" | "bad" };
 let push: (t: Omit<Toast, "id">) => void = () => undefined;
 export const toast = { ok: (msg: string) => push({ msg, tone: "ok" }), err: (e: unknown) => push({ msg: e instanceof Error ? e.message : String(e), tone: "bad" }) };
+// ── 확인 · 입력 창 (브라우저 기본 창 대신) ──
+type AskReq =
+  | { kind: "confirm"; message: string; ok: string; danger: boolean; resolve: (v: boolean) => void }
+  | { kind: "prompt"; message: string; placeholder: string; value: string; ok: string; resolve: (v: string | null) => void };
+let askPush: (r: AskReq) => void = () => undefined;
+/** await ask.confirm("지울까요?") · await ask.prompt("새 폴더 이름") */
+export const ask = {
+  confirm: (message: string, opts: { ok?: string; danger?: boolean } = {}) =>
+    new Promise<boolean>((resolve) => askPush({ kind: "confirm", message, ok: opts.ok ?? "확인", danger: opts.danger ?? /지울|삭제|끊|끌|덮어|강제|재설치|제거|뺄|나갈/.test(message), resolve })),
+  prompt: (message: string, value = "", opts: { placeholder?: string; ok?: string } = {}) =>
+    new Promise<string | null>((resolve) => askPush({ kind: "prompt", message, value, placeholder: opts.placeholder ?? "", ok: opts.ok ?? "확인", resolve })),
+};
+
+function AskHost() {
+  const [q, setQ] = useState<AskReq[]>([]);
+  const [text, setText] = useState("");
+  useEffect(() => { askPush = (r) => { setQ((l) => [...l, r]); if (r.kind === "prompt") setText(r.value); }; }, []);
+  const cur = q[0];
+  useEffect(() => {
+    if (!cur) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") done(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  if (!cur || typeof document === "undefined") return null;
+  function done(ok: boolean) {
+    if (!cur) return;
+    if (cur.kind === "confirm") cur.resolve(ok);
+    else cur.resolve(ok ? text.trim() : null); // 빈칸으로 확인 = "", 취소 = null
+    setQ((l) => l.slice(1));
+    const next = q[1];
+    if (next?.kind === "prompt") setText(next.value);
+  }
+  return createPortal(
+    <div className="theme-dark fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 text-white backdrop-blur-sm" onClick={() => done(false)}>
+      <div className="w-full max-w-sm rounded-3xl border border-line bg-panel p-6 shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
+        <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{cur.message}</p>
+        {cur.kind === "prompt" && (
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={cur.placeholder}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) done(true); }}
+            className="mt-4 w-full rounded-2xl border border-line bg-white/[0.04] px-4 py-3 outline-none focus:border-accent" />
+        )}
+        <div className="mt-6 flex justify-end gap-2">
+          <button onClick={() => done(false)} className="rounded-full px-4 py-2.5 text-sm text-muted transition hover:text-white">취소</button>
+          <button autoFocus={cur.kind === "confirm"} onClick={() => done(true)} className={cx("rounded-full px-5 py-2.5 text-sm font-bold transition hover:-translate-y-px", cur.kind === "confirm" && cur.danger ? "bg-bad text-white" : "bg-white text-[#05060a]")}>{cur.ok}</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export function Toaster() {
   const [list, setList] = useState<Toast[]>([]);
   useEffect(() => {
@@ -211,6 +263,8 @@ export function Toaster() {
   }, []);
   const close = (id: number) => setList((l) => l.filter((x) => x.id !== id));
   return (
+    <>
+    <AskHost />
     <div className="pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[min(380px,calc(100vw-2.5rem))] flex-col gap-2.5">
       {list.map((t) => (
         <div key={t.id} role="status"
@@ -222,6 +276,7 @@ export function Toaster() {
         </div>
       ))}
     </div>
+    </>
   );
 }
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, dt, krw, mb } from "@/lib/api";
 import { ko } from "./ko";
-import { Button, Card, Input, Select, Textarea, Field, Table, Loading, useApi, useAction, StatusBadge, STATUS_KO, Badge, Modal, Empty, Sparkline } from "@/components/ui";
+import { Button, Card, Input, Select, Textarea, Field, Table, Loading, useApi, useAction, StatusBadge, STATUS_KO, Badge, Modal, Empty, Sparkline, ask } from "@/components/ui";
 
 type OrderRow = { o: { id: string; type: string; status: string; method: string; amountKrw: number; depositorName: string | null; createdAt: string; adminNote: string | null; failReason: string | null }; email: string };
 type Dep = { id: string; depositorName: string; amountKrw: number; depositedAt: string };
@@ -22,7 +22,7 @@ export function Orders() {
       <Card title="주문" actions={<><Select value={status} onChange={(e) => setStatus(e.target.value)} className="!w-32 !py-1 text-xs">{["", "PENDING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED"].map((s) => <option key={s} value={s}>{s ? STATUS_KO[s] ?? s : "전체"}</option>)}</Select><form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이메일/입금자/ID" className="!py-1 text-xs" /></form></>}>
         {!list.data ? <Loading error={list.error} /> : <Table head={["ID", "회원", "종류", "금액", "방법/입금자", "상태", "일시", ""]} rows={list.data.map(({ o, email }) => [
           <span key="i" className="font-mono text-xs">{o.id.slice(0, 8)}</span>, email, ko(o.type), krw(o.amountKrw), `${ko(o.method)}${o.depositorName ? ` / ${o.depositorName}` : ""}`, <span key="s" title={o.failReason ?? ""}><StatusBadge s={o.status} /></span>, dt(o.createdAt),
-          <span key="a" className="flex gap-2 text-xs">{o.status === "PENDING" && <><button className="text-ok" onClick={() => { if (confirm(`${krw(o.amountKrw)} 입금을 확인했나요?`)) void act(o.id, "markPaid", "결제 확인 처리했어요."); }}>입금 확인</button><button className="text-bad" onClick={() => act(o.id, "cancel", "취소했어요.")}>취소</button></>}{o.status === "PAID" && <button className="text-brand2" onClick={() => act(o.id, "fulfill", "이행을 다시 시도했어요.")}>이행 재시도</button>}</span>,
+          <span key="a" className="flex gap-2 text-xs">{o.status === "PENDING" && <><button className="text-ok" onClick={async () => { if (await ask.confirm(`${krw(o.amountKrw)} 입금을 확인했나요?`)) void act(o.id, "markPaid", "결제 확인 처리했어요."); }}>입금 확인</button><button className="text-bad" onClick={async () => act(o.id, "cancel", "취소했어요.")}>취소</button></>}{o.status === "PAID" && <button className="text-brand2" onClick={async () => act(o.id, "fulfill", "이행을 다시 시도했어요.")}>이행 재시도</button>}</span>,
         ])} />}
       </Card>
       <Card title="미매칭 입금">
@@ -38,7 +38,7 @@ export function CryptoReview() {
   const d = useApi<CryptoRow[]>("/api/admin/crypto");
   const { run } = useAction();
   return <Card title="코인 결제 검수">{!d.data ? <Loading error={d.error} /> : <Table head={["회원", "코인", "요청", "수신", "원화", "TX", "상태", ""]} rows={d.data.map(({ p, email, amountKrw }) => [email, p.asset, p.amountCrypto, p.receivedAmount ?? "-", krw(amountKrw), <span key="t" className="font-mono text-xs">{p.txHash?.slice(0, 12) ?? "-"}</span>, <StatusBadge key="s" s={p.status} />,
-    <span key="a" className="flex gap-2 text-xs"><button className="text-ok" onClick={() => { if (confirm("결제를 승인할까요?")) void run("ap", async () => { await api(`/api/admin/crypto/${p.id}`, { body: { approve: true } }); await d.reload(); }, "승인했어요."); }}>승인</button><button className="text-bad" onClick={() => run("rj", async () => { await api(`/api/admin/crypto/${p.id}`, { body: { approve: false } }); await d.reload(); })}>거절</button></span>])} empty="검수할 결제가 없어요." />}</Card>;
+    <span key="a" className="flex gap-2 text-xs"><button className="text-ok" onClick={async () => { if (await ask.confirm("결제를 승인할까요?")) void run("ap", async () => { await api(`/api/admin/crypto/${p.id}`, { body: { approve: true } }); await d.reload(); }, "승인했어요."); }}>승인</button><button className="text-bad" onClick={async () => run("rj", async () => { await api(`/api/admin/crypto/${p.id}`, { body: { approve: false } }); await d.reload(); })}>거절</button></span>])} empty="검수할 결제가 없어요." />}</Card>;
 }
 
 type Pre = { p: { id: string; status: string; createdAt: string }; email: string; plan: string; orderStatus: string };
@@ -68,14 +68,14 @@ export function Servers() {
         {sel && <div className="space-y-4">
           <div className="flex flex-wrap gap-2">{["start", "restart", "stop", "kill"].map((x) => <Button key={x} size="sm" variant="subtle" onClick={() => act({ action: "power", signal: x }, `${ko(x)} 보냈어요.`)}>{ko(x)}</Button>)}</div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="danger" onClick={() => { const r = prompt("정지 사유"); if (r) void act({ action: "suspend", reason: r }, "정지했어요."); }}>정지</Button>
+            <Button size="sm" variant="danger" onClick={async () => { const r = await ask.prompt("정지 사유"); if (r) void act({ action: "suspend", reason: r }, "정지했어요."); }}>정지</Button>
             <Button size="sm" variant="subtle" onClick={() => act({ action: "unsuspend" }, "정지를 해제했어요.")}>정지 해제</Button>
-            <Button size="sm" variant="subtle" onClick={() => { const days = Number(prompt("연장 일수")); const r = prompt("사유"); if (days && r) void act({ action: "extend", days, reason: r }, "연장했어요."); }}>기간 연장</Button>
-            <Button size="sm" variant="subtle" onClick={() => { const email = prompt("새 소유자 이메일"); if (email) void act({ action: "setOwner", email }, "소유자를 바꿨어요."); }}>소유자 변경</Button>
-            <Button size="sm" variant="subtle" onClick={() => { const email = prompt("추가할 멤버 이메일"); const role = prompt("역할 (ADMIN/MODERATOR/DEVELOPER/VIEWER)", "ADMIN"); if (email && role) void act({ action: "addMember", email, role }, "멤버를 추가했어요."); }}>권한 부여</Button>
-            <Button size="sm" variant="danger" onClick={() => { if (prompt(`삭제하려면 "${sel.name}" 입력`) === sel.name) void act({ action: "delete" }, "삭제했어요."); }}>삭제</Button>
+            <Button size="sm" variant="subtle" onClick={async () => { const days = Number(await ask.prompt("연장 일수")); const r = await ask.prompt("사유"); if (days && r) void act({ action: "extend", days, reason: r }, "연장했어요."); }}>기간 연장</Button>
+            <Button size="sm" variant="subtle" onClick={async () => { const email = await ask.prompt("새 소유자 이메일"); if (email) void act({ action: "setOwner", email }, "소유자를 바꿨어요."); }}>소유자 변경</Button>
+            <Button size="sm" variant="subtle" onClick={async () => { const email = await ask.prompt("추가할 멤버 이메일"); const role = await ask.prompt("역할 (ADMIN/MODERATOR/DEVELOPER/VIEWER)", "ADMIN"); if (email && role) void act({ action: "addMember", email, role }, "멤버를 추가했어요."); }}>권한 부여</Button>
+            <Button size="sm" variant="danger" onClick={async () => { if (await ask.prompt(`삭제하려면 "${sel.name}" 입력`) === sel.name) void act({ action: "delete" }, "삭제했어요."); }}>삭제</Button>
           </div>
-          {sel.backend === "PTERODACTYL" && <div className="flex gap-2"><Select id="mig" className="max-w-xs">{nodes.data?.filter((n) => n.backend === "PTERODACTYL").map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</Select><Button size="sm" loading={busy === "migrate"} onClick={() => { const nodeId = (document.getElementById("mig") as HTMLSelectElement).value; if (confirm("백업 → 새 노드 생성 → 복원 순서로 이전합니다. 진행할까요?")) void act({ action: "migrate", nodeId }, "이전했어요."); }}>노드 이전</Button></div>}
+          {sel.backend === "PTERODACTYL" && <div className="flex gap-2"><Select id="mig" className="max-w-xs">{nodes.data?.filter((n) => n.backend === "PTERODACTYL").map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</Select><Button size="sm" loading={busy === "migrate"} onClick={async () => { const nodeId = (document.getElementById("mig") as HTMLSelectElement).value; if (await ask.confirm("백업 → 새 노드 생성 → 복원 순서로 이전합니다. 진행할까요?")) void act({ action: "migrate", nodeId }, "이전했어요."); }}>노드 이전</Button></div>}
           {logs.length > 0 && <pre className="rounded bg-bg p-3 text-xs">{logs.join("\n")}</pre>}
         </div>}
       </Modal>
@@ -101,9 +101,9 @@ export function Users() {
       <Modal open={!!sel} onClose={() => setSel(null)} title={det.data?.user.email ?? ""}>
         {!det.data ? <Loading error={det.error} /> : <div className="space-y-4 text-sm">
           <div className="flex flex-wrap gap-2">
-            {det.data.user.banned ? <Button size="sm" onClick={() => act({ action: "unban" }, "해제했어요.")}>제재 해제</Button> : <Button size="sm" variant="danger" onClick={() => { const r = prompt("제재 사유"); if (r) void act({ action: "ban", reason: r }, "제재했어요."); }}>제재</Button>}
+            {det.data.user.banned ? <Button size="sm" onClick={async () => act({ action: "unban" }, "해제했어요.")}>제재 해제</Button> : <Button size="sm" variant="danger" onClick={async () => { const r = await ask.prompt("제재 사유"); if (r) void act({ action: "ban", reason: r }, "제재했어요."); }}>제재</Button>}
             <Button size="sm" variant="subtle" onClick={() => act({ action: "verifyEmail" }, "이메일 인증 처리")}>이메일 인증 처리</Button>
-            <Button size="sm" variant="subtle" onClick={() => { if (confirm("역할을 바꿀까요?")) void act({ action: "setRole", role: det.data!.user.role === "ADMIN" ? "USER" : "ADMIN" }, "역할을 바꿨어요."); }}>{det.data.user.role === "ADMIN" ? "관리자 해제" : "관리자 지정"}</Button>
+            <Button size="sm" variant="subtle" onClick={async () => { if (await ask.confirm("역할을 바꿀까요?")) void act({ action: "setRole", role: det.data!.user.role === "ADMIN" ? "USER" : "ADMIN" }, "역할을 바꿨어요."); }}>{det.data.user.role === "ADMIN" ? "관리자 해제" : "관리자 지정"}</Button>
           </div>
           {det.data.alts.length > 0 && <div className="rounded-lg bg-warn/10 p-3 text-warn">같은 IP/브라우저 계정: {det.data.alts.map((a) => `${a.email}${a.banned ? "(BAN)" : ""}`).join(", ")}</div>}
           <div><b>서버</b> {det.data.servers.map((s) => <Link key={s.id} href={`/servers/${s.id}`} className="ml-2 text-brand2">{s.name}({STATUS_KO[s.status] ?? s.status})</Link>)}</div>
@@ -155,7 +155,7 @@ export function EggImport() {
   return <Card title="Pterodactyl 에그 가져오기" actions={!load && <Button size="sm" onClick={() => setLoad(true)}>패널에서 불러오기</Button>}>
     {!load ? <p className="text-sm text-muted">패널의 nest/egg 를 불러와 상품 템플릿으로 등록합니다.</p> : !d.data ? <Loading error={d.error} /> : <>
       <div className="mb-3 flex items-center gap-2 text-sm">카테고리 <Select value={cat} onChange={(e) => setCat(e.target.value)} className="max-w-48">{["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE"].map((c) => <option key={c} value={c}>{ko(c)}</option>)}</Select></div>
-      {d.data.map((n) => <details key={n.nestId} className="mb-2"><summary className="cursor-pointer text-sm font-medium">{n.nest} ({n.eggs.length})</summary>{n.eggs.map((e) => <div key={e.id} className="flex items-center justify-between border-b border-line py-1.5 pl-4 text-sm"><span>{e.name}</span><button className="text-xs text-brand2" onClick={() => { const variant = prompt("종류(variant) 이름, 예: paper / nodejs / terraria", e.name.toLowerCase().split(" ")[0]); if (variant !== null) void run("imp", () => api("/api/admin/eggs/import", { body: { nestId: n.nestId, eggId: e.id, category: cat, variant, allowCustomImage: cat === "APP" && /docker|generic/i.test(e.name) } }), "가져왔어요. 아래 목록을 새로고침하세요."); }}>가져오기</button></div>)}</details>)}
+      {d.data.map((n) => <details key={n.nestId} className="mb-2"><summary className="cursor-pointer text-sm font-medium">{n.nest} ({n.eggs.length})</summary>{n.eggs.map((e) => <div key={e.id} className="flex items-center justify-between border-b border-line py-1.5 pl-4 text-sm"><span>{e.name}</span><button className="text-xs text-brand2" onClick={async () => { const variant = await ask.prompt("종류(variant) 이름, 예: paper / nodejs / terraria", e.name.toLowerCase().split(" ")[0]); if (variant !== null) void run("imp", () => api("/api/admin/eggs/import", { body: { nestId: n.nestId, eggId: e.id, category: cat, variant, allowCustomImage: cat === "APP" && /docker|generic/i.test(e.name) } }), "가져왔어요. 아래 목록을 새로고침하세요."); }}>가져오기</button></div>)}</details>)}
     </>}
   </Card>;
 }

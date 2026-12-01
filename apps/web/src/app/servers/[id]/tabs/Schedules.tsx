@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Input, Select, Loading, useApi, useAction, cx } from "@/components/ui";
+import { Input, Select, Loading, useApi, useAction, cx, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type Task = { id: number; sequence_id: number; action: string; payload: string; time_offset: number };
@@ -132,7 +132,7 @@ export function Schedules({ s }: TabProps) {
                   <div className="mt-0.5 text-xs text-muted">다음 {dt(sc.next_run_at)}</div>
                 </div>
                 <button onClick={() => void run("x", () => api(`/api/servers/${s.id}/schedules/${sc.id}`, { method: "POST" }), "실행했어요.")} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-white/30 hover:text-white">지금 실행</button>
-                <button onClick={() => { if (confirm("지울까요?")) void run("d", async () => { await api(`/api/servers/${s.id}/schedules/${sc.id}`, { method: "DELETE" }); await list.reload(); }); }} className="rounded-full px-3 py-2 text-sm text-muted transition hover:text-bad">지우기</button>
+                <button onClick={async () => { if (await ask.confirm("지울까요?")) void run("d", async () => { await api(`/api/servers/${s.id}/schedules/${sc.id}`, { method: "DELETE" }); await list.reload(); }); }} className="rounded-full px-3 py-2 text-sm text-muted transition hover:text-bad">지우기</button>
               </div>
             );
           })}

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, dt } from "@/lib/api";
-import { StatusBadge, useApi, cx, toast } from "@/components/ui";
+import { StatusBadge, useApi, cx, toast, ask } from "@/components/ui";
 import { COMPANY } from "@/lib/company";
 
 type Role = "user" | "ai" | "staff";
@@ -121,7 +121,7 @@ function ChatBox() {
         </div>
         <div className="flex gap-2 text-sm">
           {!human && <button disabled={sending} onClick={() => void act("human")} className="rounded-full border border-line px-4 py-1.5 text-muted transition hover:border-ok hover:text-ok">사람과 이야기하기</button>}
-          <button disabled={sending} onClick={() => { if (confirm("상담을 끝낼까요?")) void act("close"); }} className="rounded-full px-3 py-1.5 text-muted transition hover:text-white">끝내기</button>
+          <button disabled={sending} onClick={async () => { if (await ask.confirm("상담을 끝낼까요?")) void act("close"); }} className="rounded-full px-3 py-1.5 text-muted transition hover:text-white">끝내기</button>
         </div>
       </div>
 

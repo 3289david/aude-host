@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
 import { ko } from "./ko";
-import { Button, Card, Input, Field, Select, Textarea, Toggle, Table, Modal, Loading, useApi, useAction } from "@/components/ui";
+import { Button, Card, Input, Field, Select, Textarea, Toggle, Table, Modal, Loading, useApi, useAction, ask } from "@/components/ui";
 
 export type FieldDef = { name: string; label: string; type?: "text" | "number" | "bool" | "textarea" | "json" | "select" | "date" | "list"; options?: string[]; hint?: string };
 type Row = Record<string, unknown> & { id?: string; key?: string };
@@ -54,7 +54,7 @@ export function Resource({ res, title, fields, columns, pk = "id" }: { res: stri
           ...cols.map((c) => <span key={c.name} className="text-xs">{fmt(r[c.name], c)}</span>),
           <span key="a" className="flex justify-end gap-2 text-xs">
             <button className="text-brand2" onClick={() => setEdit({ id: String(r[pk]), data: Object.fromEntries(fields.map((f) => [f.name, toInput(r[f.name], f)])) })}>수정</button>
-            <button className="text-bad" onClick={() => { if (confirm("지울까요?")) void run("del", async () => { await api(`/api/admin/r/${res}/${encodeURIComponent(String(r[pk]))}`, { method: "DELETE" }); await list.reload(); }); }}>삭제</button>
+            <button className="text-bad" onClick={async () => { if (await ask.confirm("지울까요?")) void run("del", async () => { await api(`/api/admin/r/${res}/${encodeURIComponent(String(r[pk]))}`, { method: "DELETE" }); await list.reload(); }); }}>삭제</button>
           </span>,
         ])} />
       )}

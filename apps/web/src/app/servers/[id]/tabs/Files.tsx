@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { api, bytes, dt } from "@/lib/api";
-import { Button, Card, Input, Modal, Textarea, Loading, useApi, useAction, toast } from "@/components/ui";
+import { Button, Card, Input, Modal, Textarea, Loading, useApi, useAction, toast, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type F = { name: string; is_file: boolean; size: number; modified_at: string; mimetype: string };
@@ -45,9 +45,9 @@ export function Files({ s }: TabProps) {
         {crumbs.map((c, i) => <span key={i}>/<button className="text-brand2" onClick={() => setDir("/" + crumbs.slice(0, i + 1).join("/"))}>{c}</button></span>)}
       </div>
     } actions={w && <>
-      <Button size="sm" variant="ghost" onClick={() => { const n = prompt("새 폴더 이름"); if (n) void act({ action: "mkdir", root: dir, name: n }, "폴더를 만들었습니다."); }}>새 폴더</Button>
-      <Button size="sm" variant="ghost" onClick={() => { const n = prompt("새 파일 이름"); if (n) setEdit({ path: join(dir, n), content: "" }); }}>새 파일</Button>
-      <Button size="sm" variant="ghost" onClick={() => { const url = prompt("내려받을 https 주소"); if (url) void act({ action: "pull", url, directory: dir }, "다운로드를 시작했습니다."); }}>URL로 받기</Button>
+      <Button size="sm" variant="ghost" onClick={async () => { const n = await ask.prompt("새 폴더 이름"); if (n) void act({ action: "mkdir", root: dir, name: n }, "폴더를 만들었습니다."); }}>새 폴더</Button>
+      <Button size="sm" variant="ghost" onClick={async () => { const n = await ask.prompt("새 파일 이름"); if (n) setEdit({ path: join(dir, n), content: "" }); }}>새 파일</Button>
+      <Button size="sm" variant="ghost" onClick={async () => { const url = await ask.prompt("내려받을 https 주소"); if (url) void act({ action: "pull", url, directory: dir }, "다운로드를 시작했습니다."); }}>URL로 받기</Button>
       <Button size="sm" loading={busy === "upload"} onClick={() => upRef.current?.click()}>업로드</Button>
       <input ref={upRef} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
     </>}>
@@ -56,8 +56,8 @@ export function Files({ s }: TabProps) {
           <span className="text-muted">{selArr.length}개 선택</span>
           <Button size="sm" variant="subtle" onClick={() => act({ action: "compress", root: dir, files: selArr }, "압축했습니다.")}>압축</Button>
           {selArr.length === 1 && <Button size="sm" variant="subtle" onClick={() => act({ action: "copy", location: join(dir, selArr[0]!) }, "복사했습니다.")}>복사</Button>}
-          {selArr.length === 1 && <Button size="sm" variant="subtle" onClick={() => { const to = prompt("새 이름 (경로 포함 가능)", selArr[0]); if (to) void act({ action: "rename", root: dir, from: selArr[0], to }, "이름을 바꿨습니다."); }}>이름 변경/이동</Button>}
-          <Button size="sm" variant="danger" onClick={() => { if (confirm(`${selArr.length}개 항목을 삭제할까요?`)) void act({ action: "delete", root: dir, files: selArr }, "삭제했습니다."); }}>삭제</Button>
+          {selArr.length === 1 && <Button size="sm" variant="subtle" onClick={async () => { const to = await ask.prompt("새 이름 (경로 포함 가능)", selArr[0]); if (to) void act({ action: "rename", root: dir, from: selArr[0], to }, "이름을 바꿨습니다."); }}>이름 변경/이동</Button>}
+          <Button size="sm" variant="danger" onClick={async () => { if (await ask.confirm(`${selArr.length}개 항목을 삭제할까요?`)) void act({ action: "delete", root: dir, files: selArr }, "삭제했습니다."); }}>삭제</Button>
         </div>
       )}
       {!list.data ? <Loading error={list.error} /> : (

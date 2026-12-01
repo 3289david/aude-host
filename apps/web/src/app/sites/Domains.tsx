@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { Loading, useApi, useAction, Copy, Modal, cx, toast } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, Modal, cx, toast, ask } from "@/components/ui";
 import { KINDS } from "../pools/shared";
 
 type Rec = { type: "A" | "CNAME" | "SRV"; name: string; value: string };
@@ -147,7 +147,7 @@ function ServerCard({ s, reload }: { s: Srv; reload: () => Promise<void> }) {
                 <span className="text-xs text-muted">{dom.type === "SUBDOMAIN" ? "무료 주소" : dom.verified ? "내 도메인" : "내 도메인 · 연결 대기"}</span>
                 <span className="ml-auto flex gap-3 text-sm">
                   {dom.type === "CUSTOM" && !dom.verified && <button className="font-semibold text-accent" disabled={busy === `v${dom.id}`} onClick={() => verify(dom)}>{busy === `v${dom.id}` ? "확인 중…" : "연결 확인"}</button>}
-                  <button className="text-muted hover:text-bad" onClick={() => { if (confirm(`${dom.hostname} 연결을 끊을까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/domains/${dom.id}`, { method: "DELETE" }); await reload(); }); }}>끊기</button>
+                  <button className="text-muted hover:text-bad" onClick={async () => { if (await ask.confirm(`${dom.hostname} 연결을 끊을까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/domains/${dom.id}`, { method: "DELETE" }); await reload(); }); }}>끊기</button>
                 </span>
               </div>
               {dom.records.length > 0 && (

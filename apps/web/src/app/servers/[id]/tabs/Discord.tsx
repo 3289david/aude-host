@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@/lib/api";
-import { Loading, useApi, useAction, cx } from "@/components/ui";
+import { Loading, useApi, useAction, cx, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type D = { invite: string | null; links: { id: string; guildName: string | null; chat: boolean; opRole: boolean; createdAt: string }[] };
@@ -48,7 +48,7 @@ export function Discord({ s }: TabProps) {
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#5865F2]/20 font-bold text-[#8f99ff]">{(l.guildName ?? "?").slice(0, 1)}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{l.guildName ?? "디스코드 서버"}</span>
                   <span className="mt-0.5 flex gap-1.5 text-xs">{[["상태 패널", true], ["채팅 연동", l.chat], ["OP 역할", l.opRole]].filter(([, on]) => mc || on).map(([n, on]) => <span key={String(n)} className={cx("rounded-full px-2 py-0.5", on ? "bg-ok/15 text-ok" : "bg-white/5 text-muted")}>{n}</span>)}</span></span>
-                {s.permissions.settings && <button disabled={busy === l.id} onClick={() => { if (confirm("이 디스코드와 연결을 끊을까요?")) void run(l.id, async () => { await api(`/api/servers/${s.id}/discord`, { method: "DELETE", body: { linkId: l.id } }); await d.reload(); }, "끊었어요."); }} className="rounded-full px-3 py-2 text-sm text-muted transition hover:text-bad">끊기</button>}
+                {s.permissions.settings && <button disabled={busy === l.id} onClick={async () => { if (await ask.confirm("이 디스코드와 연결을 끊을까요?")) void run(l.id, async () => { await api(`/api/servers/${s.id}/discord`, { method: "DELETE", body: { linkId: l.id } }); await d.reload(); }, "끊었어요."); }} className="rounded-full px-3 py-2 text-sm text-muted transition hover:text-bad">끊기</button>}
               </div>
             ))}
           </div>

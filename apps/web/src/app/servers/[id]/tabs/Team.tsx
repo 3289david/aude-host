@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Button, Card, Input, Select, Table, Loading, useApi, useAction, Badge } from "@/components/ui";
+import { Button, Card, Input, Select, Table, Loading, useApi, useAction, Badge, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type D = { members: { id: string; role: string; userId: string; name: string; email: string }[]; invites: { id: string; email: string; role: string; expiresAt: string }[] };
@@ -21,7 +21,7 @@ export function Team({ s }: TabProps) {
       <Card title="멤버">
         <Table head={["이름", "이메일", "역할", ""]} rows={d.data.members.map((m) => [m.name, m.email,
           can && m.role !== "OWNER" ? <Select key="r" value={m.role} className="!py-1 text-xs" onChange={(e) => run("role", async () => { await api(`/api/servers/${s.id}/members/${m.id}`, { method: "PATCH", body: { role: e.target.value } }); await d.reload(); }, "역할을 바꿨습니다.")}>{ROLES.map((r) => <option key={r}>{r}</option>)}</Select> : <Badge key="r" tone={m.role === "OWNER" ? "brand" : "muted"}>{m.role}</Badge>,
-          can && m.role !== "OWNER" ? <button key="x" className="text-xs text-bad" onClick={() => { if (confirm(`${m.name} 님을 제거할까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/members/${m.id}`, { method: "DELETE" }); await d.reload(); }); }}>제거</button> : "",
+          can && m.role !== "OWNER" ? <button key="x" className="text-xs text-bad" onClick={async () => { if (await ask.confirm(`${m.name} 님을 제거할까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/members/${m.id}`, { method: "DELETE" }); await d.reload(); }); }}>제거</button> : "",
         ])} />
       </Card>
       {d.data.invites.length > 0 && <Card title="대기 중인 초대"><Table head={["이메일", "역할", "만료", ""]} rows={d.data.invites.map((i) => [i.email, i.role, dt(i.expiresAt), can ? <button key="x" className="text-xs text-bad" onClick={() => run("c", async () => { await api(`/api/servers/${s.id}/members/${i.id}`, { method: "DELETE" }); await d.reload(); })}>취소</button> : ""])} /></Card>}

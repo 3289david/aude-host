@@ -11,7 +11,7 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
     const list = await ops.files.list(a.server, modded ? "/mods" : "/plugins").catch(() => []);
     return { loader, installed: list.filter((f) => f.is_file && f.name.endsWith(".jar")).map((f) => ({ name: f.name, size: f.size })) };
   }
-  const type = (req.nextUrl.searchParams.get("type") as "plugin" | "mod" | "datapack" | null) ?? (modded ? "mod" : "plugin");
-  const r = await modrinth.search(req.nextUrl.searchParams.get("q") ?? "", { loader: type === "datapack" ? undefined : loader === "purpur" || loader === "spigot" ? loader : loader, gameVersion: req.nextUrl.searchParams.get("version") ?? undefined, type, offset: Number(req.nextUrl.searchParams.get("offset") ?? 0) });
+  const type = (req.nextUrl.searchParams.get("type") as "plugin" | "mod" | "datapack" | "modpack" | null) ?? (modded ? "mod" : "plugin");
+  const r = await modrinth.search(req.nextUrl.searchParams.get("q") ?? "", { loader: type === "datapack" || type === "modpack" ? undefined : loader === "purpur" || loader === "spigot" ? loader : loader, gameVersion: req.nextUrl.searchParams.get("version") ?? undefined, type, offset: Number(req.nextUrl.searchParams.get("offset") ?? 0) });
   return { loader, ...r };
 });

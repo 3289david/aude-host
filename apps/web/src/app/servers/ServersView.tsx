@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, krw, mb } from "@/lib/api";
-import { Button, Input, Loading, useApi, useAction, Modal, cx, toast } from "@/components/ui";
+import { Button, Input, Loading, useApi, useAction, Modal, cx, toast, ask } from "@/components/ui";
 import { Alloc, MIN, type Spec } from "../pools/alloc";
 import { KINDS, freeOf, type Pool, type PoolServer } from "../pools/shared";
 
@@ -221,7 +221,7 @@ export function ServersView() {
                 {p.members.map((m) => (
                   <div key={m.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                     <span><b>{m.name}</b>{m.me && <span className="text-muted"> (나)</span>}{m.email && <span className="ml-2 text-muted">{m.email}</span>}</span>
-                    {(p.isOwner || m.me) && <button className="text-xs text-bad" onClick={() => { if (confirm(m.me ? "나갈까요? 만든 서버는 남아요." : `${m.name} 님을 뺄까요? 만든 서버는 남아요.`)) void run("rm", async () => { await api(`/api/pools/${p.id}/members/${m.id}`, { method: "DELETE" }); if (m.me) setSharingId(null); await reload(); }); }}>{m.me ? "나가기" : "빼기"}</button>}
+                    {(p.isOwner || m.me) && <button className="text-xs text-bad" onClick={async () => { if (await ask.confirm(m.me ? "나갈까요? 만든 서버는 남아요." : `${m.name} 님을 뺄까요? 만든 서버는 남아요.`)) void run("rm", async () => { await api(`/api/pools/${p.id}/members/${m.id}`, { method: "DELETE" }); if (m.me) setSharingId(null); await reload(); }); }}>{m.me ? "나가기" : "빼기"}</button>}
                   </div>
                 ))}
               </div>

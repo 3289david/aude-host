@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, dt } from "@/lib/api";
-import { Loading, useApi, useAction, Copy, cx, toast, Select } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast, Select, ask } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
 
 type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
@@ -254,7 +254,7 @@ function Tokens() {
           <div className="mt-5 divide-y divide-line border-t border-line">
             {tokens.map((t) => (
               <Row key={t.id} label={<div className="min-w-0"><div className="font-semibold">{t.name} <span className="font-mono text-xs text-muted">{t.prefix}…</span></div><div className="truncate text-xs text-muted">{t.scopes.map((s) => SCOPE[s] ?? s).join(" · ")}{t.serverId ? " · 서버 하나만" : ""} · {t.lastUsedAt ? `${dt(t.lastUsedAt)} 사용` : "아직 안 씀"}</div></div>}>
-                <button className="text-sm text-muted hover:text-bad" onClick={() => { if (confirm(`"${t.name}" 토큰을 지울까요?`)) void run("d", async () => { await api(`/api/me/tokens/${t.id}`, { method: "DELETE" }); await d.reload(); }); }}>지우기</button>
+                <button className="text-sm text-muted hover:text-bad" onClick={async () => { if (await ask.confirm(`"${t.name}" 토큰을 지울까요?`)) void run("d", async () => { await api(`/api/me/tokens/${t.id}`, { method: "DELETE" }); await d.reload(); }); }}>지우기</button>
               </Row>
             ))}
           </div>

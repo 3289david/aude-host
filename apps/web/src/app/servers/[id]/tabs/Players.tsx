@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
-import { Button, Card, Input, Loading, useApi, useAction, Badge, Empty } from "@/components/ui";
+import { Button, Card, Input, Loading, useApi, useAction, Badge, Empty, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type P = { online: { count: number; max: number; players: string[] }; whitelist: { name: string }[]; banned: { name: string; reason: string }[]; ops: { name: string }[] };
@@ -20,7 +20,7 @@ export function Players({ s }: TabProps) {
         {d.data.online.players.length === 0 ? <Empty>접속한 플레이어가 없습니다.</Empty> : d.data.online.players.map((p) => (
           <div key={p} className="flex items-center justify-between border-b border-line py-2 text-sm last:border-0">
             <span>{p} {d.data!.ops.some((o) => o.name === p) && <Badge tone="warn">OP</Badge>}</span>
-            <span className="flex gap-2 text-xs"><button className="text-warn" onClick={() => act("kick", p, prompt("사유") ?? "")}>추방</button><button className="text-bad" onClick={() => { const r = prompt("밴 사유"); if (r !== null) void act("ban", p, r); }}>밴</button></span>
+            <span className="flex gap-2 text-xs"><button className="text-warn" onClick={async () => act("kick", p, await ask.prompt("사유") ?? "")}>추방</button><button className="text-bad" onClick={async () => { const r = await ask.prompt("밴 사유"); if (r !== null) void act("ban", p, r); }}>밴</button></span>
           </div>
         ))}
       </Card>

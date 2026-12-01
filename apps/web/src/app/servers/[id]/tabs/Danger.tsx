@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { Button, Card, Input, useAction } from "@/components/ui";
+import { Button, Card, Input, useAction, ask } from "@/components/ui";
 import { REINSTALLED } from "../AutoSetup";
 import type { TabProps } from "../types";
 
@@ -15,7 +15,7 @@ export function Danger({ s }: TabProps) {
     <div className="space-y-5">
       <Card title="재설치">
         <p className="text-sm text-muted">서버 템플릿의 설치 스크립트를 다시 실행합니다. 파일이 덮어써질 수 있으니 먼저 백업하세요.</p>
-        <Button variant="danger" className="mt-3" loading={busy === "re"} onClick={() => { if (confirm("재설치할까요?")) void run("re", async () => { await api(`/api/servers/${s.id}/reinstall`, { method: "POST" }); localStorage.setItem(REINSTALLED(s.id), "1"); }, "재설치를 시작했습니다."); }}>재설치</Button>
+        <Button variant="danger" className="mt-3" loading={busy === "re"} onClick={async () => { if (await ask.confirm("재설치할까요?")) void run("re", async () => { await api(`/api/servers/${s.id}/reinstall`, { method: "POST" }); localStorage.setItem(REINSTALLED(s.id), "1"); }, "재설치를 시작했습니다."); }}>재설치</Button>
       </Card>
       {s.role === "OWNER" && !s.isStaff && (
         <Card title="소유권 이전">

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Button, Card, Input, Field, Select, Loading, useApi, useAction, Toggle, Table, StatusBadge, Modal, Copy } from "@/components/ui";
+import { Button, Card, Input, Field, Select, Loading, useApi, useAction, Toggle, Table, StatusBadge, Modal, Copy, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type Git = { connected: boolean; githubLogin: string | null; config: { repo: string; branch: string; buildCommand: string | null; deployPath: string; autoDeploy: boolean; webhookUrl: string } | null; repos: { fullName: string; private: boolean; defaultBranch: string }[] | null };
@@ -47,7 +47,7 @@ export function Deploy({ s }: TabProps) {
       <Card title="배포 기록">
         <Table head={["커밋", "메시지", "방법", "상태", "시각", ""]} rows={(deps.data ?? []).map((d) => [
           <span key="c" className="font-mono text-xs">{d.commitSha.slice(0, 7)}</span>, <span key="m" className="line-clamp-1">{d.commitMsg}</span>, d.trigger, <StatusBadge key="s" s={d.status} />, dt(d.createdAt),
-          <span key="a" className="flex justify-end gap-2 text-xs"><button className="text-brand2" onClick={() => setLogId(d.id)}>로그</button>{d.backupRef && d.status !== "ROLLED_BACK" && <button className="text-warn" onClick={() => { if (confirm("이 배포 직전 백업으로 되돌릴까요?")) void run("rb", async () => { await api(`/api/servers/${s.id}/deployments/${d.id}`, { method: "POST" }); await deps.reload(); }, "롤백했습니다."); }}>롤백</button>}</span>,
+          <span key="a" className="flex justify-end gap-2 text-xs"><button className="text-brand2" onClick={async () => setLogId(d.id)}>로그</button>{d.backupRef && d.status !== "ROLLED_BACK" && <button className="text-warn" onClick={async () => { if (await ask.confirm("이 배포 직전 백업으로 되돌릴까요?")) void run("rb", async () => { await api(`/api/servers/${s.id}/deployments/${d.id}`, { method: "POST" }); await deps.reload(); }, "롤백했습니다."); }}>롤백</button>}</span>,
         ])} empty="배포 기록이 없습니다." />
       </Card>
       <ApiTokens serverId={s.id} />

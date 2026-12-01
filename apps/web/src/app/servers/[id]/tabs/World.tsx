@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { Loading, useApi, useAction, Copy, cx, toast } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 function Box({ title, sub, children, right }: { title: string; sub?: string; children: React.ReactNode; right?: React.ReactNode }) {
@@ -96,8 +96,8 @@ export function MotdIcon({ s }: TabProps) {
   useEffect(() => { if (d.data) { setMotd(d.data.motd); setMax(d.data.maxPlayers); } }, [d.data]);
   if (!d.data) return <Loading error={d.error} />;
   const insert = (code: string) => setMotd((m) => m + code);
-  const rainbow = () => {
-    const t = window.prompt("무지개로 만들 글자");
+  const rainbow = async () => {
+    const t = await ask.prompt("무지개로 만들 글자");
     if (!t) return;
     setMotd((m) => m + [...t].map((ch, i) => (ch === " " ? " " : `&${RAINBOW[i % RAINBOW.length]}${ch}`)).join("") + "&r");
   };
@@ -159,7 +159,7 @@ export function LiveMap({ s }: TabProps) {
   const on = m?.state === "ON";
   return (
     <Box title="실시간 지도" sub="월드를 웹에서 3D 지도로 보여 줘요. 링크로 누구나 볼 수 있어요."
-      right={m && <button disabled={busy === "off"} onClick={() => { if (confirm("지도를 끌까요? 지도 플러그인과 데이터를 지워요.")) void run("off", async () => { await api(`/api/servers/${s.id}/mc/map`, { method: "DELETE" }); await d.reload(); }, "지도를 껐어요."); }} className={ghost}>끄기</button>}>
+      right={m && <button disabled={busy === "off"} onClick={async () => { if (await ask.confirm("지도를 끌까요? 지도 플러그인과 데이터를 지워요.")) void run("off", async () => { await api(`/api/servers/${s.id}/mc/map`, { method: "DELETE" }); await d.reload(); }, "지도를 껐어요."); }} className={ghost}>끄기</button>}>
       {!m ? (
         <div className="flex flex-wrap items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}

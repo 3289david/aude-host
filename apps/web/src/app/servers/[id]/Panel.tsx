@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Loading, useApi, useAction, Copy, cx, toast } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { ServerInfo, TabProps } from "./types";
 import { Overview } from "./tabs/Overview";
@@ -46,20 +46,16 @@ export function Panel({ id }: { id: string }) {
 
   // 큰 메뉴 5개 + 그 안의 작은 메뉴. 권한·종류에 안 맞는 것은 숨긴다
   const mains: Main[] = ([
-    { id: "console", label: "콘솔 · AI", subs: [{ id: "console", label: "콘솔", show: true, el: (x) => <Overview {...x} startAi={startAi} /> }] },
-    { id: "files", label: "파일", subs: [
-      { id: "files", label: "파일", show: p["files.read"], el: (x) => <Files {...x} /> },
-      { id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> },
-    ] },
+    { id: "console", label: "콘솔", subs: [{ id: "console", label: "콘솔", show: true, el: (x) => <Overview {...x} startAi={startAi} /> }] },
+    { id: "files", label: "파일", subs: [{ id: "files", label: "파일", show: p["files.read"], el: (x) => <Files {...x} /> }] },
+    { id: "backups", label: "백업", subs: [{ id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> }] },
     mc
-      ? { id: "extend", label: "플러그인", subs: [
-        { id: "plugins", label: "플러그인 · 모드", show: p.plugins, el: (x) => <Plugins {...x} /> },
-        { id: "players", label: "플레이어", show: p.players, el: (x) => <Players {...x} /> },
-      ] }
-      : { id: "extend", label: "배포", subs: [
+      ? { id: "plugins", label: "플러그인", subs: [{ id: "plugins", label: "플러그인", show: p.plugins, el: (x) => <Plugins {...x} /> }] }
+      : { id: "deploy", label: "배포", subs: [
         { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
         { id: "telegram", label: "텔레그램", show: p.settings && s.category === "TELEGRAM_BOT", el: (x) => <Telegram {...x} /> },
       ] },
+    { id: "players", label: "플레이어", subs: mc ? [{ id: "players", label: "플레이어", show: p.players, el: (x) => <Players {...x} /> }] : [] },
     { id: "world", label: "월드", subs: mc ? [
       { id: "rules", label: "게임 규칙", show: p.settings, el: (x) => <GameRules {...x} /> },
       { id: "motd", label: "MOTD · 아이콘", show: p.settings, el: (x) => <MotdIcon {...x} /> },
@@ -187,7 +183,7 @@ function Power({ s, reload }: Props) {
         <button onClick={() => setMore((v) => !v)} aria-label="더 보기" className="grid h-10 w-10 place-items-center rounded-full border border-white/20 text-lg hover:border-white/50">⋯</button>
         {more && (
           <div className="absolute right-0 top-12 z-20 w-44 overflow-hidden rounded-2xl border border-line bg-panel py-1 shadow-2xl">
-            <button disabled={off} onClick={() => { setMore(false); if (confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className="block w-full px-4 py-2.5 text-left text-sm text-bad hover:bg-white/[0.05] disabled:opacity-40">강제 종료</button>
+            <button disabled={off} onClick={async () => { setMore(false); if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className="block w-full px-4 py-2.5 text-left text-sm text-bad hover:bg-white/[0.05] disabled:opacity-40">강제 종료</button>
             <button onClick={() => { setMore(false); void run("pause", async () => { await api(`/api/servers/${s.id}/pause`, { body: { paused: !s.maintenance } }); await reload(); }, s.maintenance ? "다시 열었어요." : "일시정지했어요."); }} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-white/[0.05]">{s.maintenance ? "일시정지 풀기" : "일시정지"}</button>
           </div>
         )}
