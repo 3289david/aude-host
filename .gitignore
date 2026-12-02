@@ -25,3 +25,5 @@ Thumbs.db
 
 # Aude Link 프로그램 (node apps/tunnel/agent/build.mjs 로 만든다, 90MB)
 apps/web/public/download/*.exe
+apps/tunnel/agent/aude-tunnel.json
+apps/web/public/download/aude-tunnel.json
