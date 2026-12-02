@@ -51,7 +51,7 @@ export default function LinkLanding() {
             <img src="/img/link/bridge.webp" alt="" className={`reveal mx-auto w-full max-w-[520px] ${mask}`} />
             <div className="reveal">
               <h2 className="fp-h font-extrabold tracking-tight">공유기 설정은<br />필요 없어요.</h2>
-              <p className="mt-6 max-w-lg fp-lead text-muted">포트 열기도, 복잡한 설정도 없어요. 친구들은 Aude 주소로 들어오고, 그 길은 내 컴퓨터로 이어져요.</p>
+              <p className="mt-6 max-w-lg fp-lead text-muted">포트 열기도, 복잡한 설정도 없어요.</p>
               <ul className="mt-8 space-y-4 text-lg text-white/80">
                 {["포트 열기 필요 없음", "우리 집 IP 는 숨겨져요", "창만 켜 두면 끝"].map((p) => <li key={p} className="flex gap-3"><span style={{ color: GREEN }}>✓</span>{p}</li>)}
               </ul>
@@ -116,7 +116,6 @@ export default function LinkLanding() {
           <div className="absolute inset-0 bg-[radial-gradient(45%_60%_at_50%_100%,rgba(139,92,246,.25),transparent)]" />
           <div className="relative mx-auto max-w-4xl px-5 py-16 text-center">
             <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">지금 무료로 시작하세요.</span></h2>
-            <p className="reveal mt-6 fp-lead text-white/60">가입하고 1분이면 내 서버 주소가 생겨요.</p>
             <div className="reveal mt-10"><Start /></div>
             <div className="mt-16 flex flex-wrap justify-center gap-5 text-xs text-white/40"><Link href="/legal/terms">이용약관</Link><Link href="/legal/privacy">개인정보처리방침</Link><span>© 2026 Aude Host</span></div>
             <p className="mt-4 text-xs text-white/40">{COMPANY_LINE}</p>

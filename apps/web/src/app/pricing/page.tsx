@@ -18,7 +18,6 @@ export default function Pricing() {
       <div className="mx-auto max-w-7xl px-5 py-16">
         <div className="text-center">
           <h1 className="fp-h-xl font-extrabold tracking-tight"><span className="text-grad">요금제</span></h1>
-          <p className="mt-5 fp-lead text-muted">크기만 고르면 끝. 30일 단위로 결제해요.</p>
         </div>
 
         {/* 서버 (가장 크게) */}
@@ -43,7 +42,6 @@ export default function Pricing() {
               </div>
             ))}
           </div>
-          <p className="mt-6 text-sm text-muted">모든 서버에 자동 백업 · 무료 주소 · AI 도우미가 들어 있어요.</p>
         </section>
 
         {/* Shield */}
@@ -51,7 +49,6 @@ export default function Pricing() {
           <div>
             <div className="flex items-center gap-3"><h2 className="text-2xl font-bold">Aude Shield</h2><span className="rounded-full bg-[#6ee7a0] px-2.5 py-0.5 text-xs font-bold text-[#05060a]">기본 포함</span></div>
             <div className="mt-4 text-4xl font-extrabold">0원</div>
-            <p className="mt-2 text-sm text-muted">모든 서버에 처음부터 켜져 있어요.</p>
             <Link href="/shield" className="mt-6 inline-block text-sm text-muted hover:text-white">자세히 →</Link>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">

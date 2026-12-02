@@ -98,7 +98,6 @@ export default function ShieldLanding() {
           <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_0%,rgba(248,113,113,.10),transparent)]" />
           <div className="relative mx-auto max-w-6xl px-5 py-12 text-center">
             <h2 className="reveal fp-h font-extrabold tracking-tight">공격이 오면<br /><span className="text-grad-accent">방어를 알아서 높여요.</span></h2>
-            <p className="reveal mx-auto mt-6 max-w-2xl fp-lead text-muted">자고 있어도 Shield 가 혼자 막아요.</p>
             <div className="reveal mx-auto mt-12 grid gap-4 text-left md:grid-cols-3">
               {STEPS.map((x, k) => (
                 <div key={x.n} className={`relative rounded-3xl border bg-white/[0.03] p-7 ${x.tone}`}>
@@ -136,7 +135,6 @@ export default function ShieldLanding() {
           <div className="absolute inset-0 bg-[radial-gradient(45%_60%_at_50%_100%,rgba(139,92,246,.25),transparent)]" />
           <div className="relative mx-auto max-w-4xl px-5 py-16 text-center">
             <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">지금 바로 지키세요.</span></h2>
-            <p className="reveal mt-6 fp-lead text-white/60">가입하고 서버를 만들면 Shield 는 이미 켜져 있어요.</p>
             <Link href="/register" className="reveal mt-10 inline-block rounded-full bg-white px-12 py-5 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
             <div className="mt-16 flex flex-wrap justify-center gap-5 text-xs text-white/40"><Link href="/legal/terms">이용약관</Link><Link href="/legal/privacy">개인정보처리방침</Link><span>© 2026 Aude Host</span></div>
             <p className="mt-4 text-xs text-white/40">{COMPANY_LINE}</p>

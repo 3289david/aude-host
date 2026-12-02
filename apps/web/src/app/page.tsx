@@ -38,15 +38,15 @@ const ROWS: { slug: string; href: string; title: string; line: string; preset: P
 ];
 
 const FEATURES = [
-  ["결제하면 1분 안에 시작", "주문 즉시 서버가 만들어지고 바로 켜집니다."],
-  ["브라우저에서 콘솔까지", "켜기, 끄기, 명령 입력을 한 화면에서."],
+  ["1분 안에 시작", "주문 즉시 서버가 만들어지고 바로 켜집니다."],
+  ["웹 콘솔", "켜기, 끄기, 명령 입력을 한 화면에서."],
   ["파일 관리", "올리고, 고치고, 내려받기까지 브라우저에서."],
   ["자동 백업", "정해둔 시간에 저장하고 클릭 한 번에 복원."],
   ["코드 자동 반영", "코드를 고치면 서버에도 알아서 반영돼요."],
   ["내 주소", "krl.kr · mine.pub 무료 주소, 자물쇠 보안까지 자동."],
   ["공격 자동 차단", "모든 서버 기본 제공, 마인크래프트는 봇 접속까지 막아요."],
   ["자동 복구", "서버가 멈추면 스스로 다시 켜고 알려줍니다."],
-  ["넉넉한 기본 제공", "데이터 저장 공간은 개수 제한 없이 만들어요."],
+  ["DB 무제한", "데이터 저장 공간은 개수 제한 없이 만들어요."],
   ["친구와 함께 관리", "초대하고 역할별로 권한을 나눠요."],
   ["AI 도우미", "모르는 건 물어보면 대신 해줘요."],
 ];
@@ -100,7 +100,6 @@ export default async function Home() {
               </div>
             ))}
           </div>
-          <p className="reveal mx-auto mt-12 max-w-2xl fp-lead text-white/60">친구들과 놀기엔 충분합니다. 모드, 플러그인, 백업까지 그대로 쓸 수 있어요.</p>
           <div className="reveal mt-10 flex items-center justify-center gap-4">
             <Link href="/order?mode=free&line=MINECRAFT" className="rounded-xl bg-[#a9d4ff] px-9 py-4 text-base font-semibold text-[#05060a] transition hover:bg-[#c4e2ff]">무료 마인크래프트 서버 받기 ↓</Link>
           </div>
@@ -113,7 +112,6 @@ export default async function Home() {
         <div className="relative mx-auto max-w-7xl px-5 py-10">
           <div className="reveal text-center">
             <h2 className="fp-h font-extrabold tracking-tight">공격이 와도<br /><span className="text-[#6ee7a0]">서버는 켜져 있어요.</span></h2>
-            <p className="mx-auto mt-7 max-w-3xl fp-lead text-muted">서버를 일부러 멈추게 하려는 공격을 자동으로 막아줘요. 마인크래프트는 가짜 접속까지 한 번 더 걸러요.</p>
             <Link href="/about/shield" className="mt-8 inline-block rounded-full border border-[#6ee7a0]/40 px-7 py-3 text-sm font-semibold text-[#6ee7a0] transition hover:bg-[#6ee7a0] hover:text-[#05060a]">Aude Shield 자세히 →</Link>
           </div>
           <div className="mt-14 grid gap-6 md:grid-cols-3">
@@ -156,7 +154,6 @@ export default async function Home() {
       <section className="relative border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-5">
           <h2 className="reveal fp-h font-extrabold tracking-tight">원하는 서버를 골라 보세요.</h2>
-          <p className="reveal mt-4 fp-lead text-muted">원하는 걸 고르면 나머지는 알아서 준비됩니다.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ROWS.map((r) => (
               <Link key={r.slug} href={r.href} className="reveal group block overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-1 hover:border-white/25">
@@ -208,7 +205,6 @@ export default async function Home() {
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
             <h2 className="fp-h font-extrabold tracking-tight">숫자 대신<br /><span className="text-grad-accent">기억하기 쉬운 주소로 접속해요.</span></h2>
-            <p className="mt-7 whitespace-nowrap fp-lead text-muted">서버마다 짧은 주소를 무료로, 친구에겐 주소 하나만.</p>
             <ul className="mt-10 space-y-5 fp-lead text-muted">
               <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.map((d) => `*.${d}`).join(" · ")} 무료</li>
               <li className="flex gap-3"><span className="text-accent">●</span>마인크래프트도 주소만 입력하면 바로 접속</li>
@@ -255,14 +251,13 @@ export default async function Home() {
           <div>
             <h2 className="reveal fp-h font-extrabold tracking-tight">필요한 건<br /><span className="text-grad">다 들어 있어요.</span></h2>
           </div>
-          <ol className="grid gap-x-8 sm:grid-cols-2">
-            {FEATURES.map(([a, b], i) => (
-              <li key={a} className="reveal group flex items-baseline gap-4 border-b border-white/10 py-[clamp(.8rem,2vh,1.4rem)] transition-all hover:pl-2">
-                <span className="w-8 font-mono text-xs text-muted group-hover:text-accent">{String(i + 1).padStart(2, "0")}</span>
-                <div><h3 className="text-lg font-semibold lg:text-xl">{a}</h3><p className="mt-1 text-sm text-muted">{b}</p></div>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {FEATURES.map(([a]) => (
+              <li key={a} className="reveal flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 text-base font-semibold lg:text-lg">
+                <span className="text-[#6ee7a0]">✓</span>{a}
               </li>
             ))}
-          </ol>
+          </ul>
         </div>
       </section>
 
@@ -270,7 +265,6 @@ export default async function Home() {
       <section id="plans" className="relative scroll-mt-20 border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">{L("landing.plans")}</h2>
-          <p className="reveal mt-4 fp-lead text-muted">크기만 고르면 끝. 30일 단위로 결제해요.</p>
           <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="reveal flex flex-col rounded-2xl border border-[#8fc6ff]/40 bg-[#8fc6ff]/[0.06] p-6">
               <div className="text-sm text-[#8fc6ff]">무료</div>
@@ -287,7 +281,6 @@ export default async function Home() {
               </div>
             ))}
           </div>
-          <p className="reveal mt-6 text-sm text-muted">모든 요금제에 공격 차단 · 자동 백업 · 무료 주소 · AI 도우미가 들어 있어요</p>
         </div>
       </section>
 
@@ -299,7 +292,6 @@ export default async function Home() {
             <svg viewBox="0 0 24 24" className="h-[clamp(3rem,8vh,5rem)] w-[clamp(3rem,8vh,5rem)]" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z"/></svg>
           </div>
           <h2 className="reveal mt-12 fp-h-xl font-extrabold tracking-tight">디스코드 서버에<br /><span className="text-[#8d97ff]">가입하세요</span></h2>
-          <p className="reveal mx-auto mt-7 max-w-2xl fp-lead text-muted">공지, 이벤트, 문의를 가장 빠르게 받아볼 수 있어요.</p>
           <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="reveal mt-12 inline-block rounded-2xl bg-[#5865F2] px-12 py-5 text-lg font-bold text-white shadow-lg shadow-[#5865F2]/40 transition hover:-translate-y-1">디스코드 가입하기 →</a>
         </div>
       </section>
@@ -309,7 +301,6 @@ export default async function Home() {
         <div className="planet-wrap"><div className="planet warm" /></div>
         <div className="relative mx-auto max-w-7xl px-5 py-10 text-center">
           <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">지금 시작하세요.</span></h2>
-          <p className="mt-8 fp-lead text-white/60">무료 서버는 가입 후 1분이면 켜집니다.</p>
           <Link href="/register" className="mt-12 inline-block rounded-full bg-white px-12 py-5 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
           <div className="mt-16 flex flex-wrap justify-center gap-5 text-xs text-white/40"><Link href="/legal/terms">이용약관</Link><Link href="/legal/refund">환불정책</Link><Link href="/legal/fair-use">공정이용정책</Link><Link href="/legal/privacy">개인정보처리방침</Link><span>© 2026 Aude Host</span></div>
           <p className="mt-4 text-xs text-white/40">{COMPANY_LINE}</p>
