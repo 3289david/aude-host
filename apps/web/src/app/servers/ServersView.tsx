@@ -128,7 +128,7 @@ export function ServersView() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? "내 사양" : `${p.ownerName} 님의 사양`}</div>
-                  <div className="mt-1 text-2xl font-extrabold">RAM {mb(p.memoryMb)} · {+(p.cpuPercent / 100).toFixed(2)} vCPU</div>
+                  <div className="mt-1 text-2xl font-extrabold">메모리 {mb(p.memoryMb)} · 성능 {+(p.cpuPercent / 100).toFixed(2)}코어</div>
                   <div className={cx("mt-1 text-sm", expired ? "text-bad" : left <= 3 ? "text-warn" : "text-muted")}>{expired ? "만료됨 · 갱신하면 다시 켜져요" : `${day(p.expiresAt)}까지 · ${left}일 남음`}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 text-sm">
@@ -138,8 +138,8 @@ export function ServersView() {
                 </div>
               </div>
               <div className="mt-6 grid gap-5 sm:grid-cols-3">
-                <Bar label="RAM" used={p.used.memoryMb} total={p.memoryMb} fmt={mb} />
-                <Bar label="CPU" used={p.used.cpuPercent} total={p.cpuPercent} fmt={(n) => `${+(n / 100).toFixed(2)} vCPU`} />
+                <Bar label="메모리" used={p.used.memoryMb} total={p.memoryMb} fmt={mb} />
+                <Bar label="성능" used={p.used.cpuPercent} total={p.cpuPercent} fmt={(n) => `${+(n / 100).toFixed(2)}코어`} />
                 <div>
                   <Bar label="저장공간" used={p.used.diskMb} total={p.diskMb} fmt={mb} />
                   <div className="mt-2 text-right text-xs">
@@ -158,11 +158,11 @@ export function ServersView() {
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {p.servers.map((s) => (
                 <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category} owner={s.mine ? undefined : s.ownerName}
-                  sub={`RAM ${mb(s.memoryMb)} · CPU ${s.cpuPercent}%`}
+                  sub={`메모리 ${mb(s.memoryMb)} · 성능 ${+(s.cpuPercent / 100).toFixed(2)}코어`}
                   actions={s.canResize && <button onClick={() => { setAlloc({ memoryMb: s.memoryMb, diskMb: s.diskMb, cpuPercent: s.cpuPercent }); setResizing({ pool: p, server: s }); }} className="rounded-full border border-line px-4 py-2 text-sm font-semibold transition hover:border-white/40">크기</button>} />
               ))}
               {!expired && (
-                <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("남은 RAM 이 없어요. 다른 서버 크기를 줄이거나 추가금 결제로 사양을 늘려 주세요.")))}
+                <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("남은 메모리가 없어요. 다른 서버 크기를 줄이거나 추가금 결제로 사양을 늘려 주세요.")))}
                   className="grid min-h-[16rem] place-items-center rounded-3xl border-2 border-dashed border-line text-muted transition hover:border-accent hover:text-white">
                   <span className="text-center"><span className="block text-4xl font-light">+</span><span className="mt-1 block font-semibold">서버 추가</span><span className="mt-1 block text-xs">남은 RAM {mb(Math.max(0, f.memoryMb))}</span></span>
                 </button>
@@ -181,7 +181,7 @@ export function ServersView() {
               const left = daysLeft(s.expiresAt);
               return (
                 <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category}
-                  sub={`RAM ${mb(s.plan.memoryMb)} · ${left > 0 ? `${left}일 남음` : "만료됨"}`}
+                  sub={`메모리 ${mb(s.plan.memoryMb)} · ${left > 0 ? `${left}일 남음` : "만료됨"}`}
                   actions={s.plan.isFree && s.owner && left <= 2 && (
                     <button disabled={busy === `f${s.id}`} onClick={() => run(`f${s.id}`, async () => { await api(`/api/servers/${s.id}/renew-free`, { method: "POST" }); await reload(); }, "7일 연장했어요.")}
                       className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white">무료 연장</button>

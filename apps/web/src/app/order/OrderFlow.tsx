@@ -22,7 +22,7 @@ const METHODS: [Method, string][] = [["GROBLE", "카드"], ["POINTS", "포인트
 /** 새로 만들 때 안 보여 주는 종류 */
 const HIDDEN = ["LAVALINK", "VOICE"];
 /** CPU 100% = 1 vCPU */
-const vcpu = (n: number) => `${+(n / 100).toFixed(2)} vCPU`;
+const vcpu = (n: number) => `${+(n / 100).toFixed(2)}코어`;
 const round10 = (n: number) => Math.max(10, Math.ceil(n / 10) * 10);
 const monthly = (s: { memoryMb: number; cpuPercent: number }, p: Prices["prices"]) => (s.memoryMb / 1024) * p.ramPerGbKrw + (s.cpuPercent / 100) * p.cpuPer100Krw;
 
@@ -111,10 +111,10 @@ export function OrderFlow() {
       {/* 무료 서버 / 사양 구매(또는 추가금 결제): 같은 크기로 나란히 */}
       <div className="grid gap-4 md:grid-cols-2">
         {([
-          ["free", "무료 서버", "0원", `RAM ${mb(freeMem)} · 저장공간 ${mb(freeDisk)} · 7일마다 무료 연장`, "/img/thumb/minecraft.webp"],
+          ["free", "무료 서버", "0원", `메모리 ${mb(freeMem)} · 저장공간 ${mb(freeDisk)} · 7일마다 무료 연장`, "/img/thumb/minecraft.webp"],
           mine
-            ? ["pool", "추가금 결제", `RAM ${mb(mine.memoryMb)}`, "지금 사양을 늘려요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
-            : ["pool", "사양 구매", `${krw(cheapest)}~`, "RAM 4GB · 4 vCPU 부터 · 트래픽 무제한", "/img/thumb/vps.webp"],
+            ? ["pool", "추가금 결제", `메모리 ${mb(mine.memoryMb)}`, "지금 사양을 늘려요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
+            : ["pool", "사양 구매", `${krw(cheapest)}~`, "메모리 4GB · 4코어부터 · 사용량 걱정 없이", "/img/thumb/vps.webp"],
         ] as const).map(([m, t, p, d, img]) => (
           <button key={m} type="button" onClick={() => setMode(m as Mode)}
             className={cx("group relative flex items-center gap-5 overflow-hidden rounded-3xl border p-6 text-left transition", mode === m ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25")}>
@@ -144,7 +144,7 @@ export function OrderFlow() {
                       className={cx("relative rounded-3xl border p-5 text-left transition disabled:cursor-default disabled:opacity-35", pick === i && !off ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] enabled:hover:-translate-y-0.5 enabled:hover:border-white/25")}>
                       {now ? <span className="absolute right-4 top-4 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">지금</span>
                         : !up && p.best && <span className="absolute right-4 top-4 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">추천</span>}
-                      <div className="text-sm text-muted">RAM · CPU</div>
+                      <div className="text-sm text-muted">메모리 · 성능</div>
                       <div className="mt-1 text-2xl font-extrabold">{mb(p.memoryMb)}</div>
                       <div className="text-xs text-muted">{vcpu(p.cpuPercent)}</div>
                       <div className="mt-2 whitespace-nowrap font-bold">
@@ -170,7 +170,8 @@ export function OrderFlow() {
                 {freeLines.map((l) => <button key={l.category} onClick={() => setLine(l.category)} className={cx("rounded-full px-5 py-2.5 text-sm font-semibold transition", line === l.category ? "bg-white text-[#05060a]" : "border border-line text-muted hover:text-white")}>{l.title}</button>)}
               </div>
               {lineEggs.length > 1 && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-xs text-muted">모르면 그대로</span>
                   {lineEggs.map((e) => <button key={e.id} onClick={() => setEggId(e.id)} className={cx("rounded-full px-4 py-2 text-xs font-semibold transition", eggId === e.id ? "bg-accent text-white" : "border border-line text-muted hover:text-white")}>{e.name}</button>)}
                 </div>
               )}
@@ -184,12 +185,12 @@ export function OrderFlow() {
         {/* 오른쪽: 무엇을 받는지 + 버튼 */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-3xl border border-line bg-white/[0.03] p-6">
-            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : up ? `추가금 · RAM ${mb(mine!.memoryMb)} → ${spec.name}` : `사양 · RAM ${spec.name}`}</div>
+            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : up ? `추가금 · 메모리 ${mb(mine!.memoryMb)} → ${spec.name}` : `사양 · 메모리 ${spec.name}`}</div>
             <dl className="mt-3 divide-y divide-line">
               {up ? (
                 <>
-                  <Row k="RAM" v={`${mb(mine!.memoryMb)} → ${mb(spec.memoryMb)}`} />
-                  <Row k="CPU" v={`${vcpu(mine!.cpuPercent)} → ${vcpu(target(spec).cpuPercent)}`} />
+                  <Row k="메모리" v={`${mb(mine!.memoryMb)} → ${mb(spec.memoryMb)}`} />
+                  <Row k="성능" v={`${vcpu(mine!.cpuPercent)} → ${vcpu(target(spec).cpuPercent)}`} />
                   <Row k="트래픽" v="무제한" />
                   <Row k="저장공간" v="그대로" sub="100GB 까지 무료 추가" />
                   <Row k="남은 기간" v={`${daysLeft}일`} sub="이 기간만큼만 내요 · 만료일 그대로" />
@@ -197,8 +198,8 @@ export function OrderFlow() {
                 </>
               ) : mode === "pool" ? (
                 <>
-                  <Row k="RAM" v={mb(spec.memoryMb)} />
-                  <Row k="CPU" v={vcpu(spec.cpuPercent)} />
+                  <Row k="메모리" v={mb(spec.memoryMb)} />
+                  <Row k="성능" v={vcpu(spec.cpuPercent)} />
                   <Row k="트래픽" v="무제한" />
                   <Row k="저장공간" v="20GB" sub="100GB 까지 무료 추가" />
                   <Row k="포트" v="서버마다 100개" />
@@ -211,7 +212,7 @@ export function OrderFlow() {
               ) : (
                 <>
                   <Row k="종류" v={freeLines.find((l) => l.category === line)?.title ?? "-"} />
-                  <Row k="RAM" v={mb(freeMem)} />
+                  <Row k="메모리" v={mb(freeMem)} />
                   <Row k="저장공간" v={mb(freeDisk)} />
                   <Row k="트래픽" v="무제한" />
                   <Row k="백업" v="10개" />

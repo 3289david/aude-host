@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { DISCORD_URL } from "@/components/Discord";
 import { useEffect } from "react";
 import { StatusBadge, STATUS_KO, Loading, useApi, cx } from "@/components/ui";
 import { mb, krw } from "@/lib/api";
@@ -37,7 +38,7 @@ const MAKE = [
 ];
 
 /** CPU 100% = 1 vCPU */
-const vcpu = (n: number) => `${+(n / 100).toFixed(2)} vCPU`;
+const vcpu = (n: number) => `${+(n / 100).toFixed(2)}코어`;
 
 /** 얇은 사용량 막대 (내 서버 화면과 같은 모양) */
 function Bar({ label, used, total, fmt }: { label: string; used: number; total: number; fmt: (n: number) => string }) {
@@ -86,9 +87,9 @@ export function Dashboard() {
       {fresh && (
         <div className="grid gap-3 md:grid-cols-3">
           {[
-            ["1", "사양 고르기", "무료로 먼저 시작해도 돼요.", "/order?mode=pool", "사양 고르기"],
-            ["2", "서버 만들기", "마크 · 봇 · DB 뭐든지.", "/servers", "내 서버 보기"],
-            ["3", "접속하기", "주소로 접속하거나 웹에서 관리해요.", "/order?mode=free", "무료 서버 받기"],
+            ["1", "무료 서버 받기", "이름만 적으면 끝.", "/order?mode=free", "받기"],
+            ["2", "켜기", "[켜기] 한 번.", "/servers", "내 서버"],
+            ["3", "친구 부르기", "주소만 보내요.", "/servers", "주소 보기"],
           ].map(([n, t, d, href, cta]) => (
             <Link key={n} href={href!} className="group rounded-3xl border border-line bg-white/[0.02] p-6 transition hover:border-accent/50">
               <div className="text-4xl font-extrabold text-accent/40">{n}</div>
@@ -97,6 +98,16 @@ export function Dashboard() {
               <div className="mt-4 text-sm font-semibold text-accent">{cta} →</div>
             </Link>
           ))}
+        </div>
+      )}
+
+      {(fresh || onlyFree) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-accent/30 bg-accent/[0.06] px-5 py-4 text-sm">
+          <span className="text-muted">모르면 <b className="text-white">AI</b> 에게 물어보세요.</span>
+          <span className="ml-auto flex gap-2">
+            <Link href="/support" className="rounded-full border border-line px-4 py-1.5 font-semibold hover:border-white/40">고객지원</Link>
+            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[#5865F2] px-4 py-1.5 font-semibold text-white">디스코드</a>
+          </span>
         </div>
       )}
 
@@ -116,8 +127,8 @@ export function Dashboard() {
         </div>
         {hasPool && (
           <div className="mt-6 grid gap-5 sm:grid-cols-3">
-            <Bar label="RAM" used={sum("memoryMb", true)} total={sum("memoryMb")} fmt={mb} />
-            <Bar label="CPU" used={sum("cpuPercent", true)} total={sum("cpuPercent")} fmt={vcpu} />
+            <Bar label="메모리" used={sum("memoryMb", true)} total={sum("memoryMb")} fmt={mb} />
+            <Bar label="성능" used={sum("cpuPercent", true)} total={sum("cpuPercent")} fmt={vcpu} />
             <Bar label="저장공간" used={sum("diskMb", true)} total={sum("diskMb")} fmt={mb} />
           </div>
         )}

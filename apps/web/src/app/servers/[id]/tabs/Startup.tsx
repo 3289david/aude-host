@@ -78,7 +78,7 @@ export function Startup({ s }: TabProps) {
         </Box>
       )}
 
-      <Box title={mc ? "Java 버전" : "런타임 버전"} sub={mc ? "안 맞으면 서버가 안 켜져요." : undefined}>
+      <Box title={mc ? "Java 버전" : "실행 환경 버전"} sub={mc ? "안 맞으면 서버가 안 켜져요." : undefined}>
         {list.length === 0 ? <p className="text-sm text-muted">고를 수 있는 버전이 하나예요.</p> : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {list.map(([label, img]) => {

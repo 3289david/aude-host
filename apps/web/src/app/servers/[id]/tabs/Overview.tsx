@@ -39,9 +39,9 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
         <Card title="지금 상태">
           <div className="space-y-4">
             <div className="text-sm"><b>{STATE[live.state ?? ""] ?? live.state ?? "-"}</b>{live.uptimeMs ? <span className="text-muted"> · 가동 {Math.floor(live.uptimeMs / 3600000)}시간</span> : null}</div>
-            <Meter label="CPU" value={live.cpu ?? 0} max={s.limits.cpuPercent} unit={(n) => `${n.toFixed(0)}%`} />
+            <Meter label="성능 사용량" value={live.cpu ?? 0} max={s.limits.cpuPercent} unit={(n) => `${n.toFixed(0)}%`} />
             <Meter label="메모리" value={live.memoryMb ?? 0} max={s.limits.memoryMb} unit={mb} />
-            <Meter label="디스크" value={live.diskMb ?? 0} max={s.limits.diskMb} unit={mb} />
+            <Meter label="저장공간" value={live.diskMb ?? 0} max={s.limits.diskMb} unit={mb} />
             <div className="text-xs text-muted">네트워크 받음 {bytes(live.netRx ?? 0)} · 보냄 {bytes(live.netTx ?? 0)}</div>
             {samples.length > 1 && (
               <div className="space-y-2 border-t border-line pt-4">
@@ -61,10 +61,10 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
 function GettingStarted({ s }: { s: TabProps["s"] }) {
   const tips: Record<string, string[]> = {
     MINECRAFT: ["위의 켜기 버튼으로 서버를 켜세요.", "'플러그인' 메뉴에서 플러그인 · 모드팩을 바로 설치할 수 있어요.", "'도메인' 메뉴에서 무료 주소를 만들면 포트 없이 접속돼요."],
-    DISCORD_BOT: ["'파일'에 봇 코드를 올리거나 '배포'에서 GitHub 를 연결하세요.", "'설정 › 시작 설정'에서 시작 파일을 정해요.", "'설정 › 자동화'에서 꺼지면 자동으로 다시 켜기를 켜세요."],
-    TELEGRAM_BOT: ["'배포 › 텔레그램'에 BotFather 토큰을 저장하세요.", "Webhook 모드는 도메인을 연결한 뒤 켤 수 있어요.", "봇 코드는 BOT_TOKEN 환경변수를 읽도록 작성하세요."],
-    APP: ["'배포'에서 GitHub 자동 배포를 켜세요.", "'도메인' 메뉴에서 주소를 만들면 HTTPS 로 접속돼요.", "'설정 › 자동화'의 상태 확인을 켜면 멈췄을 때 다시 켜져요."],
-    GENERAL: ["'설정 › 자동화'의 SFTP/SSH 에서 SSH 계정을 만드세요.", "콘솔은 실제 리눅스 쉘이에요.", "'파일 › 백업'은 컴퓨터 전체를 저장해요."],
+    DISCORD_BOT: ["'파일'에 봇을 올려요.", "'설정 › 시작 설정'에서 실행할 파일을 골라요.", "'설정 › 자동화'에서 자동 재시작을 켜요."],
+    TELEGRAM_BOT: ["'코드 올리기 › 텔레그램'에 봇 키를 넣어요.", "모르면 AI 에게 물어보세요."],
+    APP: ["'코드 올리기'에서 GitHub 를 연결해요.", "'도메인'에서 주소를 만들어요.", "'설정 › 자동화'에서 자동 재시작을 켜요."],
+    GENERAL: ["콘솔에서 바로 다뤄요.", "'백업'은 전체를 저장해요."],
   };
   const list = tips[s.category] ?? ["위의 켜기 버튼으로 서버를 켜세요.", "'파일'에서 설정 파일을 고칠 수 있어요.", "'설정 › 함께 관리'에서 친구를 초대하세요."];
   return <Card title="처음이라면"><ol className="list-decimal space-y-2 pl-4 text-sm text-muted">{list.map((x) => <li key={x}>{x}</li>)}</ol></Card>;
