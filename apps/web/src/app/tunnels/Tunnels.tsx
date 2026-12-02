@@ -10,7 +10,7 @@ type Plan = { id: "FREE" | "PRO"; name: string; priceKrw: number; players: numbe
 type T = { id: string; name: string; kind: Kind; localPort: number; publicPort: number; subdomain: string | null; address: string; online: boolean; usable: boolean; bytesTotal: number; blockedIps: string[] };
 type Join = { ip: string; blocked: boolean; at: string };
 type Data = {
-  plan: Plan; proUntil: string | null; points: number; bases: string[]; tunnels: T[];
+  plan: Plan; viaHosting: boolean; proUntil: string | null; points: number; bases: string[]; tunnels: T[];
   plans: { FREE: Plan; PRO: Plan }; kinds: Record<Kind, { name: string; port: number }>; download: { windows: string | null };
 };
 
@@ -200,10 +200,12 @@ export function Tunnels() {
               <div key={p.id} className={cx("flex flex-col rounded-3xl border p-7", isPro ? "border-accent/50 bg-accent/[0.06]" : "border-line bg-white/[0.02]")}>
                 <div className="flex items-center justify-between"><span className={cx("text-sm font-bold", isPro && "text-accent")}>{p.name}</span>{mine && <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs">지금 플랜</span>}</div>
                 <div className="mt-3 text-3xl font-extrabold">{p.priceKrw ? `${p.priceKrw.toLocaleString()}원` : "0원"}<span className="text-sm font-normal text-muted">{p.priceKrw ? " / 30일" : ""}</span></div>
+                {isPro && <div className="mt-1 text-xs text-[#6ee7a0]">호스팅 유료 요금제를 쓰면 무료</div>}
                 <ul className="mt-5 flex-1 space-y-2 text-sm text-white/80">
                   {p.features.map((f) => <li key={f} className="flex gap-2"><span className="text-[#6ee7a0]">✓</span>{f}</li>)}
                 </ul>
-                {isPro && (
+                {isPro && d.viaHosting && <div className="mt-6 rounded-full bg-[#6ee7a0]/15 py-3 text-center text-sm font-bold text-[#6ee7a0]">호스팅 이용 중 · 무료</div>}
+                {isPro && !d.viaHosting && (
                   <button disabled={busy === "pro"} onClick={() => void buy()} className="mt-6 rounded-full bg-white py-3 text-sm font-bold text-[#05060a] disabled:opacity-40">
                     {pro ? `30일 연장 · ${d.proUntil ? new Date(d.proUntil).toLocaleDateString("ko-KR") : ""}까지` : "프로로 바꾸기"}
                   </button>

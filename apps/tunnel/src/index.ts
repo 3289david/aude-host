@@ -239,7 +239,8 @@ net.createServer((s) => {
     agents.set(a.id, a); byToken.set(a.token, a);
     if (r.webHost) webHosts.set(r.webHost.toLowerCase(), a);
     if (r.udp) openUdp(a, r.tunnel.publicPort); else openTcp(a, r.tunnel.publicPort);
-    send(s, { t: "ok", name: r.tunnel.name, address: r.address, localPort: r.tunnel.localPort, udp: r.udp, plan: r.plan.name, players: r.plan.players, speedKBps: r.plan.speedKBps });
+    const pro = r.plan.id === "PRO";
+    send(s, { t: "ok", name: r.tunnel.name, kind: r.tunnel.kind, pro, address: r.address, localPort: r.tunnel.localPort, udp: r.udp, plan: r.plan.name, players: r.plan.players, speedKBps: r.plan.speedKBps });
     log("agent up", a.id, r.address);
 
     // 컨트롤 메시지 (ping)
@@ -255,6 +256,8 @@ net.createServer((s) => {
         else if (msg.t === "setport") {
           // 앱에서 보낼 포트를 바꿨다 → 저장해서 대시보드에도 보이게
           const port = Number(msg.port);
+          // 앱에서 포트 고르기는 프로 기능
+          if (!pro) { send(s, { t: "port", ok: false, error: "앱에서 포트 고르기는 프로 플랜에서 쓸 수 있어요." }); continue; }
           void setTunnelLocalPortByToken(a.token, port).then((ok) => send(s, { t: "port", ok, localPort: port })).catch(() => send(s, { t: "port", ok: false }));
         }
         else if (msg.t === "log" && Array.isArray(msg.lines)) {

@@ -47,11 +47,11 @@ namespace AudeLink
                     try { EventWaitHandle.OpenExisting("AudeLink.Show").Set(); } catch { }
                     return 0;
                 }
-                var link = new Link(opt);
                 if (opt.NoUi)
                 {
                     // 테스트용: 창 없이 연결만
-                    link.Start(opt.Key ?? link.Config.Get("token"));
+                    var link = new Link(opt);
+                    link.Start(opt.Key ?? Link.Config.Get("token"));
                     Thread.Sleep(opt.Seconds > 0 ? opt.Seconds * 1000 : Timeout.Infinite);
                     return 0;
                 }
@@ -61,7 +61,7 @@ namespace AudeLink
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => LogError(e.ExceptionObject as Exception);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                var form = new MainForm(link, opt);
+                var form = new MainForm(opt);
                 Application.Run(form);
                 return 0;
             }
@@ -111,13 +111,16 @@ namespace AudeLink
     /// 연결 엔진: 중계 서버와 이어 두고, 친구가 들어오면 내 서버로 넘긴다
     class Link
     {
-        public readonly Config Config = new Config();
+        public static readonly Config Config = new Config();
         readonly string relayHost; readonly int relayPort;
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
 
         // 화면에 보여 줄 상태 (lock(this))
         public string Phase = "need-key"; // need-key · connecting · online · offline · error
-        public string Error, Address, Name, Plan;
+        public string Error, Address, Name, Plan, Kind;
+        public bool Pro;
+        public string Token { get { return token; } }
+        bool Game { get { return Kind == "java" || Kind == "bedrock"; } }
         public int LocalPort; public bool Udp;
         public bool? ServerUp; public List<string> Players; public bool Rcon;
         public readonly string ServerDir;
@@ -142,7 +145,6 @@ namespace AudeLink
         public void Start(string key)
         {
             if (string.IsNullOrEmpty(key)) { lock (this) Phase = "need-key"; return; }
-            Config.Set("token", key);
             int gen = Interlocked.Increment(ref generation);
             CloseCtl();
             token = key;
@@ -152,8 +154,11 @@ namespace AudeLink
         }
 
         /// 앱에서 "내 PC 의 어느 포트로 보낼지" 바꾼다. 바로 적용하고 서버에도 저장
+        public void Stop() { Interlocked.Increment(ref generation); CloseCtl(); }
+
         public void SetLocalPort(int port)
         {
+            if (!Pro) return; // 앱에서 포트 고르기는 프로
             lock (this) { LocalPort = port; ServerUp = null; }
             Send(M("t", "setport", "port", port));
             ThreadPool.QueueUserWorkItem(_ => Status());
@@ -182,11 +187,70 @@ namespace AudeLink
                     try { name = System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch { continue; }
                     if (skip.Contains(name)) continue;
                     seen.Add(port);
-                    list.Add(Tuple.Create(name, port));
+                    list.Add(Tuple.Create(Describe(pid, name, port), port));
                 }
             }
             catch { }
             return list.OrderBy(x => x.Item2).ToList();
+        }
+
+        static readonly Dictionary<int, string> KnownPorts = new Dictionary<int, string> {
+            { 25565, "마인크래프트 서버" }, { 19132, "마인크래프트 베드락" }, { 7777, "테라리아" }, { 2456, "발헤임" }, { 27015, "스팀 게임 서버" },
+            { 3306, "MySQL" }, { 5432, "PostgreSQL" }, { 6379, "Redis" }, { 27017, "MongoDB" }, { 1433, "SQL Server" },
+            { 80, "웹 서버" }, { 443, "웹 서버 (https)" }, { 8000, "웹 서버" }, { 8080, "웹 서버" }, { 5000, "웹 서버" }, { 3000, "웹 서버" }, { 5173, "웹 개발 서버 (Vite)" }, { 4200, "웹 개발 서버 (Angular)" },
+            { 9987, "TeamSpeak" }, { 2333, "Lavalink" }, { 8123, "Home Assistant" }, { 32400, "Plex" },
+        };
+
+        /// "node" 대신 "Next.js · my-shop", "java" 대신 "마인크래프트 서버 · paper.jar" 처럼
+        static string Describe(int pid, string proc, int port)
+        {
+            string cmd = null;
+            try
+            {
+                using (var q = new System.Management.ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + pid))
+                    foreach (System.Management.ManagementObject o in q.Get()) { cmd = o["CommandLine"] as string; break; }
+            }
+            catch { }
+            string known; KnownPorts.TryGetValue(port, out known);
+            string p = proc.ToLowerInvariant(), c = (cmd ?? "").Replace('\\', '/');
+            Func<string, string> folder = (path) => { var parts = path.Split('/'); return parts.Length >= 2 ? parts[parts.Length - 2] : path; };
+            var argFile = Regex.Matches(c, "\"([^\"]+)\"|(\\S+)").Cast<Match>().Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).ToList();
+
+            if (p == "java" || p == "javaw")
+            {
+                var jar = argFile.FirstOrDefault(a => a.EndsWith(".jar", StringComparison.OrdinalIgnoreCase));
+                string jarName = jar != null ? Path.GetFileName(jar) : null;
+                bool mc = port == 25565 || jarName != null && Regex.IsMatch(jarName, "paper|spigot|purpur|forge|fabric|server|velocity|bungee", RegexOptions.IgnoreCase);
+                return (mc ? "마인크래프트 서버" : "Java 프로그램") + (jarName != null ? " · " + jarName : "");
+            }
+            if (p == "node" || p == "bun" || p == "deno")
+            {
+                var script = argFile.Skip(1).FirstOrDefault(a => !a.StartsWith("-") && (a.Contains("/") || a.EndsWith(".js") || a.EndsWith(".mjs") || a.EndsWith(".ts")));
+                string app = script != null ? folder(script) : null;
+                if (app == "bin" || app == "dist" || app == "build" || app == "src") app = script != null ? folder(script.Substring(0, script.LastIndexOf('/'))) : null;
+                if (c.Contains("node_modules")) { int i = c.IndexOf("node_modules"); string before = c.Substring(0, i).TrimEnd('/'); app = before.Substring(before.LastIndexOf('/') + 1); }
+                string tool = c.Contains("/next/") || c.Contains("next dev") || c.Contains("next start") ? "Next.js" : c.Contains("vite") ? "Vite" : c.Contains("nodemon") ? "nodemon" : c.Contains("tsx") ? "tsx" : null;
+                string kind = known ?? (tool != null ? "웹 서버" : "Node 프로그램");
+                return (tool ?? kind) + (app != null && app.Length > 0 ? " · " + app : "") + (tool != null && known != null ? "" : "");
+            }
+            if (p.StartsWith("python") || p == "py")
+            {
+                var script = argFile.Skip(1).FirstOrDefault(a => a.EndsWith(".py"));
+                return "Python" + (script != null ? " · " + Path.GetFileName(script) : "") + (known != null ? " (" + known + ")" : "");
+            }
+            var procNames = new Dictionary<string, string> { { "postgres", "PostgreSQL" }, { "mysqld", "MySQL" }, { "mariadbd", "MariaDB" }, { "redis-server", "Redis" }, { "mongod", "MongoDB" }, { "nginx", "nginx 웹 서버" }, { "httpd", "Apache 웹 서버" }, { "caddy", "Caddy 웹 서버" }, { "docker-proxy", "Docker" }, { "com.docker.backend", "Docker" }, { "obs64", "OBS" }, { "ts3server", "TeamSpeak" } };
+            string friendly; if (procNames.TryGetValue(p, out friendly)) return friendly;
+            if (p == "bedrock_server") return "마인크래프트 베드락 서버";
+            if (p == "terrariaserver") return "테라리아 서버";
+            if (p == "valheim_server") return "발헤임 서버";
+            if (known != null) return known + " · " + proc;
+            try
+            {
+                var title = System.Diagnostics.Process.GetProcessById(pid).MainWindowTitle;
+                if (!string.IsNullOrWhiteSpace(title)) return title.Length > 28 ? title.Substring(0, 28) + "…" : title;
+            }
+            catch { }
+            return proc;
         }
 
         void CloseCtl() { try { if (ctl != null) ctl.Close(); } catch { } ctl = null; }
@@ -232,19 +296,20 @@ namespace AudeLink
                                 lock (this)
                                 {
                                     Phase = "online"; Error = null;
-                                    Address = S(m, "address"); Name = S(m, "name"); Plan = S(m, "plan");
+                                    Address = S(m, "address"); Name = S(m, "name"); Plan = S(m, "plan"); Kind = S(m, "kind");
+                                    Pro = m.ContainsKey("pro") && (bool)m["pro"];
                                     LocalPort = Convert.ToInt32(m["localPort"]); Udp = m.ContainsKey("udp") && (bool)m["udp"];
                                 }
                                 Event("연결됐어요.");
                                 statusT = new Timer(_ => Status(), null, 0, 10000);
-                                if (ServerDir != null) logT = new Timer(_ => Logs(), null, 1000, 1000);
+                                if (ServerDir != null && Game) logT = new Timer(_ => Logs(), null, 1000, 1000);
                             }
                             else if (t == "err")
                             {
                                 fatal = true;
                                 string msg = S(m, "msg");
                                 lock (this) { Error = msg; Phase = "error"; Address = null; }
-                                if (msg != null && msg.Contains("키가 맞지")) { Config.Set("token", null); lock (this) Phase = "need-key"; }
+
                             }
                             else if (t == "warn") Event(S(m, "msg"));
                             else if (t == "port" && m.ContainsKey("ok") && (bool)m["ok"]) Event("보낼 곳을 바꿨어요.");
@@ -487,8 +552,8 @@ namespace AudeLink
                     }
                 }
                 List<string> players = null;
-                int port; string pw;
-                bool rcon = RconInfo(out port, out pw);
+                int port = 0; string pw = null;
+                bool rcon = Game && RconInfo(out port, out pw);
                 if (rcon && up)
                 {
                     try
@@ -500,7 +565,7 @@ namespace AudeLink
                     catch { }
                 }
                 lock (this) { ServerUp = up; Players = players; Rcon = rcon; }
-                Send(M("t", "status", "server", up, "players", players, "log", ServerDir != null, "rcon", rcon));
+                Send(M("t", "status", "server", up, "players", players, "log", ServerDir != null && Game, "rcon", rcon));
             }
             catch { }
         }
@@ -581,65 +646,291 @@ namespace AudeLink
         protected override void OnPaint(PaintEventArgs e) { e.Graphics.SmoothingMode = SmoothingMode.AntiAlias; e.Graphics.Clear(Parent is CardPanel ? Theme.Card : Theme.Bg); using (var b = new SolidBrush(Fill)) e.Graphics.FillEllipse(b, 0, 0, Width - 1, Height - 1); }
     }
 
+    /// 터널 하나의 카드: 상태 · 주소 · 내 PC(어느 프로그램으로) · 서버 상태
+    class TunnelCard : CardPanel
+    {
+        public readonly Link Link;
+        readonly Dot dot = new Dot(), srvDot = new Dot();
+        readonly Label status = new Label(), kind = new Label(), address = new Label(), target = new Label(), info = new Label();
+        readonly PillButton copy = new PillButton(), change = new PillButton();
+        readonly LinkLabel remove = new LinkLabel(), rcon = new LinkLabel();
+        public event Action<TunnelCard> PickRequested, RemoveRequested;
+        string progName = "확인 중"; int progPort; long progAt;
+
+        public TunnelCard(Link link)
+        {
+            Link = link; Size = new Size(372, 176); Margin = new Padding(0, 0, 0, 12);
+            dot.Location = new Point(18, 21); dot.Size = new Size(10, 10); Controls.Add(dot);
+            Lbl(status, 11, true, Theme.Text, 34, 14); Lbl(kind, 9, false, Theme.Muted, 120, 17);
+            remove.Text = "빼기"; remove.LinkColor = Theme.Muted; remove.ActiveLinkColor = Theme.Bad; remove.Font = Theme.F(9); remove.AutoSize = true; remove.Location = new Point(322, 15); remove.BackColor = Color.Transparent;
+            remove.LinkClicked += (s, e) => { if (RemoveRequested != null) RemoveRequested(this); }; Controls.Add(remove);
+
+            address.Font = new Font("Consolas", 13, FontStyle.Bold); address.ForeColor = Theme.Text; address.BackColor = Color.Transparent; address.AutoEllipsis = true; address.SetBounds(16, 44, 260, 26); Controls.Add(address);
+            copy.Text = "복사"; copy.Fill = Theme.Accent; copy.Fore = Color.White; copy.Font = Theme.F(9.5f, true); copy.SetBounds(282, 40, 74, 32);
+            copy.Click += (s, e) =>
+            {
+                string a; lock (Link) a = Link.Address;
+                if (string.IsNullOrEmpty(a)) return;
+                try { Clipboard.SetText(a); copy.Text = "복사됨"; copy.Fill = Theme.Ok; copy.Fore = Color.FromArgb(5, 6, 10); copy.Invalidate(); } catch { }
+                var t = new System.Windows.Forms.Timer { Interval = 1400 };
+                t.Tick += (x, y) => { t.Stop(); copy.Text = "복사"; copy.Fill = Theme.Accent; copy.Fore = Color.White; copy.Invalidate(); };
+                t.Start();
+            };
+            Controls.Add(copy);
+
+            Lbl(new Label { Text = "내 PC" }, 9, false, Theme.Muted, 16, 84);
+            Lbl(target, 10.5f, true, Theme.Text, 16, 104); target.AutoSize = false; target.AutoEllipsis = true; target.Size = new Size(250, 22);
+            change.Text = "바꾸기"; change.Font = Theme.F(9.5f, true); change.SetBounds(282, 92, 74, 32);
+            change.Click += (s, e) => { if (PickRequested != null) PickRequested(this); };
+            Controls.Add(change);
+
+            srvDot.Location = new Point(16, 144); srvDot.Size = new Size(8, 8); Controls.Add(srvDot);
+            Lbl(info, 9, false, Theme.Muted, 28, 139);
+            rcon.Text = "웹에서 명령어 쓰기 켜기"; rcon.LinkColor = Theme.Accent; rcon.Font = Theme.F(9); rcon.AutoSize = true; rcon.Location = new Point(220, 139); rcon.BackColor = Color.Transparent; rcon.Visible = false;
+            rcon.LinkClicked += (s, e) => { var err = Link.EnableRcon(); rcon.Text = err == null ? "켰어요 · 서버를 다시 켜 주세요" : err; rcon.Enabled = false; };
+            Controls.Add(rcon);
+        }
+
+        void Lbl(Label l, float size, bool bold, Color c, int x, int y)
+        {
+            l.Font = Theme.F(size, bold); l.ForeColor = c; l.AutoSize = true; l.Location = new Point(x, y); l.BackColor = Color.Transparent; Controls.Add(l);
+        }
+
+        string ProgramOn(int port, bool udp)
+        {
+            if (port != progPort) progName = "확인 중";
+            if (port == progPort && Environment.TickCount - progAt < 6000) return progName;
+            progPort = port; progAt = Environment.TickCount;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var hit = Link.Listening(udp).FirstOrDefault(x => x.Item2 == port);
+                if (progPort == port) progName = hit != null ? hit.Item1 : "아직 안 켜짐";
+            });
+            return progName;
+        }
+
+        public void Render()
+        {
+            string phase, error, addr, plan, name; bool? up; List<string> players; bool rcon, pro, udp; int lp;
+            lock (Link) { phase = Link.Phase; error = Link.Error; addr = Link.Address; plan = Link.Plan; name = Link.Name; up = Link.ServerUp; players = Link.Players; rcon = Link.Rcon; pro = Link.Pro; udp = Link.Udp; lp = Link.LocalPort; }
+            switch (phase)
+            {
+                case "online": status.Text = "연결됨"; dot.Fill = Theme.Ok; break;
+                case "connecting": status.Text = "연결 중"; dot.Fill = Theme.Accent; break;
+                case "offline": status.Text = "다시 연결하는 중"; dot.Fill = Theme.Warn; break;
+                default: status.Text = "연결할 수 없어요"; dot.Fill = Theme.Bad; break;
+            }
+            dot.Invalidate();
+            kind.Location = new Point(34 + status.PreferredWidth + 6, 17);
+            kind.Text = (name ?? "") + (plan != null ? " · " + plan : "");
+            if (phase == "error") { address.Font = Theme.F(9.5f); address.ForeColor = Theme.Bad; address.Text = error ?? ""; }
+            else { address.Font = new Font("Consolas", (addr ?? "").Length > 26 ? 11 : 13, FontStyle.Bold); address.ForeColor = Theme.Text; address.Text = addr ?? "-"; }
+            copy.Enabled = phase == "online" && addr != null;
+
+            target.Text = lp > 0 ? ProgramOn(lp, udp) + " · " + lp : "-";
+            change.Text = pro ? "바꾸기" : "프로"; change.Enabled = phase == "online"; change.Invalidate();
+
+            srvDot.Fill = up == null ? Theme.Line : up.Value ? Theme.Ok : Theme.Bad; srvDot.Invalidate();
+            info.Text = (up == null ? "내 서버 -" : up.Value ? "내 서버 켜짐" : "내 서버 꺼짐") + (players != null ? " · 접속 " + players.Count + "명" : "");
+            this.rcon.Visible = Link.ServerDir != null && !rcon && phase == "online" && (Link.Kind == "java" || Link.Kind == "bedrock") && this.rcon.Enabled;
+        }
+    }
+
     class MainForm : Form
     {
-        readonly Link link; readonly Args opt;
-        readonly Panel keyView = new Panel(), mainView = new Panel(), pickView = new Panel();
-        readonly Label targetV = new Label(), targetKind = new Label(), pickErr = new Label();
+        readonly Args opt;
+        readonly List<TunnelCard> cards = new List<TunnelCard>();
+        readonly FlowLayoutPanel list = new FlowLayoutPanel();
+        readonly Panel keyView = new Panel(), pickView = new Panel();
+        readonly TextBox keyBox = new TextBox(), pickPort = new TextBox();
+        readonly Label keyErr = new Label(), pickErr = new Label(), pickTitle = new Label();
         readonly ListBox pickList = new ListBox();
-        readonly TextBox pickPort = new TextBox();
-        bool picking;
-        readonly TextBox keyBox = new TextBox();
-        readonly Label keyErr = new Label(), status = new Label(), address = new Label(), serverV = new Label(), playersV = new Label(), planV = new Label();
-        readonly Dot statusDot = new Dot(), serverDot = new Dot();
-        readonly PillButton copyBtn = new PillButton(), rconBtn = new PillButton();
-        readonly CardPanel rconCard = new CardPanel();
-        readonly LinkLabel change = new LinkLabel();
+        readonly LinkLabel add = new LinkLabel();
+        readonly PillButton keyCancel = new PillButton();
         readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
-        bool editingKey;
+        TunnelCard picking;
 
-        public MainForm(Link link, Args opt)
+        public MainForm(Args opt)
         {
-            this.link = link; this.opt = opt;
+            this.opt = opt;
             Text = "Aude Link"; BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.F(10);
-            ClientSize = new Size(420, 560); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(420, 640); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            // 맨 위
             var logo = new PictureBox { Size = new Size(30, 30), Location = new Point(24, 22), SizeMode = PictureBoxSizeMode.Zoom };
             try { logo.Image = Icon.ExtractAssociatedIcon(Application.ExecutablePath).ToBitmap(); } catch { }
-            var title = new Label { Text = "Aude Link", Font = Theme.F(14, true), AutoSize = true, Location = new Point(60, 24), ForeColor = Theme.Text };
-            Controls.Add(logo); Controls.Add(title);
+            Controls.Add(logo);
+            Controls.Add(new Label { Text = "Aude Link", Font = Theme.F(14, true), AutoSize = true, Location = new Point(60, 24), ForeColor = Theme.Text });
+            add.Text = "+ 추가"; add.LinkColor = Theme.Accent; add.ActiveLinkColor = Theme.Text; add.Font = Theme.F(10, true); add.AutoSize = true; add.Location = new Point(340, 29);
+            add.LinkClicked += (s, e) => ShowKey(null);
+            Controls.Add(add);
 
-            BuildKeyView(); BuildMainView(); BuildPickView();
+            list.SetBounds(24, 74, 384, 560); list.FlowDirection = FlowDirection.TopDown; list.WrapContents = false; list.AutoScroll = true; list.BackColor = Theme.Bg;
+            Controls.Add(list);
+            BuildKeyView(); BuildPickView(); SetupTray();
 
-            change.Text = "키 바꾸기"; change.LinkColor = Theme.Muted; change.ActiveLinkColor = Theme.Text; change.Font = Theme.F(9); change.AutoSize = true; change.Location = new Point(330, 30);
-            change.LinkClicked += (s, e) => ShowKey(null);
-            Controls.Add(change);
-            SetupTray();
+            // 저장된 키들 (예전 한 개짜리 설정도 읽는다)
+            var keys = SavedKeys();
+            if (opt.Key != null && opt.Key.Length > 0 && !keys.Contains(opt.Key)) keys.Insert(0, opt.Key);
+            var envKey = Environment.GetEnvironmentVariable("AUDE_TUNNEL_TOKEN");
+            if (envKey != null && !keys.Contains(envKey)) keys.Add(envKey);
+            foreach (var k in keys) AddTunnel(k, false);
+            SaveKeys();
 
-            tick.Interval = 500; tick.Tick += (s, e) => Render(); tick.Start();
-            // Windows 시작 시 자동 실행 (끄지 않았다면 늘 등록해 둔다)
-            if (opt.Snapshot == null && link.Config.Get("autostart") != "off") AutoStart(true);
-            // 키가 있으면 바로 연결. 백그라운드로 시작했고 키가 있으면 창은 안 띄운다
-            string key0 = opt.Key ?? Environment.GetEnvironmentVariable("AUDE_TUNNEL_TOKEN") ?? link.Config.Get("token");
-            hidden = opt.Background && !string.IsNullOrEmpty(key0);
-            if (!string.IsNullOrEmpty(key0)) link.Start(key0);
+            if (opt.Snapshot == null && Link.Config.Get("autostart") != "off") AutoStart(true);
+            hidden = opt.Background && cards.Count > 0;
+
+            tick.Interval = 500; tick.Tick += (s, e) => RenderAll(); tick.Start();
             Shown += (s, e) =>
             {
-                if (string.IsNullOrEmpty(key0)) ShowKey(null);
+                if (cards.Count == 0) ShowKey(null);
                 if (opt.Snapshot != null)
                 {
+                    if (Environment.GetEnvironmentVariable("AUDE_SNAP_PICK") == "1" && cards.Count > 0) { var pk = new System.Windows.Forms.Timer { Interval = 2500 }; pk.Tick += (x, y) => { pk.Stop(); ShowPick(cards[0], true); }; pk.Start(); }
                     var t = new System.Windows.Forms.Timer { Interval = Math.Max(1, opt.Seconds) * 1000 };
-                    if (Environment.GetEnvironmentVariable("AUDE_SNAP_PICK") == "1") { var pk = new System.Windows.Forms.Timer { Interval = 1500 }; pk.Tick += (x, y) => { pk.Stop(); ShowPick(); }; pk.Start(); }
-                    t.Tick += (a, b) => { t.Stop(); Render(); Snap(opt.Snapshot); Quit(); };
+                    t.Tick += (a, b) => { t.Stop(); RenderAll(); Snap(opt.Snapshot); Quit(); };
                     t.Start();
                 }
             };
         }
 
+        static List<string> SavedKeys()
+        {
+            var raw = Link.Config.Get("tokens") ?? Link.Config.Get("token") ?? "";
+            return raw.Split(',').Select(x => x.Trim()).Where(x => x.StartsWith("audt_")).Distinct().ToList();
+        }
+        void SaveKeys() { Link.Config.Set("tokens", string.Join(",", cards.Select(c => c.Link.Token))); Link.Config.Set("token", null); }
+
+        void AddTunnel(string key, bool save)
+        {
+            if (cards.Any(c => c.Link.Token == key)) return;
+            var link = new Link(opt);
+            var card = new TunnelCard(link);
+            card.PickRequested += c => ShowPick(c, false);
+            card.RemoveRequested += c =>
+            {
+                c.Link.Stop(); cards.Remove(c); list.Controls.Remove(c); SaveKeys();
+                if (cards.Count == 0) ShowKey(null);
+            };
+            cards.Add(card); list.Controls.Add(card);
+            link.Start(key);
+            if (save) SaveKeys();
+        }
+
+        void Snap(string file)
+        {
+            using (var bmp = new Bitmap(Width, Height)) { DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height)); bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png); }
+        }
+
+        Label L(string text, float size, bool bold, Color color, int x, int y, Control parent)
+        {
+            var l = new Label { Text = text, Font = Theme.F(size, bold), ForeColor = color, AutoSize = true, Location = new Point(x, y), BackColor = Color.Transparent };
+            parent.Controls.Add(l); return l;
+        }
+
+        // ── 키 넣기 (처음 · + 추가)
+        void BuildKeyView()
+        {
+            keyView.SetBounds(0, 70, 420, 570); keyView.BackColor = Theme.Bg; keyView.Visible = false;
+            var card = new CardPanel(); card.SetBounds(24, 4, 372, 260); keyView.Controls.Add(card);
+            L("키를 넣어 주세요", 14, true, Theme.Text, 18, 18, card);
+            L("대시보드 › Link 에서 복사해요", 9.5f, false, Theme.Muted, 20, 52, card);
+            keyBox.SetBounds(20, 88, 332, 30); keyBox.Font = new Font("Consolas", 12); keyBox.BackColor = Color.FromArgb(11, 13, 20); keyBox.ForeColor = Theme.Text; keyBox.BorderStyle = BorderStyle.FixedSingle;
+            keyBox.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AddKey(); } };
+            card.Controls.Add(keyBox);
+            keyErr.SetBounds(20, 126, 332, 22); keyErr.ForeColor = Theme.Bad; keyErr.Font = Theme.F(9); keyErr.BackColor = Color.Transparent; card.Controls.Add(keyErr);
+            keyCancel.Text = "취소"; keyCancel.Fill = Color.FromArgb(35, 37, 58); keyCancel.Fore = Theme.Text; keyCancel.SetBounds(20, 192, 120, 46); keyCancel.Click += (s, e) => HideOverlay(); card.Controls.Add(keyCancel);
+            var go = new PillButton { Text = "연결" }; go.SetBounds(150, 192, 202, 46); go.Click += (s, e) => AddKey(); card.Controls.Add(go);
+            Controls.Add(keyView);
+        }
+        void ShowKey(string err)
+        {
+            keyErr.Text = err ?? ""; keyBox.Text = ""; keyCancel.Visible = cards.Count > 0;
+            list.Visible = false; pickView.Visible = false; keyView.Visible = true; add.Visible = false;
+            keyBox.Focus();
+        }
+        void AddKey()
+        {
+            string k = keyBox.Text.Trim();
+            if (!k.StartsWith("audt_")) { keyErr.Text = "키는 audt_ 로 시작해요."; return; }
+            if (cards.Any(c => c.Link.Token == k)) { keyErr.Text = "이미 넣은 키예요."; return; }
+            AddTunnel(k, true); HideOverlay();
+        }
+
+        // ── 어떤 프로그램을 열까요 (프로)
+        void BuildPickView()
+        {
+            pickView.SetBounds(0, 70, 420, 570); pickView.BackColor = Theme.Bg; pickView.Visible = false;
+            var card = new CardPanel(); card.SetBounds(24, 4, 372, 520); pickView.Controls.Add(card);
+            pickTitle.Text = "어떤 프로그램을 열까요?"; pickTitle.Font = Theme.F(14, true); pickTitle.ForeColor = Theme.Text; pickTitle.AutoSize = true; pickTitle.Location = new Point(18, 18); pickTitle.BackColor = Color.Transparent; card.Controls.Add(pickTitle);
+            L("이 PC 에서 돌아가는 프로그램", 9.5f, false, Theme.Muted, 20, 52, card);
+            pickList.SetBounds(20, 78, 332, 270); pickList.BackColor = Color.FromArgb(11, 13, 20); pickList.ForeColor = Theme.Text; pickList.BorderStyle = BorderStyle.FixedSingle;
+            pickList.Font = Theme.F(10.5f); pickList.IntegralHeight = false; pickList.DrawMode = DrawMode.OwnerDrawFixed; pickList.ItemHeight = 30;
+            pickList.DrawItem += (s, e) =>
+            {
+                if (e.Index < 0) return;
+                bool sel = (e.State & DrawItemState.Selected) != 0;
+                using (var b = new SolidBrush(sel ? Color.FromArgb(60, 139, 92, 246) : pickList.BackColor)) e.Graphics.FillRectangle(b, e.Bounds);
+                var it = pickList.Items[e.Index] as PickItem;
+                if (it == null) { TextRenderer.DrawText(e.Graphics, pickList.Items[e.Index].ToString(), pickList.Font, new Rectangle(e.Bounds.X + 10, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height), Theme.Muted, TextFormatFlags.VerticalCenter); return; }
+                TextRenderer.DrawText(e.Graphics, it.Port.ToString(), new Font("Consolas", 10.5f, FontStyle.Bold), new Rectangle(e.Bounds.X + 10, e.Bounds.Y, 64, e.Bounds.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(e.Graphics, it.Name, pickList.Font, new Rectangle(e.Bounds.X + 76, e.Bounds.Y, e.Bounds.Width - 82, e.Bounds.Height), Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            };
+            pickList.SelectedIndexChanged += (s, e) => { var t = pickList.SelectedItem as PickItem; if (t != null) pickPort.Text = t.Port.ToString(); };
+            pickList.DoubleClick += (s, e) => SavePick();
+            card.Controls.Add(pickList);
+            L("또는 포트 직접 입력", 9.5f, false, Theme.Muted, 20, 362, card);
+            pickPort.SetBounds(20, 386, 332, 30); pickPort.Font = new Font("Consolas", 12); pickPort.BackColor = Color.FromArgb(11, 13, 20); pickPort.ForeColor = Theme.Text; pickPort.BorderStyle = BorderStyle.FixedSingle; pickPort.MaxLength = 5;
+            pickPort.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SavePick(); } };
+            card.Controls.Add(pickPort);
+            pickErr.SetBounds(20, 420, 332, 20); pickErr.ForeColor = Theme.Bad; pickErr.Font = Theme.F(9); pickErr.BackColor = Color.Transparent; card.Controls.Add(pickErr);
+            var cancel = new PillButton { Text = "취소", Fill = Color.FromArgb(35, 37, 58), Fore = Theme.Text }; cancel.SetBounds(20, 452, 120, 46); cancel.Click += (s, e) => HideOverlay(); card.Controls.Add(cancel);
+            var ok = new PillButton { Text = "열기" }; ok.SetBounds(150, 452, 202, 46); ok.Click += (s, e) => SavePick(); card.Controls.Add(ok);
+            Controls.Add(pickView);
+        }
+
+        class PickItem { public string Name; public int Port; public override string ToString() { return Port + " " + Name; } }
+
+        void ShowPick(TunnelCard c, bool force)
+        {
+            bool pro, udp; int cur; lock (c.Link) { pro = c.Link.Pro; udp = c.Link.Udp; cur = c.Link.LocalPort; }
+            if (!pro && !force) { ShowUpsell(); return; }
+            picking = c; pickErr.Text = ""; pickList.Items.Clear(); pickList.Items.Add("찾는 중…");
+            pickPort.Text = cur > 0 ? cur.ToString() : "";
+            list.Visible = false; keyView.Visible = false; pickView.Visible = true; add.Visible = false;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var found = Link.Listening(udp);
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        pickList.Items.Clear();
+                        foreach (var f in found) pickList.Items.Add(new PickItem { Name = f.Item1, Port = f.Item2 });
+                        if (found.Count == 0) pickList.Items.Add("돌아가는 프로그램이 없어요");
+                    }));
+                }
+                catch { }
+            });
+        }
+        void ShowUpsell()
+        {
+            // 무료: 보낼 포트는 대시보드에서 정한다. 앱에서 고르기는 프로
+            if (MessageBox.Show("앱에서 프로그램 · 포트 고르기는 프로 플랜에서 쓸 수 있어요.\n대시보드를 열까요?", "Aude Link", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                try { System.Diagnostics.Process.Start("https://dash.aude.kr/tunnels"); } catch { }
+        }
+        void HideOverlay() { picking = null; pickView.Visible = false; keyView.Visible = false; list.Visible = true; add.Visible = true; RenderAll(); }
+        void SavePick()
+        {
+            int port;
+            if (picking == null) return;
+            if (!int.TryParse(pickPort.Text.Trim(), out port) || port < 1 || port > 65535) { pickErr.Text = "1 ~ 65535 사이 숫자를 넣어 주세요."; return; }
+            picking.Link.SetLocalPort(port);
+            HideOverlay();
+        }
+
+        // ── 트레이 · 백그라운드
         NotifyIcon tray; bool quitting, hidden;
-        // 백그라운드로 시작하면 창을 만들기만 하고 보여 주지 않는다
         protected override void SetVisibleCore(bool value)
         {
             if (hidden) { value = false; if (!IsHandleCreated) CreateHandle(); }
@@ -661,16 +952,16 @@ namespace AudeLink
                     if (on) k.SetValue("AudeLink", "\"" + Application.ExecutablePath + "\" --background");
                     else k.DeleteValue("AudeLink", false);
                 }
-                link.Config.Set("autostart", on ? "on" : "off");
+                Link.Config.Set("autostart", on ? "on" : "off");
             }
             catch { }
         }
+
         void SetupTray()
         {
             tray = new NotifyIcon { Icon = Icon, Text = "Aude Link", Visible = true };
             var menu = new ContextMenuStrip();
             menu.Items.Add("열기", null, (s, e) => ShowWindow());
-            menu.Items.Add("주소 복사", null, (s, e) => { string a; lock (link) a = link.Address; if (!string.IsNullOrEmpty(a)) try { Clipboard.SetText(a); } catch { } });
             menu.Items.Add(new ToolStripSeparator());
             var auto = new ToolStripMenuItem("Windows 시작 시 실행") { Checked = AutoStartOn(), CheckOnClick = true };
             auto.CheckedChanged += (s, e) => AutoStart(auto.Checked);
@@ -678,7 +969,6 @@ namespace AudeLink
             menu.Items.Add("끝내기", null, (s, e) => Quit());
             tray.ContextMenuStrip = menu;
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
-            // 두 번째로 실행하면 이 창을 띄운다
             var signal = new EventWaitHandle(false, EventResetMode.AutoReset, "AudeLink.Show");
             var t = new Thread(() => { while (true) { signal.WaitOne(); try { BeginInvoke((Action)ShowWindow); } catch { } } }) { IsBackground = true };
             t.Start();
@@ -698,201 +988,14 @@ namespace AudeLink
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // 제목 표시줄도 어둡게 (Windows 10 1809+ / 11)
             try { int on = 1; if (DwmSetWindowAttribute(Handle, 20, ref on, 4) != 0) DwmSetWindowAttribute(Handle, 19, ref on, 4); } catch { }
         }
 
-        void Snap(string file)
+        void RenderAll()
         {
-            using (var bmp = new Bitmap(Width, Height)) { DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height)); bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png); }
-        }
-
-        Label L(string text, float size, bool bold, Color color, int x, int y, Control parent)
-        {
-            var l = new Label { Text = text, Font = Theme.F(size, bold), ForeColor = color, AutoSize = true, Location = new Point(x, y), BackColor = Color.Transparent };
-            parent.Controls.Add(l); return l;
-        }
-
-        void BuildKeyView()
-        {
-            keyView.SetBounds(0, 70, 420, 520); keyView.BackColor = Theme.Bg;
-            var card = new CardPanel(); card.SetBounds(24, 10, 372, 250); keyView.Controls.Add(card);
-            L("키를 넣어 주세요", 14, true, Theme.Text, 18, 18, card);
-            L("대시보드 › Link 에서 복사해요", 9.5f, false, Theme.Muted, 20, 52, card);
-            keyBox.SetBounds(20, 88, 332, 30); keyBox.Font = new Font("Consolas", 12); keyBox.BackColor = Color.FromArgb(11, 13, 20); keyBox.ForeColor = Theme.Text; keyBox.BorderStyle = BorderStyle.FixedSingle;
-            keyBox.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Connect(); } };
-            card.Controls.Add(keyBox);
-            keyErr.SetBounds(20, 126, 332, 22); keyErr.ForeColor = Theme.Bad; keyErr.Font = Theme.F(9); keyErr.BackColor = Color.Transparent; card.Controls.Add(keyErr);
-            var go = new PillButton { Text = "연결" }; go.SetBounds(20, 182, 332, 46); go.Click += (s, e) => Connect(); card.Controls.Add(go);
-            Controls.Add(keyView);
-        }
-
-        void Connect()
-        {
-            string k = keyBox.Text.Trim();
-            if (!k.StartsWith("audt_")) { keyErr.Text = "키는 audt_ 로 시작해요."; return; }
-            keyErr.Text = ""; editingKey = false; link.Start(k); Render();
-        }
-
-        void BuildMainView()
-        {
-            mainView.SetBounds(0, 70, 420, 490); mainView.BackColor = Theme.Bg;
-            var card = new CardPanel(); card.SetBounds(24, 10, 372, 210); mainView.Controls.Add(card);
-            statusDot.Location = new Point(20, 27); card.Controls.Add(statusDot);
-            status.Font = Theme.F(15, true); status.AutoSize = true; status.Location = new Point(38, 16); status.ForeColor = Theme.Text; status.BackColor = Color.Transparent; card.Controls.Add(status);
-            L("친구에게 보낼 주소", 9.5f, false, Theme.Muted, 20, 62, card);
-            address.Font = new Font("Consolas", 16, FontStyle.Bold); address.AutoSize = false; address.SetBounds(18, 86, 340, 34); address.ForeColor = Theme.Text; address.BackColor = Color.Transparent; card.Controls.Add(address);
-            copyBtn.Text = "주소 복사"; copyBtn.Fill = Theme.Accent; copyBtn.Fore = Color.White; copyBtn.SetBounds(20, 140, 332, 46);
-            copyBtn.Click += (s, e) =>
-            {
-                string a; lock (link) a = link.Address;
-                if (string.IsNullOrEmpty(a)) return;
-                try { Clipboard.SetText(a); copyBtn.Text = "복사했어요"; copyBtn.Fill = Theme.Ok; copyBtn.Fore = Color.FromArgb(5, 6, 10); copyBtn.Invalidate(); } catch { }
-                var t = new System.Windows.Forms.Timer { Interval = 1500 };
-                t.Tick += (x, y) => { t.Stop(); copyBtn.Text = "주소 복사"; copyBtn.Fill = Theme.Accent; copyBtn.Fore = Color.White; copyBtn.Invalidate(); };
-                t.Start();
-            };
-            card.Controls.Add(copyBtn);
-
-            // 내 PC: 지금 어느 프로그램 · 포트로 보내는지
-            var tgt = new CardPanel(); tgt.SetBounds(24, 234, 372, 70); mainView.Controls.Add(tgt);
-            L("내 PC", 9, false, Theme.Muted, 16, 12, tgt);
-            targetKind.Font = Theme.F(9); targetKind.ForeColor = Theme.Muted; targetKind.AutoSize = true; targetKind.Location = new Point(58, 12); targetKind.BackColor = Color.Transparent; tgt.Controls.Add(targetKind);
-            targetV.Font = Theme.F(12, true); targetV.AutoSize = true; targetV.Location = new Point(14, 34); targetV.ForeColor = Theme.Text; targetV.BackColor = Color.Transparent; tgt.Controls.Add(targetV);
-            var chg = new PillButton { Text = "바꾸기" }; chg.Font = Theme.F(10, true); chg.SetBounds(276, 17, 80, 36); chg.Click += (s, e) => ShowPick(); tgt.Controls.Add(chg);
-
-            // 작은 상자 3개
-            string[] names = { "내 서버", "접속", "플랜" };
-            Label[] vals = { serverV, playersV, planV };
-            for (int i = 0; i < 3; i++)
-            {
-                var c = new CardPanel(); c.SetBounds(24 + i * 128, 318, 116, 74); mainView.Controls.Add(c);
-                L(names[i], 9, false, Theme.Muted, 14, 12, c);
-                var v = vals[i]; v.Font = Theme.F(12, true); v.AutoSize = true; v.Location = new Point(i == 0 ? 30 : 14, 36); v.ForeColor = Theme.Text; v.BackColor = Color.Transparent; c.Controls.Add(v);
-                if (i == 0) { serverDot.Location = new Point(14, 43); serverDot.Size = new Size(10, 10); c.Controls.Add(serverDot); }
-            }
-
-            // 웹에서 명령어 쓰기 (서버 폴더에서 실행했고 아직 꺼져 있을 때)
-            rconCard.SetBounds(24, 406, 372, 70); mainView.Controls.Add(rconCard);
-            L("웹에서 명령어 쓰기", 10.5f, true, Theme.Text, 16, 14, rconCard);
-            L("켜고 서버를 한 번 다시 켜 주세요", 9, false, Theme.Muted, 16, 40, rconCard);
-            rconBtn.Text = "켜기"; rconBtn.Height = 36; rconBtn.SetBounds(276, 17, 80, 36); rconBtn.Font = Theme.F(10, true);
-            rconBtn.Click += (s, e) => { var err = link.EnableRcon(); rconBtn.Text = err == null ? "켰어요" : "실패"; rconBtn.Enabled = false; rconBtn.Invalidate(); };
-            rconCard.Controls.Add(rconBtn);
-
-            Controls.Add(mainView);
-        }
-
-        void BuildPickView()
-        {
-            pickView.SetBounds(0, 70, 420, 490); pickView.BackColor = Theme.Bg; pickView.Visible = false;
-            var card = new CardPanel(); card.SetBounds(24, 10, 372, 460); pickView.Controls.Add(card);
-            L("어떤 프로그램을 열까요?", 14, true, Theme.Text, 18, 18, card);
-            L("이 PC 에서 돌아가는 프로그램", 9.5f, false, Theme.Muted, 20, 52, card);
-            pickList.SetBounds(20, 78, 332, 214); pickList.BackColor = Color.FromArgb(11, 13, 20); pickList.ForeColor = Theme.Text; pickList.BorderStyle = BorderStyle.FixedSingle;
-            pickList.Font = new Font("Consolas", 11); pickList.IntegralHeight = false;
-            pickList.SelectedIndexChanged += (s, e) => { var t = pickList.SelectedItem as PickItem; if (t != null) pickPort.Text = t.Port.ToString(); };
-            pickList.DoubleClick += (s, e) => SavePick();
-            card.Controls.Add(pickList);
-            L("또는 포트 직접 입력", 9.5f, false, Theme.Muted, 20, 304, card);
-            pickPort.SetBounds(20, 328, 332, 30); pickPort.Font = new Font("Consolas", 12); pickPort.BackColor = Color.FromArgb(11, 13, 20); pickPort.ForeColor = Theme.Text; pickPort.BorderStyle = BorderStyle.FixedSingle; pickPort.MaxLength = 5;
-            pickPort.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SavePick(); } };
-            card.Controls.Add(pickPort);
-            pickErr.SetBounds(20, 362, 332, 20); pickErr.ForeColor = Theme.Bad; pickErr.Font = Theme.F(9); pickErr.BackColor = Color.Transparent; card.Controls.Add(pickErr);
-            var cancel = new PillButton { Text = "취소", Fill = Color.FromArgb(35, 37, 58), Fore = Theme.Text }; cancel.SetBounds(20, 392, 120, 46); cancel.Click += (s, e) => HidePick(); card.Controls.Add(cancel);
-            var ok = new PillButton { Text = "열기" }; ok.SetBounds(150, 392, 202, 46); ok.Click += (s, e) => SavePick(); card.Controls.Add(ok);
-            Controls.Add(pickView);
-        }
-
-        class PickItem
-        {
-            public string Name; public int Port;
-            public override string ToString() { return Port.ToString().PadRight(7) + Name; }
-        }
-
-        void ShowPick()
-        {
-            picking = true; pickErr.Text = ""; pickList.Items.Clear(); pickList.Items.Add("찾는 중…");
-            int cur; bool udp; lock (link) { cur = link.LocalPort; udp = link.Udp; }
-            pickPort.Text = cur > 0 ? cur.ToString() : "";
-            mainView.Visible = false; keyView.Visible = false; pickView.Visible = true; change.Visible = false;
-            ThreadPool.QueueUserWorkItem(_ =>
-            {
-                var found = Link.Listening(udp);
-                try
-                {
-                    BeginInvoke((Action)(() =>
-                    {
-                        pickList.Items.Clear();
-                        foreach (var f in found) pickList.Items.Add(new PickItem { Name = f.Item1, Port = f.Item2 });
-                        if (found.Count == 0) pickList.Items.Add("돌아가는 프로그램이 없어요");
-                    }));
-                }
-                catch { }
-            });
-        }
-        void HidePick() { picking = false; pickView.Visible = false; Render(); }
-        void SavePick()
-        {
-            int port;
-            if (!int.TryParse(pickPort.Text.Trim(), out port) || port < 1 || port > 65535) { pickErr.Text = "1 ~ 65535 사이 숫자를 넣어 주세요."; return; }
-            link.SetLocalPort(port);
-            HidePick();
-        }
-
-        void ShowKey(string err)
-        {
-            editingKey = true; keyErr.Text = err ?? ""; keyView.Visible = true; mainView.Visible = false; change.Visible = false;
-            keyBox.Focus();
-        }
-
-        // 포트 → 프로그램 이름 (5초마다 한 번만 찾는다)
-        string progName; int progPort; long progAt;
-        string ProgramOn(int port)
-        {
-            if (port != progPort) progName = "확인 중";
-            if (port == progPort && Environment.TickCount - progAt < 5000) return progName;
-            progPort = port; progAt = Environment.TickCount;
-            bool udp; lock (link) udp = link.Udp;
-            ThreadPool.QueueUserWorkItem(_ =>
-            {
-                var hit = Link.Listening(udp).FirstOrDefault(x => x.Item2 == port);
-                if (progPort == port) progName = hit != null ? hit.Item1 : "아직 안 켜짐";
-            });
-            return progName;
-        }
-
-        void Render()
-        {
-            string phase, error, addr, plan; bool? up; List<string> players; bool rcon;
-            lock (link) { phase = link.Phase; error = link.Error; addr = link.Address; plan = link.Plan; up = link.ServerUp; players = link.Players; rcon = link.Rcon; }
-            if (phase == "need-key") { if (!editingKey) ShowKey(error); return; }
-            if (editingKey || picking) return;
-            keyView.Visible = false; mainView.Visible = true; change.Visible = true;
-
-            switch (phase)
-            {
-                case "online": status.Text = "연결됨"; statusDot.Fill = Theme.Ok; break;
-                case "connecting": status.Text = "연결 중"; statusDot.Fill = Theme.Accent; break;
-                case "offline": status.Text = "다시 연결하는 중"; statusDot.Fill = Theme.Warn; break;
-                default: status.Text = "연결할 수 없어요"; statusDot.Fill = Theme.Bad; break;
-            }
-            statusDot.Invalidate();
-            address.Text = phase == "error" ? "" : (addr ?? "-");
-            address.Font = new Font("Consolas", (addr ?? "").Length > 24 ? 13 : 16, FontStyle.Bold);
-            if (phase == "error") { address.Text = error ?? ""; address.Font = Theme.F(10); address.ForeColor = Theme.Bad; } else address.ForeColor = Theme.Text;
-            copyBtn.Enabled = phase == "online" && addr != null;
-
-            serverV.Text = up == null ? "-" : up.Value ? "켜짐" : "꺼짐";
-            serverDot.Fill = up == null ? Theme.Line : up.Value ? Theme.Ok : Theme.Bad; serverDot.Invalidate();
-            playersV.Text = players != null ? players.Count + "명" : "-";
-            planV.Text = plan ?? "-";
-            int lp; string kind; lock (link) { lp = link.LocalPort; kind = link.Name; }
-            targetV.Text = lp > 0 ? ProgramOn(lp) + " · " + lp : "-";
-            targetKind.Text = kind ?? "";
-
-            rconCard.Visible = link.ServerDir != null && !rcon && phase == "online";
-            if (tray != null) tray.Text = "Aude Link · " + status.Text;
+            foreach (var c in cards) c.Render();
+            int on = cards.Count(c => { lock (c.Link) return c.Link.Phase == "online"; });
+            if (tray != null) tray.Text = "Aude Link · " + on + " / " + cards.Count + " 연결됨";
         }
     }
 }

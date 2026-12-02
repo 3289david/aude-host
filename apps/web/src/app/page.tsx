@@ -241,6 +241,7 @@ export default async function Home() {
               <div key={n} className={`rounded-3xl border p-7 ${i ? "border-[#6ee7a0]/40 bg-[#6ee7a0]/[0.05]" : "border-white/10 bg-white/[0.03]"}`}>
                 <div className={`text-sm font-bold ${i ? "text-[#6ee7a0]" : "text-white/70"}`}>{n}</div>
                 <div className="mt-2 text-3xl font-extrabold">{price}<span className="text-sm font-normal text-muted">{i ? " /30일" : ""}</span></div>
+                {i ? <div className="mt-1 text-xs text-[#6ee7a0]">호스팅 유료 요금제를 쓰면 무료</div> : null}
                 <ul className="mt-5 space-y-1.5 text-sm text-white/75">{pts.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>
             ))}

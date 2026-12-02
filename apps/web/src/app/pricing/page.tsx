@@ -74,6 +74,7 @@ export default function Pricing() {
             <div key={p.id} className={`flex flex-col rounded-3xl border p-7 ${i ? "border-accent/50 bg-accent/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
               <div className={`text-sm font-bold ${i ? "text-accent" : "text-white/70"}`}>{p.name}</div>
               <div className="mt-2 text-3xl font-extrabold">{p.priceKrw ? `${p.priceKrw.toLocaleString()}원` : "0원"}<span className="text-sm font-normal text-muted">{p.priceKrw ? " / 30일" : ""}</span></div>
+                  {p.priceKrw > 0 && <div className="mt-1 text-xs text-[#6ee7a0]">호스팅 유료 요금제를 쓰면 무료</div>}
               <ul className="mt-5 flex-1 space-y-2 text-sm text-white/80">{items.map((x) => <li key={x} className="flex gap-2"><span style={{ color: GREEN }}>✓</span>{x}</li>)}</ul>
               <Link href="/tunnels" className={`mt-6 rounded-full py-2.5 text-center text-sm font-semibold ${i ? "bg-white text-[#05060a]" : "border border-white/20 hover:bg-white hover:text-[#05060a]"}`}>{i ? "프로로 시작" : "무료로 시작"}</Link>
             </div>

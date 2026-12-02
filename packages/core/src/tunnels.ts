@@ -2,7 +2,7 @@
 // 사용자 PC 에서 도는 서버를, PC 에 깔린 작은 프로그램(aude-tunnel)이 우리 중계 서버(apps/tunnel)로 이어 준다.
 // 친구들은 중계 서버 주소로 접속하고, 중계 서버가 그 연결을 PC 로 넘긴다. 공유기 포트 열기 필요 없음.
 import { createHash, randomBytes } from "node:crypto";
-import { db, t, eq, and, asc, desc, count, sql, lt } from "@aude/db";
+import { db, t, eq, and, asc, desc, count, sql, lt, gt } from "@aude/db";
 import { cloudflare, subdomainBases } from "./cloudflare";
 import { changePoints } from "./points";
 import { logActivity } from "./activity";
@@ -58,6 +58,22 @@ export function planOf(u: { tunnelProUntil: Date | null } | null | undefined): T
   return u?.tunnelProUntil && u.tunnelProUntil > new Date() ? TUNNEL_PLANS.PRO : TUNNEL_PLANS.FREE;
 }
 
+/** 호스팅 유료 요금제(사양 · 유료 서버)를 쓰는 중이면 Aude Link 프로가 무료 */
+export async function hasPaidHosting(userId: string) {
+  const now = new Date();
+  const pool = await db.query.resourcePools.findFirst({ where: and(eq(t.resourcePools.ownerId, userId), gt(t.resourcePools.expiresAt, now)), columns: { id: true } });
+  if (pool) return true;
+  const [srv] = await db.select({ id: t.servers.id }).from(t.servers).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
+    .where(and(eq(t.servers.ownerId, userId), gt(t.servers.expiresAt, now), eq(t.plans.isFree, false))).limit(1);
+  return !!srv;
+}
+
+/** 지금 플랜: 직접 산 프로 → 호스팅 유료 요금제 → 무료 */
+export async function planFor(userId: string, u?: { tunnelProUntil: Date | null } | null) {
+  if (planOf(u) === TUNNEL_PLANS.PRO) return TUNNEL_PLANS.PRO;
+  return (await hasPaidHosting(userId)) ? TUNNEL_PLANS.PRO : TUNNEL_PLANS.FREE;
+}
+
 /** 친구에게 알려줄 주소 */
 export function tunnelAddress(x: Pick<Row, "kind" | "publicPort" | "subdomain">) {
   if (x.subdomain && x.kind === "http") return `https://${x.subdomain}`;
@@ -71,10 +87,11 @@ const usable = (x: Pick<Row, "kind">, plan: TunnelPlan) => plan.kinds.includes(x
 
 export async function listTunnels(userId: string) {
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true, points: true } });
-  const plan = planOf(u);
+  const plan = await planFor(userId, u);
+  const viaHosting = plan === TUNNEL_PLANS.PRO && planOf(u) !== TUNNEL_PLANS.PRO;
   const list = await db.select().from(t.tunnels).where(eq(t.tunnels.userId, userId)).orderBy(asc(t.tunnels.createdAt));
   return {
-    plan, proUntil: u?.tunnelProUntil ?? null, points: u?.points ?? 0, relay: tunnelRelay(), host: tunnelHost(), bases: subdomainBases(),
+    plan, viaHosting, proUntil: u?.tunnelProUntil ?? null, points: u?.points ?? 0, relay: tunnelRelay(), host: tunnelHost(), bases: subdomainBases(),
     tunnels: list.map((x) => ({
       id: x.id, name: x.name, kind: x.kind, localPort: x.localPort, publicPort: x.publicPort, subdomain: x.subdomain,
       address: tunnelAddress(x), online: tunnelOnline(x), usable: usable(x, plan), bytesTotal: x.bytesTotal, createdAt: x.createdAt,
@@ -93,7 +110,7 @@ async function freePort() {
 
 export async function createTunnel(userId: string, input: { name: string; kind: TunnelKind; localPort?: number }) {
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
-  const plan = planOf(u);
+  const plan = await planFor(userId, u);
   if (!plan.kinds.includes(input.kind)) throw new Error(`${TUNNEL_KINDS[input.kind].name}: 프로 플랜에서 쓸 수 있어요.`);
   const [n] = await db.select({ n: count() }).from(t.tunnels).where(eq(t.tunnels.userId, userId));
   if ((n?.n ?? 0) >= MAX_TUNNELS) throw new Error("너무 많이 만들었어요. 안 쓰는 것을 지운 뒤 다시 만들어 주세요.");
@@ -169,7 +186,7 @@ async function attachSubdomain(x: Row, name: string, baseArg?: string) {
 export async function setTunnelSubdomain(userId: string, id: string, sub: string, baseArg?: string) {
   const x = await own(userId, id);
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
-  if (!planOf(u).customName) throw new Error("주소 이름 바꾸기는 프로 플랜에서 쓸 수 있어요.");
+  if (!(await planFor(userId, u)).customName) throw new Error("주소 이름 바꾸기는 프로 플랜에서 쓸 수 있어요.");
   if (x.kind !== "java" && x.kind !== "http") throw new Error("짧은 주소는 마인크래프트 자바 · 웹사이트에서 쓸 수 있어요.");
   return attachSubdomain(x, sub.trim().toLowerCase(), baseArg);
 }
@@ -180,7 +197,7 @@ const IP_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]+$/i;
 export async function setTunnelBlocked(userId: string, id: string, ips: string[]) {
   await own(userId, id);
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
-  if (!planOf(u).ipBlock) throw new Error("차단은 프로 플랜에서 쓸 수 있어요.");
+  if (!(await planFor(userId, u)).ipBlock) throw new Error("차단은 프로 플랜에서 쓸 수 있어요.");
   const clean = [...new Set(ips.map((x) => x.trim()).filter(Boolean))].slice(0, 500);
   if (clean.some((x) => !IP_RE.test(x))) throw new Error("IP 주소 형식이 아니에요.");
   await db.update(t.tunnels).set({ blockedIps: clean }).where(eq(t.tunnels.id, id));
@@ -191,7 +208,7 @@ export async function setTunnelBlocked(userId: string, id: string, ips: string[]
 export async function tunnelJoinLog(userId: string, id: string) {
   await own(userId, id);
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
-  if (!planOf(u).joinLog) throw new Error("접속 기록은 프로 플랜에서 볼 수 있어요.");
+  if (!(await planFor(userId, u)).joinLog) throw new Error("접속 기록은 프로 플랜에서 볼 수 있어요.");
   return db.select({ ip: t.tunnelJoins.ip, blocked: t.tunnelJoins.blocked, at: t.tunnelJoins.createdAt }).from(t.tunnelJoins)
     .where(eq(t.tunnelJoins.tunnelId, id)).orderBy(desc(t.tunnelJoins.createdAt)).limit(100);
 }
@@ -213,7 +230,7 @@ export async function authTunnel(token: string) {
   if (!x) return { error: "키가 맞지 않아요. 대시보드에서 키를 다시 복사해 주세요." } as const;
   const u = await db.query.users.findFirst({ where: eq(t.users.id, x.userId), columns: { tunnelProUntil: true, banned: true } });
   if (u?.banned) return { error: "이용이 정지된 계정이에요." } as const;
-  const plan = planOf(u);
+  const plan = await planFor(x.userId, u);
   if (!usable(x, plan)) return { error: `${TUNNEL_KINDS[x.kind as TunnelKind]?.name ?? "이 종류"}는 프로 플랜에서 쓸 수 있어요.` } as const;
   return {
     tunnel: x, plan, address: tunnelAddress(x), udp: TUNNEL_KINDS[x.kind as TunnelKind]?.udp ?? false,
@@ -231,7 +248,7 @@ export async function tunnelBlockLists(ids: string[]) {
     const x = await db.query.tunnels.findFirst({ where: eq(t.tunnels.id, id), columns: { blockedIps: true, userId: true } });
     if (!x) continue;
     const u = await db.query.users.findFirst({ where: eq(t.users.id, x.userId), columns: { tunnelProUntil: true } });
-    out.set(id, planOf(u).ipBlock ? x.blockedIps : []);
+    out.set(id, (await planFor(x.userId, u)).ipBlock ? x.blockedIps : []);
   }
   return out;
 }
