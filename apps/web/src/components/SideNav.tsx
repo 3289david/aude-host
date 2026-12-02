@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { DiscordIcon } from "./Discord";
 
 export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "help" | "user" | "admin";
 export type SideItem = { href: string; label: string; icon: IconName; warn?: boolean };
@@ -23,7 +24,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 }
 
 /** dash 메뉴: 데스크탑은 왼쪽 세로, 모바일은 위쪽 가로 (넘겨 보기) */
-export function SideNav({ items }: { items: SideItem[] }) {
+export function SideNav({ items, discord }: { items: SideItem[]; discord?: string }) {
   const path = usePathname();
   const on = (h: string) => path === h || path.startsWith(`${h}/`);
   return (
@@ -39,6 +40,12 @@ export function SideNav({ items }: { items: SideItem[] }) {
           </Link>
         );
       })}
+      {discord && (
+        <a href={discord} target="_blank" rel="noopener noreferrer"
+          className="flex shrink-0 items-center gap-2 rounded-full bg-[#5865F2]/15 px-3.5 py-2 text-[13px] font-semibold text-[#aab2ff] transition hover:bg-[#5865F2] hover:text-white md:mt-4 md:gap-3 md:rounded-xl md:py-3 md:text-[15px]">
+          <DiscordIcon className="h-4 w-4 shrink-0 md:h-5 md:w-5" />디스코드 서버
+        </a>
+      )}
     </nav>
   );
 }

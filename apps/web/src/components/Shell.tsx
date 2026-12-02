@@ -8,6 +8,7 @@ import { HeaderActions } from "./HeaderActions";
 import { Logo } from "./Logo";
 import { Stars } from "./Stars";
 import { SideNav, type SideItem } from "./SideNav";
+import { DISCORD_URL, DiscordIcon } from "./Discord";
 import { COMPANY_LINE } from "@/lib/company";
 import { PageHero, type Hero } from "./PageHero";
 
@@ -52,13 +53,16 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
         <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
           <div className="flex h-14 items-center gap-4 px-5">
             <Link href="/dashboard" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={24} />Aude <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-muted">Dash</span></Link>
-            <div className="ml-auto flex items-center gap-3">{actions}</div>
+            <div className="ml-auto flex items-center gap-3">
+              <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
+              {actions}
+            </div>
           </div>
         </header>
         {!user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요합니다. <Link href="/account" className="underline">다시 보내기</Link></div>}
         <div className="flex flex-1 flex-col md:flex-row">
           <aside className="sticky top-14 z-30 border-b border-line bg-bg/90 px-3 py-2 backdrop-blur md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r md:bg-transparent md:px-3 md:py-5 lg:w-64 lg:px-4">
-            <SideNav items={items} />
+            <SideNav items={items} discord={DISCORD_URL} />
           </aside>
           <div className="min-w-0 flex-1">
             {hero && <div className="relative"><PageHero {...hero} /></div>}
@@ -87,6 +91,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
                 <Link href="/status" className="hover:text-white">서비스 상태</Link>
               </nav>
               <div className="ml-auto flex items-center gap-2 text-sm">
+                <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="flex items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
                 <a href={`${where.app}/login`} className="rounded-full px-4 py-2 font-semibold text-muted hover:text-white">{L("nav.login")}</a>
                 <a href={`${where.app}/register`} className="rounded-full bg-white px-5 py-2 font-semibold text-[#05060a] hover:bg-white/90">무료로 시작</a>
               </div>
@@ -104,6 +109,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
             {!stars && <Link href="/support" className="hover:text-white">{L("nav.support")}</Link>}
             {user?.role === "ADMIN" && <Link href="/admin" className="text-warn hover:text-white">{L("nav.admin")}</Link>}
           </nav>
+          <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /></a>
           {actions}
           </>)}
         </div>

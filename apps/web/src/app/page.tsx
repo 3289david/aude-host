@@ -5,6 +5,7 @@ import { poolPrices } from "@aude/core/pools";
 import { TUNNEL_PLANS } from "@aude/core/tunnels";
 import { subdomainBases } from "@aude/core/cloudflare";
 import { Shell } from "@/components/Shell";
+import { DISCORD_URL } from "@/components/Discord";
 import { VoxelStage } from "@/components/VoxelStage";
 import { Typing } from "@/components/Typing";
 import { AiChatDemo } from "@/components/AiChatDemo";
@@ -298,7 +299,7 @@ export default async function Home() {
           </div>
           <h2 className="reveal mt-12 fp-h-xl font-extrabold tracking-tight">디스코드 서버에<br /><span className="text-[#8d97ff]">가입하세요</span></h2>
           <p className="reveal mx-auto mt-7 max-w-2xl fp-lead text-muted">공지, 이벤트, 문의를 가장 빠르게 받아볼 수 있어요.</p>
-          <a href="https://discord.audest.me" target="_blank" rel="noopener noreferrer" className="reveal mt-12 inline-block rounded-2xl bg-[#5865F2] px-12 py-5 text-lg font-bold text-white shadow-lg shadow-[#5865F2]/40 transition hover:-translate-y-1">디스코드 가입하기 →</a>
+          <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="reveal mt-12 inline-block rounded-2xl bg-[#5865F2] px-12 py-5 text-lg font-bold text-white shadow-lg shadow-[#5865F2]/40 transition hover:-translate-y-1">디스코드 가입하기 →</a>
         </div>
       </section>
 
