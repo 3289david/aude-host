@@ -2,7 +2,7 @@
 import { ops, type ServerRow } from "./serverOps";
 
 const MODRINTH = "https://api.modrinth.com/v2";
-const UA = { "User-Agent": "aude-host/1.0 (https://aude.host)" };
+const UA = { "User-Agent": "aude-host/1.0 (https://aude.kr)" };
 
 export type ModrinthHit = { project_id: string; slug: string; title: string; description: string; downloads: number; icon_url: string | null; categories: string[]; versions: string[]; project_type: string };
 export type ModrinthVersion = { id: string; name: string; version_number: string; game_versions: string[]; loaders: string[]; date_published: string; files: { url: string; filename: string; primary: boolean; size: number }[] };

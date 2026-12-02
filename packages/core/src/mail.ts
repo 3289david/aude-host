@@ -18,7 +18,7 @@ function getTransport(): Transporter {
 
 export async function sendMail(to: string, subject: string, html: string): Promise<void> {
   await getTransport().sendMail({
-    from: envOpt("MAIL_FROM", `${APP_NAME} <noreply@aude.host>`),
+    from: envOpt("MAIL_FROM", `${APP_NAME} <noreply@aude.kr>`),
     to,
     subject: `[${APP_NAME}] ${subject}`,
     html: layout(subject, html),

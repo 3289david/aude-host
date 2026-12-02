@@ -86,5 +86,5 @@ export const cloudflare = {
   async deleteCustomHostname(id: string) {
     return cf<{ id: string }>("DELETE", `/zones/${zone()}/custom_hostnames/${id}`);
   },
-  cnameTarget: () => env("CF_SAAS_CNAME_TARGET"), // 예: proxy.aude.host
+  cnameTarget: () => env("CF_SAAS_CNAME_TARGET"), // 예: proxy.aude.kr
 };

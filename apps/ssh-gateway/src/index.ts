@@ -1,4 +1,4 @@
-// `ssh <8자리코드>@ssh.aude.host` 1회용 코드 SSH 게이트웨이.
+// `ssh <8자리코드>@ssh.aude.kr` 1회용 코드 SSH 게이트웨이.
 // LXC: 노드 에이전트의 pty 웹소켓에 연결 / Pterodactyl: Wings 콘솔 웹소켓에 연결(줄 단위 명령)
 import { readFileSync } from "node:fs";
 import ssh2 from "ssh2";

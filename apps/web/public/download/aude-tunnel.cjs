@@ -8,7 +8,7 @@ const path = require("node:path");
 const readline = require("node:readline");
 
 const VERSION = "1.0.0";
-const RELAY = process.env.AUDE_TUNNEL_RELAY || "tunnel.krl.kr:7700";
+const RELAY = process.env.AUDE_TUNNEL_RELAY || "tunnel.aude.kr:7700";
 // 설정 파일은 프로그램 옆에 둔다 (exe 로 만들면 exe 옆)
 let isSea = false; try { isSea = require("node:sea").isSea(); } catch { /* 옛 Node */ }
 const here = isSea ? path.dirname(process.execPath) : __dirname;

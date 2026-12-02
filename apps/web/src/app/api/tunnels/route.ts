@@ -8,7 +8,7 @@ const has = (f: string) => existsSync(join(process.cwd(), "public", "download", 
 
 export const GET = route(async () => {
   const u = await requireUser();
-  return { ...(await listTunnels(u.id)), plans: TUNNEL_PLANS, kinds: TUNNEL_KINDS, download: { windows: has("aude-tunnel.exe") ? "/download/aude-tunnel.exe" : null } };
+  return { ...(await listTunnels(u.id)), plans: TUNNEL_PLANS, kinds: TUNNEL_KINDS, download: { windows: has("AudeLink.exe") ? "/download/AudeLink.exe" : null } };
 });
 
 const S = z.object({ name: z.string().trim().min(1).max(30), kind: z.enum(["java", "bedrock", "tcp", "udp"]), localPort: z.number().int().min(1).max(65535).optional() });

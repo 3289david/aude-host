@@ -43,9 +43,9 @@ if (!existsSync(envFile)) {
   writeFileSync(envFile, [
     `DATABASE_URL=${dbUrl}`, "APP_URL=http://localhost:3000", "MARKETING_URL=http://localhost:3001",
     `ENCRYPTION_KEY=${randomBytes(32).toString("hex")}`,
-    "SUBDOMAIN_BASES=krl.kr,mine.pub", `SITES_DIR=${sites}`, "SITES_CNAME_TARGET=sites.aude.host",
+    "SUBDOMAIN_BASES=krl.kr,mine.pub", `SITES_DIR=${sites}`, "SITES_CNAME_TARGET=sites.aude.kr",
     "SMTP_HOST=127.0.0.1", `SMTP_PORT=${SMTP_PORT}`, "SMTP_SECURE=false", "SMTP_USER=dev", "SMTP_PASS=dev",
-    "MAIL_FROM=Aude Host <noreply@aude.host>", "",
+    "MAIL_FROM=Aude Host <noreply@aude.kr>", "",
   ].join("\n"));
   console.log("[dev] wrote apps/web/.env.local");
 }

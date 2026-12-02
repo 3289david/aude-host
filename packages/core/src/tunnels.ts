@@ -42,7 +42,7 @@ export const TUNNEL_PRO_DAYS = 30;
 const PORT_MIN = Number(process.env.TUNNEL_PORT_MIN ?? 30000);
 const PORT_MAX = Number(process.env.TUNNEL_PORT_MAX ?? 39999);
 /** 친구들이 접속하는 중계 서버 주소 */
-export const tunnelHost = () => process.env.TUNNEL_HOST ?? "tunnel.krl.kr";
+export const tunnelHost = () => process.env.TUNNEL_HOST ?? "tunnel.aude.kr";
 /** PC 프로그램이 붙는 중계 서버 주소 */
 export const tunnelRelay = () => process.env.TUNNEL_RELAY ?? `${tunnelHost()}:7700`;
 const tunnelIp = () => process.env.TUNNEL_IP ?? "";
