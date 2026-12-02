@@ -20,6 +20,8 @@ type Agent = {
   pending: Map<string, (s: net.Socket, rest: Buffer) => void>;
   windowBytes: number; paused: Set<net.Socket>; bytes: number; lastPing: number;
   blocked: Set<string>; joinLog: boolean;
+  // 프로: DDoS 보호 (IP 별 연결 수 · 속도 제한, 넘으면 잠시 차단)
+  ddos: boolean; guard: Map<string, Guard>;
   // 웹 관리창
   logs: { n: number; line: string }[]; logN: number;
   status: { server: boolean; players: string[] | null; log: boolean; rcon: boolean } | null;
@@ -27,6 +29,42 @@ type Agent = {
   udpPeers: Map<string, UdpPeer>;
 };
 type UdpPeer = { id: string; addr: string; port: number; sock?: net.Socket; queue: Buffer[]; last: number };
+
+type Guard = { conns: number; win: number; newConns: number; pkts: number; bannedUntil: number };
+const GUARD = {
+  connsPerIp: Number(process.env.LINK_DDOS_CONNS_PER_IP ?? 8),      // 한 IP 동시 연결
+  newPerSec: Number(process.env.LINK_DDOS_NEW_PER_SEC ?? 10),       // 한 IP 초당 새 연결
+  udpPerSec: Number(process.env.LINK_DDOS_UDP_PER_SEC ?? 800),      // 한 IP 초당 UDP 패킷
+  banMs: Number(process.env.LINK_DDOS_BAN_MIN ?? 10) * 60_000,
+};
+function guardOf(a: Agent, ip: string) {
+  let g = a.guard.get(ip);
+  if (!g) { g = { conns: 0, win: Date.now(), newConns: 0, pkts: 0, bannedUntil: 0 }; a.guard.set(ip, g); }
+  const now = Date.now();
+  if (now - g.win >= 1000) { g.win = now; g.newConns = 0; g.pkts = 0; }
+  return g;
+}
+/** 프로: 이 연결을 받아도 되는지. 넘치면 그 IP 를 잠시 막는다 */
+function ddosTcp(a: Agent, ip: string) {
+  if (!a.ddos) return true;
+  const g = guardOf(a, ip), now = Date.now();
+  if (g.bannedUntil > now) return false;
+  if (++g.newConns > GUARD.newPerSec || g.conns >= GUARD.connsPerIp) {
+    g.bannedUntil = now + GUARD.banMs;
+    if (a.joinLog) joins.push({ tunnelId: a.id, ip, blocked: true });
+    log("ddos ban", a.id, ip);
+    return false;
+  }
+  return true;
+}
+function ddosUdp(a: Agent, ip: string) {
+  if (!a.ddos) return true;
+  const g = guardOf(a, ip), now = Date.now();
+  if (g.bannedUntil > now) return false;
+  if (++g.pkts > GUARD.udpPerSec) { g.bannedUntil = now + GUARD.banMs; log("ddos ban udp", a.id, ip); return false; }
+  return true;
+}
+setInterval(() => { const now = Date.now(); for (const a of agents.values()) for (const [ip, g] of a.guard) if (!g.conns && g.bannedUntil < now && now - g.win > 60_000) a.guard.delete(ip); }, 30_000).unref();
 
 const agents = new Map<string, Agent>(); // tunnelId → agent
 // 프로 접속 기록 (30초마다 DB 로)
@@ -83,7 +121,9 @@ function pipe(a: Agent, from: net.Socket, to: net.Socket) {
 // ── 공개 TCP 포트
 function openTcp(a: Agent, port: number) {
   const srv = net.createServer((client) => {
-    if (a.conns.size >= a.maxConns || !admit(a, cleanIp(client.remoteAddress))) { client.destroy(); return; }
+    const ip = cleanIp(client.remoteAddress);
+    if (!ddosTcp(a, ip) || a.conns.size >= a.maxConns || !admit(a, ip)) { client.destroy(); return; }
+    if (a.ddos) { const g = guardOf(a, ip); g.conns++; client.once("close", () => { g.conns = Math.max(0, g.conns - 1); }); }
     a.conns.add(client);
     client.on("close", () => a.conns.delete(client));
     client.on("error", () => client.destroy());
@@ -121,6 +161,7 @@ function readFrames(s: net.Socket, first: Buffer, on: (b: Buffer) => void) {
 function openUdp(a: Agent, port: number) {
   const sock = dgram.createSocket("udp4");
   sock.on("message", (msg, rinfo) => {
+    if (!ddosUdp(a, rinfo.address)) return;
     const key = `${rinfo.address}:${rinfo.port}`;
     let p = a.udpPeers.get(key);
     if (!p) {
@@ -189,7 +230,7 @@ net.createServer((s) => {
     if (old) { send(old.ctl, { t: "warn", msg: "다른 곳에서 같은 키로 연결해서 여기는 끊었어요." }); close(old); }
     const a: Agent = {
       id: r.tunnel.id, token: m.token, ctl: s, maxConns: r.maxPlayers, bytesPerSec: r.plan.speedKBps * 1024,
-      blocked: new Set(r.blocked), joinLog: r.joinLog,
+      blocked: new Set(r.blocked), joinLog: r.joinLog, ddos: r.ddos, guard: new Map(),
       logs: [], logN: 0, status: null, cmds: new Map(),
       conns: new Set(), pending: new Map(), windowBytes: 0, paused: new Set(), bytes: 0, lastPing: Date.now(), udpPeers: new Map(),
     };

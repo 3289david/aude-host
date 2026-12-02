@@ -233,7 +233,7 @@ export default async function Home() {
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
             <h2 className="fp-h font-extrabold tracking-tight">내 컴퓨터 서버도<br /><span className="text-[#6ee7a0]">주소 하나로 열 수 있어요.</span></h2>
-            <p className="mt-7 fp-lead text-muted"><b className="text-white">Aude Link</b> 프로그램 하나 켜면 친구들이 바로 들어와요. 공유기 설정은 필요 없어요.</p>
+            <p className="mt-7 fp-lead text-muted"><b className="text-white">Aude Link</b> 터널링으로 게임 · 웹 · 봇을 바로 열어요. 공유기 설정은 필요 없어요.</p>
             <Link href="/tunnels" className="mt-10 inline-block rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">무료로 열기 →</Link>
           </div>
           <div className="reveal grid gap-3 sm:grid-cols-2">

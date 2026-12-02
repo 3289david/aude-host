@@ -11,7 +11,7 @@ export const GET = route(async () => {
   return { ...(await listTunnels(u.id)), plans: TUNNEL_PLANS, kinds: TUNNEL_KINDS, download: { windows: has("aude-tunnel.exe") ? "/download/aude-tunnel.exe" : null } };
 });
 
-const S = z.object({ name: z.string().trim().min(1).max(30), kind: z.enum(["java", "bedrock", "tcp"]), localPort: z.number().int().min(1).max(65535).optional() });
+const S = z.object({ name: z.string().trim().min(1).max(30), kind: z.enum(["java", "bedrock", "tcp", "udp"]), localPort: z.number().int().min(1).max(65535).optional() });
 
 export const POST = route(async (req) => {
   const u = await requireVerifiedUser();

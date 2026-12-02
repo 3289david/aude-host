@@ -4,7 +4,8 @@ import { api } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
 import { LinkConsole } from "./LinkConsole";
 
-type Kind = "java" | "bedrock" | "tcp";
+type Kind = "java" | "bedrock" | "tcp" | "udp";
+const KIND_LABEL: Record<Kind, string> = { java: "자바", bedrock: "베드락", tcp: "TCP", udp: "UDP" };
 type Plan = { id: "FREE" | "PRO"; name: string; priceKrw: number; players: number; speedKBps: number; kinds: Kind[]; customName: boolean; joinLog: boolean; ipBlock: boolean; features: string[] };
 type T = { id: string; name: string; kind: Kind; localPort: number; publicPort: number; subdomain: string | null; address: string; online: boolean; usable: boolean; bytesTotal: number; blockedIps: string[] };
 type Join = { ip: string; blocked: boolean; at: string };
@@ -22,6 +23,7 @@ export function Tunnels() {
   const { busy, run } = useAction();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<Kind>("java");
+  const [lport, setLport] = useState("");
   const [key, setKey] = useState<{ id: string; token: string } | null>(null);
   // 프로: 펼쳐 본 터널의 접속 기록
   const [open, setOpen] = useState<string | null>(null);
@@ -33,8 +35,8 @@ export function Tunnels() {
   const pro = d.plan.id === "PRO";
 
   const create = () => run("create", async () => {
-    const r = await api<{ tunnel: { id: string }; token: string }>("/api/tunnels", { body: { name: name.trim() || d.kinds[kind].name, kind } });
-    setKey({ id: r.tunnel.id, token: r.token }); setName(""); await q.reload();
+    const r = await api<{ tunnel: { id: string }; token: string }>("/api/tunnels", { body: { name: name.trim() || d.kinds[kind].name, kind, ...(Number(lport) ? { localPort: Number(lport) } : {}) } });
+    setKey({ id: r.tunnel.id, token: r.token }); setName(""); setLport(""); await q.reload();
   }, "만들었어요. 아래 키를 복사해 두세요.");
   const reset = (x: T) => run(`key:${x.id}`, async () => {
     if (!(await ask.confirm("새 키를 만들까요? 지금 연결된 프로그램은 새 키로 다시 연결해야 해요."))) return;
@@ -174,16 +176,17 @@ export function Tunnels() {
           {(
             <form className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
               <div className="flex rounded-full bg-white/[0.05] p-0.5 text-sm font-semibold">
-                {(["java", "bedrock", "tcp"] as const).map((k) => {
+                {(["java", "bedrock", "tcp", "udp"] as const).map((k) => {
                   const locked = !d.plan.kinds.includes(k);
                   return (
                     <button key={k} type="button" disabled={locked} onClick={() => setKind(k)} title={locked ? "프로 플랜에서 쓸 수 있어요" : undefined}
                       className={cx("rounded-full px-4 py-2 transition disabled:opacity-35", kind === k ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>
-                      {k === "java" ? "자바" : k === "bedrock" ? "베드락" : "기타"}{locked && " · 프로"}
+                      {KIND_LABEL[k]}{locked && " · 프로"}
                     </button>
                   );
                 })}
               </div>
+              <input value={lport} onChange={(e) => setLport(e.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" placeholder={`내 포트 ${d.kinds[kind].port}`} className="w-32 rounded-full border border-line bg-white/[0.03] px-4 py-2.5 text-sm outline-none focus:border-accent" />
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder={`이름 (예: ${d.kinds[kind].name})`} className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.03] px-5 py-2.5 text-sm outline-none focus:border-accent" />
               <button disabled={busy === "create"} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] disabled:opacity-40">만들기</button>
             </form>

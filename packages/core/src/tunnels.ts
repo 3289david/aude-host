@@ -1,4 +1,4 @@
-// 내 PC 서버 열기 (터널)
+// Aude Link: 터널링 플랫폼 (내 PC 의 어떤 프로그램이든 주소 하나로 연다)
 // 사용자 PC 에서 도는 서버를, PC 에 깔린 작은 프로그램(aude-tunnel)이 우리 중계 서버(apps/tunnel)로 이어 준다.
 // 친구들은 중계 서버 주소로 접속하고, 중계 서버가 그 연결을 PC 로 넘긴다. 공유기 포트 열기 필요 없음.
 import { createHash, randomBytes } from "node:crypto";
@@ -7,11 +7,12 @@ import { cloudflare, subdomainBases } from "./cloudflare";
 import { changePoints } from "./points";
 import { logActivity } from "./activity";
 
-export type TunnelKind = "java" | "bedrock" | "tcp";
+export type TunnelKind = "java" | "bedrock" | "tcp" | "udp";
 export const TUNNEL_KINDS: Record<TunnelKind, { name: string; port: number; udp: boolean }> = {
   java: { name: "마인크래프트 자바", port: 25565, udp: false },
   bedrock: { name: "마인크래프트 베드락", port: 19132, udp: true },
-  tcp: { name: "그 밖의 게임 · 프로그램", port: 7777, udp: false },
+  tcp: { name: "TCP (게임 · 웹 · 봇)", port: 8080, udp: false },
+  udp: { name: "UDP (게임 · 음성)", port: 7777, udp: true },
 };
 
 /** 계정당 터널 수 (남용 방지용 안전선. 플랜 차이는 없다) */
@@ -26,13 +27,13 @@ export const TUNNEL_HARD_PLAYERS = 1000;
 export const TUNNEL_PLANS = {
   FREE: {
     id: "FREE", name: "무료", priceKrw: 0, players: 100, speedKBps: 2048, kinds: ["java", "tcp"] as TunnelKind[],
-    customName: false, joinLog: false, ipBlock: false,
-    features: ["서버 무제한", "동시 접속 100명", "자바 · 기타 게임", "포트 없는 짧은 주소", "웹 관리창 (콘솔 · 명령어 · 접속자)"],
+    customName: false, joinLog: false, ipBlock: false, ddos: false,
+    features: ["터널 무제한", "동시 접속 100명", "TCP 터널 (마인크래프트 자바 · 웹 · 봇)", "포트 없는 짧은 주소", "웹 관리창 (콘솔 · 명령어 · 접속자)"],
   },
   PRO: {
-    id: "PRO", name: "프로", priceKrw: Number(process.env.TUNNEL_PRO_KRW ?? 5000), players: 0, speedKBps: 0, kinds: ["java", "bedrock", "tcp"] as TunnelKind[],
-    customName: true, joinLog: true, ipBlock: true,
-    features: ["무료의 모든 것", "베드락 (휴대폰 · 콘솔)", "속도 제한 없음 · 동시 접속 무제한", "원하는 주소 이름 (myworld.krl.kr)", "누가 들어왔는지 접속 기록", "원하는 사람 차단"],
+    id: "PRO", name: "프로", priceKrw: Number(process.env.TUNNEL_PRO_KRW ?? 5000), players: 0, speedKBps: 0, kinds: ["java", "bedrock", "tcp", "udp"] as TunnelKind[],
+    customName: true, joinLog: true, ipBlock: true, ddos: true,
+    features: ["무료의 모든 것", "DDoS 보호", "모든 포트 지원 (TCP · UDP)", "베드락 (휴대폰 · 콘솔)", "속도 제한 없음 · 동시 접속 무제한", "원하는 주소 이름 (myworld.krl.kr)", "접속 기록 · 원하는 사람 차단"],
   },
 } as const;
 export type TunnelPlan = (typeof TUNNEL_PLANS)[keyof typeof TUNNEL_PLANS];
@@ -209,7 +210,7 @@ export async function authTunnel(token: string) {
   if (!usable(x, plan)) return { error: `${TUNNEL_KINDS[x.kind as TunnelKind]?.name ?? "이 종류"}는 프로 플랜에서 쓸 수 있어요.` } as const;
   return {
     tunnel: x, plan, address: tunnelAddress(x), udp: TUNNEL_KINDS[x.kind as TunnelKind]?.udp ?? false,
-    maxPlayers: plan.players || TUNNEL_HARD_PLAYERS, blocked: plan.ipBlock ? x.blockedIps : [], joinLog: plan.joinLog,
+    maxPlayers: plan.players || TUNNEL_HARD_PLAYERS, blocked: plan.ipBlock ? x.blockedIps : [], joinLog: plan.joinLog, ddos: plan.ddos,
   } as const;
 }
 

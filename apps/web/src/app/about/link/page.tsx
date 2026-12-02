@@ -5,8 +5,8 @@ import { FullPage } from "@/components/FullPage";
 import { COMPANY_LINE } from "@/lib/company";
 
 export const metadata = {
-  title: "Aude Link · 내 컴퓨터로 서버 열기",
-  description: "공유기 설정 없이, 내 컴퓨터에서 돌리는 마인크래프트 서버를 주소 하나로 친구들에게 열어요. 무료로 시작.",
+  title: "Aude Link · 터널링 플랫폼",
+  description: "공유기 설정 없이 내 컴퓨터의 게임 · 웹 · 봇을 주소 하나로 열어요. 프로는 DDoS 보호와 모든 포트 지원.",
 };
 
 const GREEN = "#6ee7a0";
@@ -31,7 +31,7 @@ export default function LinkLanding() {
                 <span className="text-grad block">내 컴퓨터 서버에</span>
                 <span className="text-grad-accent block">친구들이 들어와요.</span>
               </h1>
-              <p className="mt-7 fp-lead text-muted">프로그램 하나 켜면 친구들이 바로 들어와요.</p>
+              <p className="mt-7 fp-lead text-muted">게임 · 웹 · 봇, 어떤 프로그램이든 주소 하나로 열어요.</p>
               <div className="mt-9"><Start /></div>
               <div className="mt-12 grid max-w-md grid-cols-3 gap-4 text-center lg:text-left">
                 {[["0원", "시작 비용"], ["1분", "설정 시간"], ["0번", "공유기 설정"]].map(([a, b]) => (
@@ -86,7 +86,7 @@ export default function LinkLanding() {
             </div>
             <div className="reveal">
               <h2 className="fp-h font-extrabold tracking-tight">PC 와 모바일에서<br /><span className="text-grad-accent">함께 접속해요.</span></h2>
-              <p className="mt-6 max-w-lg fp-lead text-muted">자바 에디션은 물론, 프로에서는 휴대폰 · 콘솔용 베드락 서버도 열 수 있어요.</p>
+              <p className="mt-6 max-w-lg fp-lead text-muted">프로는 TCP · UDP 모든 포트를 열고 DDoS 도 막아요.</p>
             </div>
           </div>
         </section>
