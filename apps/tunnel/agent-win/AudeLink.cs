@@ -659,9 +659,9 @@ namespace AudeLink
 
         public TunnelCard(Link link)
         {
-            Link = link; Size = new Size(372, 176); Margin = new Padding(0, 0, 0, 12);
+            Link = link; Size = new Size(372, 132); Margin = new Padding(0, 0, 0, 12);
             dot.Location = new Point(18, 21); dot.Size = new Size(10, 10); Controls.Add(dot);
-            Lbl(status, 11, true, Theme.Text, 34, 14); Lbl(kind, 9, false, Theme.Muted, 120, 17);
+            Lbl(status, 11, true, Theme.Text, 34, 14);
             remove.Text = "빼기"; remove.LinkColor = Theme.Muted; remove.ActiveLinkColor = Theme.Bad; remove.Font = Theme.F(9); remove.AutoSize = true; remove.Location = new Point(322, 15); remove.BackColor = Color.Transparent;
             remove.LinkClicked += (s, e) => { if (RemoveRequested != null) RemoveRequested(this); }; Controls.Add(remove);
 
@@ -678,15 +678,12 @@ namespace AudeLink
             };
             Controls.Add(copy);
 
-            Lbl(new Label { Text = "내 PC" }, 9, false, Theme.Muted, 16, 84);
-            Lbl(target, 10.5f, true, Theme.Text, 16, 104); target.AutoSize = false; target.AutoEllipsis = true; target.Size = new Size(250, 22);
-            change.Text = "바꾸기"; change.Font = Theme.F(9.5f, true); change.SetBounds(282, 92, 74, 32);
+            Lbl(target, 10, false, Theme.Muted, 16, 92); target.AutoSize = false; target.AutoEllipsis = true; target.Size = new Size(250, 22);
+            change.Text = "바꾸기"; change.Font = Theme.F(9.5f, true); change.SetBounds(282, 84, 74, 32);
             change.Click += (s, e) => { if (PickRequested != null) PickRequested(this); };
             Controls.Add(change);
 
-            srvDot.Location = new Point(16, 144); srvDot.Size = new Size(8, 8); Controls.Add(srvDot);
-            Lbl(info, 9, false, Theme.Muted, 28, 139);
-            rcon.Text = "웹에서 명령어 쓰기 켜기"; rcon.LinkColor = Theme.Accent; rcon.Font = Theme.F(9); rcon.AutoSize = true; rcon.Location = new Point(220, 139); rcon.BackColor = Color.Transparent; rcon.Visible = false;
+            rcon.Text = "웹에서 명령어 쓰기 켜기"; rcon.LinkColor = Theme.Accent; rcon.Font = Theme.F(9); rcon.AutoSize = true; rcon.Location = new Point(16, 112); rcon.BackColor = Color.Transparent; rcon.Visible = false;
             rcon.LinkClicked += (s, e) => { var err = Link.EnableRcon(); rcon.Text = err == null ? "켰어요 · 서버를 다시 켜 주세요" : err; rcon.Enabled = false; };
             Controls.Add(rcon);
         }
@@ -713,16 +710,18 @@ namespace AudeLink
         {
             string phase, error, addr, plan, name; bool? up; List<string> players; bool rcon, pro, udp; int lp;
             lock (Link) { phase = Link.Phase; error = Link.Error; addr = Link.Address; plan = Link.Plan; name = Link.Name; up = Link.ServerUp; players = Link.Players; rcon = Link.Rcon; pro = Link.Pro; udp = Link.Udp; lp = Link.LocalPort; }
+            // 연결 + 내 서버를 한 상태로: 열림 · 내 서버 꺼짐 · 연결 중 · 다시 연결하는 중 · 연결할 수 없어요
             switch (phase)
             {
-                case "online": status.Text = "연결됨"; dot.Fill = Theme.Ok; break;
+                case "online":
+                    if (up == false) { status.Text = "내 서버 꺼짐"; dot.Fill = Theme.Bad; }
+                    else { status.Text = "열림" + (players != null ? " · " + players.Count + "명 접속" : ""); dot.Fill = up == true ? Theme.Ok : Theme.Accent; }
+                    break;
                 case "connecting": status.Text = "연결 중"; dot.Fill = Theme.Accent; break;
                 case "offline": status.Text = "다시 연결하는 중"; dot.Fill = Theme.Warn; break;
                 default: status.Text = "연결할 수 없어요"; dot.Fill = Theme.Bad; break;
             }
             dot.Invalidate();
-            kind.Location = new Point(34 + status.PreferredWidth + 6, 17);
-            kind.Text = (name ?? "") + (plan != null ? " · " + plan : "");
             if (phase == "error") { address.Font = Theme.F(9.5f); address.ForeColor = Theme.Bad; address.Text = error ?? ""; }
             else { address.Font = new Font("Consolas", (addr ?? "").Length > 26 ? 11 : 13, FontStyle.Bold); address.ForeColor = Theme.Text; address.Text = addr ?? "-"; }
             copy.Enabled = phase == "online" && addr != null;
@@ -730,8 +729,6 @@ namespace AudeLink
             target.Text = lp > 0 ? ProgramOn(lp, udp) + " · " + lp : "-";
             change.Text = pro ? "바꾸기" : "프로"; change.Enabled = phase == "online"; change.Invalidate();
 
-            srvDot.Fill = up == null ? Theme.Line : up.Value ? Theme.Ok : Theme.Bad; srvDot.Invalidate();
-            info.Text = (up == null ? "내 서버 -" : up.Value ? "내 서버 켜짐" : "내 서버 꺼짐") + (players != null ? " · 접속 " + players.Count + "명" : "");
             this.rcon.Visible = Link.ServerDir != null && !rcon && phase == "online" && (Link.Kind == "java" || Link.Kind == "bedrock") && this.rcon.Enabled;
         }
     }
@@ -995,7 +992,7 @@ namespace AudeLink
         {
             foreach (var c in cards) c.Render();
             int on = cards.Count(c => { lock (c.Link) return c.Link.Phase == "online"; });
-            if (tray != null) tray.Text = "Aude Link · " + on + " / " + cards.Count + " 연결됨";
+            if (tray != null) tray.Text = "Aude Link · " + on + " / " + cards.Count + " 열림";
         }
     }
 }

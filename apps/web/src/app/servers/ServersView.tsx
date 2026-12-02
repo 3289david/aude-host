@@ -63,6 +63,8 @@ export function ServersView() {
   const want = sp.get("new");
   const pools = useApi<Pool[]>("/api/pools");
   const all = useApi<Solo[]>("/api/servers");
+  // Aude Link: 내 PC 에서 여는 서버도 같이 보여 준다
+  const links = useApi<{ tunnels: { id: string; name: string; address: string; online: boolean }[] }>("/api/tunnels");
   const { busy, run } = useAction();
   const [resizing, setResizing] = useState<{ pool: Pool; server: PoolServer } | null>(null);
   const [alloc, setAlloc] = useState<Spec>({ memoryMb: 1024, diskMb: 5120, cpuPercent: 50 });
@@ -188,6 +190,34 @@ export function ServersView() {
                   )} />
               );
             })}
+          </div>
+        </section>
+      )}
+
+      {/* Aude Link (내 PC 서버) */}
+      {(links.data?.tunnels.length ?? 0) > 0 && (
+        <section>
+          <h2 className="mb-4 text-sm font-semibold tracking-widest text-muted">Aude Link</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {links.data!.tunnels.map((x) => (
+              <div key={x.id} className="group overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-[#6ee7a0]/60">
+                <Link href={`/tunnels/${x.id}`} className="block">
+                  <div className="relative overflow-hidden bg-[#0b0d14]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/img/link/hero.webp" alt="" className="aspect-[16/8] w-full object-cover object-center transition duration-500 group-hover:scale-105" />
+                    <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold backdrop-blur"><i className={cx("h-2 w-2 rounded-full", x.online ? "bg-ok animate-pulse" : "bg-white/30")} />{x.online ? "열림" : "앱 꺼짐"}</span>
+                    <span className="absolute right-3 top-3 rounded-full bg-[#6ee7a0]/90 px-2.5 py-1 text-xs font-bold text-[#05060a]">Link</span>
+                  </div>
+                  <div className="px-5 pt-4">
+                    <div className="truncate text-lg font-bold group-hover:text-[#6ee7a0]">{x.name}</div>
+                    <div className="mt-0.5 truncate font-mono text-sm text-muted">{x.address}</div>
+                  </div>
+                </Link>
+                <div className="px-5 pb-5 pt-4">
+                  <Link href={`/tunnels/${x.id}`} className="block rounded-full bg-white py-2 text-center text-sm font-bold text-[#05060a] transition hover:-translate-y-px">관리하기</Link>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       )}

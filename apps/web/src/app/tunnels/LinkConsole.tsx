@@ -53,13 +53,6 @@ export function LinkConsole({ id, java }: { id: string; java: boolean }) {
 
   return (
     <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-[#07080c]">
-      {/* 상태 줄 */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-4 py-2.5 text-xs">
-        <span className="flex items-center gap-1.5"><i className={cx("h-2 w-2 rounded-full", res?.connected ? "bg-ok" : "bg-white/20")} />{res?.connected ? "프로그램 연결됨" : "프로그램 꺼짐"}</span>
-        {res?.connected && st && <span className="flex items-center gap-1.5"><i className={cx("h-2 w-2 rounded-full", st.server ? "bg-ok" : "bg-bad")} />{st.server ? "내 서버 켜짐" : "내 서버 꺼짐"}</span>}
-        {st?.players && <span className="text-muted">접속 {st.players.length}명{st.players.length ? ` · ${st.players.slice(0, 8).join(", ")}${st.players.length > 8 ? " …" : ""}` : ""}</span>}
-      </div>
-
       {/* 콘솔 */}
       <div ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 20; }}
         className="h-72 overflow-y-auto px-4 py-3 font-mono text-[12px] leading-5 text-white/80">

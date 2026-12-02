@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
-import { LinkConsole } from "./LinkConsole";
+import Link from "next/link";
 
 type Kind = "http" | "java" | "bedrock" | "tcp" | "udp";
 const KIND_LABEL: Record<Kind, string> = { http: "웹사이트", java: "자바", bedrock: "베드락", tcp: "TCP", udp: "UDP" };
@@ -78,27 +78,11 @@ export function Tunnels() {
 
   return (
     <div>
-      {/* 맨 위 */}
-      <section className="relative overflow-hidden border-b border-line">
-        <div className="absolute inset-0 bg-[radial-gradient(55%_60%_at_50%_0%,rgba(139,107,255,.25),transparent)]" />
-        <div className="relative mx-auto max-w-5xl px-5 py-14 text-center md:py-20">
-          <h1 className="fp-h font-extrabold tracking-tight"><span className="text-grad">내 컴퓨터 서버를</span><br /><span className="text-grad-accent">친구들에게.</span></h1>
-          <p className="fp-lead mx-auto mt-6 max-w-xl text-muted">Aude Link · 공유기 설정 없이 주소 하나로 열어요.</p>
-        </div>
-      </section>
-
       <div className="mx-auto grid max-w-6xl gap-6 px-5 py-10">
-        {/* 3단계 */}
-        <section className="grid gap-3 md:grid-cols-3">
-          {[
-            ["01", "프로그램 받기", d.download.windows ? <a key="d" href={d.download.windows} download className="mt-3 inline-block rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a]">Windows 용 받기</a> : <span key="d" className="mt-3 inline-block text-sm text-muted">곧 받을 수 있어요</span>],
-            ["02", "키 붙여 넣기", <span key="k" className="mt-3 block text-sm text-muted">처음 실행할 때 아래에서 복사한 키를 붙여 넣으면 끝.</span>],
-            ["03", "주소 알려주기", <span key="a" className="mt-3 block text-sm text-muted">게임을 켜 두면 친구들이 주소로 바로 들어와요.</span>],
-          ].map(([n, t, x]) => (
-            <div key={n as string} className={box}><div className="font-mono text-xs text-accent">{n}</div><div className="mt-2 text-lg font-bold">{t}</div>{x}</div>
-          ))}
-        </section>
-
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="min-w-0 flex-1 text-3xl font-extrabold tracking-tight">Aude Link</h1>
+          {d.download.windows && <a href={d.download.windows} download className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">Windows 앱 받기</a>}
+        </div>
         {/* 새 키 (한 번만 보여 줌) */}
         {key && (
           <section className="rounded-3xl border border-accent/50 bg-accent/[0.07] p-6">
@@ -118,57 +102,14 @@ export function Tunnels() {
           <div className="divide-y divide-line">
             {d.tunnels.length === 0 && <p className="py-8 text-center text-sm text-muted">아직 없어요. 아래에서 하나 만들어 보세요.</p>}
             {d.tunnels.map((x) => (
-              <div key={x.id} className="py-4">
-              <div className={cx("flex flex-wrap items-center gap-4", !x.usable && "opacity-50")}>
+              <Link key={x.id} href={`/tunnels/${x.id}`} className={cx("group flex items-center gap-4 py-4", !x.usable && "opacity-50")}>
                 <i className={cx("h-2.5 w-2.5 shrink-0 rounded-full", x.online ? "bg-ok" : "bg-white/20")} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{x.name} {x.name !== d.kinds[x.kind].name && <span className="text-xs font-normal text-muted">· {d.kinds[x.kind].name}</span>}</div>
-                  <div className="mt-1 flex items-center gap-2"><span className="truncate font-mono text-sm text-white/85">{x.address}</span><Copy text={x.address} /></div>
-                  <div className="mt-0.5 text-xs text-muted">{!x.usable ? "지금 플랜에서는 쓸 수 없어요" : x.online ? "연결됨" : "프로그램이 꺼져 있어요"} · 내 서버 포트 {x.localPort}</div>
+                  <div className="truncate font-semibold group-hover:text-accent">{x.name}</div>
+                  <div className="mt-0.5 truncate font-mono text-sm text-muted">{x.address}</div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button onClick={() => setManage(manage === x.id ? null : x.id)} className={cx(small, "border-accent/50 text-white", manage === x.id && "bg-accent/20")}>관리</button>
-                  {pro && (x.kind === "java" || x.kind === "http") && <button disabled={!!busy} onClick={() => void short(x)} className={small}>주소 이름</button>}
-                  {pro && <button onClick={() => void toggleLog(x)} className={cx(small, open === x.id && "border-accent text-white")}>접속 기록 · 차단</button>}
-                  <button disabled={!!busy} onClick={() => void port(x)} className={small}>포트</button>
-                  <button disabled={!!busy} onClick={() => void reset(x)} className={small}>새 키</button>
-                  <button disabled={!!busy} onClick={() => void remove(x)} className={cx(small, "hover:border-bad/60 hover:text-bad")}>지우기</button>
-                </div>
-              </div>
-              {manage === x.id && <LinkConsole id={x.id} java={x.kind === "java"} />}
-              {/* 프로: 접속 기록 · 차단 */}
-              {open === x.id && (
-                <div className="mt-4 grid gap-4 rounded-2xl border border-line bg-black/20 p-4 md:grid-cols-2">
-                  <div>
-                    <div className="mb-2 text-sm font-bold">최근 접속 <span className="font-normal text-muted">(7일)</span></div>
-                    {!joins ? <p className="text-xs text-muted">불러오는 중</p> : joins.length === 0 ? <p className="text-xs text-muted">아직 아무도 안 들어왔어요.</p> : (
-                      <div className="max-h-60 divide-y divide-line overflow-y-auto">
-                        {joins.map((j, i) => (
-                          <div key={i} className="flex items-center gap-3 py-1.5 text-xs">
-                            <span className="w-24 shrink-0 text-muted">{new Date(j.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-                            <span className={cx("min-w-0 flex-1 truncate font-mono", j.blocked && "text-bad line-through")}>{j.ip}</span>
-                            {!x.blockedIps.includes(j.ip) && <button disabled={!!busy} onClick={() => void setBlocked(x, [...x.blockedIps, j.ip], "막았어요. 30초 안에 적용돼요.")} className={cx(small, "py-0.5 hover:border-bad/60 hover:text-bad")}>막기</button>}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <div className="mb-2 flex items-center gap-2 text-sm font-bold">막은 사람 <span className="font-normal text-muted">{x.blockedIps.length}</span><button onClick={() => void addBlock(x)} className={cx(small, "ml-auto")}>IP 직접 막기</button></div>
-                    {x.blockedIps.length === 0 ? <p className="text-xs text-muted">없어요. 왼쪽 기록에서 [막기] 를 누르면 돼요.</p> : (
-                      <div className="max-h-60 divide-y divide-line overflow-y-auto">
-                        {x.blockedIps.map((ip) => (
-                          <div key={ip} className="flex items-center gap-3 py-1.5 text-xs">
-                            <span className="min-w-0 flex-1 truncate font-mono">{ip}</span>
-                            <button disabled={!!busy} onClick={() => void setBlocked(x, x.blockedIps.filter((y) => y !== ip), "풀었어요.")} className={cx(small, "py-0.5")}>풀기</button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-              </div>
+                <span className="text-sm text-muted transition group-hover:translate-x-1 group-hover:text-white">관리 →</span>
+              </Link>
             ))}
           </div>
 
