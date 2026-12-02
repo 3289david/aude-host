@@ -44,7 +44,6 @@ function Cta({ main = "무료로 시작" }: { main?: string }) {
   return (
     <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
       <Link href="/register" className="rounded-full bg-white px-8 py-3.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-0.5 hover:bg-white/90">{main}</Link>
-      <Link href="/#plans" className="rounded-full border border-white/20 px-8 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">요금 보기</Link>
     </div>
   );
 }
@@ -65,7 +64,6 @@ export default function ShieldLanding() {
               <p className="mt-7 whitespace-nowrap fp-lead text-muted">모든 공격을 알아서, 모든 서버에 기본으로.</p>
               <div className="mt-9 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
                 <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-[#05060a] transition hover:-translate-y-0.5 hover:bg-white/90">무료 서버로 써보기</Link>
-                <Link href="/#plans" className="rounded-full border border-white/20 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">요금 보기</Link>
               </div>
               <div className="mt-12 grid max-w-lg grid-cols-4 gap-4 text-center lg:text-left">
                 {[["0원", "추가 요금"], ["24시간", "항상 켜짐"], ["자동", "공격 감지"], ["전부", "기본 포함"]].map(([a, b]) => (

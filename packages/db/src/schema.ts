@@ -44,6 +44,8 @@ export const users = pgTable("users", {
   totpSecret: text("totp_secret"),
   totpEnabled: boolean("totp_enabled").notNull().default(false),
   discordId: text("discord_id").unique(),
+  /** 내 PC 서버(터널) 프로 플랜 만료 */
+  tunnelProUntil: ts("tunnel_pro_until"),
   discordUsername: text("discord_username"),
   discordNotify: boolean("discord_notify").notNull().default(true),
   /** 마크 닉네임 (디스코드 관리자 → OP 동기화, 채팅 연동 이름) */
@@ -915,3 +917,20 @@ export const shieldEvents = pgTable("shield_events", {
   detail: jsonb("detail"),
   createdAt: createdAt(),
 }, (tb) => [index("shield_ev_server_idx").on(tb.serverId, tb.createdAt), index("shield_ev_time_idx").on(tb.createdAt)]);
+
+/** 내 PC 서버 열기 (터널): 사용자 PC 의 서버를 우리 중계 서버 주소로 연다 */
+export const tunnels = pgTable("tunnels", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** java (마인크래프트 자바, TCP) · bedrock (UDP) · tcp (그 밖) */
+  kind: text("kind").notNull(),
+  localPort: integer("local_port").notNull(),
+  publicPort: integer("public_port").notNull().unique(),
+  tokenHash: text("token_hash").notNull().unique(),
+  subdomain: text("subdomain").unique(),
+  cfRecordIds: jsonb("cf_record_ids").$type<string[]>(),
+  lastSeenAt: ts("last_seen_at"),
+  bytesTotal: bigint("bytes_total", { mode: "number" }).notNull().default(0),
+  createdAt: createdAt(),
+}, (tb) => [index("tunnels_user_idx").on(tb.userId)]);

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { poolPrices } from "@aude/core/pools";
+import { TUNNEL_PLANS } from "@aude/core/tunnels";
 import { subdomainBases } from "@aude/core/cloudflare";
 import { Shell } from "@/components/Shell";
 import { VoxelStage } from "@/components/VoxelStage";
@@ -49,7 +50,7 @@ const FEATURES = [
   ["AI 도우미", "모르는 건 물어보면 대신 해줘요."],
 ];
 
-const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "기능", "도메인", "요금제", "디스코드", "지금 시작"];
+const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "기능", "도메인", "Aude Link", "요금제", "디스코드", "지금 시작"];
 
 // 요금제 카드에 보여줄 RAM (GB)
 const TIERS = [4, 8, 16, 32];
@@ -236,6 +237,27 @@ export default async function Home() {
                 <i className="h-2.5 w-2.5 rounded-full bg-[#6ee7a0]" />
                 <span className="min-w-0 flex-1 truncate font-mono text-lg font-bold sm:text-xl">{addr}</span>
                 <span className="shrink-0 text-sm text-muted">{what}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Aude Link */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_80%_50%,rgba(110,231,160,.10),transparent)]" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
+          <div className="reveal">
+            <h2 className="fp-h font-extrabold tracking-tight">내 컴퓨터 서버도,<br /><span className="text-[#6ee7a0]">주소 하나로.</span></h2>
+            <p className="mt-7 fp-lead text-muted"><b className="text-white">Aude Link</b> 프로그램 하나 켜면 친구들이 바로 들어와요. 공유기 설정은 필요 없어요.</p>
+            <Link href="/tunnels" className="mt-10 inline-block rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">무료로 열기 →</Link>
+          </div>
+          <div className="reveal grid gap-3 sm:grid-cols-2">
+            {([["무료", "0원", ["서버 1개", "동시 접속 10명", "자바 · 기타 게임"]], ["프로", `${TUNNEL_PLANS.PRO.priceKrw.toLocaleString()}원`, ["서버 3개", "동시 접속 100명", "베드락 · 속도 제한 없음", "포트 없는 짧은 주소"]]] as const).map(([n, price, pts], i) => (
+              <div key={n} className={`rounded-3xl border p-7 ${i ? "border-[#6ee7a0]/40 bg-[#6ee7a0]/[0.05]" : "border-white/10 bg-white/[0.03]"}`}>
+                <div className={`text-sm font-bold ${i ? "text-[#6ee7a0]" : "text-white/70"}`}>{n}</div>
+                <div className="mt-2 text-3xl font-extrabold">{price}<span className="text-sm font-normal text-muted">{i ? " /30일" : ""}</span></div>
+                <ul className="mt-5 space-y-1.5 text-sm text-white/75">{pts.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>
             ))}
           </div>

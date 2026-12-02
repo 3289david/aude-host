@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { db, t, eq, and, lte, or, isNull, gt } from "@aude/db";
 import { getUser } from "@/lib/session";
 import { getLocale } from "@/lib/locale";
@@ -6,6 +7,7 @@ import { tr } from "@/lib/i18n";
 import { HeaderActions } from "./HeaderActions";
 import { Logo } from "./Logo";
 import { Stars } from "./Stars";
+import { SideNav, type SideItem } from "./SideNav";
 import { COMPANY_LINE } from "@/lib/company";
 import { PageHero, type Hero } from "./PageHero";
 
@@ -16,9 +18,57 @@ async function announcements() {
   } catch { return []; }
 }
 
+/** 지금 보는 곳이 aude.kr(로그인 없이 보는 곳)인지. MARKETING_URL 이 없으면 한 곳에서 전부 */
+async function site() {
+  const mk = process.env.MARKETING_URL, app = process.env.APP_URL ?? "";
+  if (!mk) return { split: false, pub: false, app: "" };
+  let mkHost = ""; try { mkHost = new URL(mk).host.toLowerCase(); } catch { /* 잘못된 값 */ }
+  const host = ((await headers()).get("host") ?? "").toLowerCase();
+  return { split: true, pub: host === mkHost || host.split(":")[0] === mkHost, app: app.replace(/\/$/, "") };
+}
+
 export async function Shell({ children, wide, bare, dark = true, stars = false, hero }: { children: React.ReactNode; wide?: boolean; bare?: boolean; dark?: boolean; stars?: boolean; hero?: Hero }) {
-  const [user, locale, ann] = await Promise.all([getUser().catch(() => null), getLocale(), announcements()]);
+  const [user, locale, ann, where] = await Promise.all([getUser().catch(() => null), getLocale(), announcements(), site()]);
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
+  const actions = <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
+
+  // dash.aude.kr: 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
+  if (where.split && !where.pub && user) {
+    const items: SideItem[] = [
+      { href: "/dashboard", label: L("nav.dashboard") },
+      { href: "/servers", label: "내 서버" },
+      { href: "/order", label: L("nav.order") },
+      { href: "/sites", label: L("nav.sites") },
+      { href: "/tunnels", label: "Link" },
+      { href: "/shield", label: "Shield" },
+      { href: "/points", label: L("nav.points") },
+      { href: "/support", label: L("nav.support") },
+      { href: "/account", label: L("nav.account") },
+      ...(user.role === "ADMIN" ? [{ href: "/admin", label: L("nav.admin"), warn: true }] : []),
+    ];
+    return (
+      <div className={`relative flex min-h-screen flex-col ${dark ? "theme-dark" : ""}`}>
+        {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
+        <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
+          <div className="flex h-14 items-center gap-4 px-5">
+            <Link href="/dashboard" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={24} />Aude <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-muted">Dash</span></Link>
+            <div className="ml-auto flex items-center gap-3">{actions}</div>
+          </div>
+        </header>
+        {!user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요합니다. <Link href="/account" className="underline">다시 보내기</Link></div>}
+        <div className="flex flex-1 flex-col md:flex-row">
+          <aside className="border-b border-line px-3 py-2 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:border-b-0 md:border-r md:px-3 md:py-5">
+            <SideNav items={items} />
+          </aside>
+          <div className="min-w-0 flex-1">
+            {hero && <div className="relative"><PageHero {...hero} /></div>}
+            <main className={`relative ${bare ? "" : `mx-auto w-full max-w-6xl px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`relative flex min-h-screen flex-col ${dark ? "theme-dark" : ""}`}>
       {dark && stars && <Stars />}
@@ -26,18 +76,35 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5">
           <Link href="/" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={26} />Aude Host</Link>
-          <nav className="hidden flex-1 items-center gap-6 text-sm text-muted md:flex">
+          {where.pub ? (
+            // aude.kr: 소개 메뉴만. 관리는 dash 로
+            <>
+              <nav className="hidden min-w-0 flex-1 items-center gap-6 whitespace-nowrap text-sm text-muted md:flex">
+                <Link href="/shield" className="hover:text-white">Aude Shield</Link>
+                <Link href="/#plans" className="hover:text-white">요금제</Link>
+                <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>
+                <Link href="/status" className="hover:text-white">서비스 상태</Link>
+              </nav>
+              <div className="ml-auto flex items-center gap-2 text-sm">
+                <a href={`${where.app}/login`} className="rounded-full px-4 py-2 font-semibold text-muted hover:text-white">{L("nav.login")}</a>
+                <a href={`${where.app}/register`} className="rounded-full bg-white px-5 py-2 font-semibold text-[#05060a] hover:bg-white/90">무료로 시작</a>
+              </div>
+            </>
+          ) : (<>
+          <nav className="hidden min-w-0 flex-1 items-center gap-5 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none] md:flex">
             {user && <Link href="/dashboard" className="hover:text-white">{L("nav.dashboard")}</Link>}
             <Link href="/order" className="hover:text-white">{L("nav.order")}</Link>
             {user && <Link href="/servers" className="hover:text-white">내 서버</Link>}
             {user && <Link href="/points" className="hover:text-white">{L("nav.points")}</Link>}
             {user && <Link href="/sites" className="hover:text-white">{L("nav.sites")}</Link>}
+            {user && <Link href="/tunnels" className="hover:text-white">Link</Link>}
             {user && <Link href="/shield" className="hover:text-white">Shield</Link>}
-            <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>
+            {!where.split && <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>}
             {!stars && <Link href="/support" className="hover:text-white">{L("nav.support")}</Link>}
             {user?.role === "ADMIN" && <Link href="/admin" className="text-warn hover:text-white">{L("nav.admin")}</Link>}
           </nav>
-          <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />
+          {actions}
+          </>)}
         </div>
       </header>
       {user && !user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요합니다. <Link href="/account" className="underline">다시 보내기</Link></div>}
