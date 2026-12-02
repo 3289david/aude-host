@@ -6,6 +6,7 @@ import { TUNNEL_PLANS } from "@aude/core/tunnels";
 import { subdomainBases } from "@aude/core/cloudflare";
 import { Shell } from "@/components/Shell";
 import { DISCORD_URL } from "@/components/Discord";
+import { ServerPlans } from "@/components/PlanCards";
 import { VoxelStage } from "@/components/VoxelStage";
 import { Typing } from "@/components/Typing";
 import { AiChatDemo } from "@/components/AiChatDemo";
@@ -53,9 +54,6 @@ const FEATURES = [
 
 const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "도메인", "Aude Link", "기능", "요금제", "디스코드", "지금 시작"];
 
-// 요금제 카드에 보여줄 RAM (GB)
-const TIERS = [4, 8, 16, 32];
-const FIT: Record<number, string> = { 4: "친구 몇 명과 가볍게", 8: "여럿이 함께 놀기 좋아요", 16: "모드 · 큰 월드도 넉넉하게", 32: "커뮤니티 서버용" };
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
@@ -119,14 +117,13 @@ export default async function Home() {
               ["01", "대량 공격 차단", "엄청난 양의 데이터를 쏟아붓는 공격을 서버에 닿기 전에 막아요.", "모든 서버"],
               ["02", "접속 보호", "접속을 일부러 붙잡아 두는 공격을 걸러내서, 진짜 사용자는 그대로 들어와요.", "모든 서버"],
               ["03", "봇 접속 차단", "봇 수백 개가 한꺼번에 들어오거나 서버 목록 새로고침을 마구 보내는 공격을 막아요.", "마인크래프트"],
-            ].map(([lv, name, desc, who], i) => (
+            ].map(([lv, name, , who], i) => (
               <div key={lv} className={`reveal relative overflow-hidden rounded-3xl border p-9 lg:p-10 ${i === 2 ? "border-[#6ee7a0]/40 bg-[#6ee7a0]/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
                 <div className="flex items-center justify-between">
                   <span className={`text-6xl font-extrabold ${i === 2 ? "text-[#6ee7a0]" : "text-white"}`}>{lv}</span>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${i === 2 ? "bg-[#6ee7a0] text-[#05060a]" : "border border-white/15 text-white/70"}`}>{who}</span>
                 </div>
                 <h3 className="mt-7 text-2xl font-bold">{name}</h3>
-                <p className="mt-3 text-base leading-relaxed text-muted">{desc}</p>
               </div>
             ))}
           </div>
@@ -166,7 +163,7 @@ export default async function Home() {
                   )}
                 </div>
                 <div className="flex items-start justify-between gap-4 px-6 py-4">
-                  <div><h3 className="text-xl font-bold">{r.title}</h3><p className="mt-1 text-sm text-muted">{r.line}</p></div>
+                  <h3 className="text-xl font-bold">{r.title}</h3>
                   <span className="text-lg text-muted transition group-hover:translate-x-1 group-hover:text-accent">↗</span>
                 </div>
               </Link>
@@ -265,22 +262,7 @@ export default async function Home() {
       <section id="plans" className="relative scroll-mt-20 border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">{L("landing.plans")}</h2>
-          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="reveal flex flex-col rounded-2xl border border-[#8fc6ff]/40 bg-[#8fc6ff]/[0.06] p-6">
-              <div className="text-sm text-[#8fc6ff]">무료</div>
-              <div className="mt-3 text-3xl font-bold">0원<span className="text-sm font-normal text-muted"> / 7일 연장</span></div>
-              <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted"><li>메모리 4 GB</li><li>저장공간 20 GB</li><li>서버 1개</li></ul>
-              <Link href="/order?mode=free&line=MINECRAFT" className="mt-6 rounded-full bg-[#a9d4ff] py-2.5 text-center text-sm font-semibold text-[#05060a] hover:bg-[#c4e2ff]">무료로 시작</Link>
-            </div>
-            {TIERS.map((gb) => (
-              <div key={gb} className={`reveal flex flex-col rounded-2xl border p-6 ${gb === 4 ? "border-accent/50 bg-accent/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
-                <div className="flex items-center justify-between text-sm text-muted">메모리 {gb} GB{gb === 4 && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">인기</span>}</div>
-                <div className="mt-3 text-3xl font-bold">{(gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString()}원<span className="text-sm font-normal text-muted">{L("landing.perMonth")}</span></div>
-                <ul className="mt-5 flex-1 space-y-1.5 text-sm text-muted"><li>{FIT[gb]}</li><li>저장공간 {price.diskIncludedGb} GB</li><li>서버 여러 개로 나눠 쓰기</li></ul>
-                <Link href={`/order?mode=pool&ram=${gb}`} className={`mt-6 rounded-full py-2.5 text-center text-sm font-semibold ${gb === 4 ? "bg-white text-[#05060a] hover:bg-white/90" : "border border-white/20 hover:bg-white hover:text-[#05060a]"}`}>선택</Link>
-              </div>
-            ))}
-          </div>
+          <div className="mt-10"><ServerPlans price={price} /></div>
         </div>
       </section>
 

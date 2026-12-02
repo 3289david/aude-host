@@ -79,7 +79,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
       <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5">
-          <Link href="/" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={26} />Aude Host</Link>
+          <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Aude Host</Link>
           {where.pub ? (
             // aude.kr: 소개 메뉴만. 관리는 dash 로
             <>
@@ -92,8 +92,8 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
               </nav>
               <div className="ml-auto flex items-center gap-2 text-sm">
                 <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="flex items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
-                <a href={`${where.app}/login`} className="rounded-full px-4 py-2 font-semibold text-muted hover:text-white">{L("nav.login")}</a>
-                <a href={`${where.app}/register`} className="rounded-full bg-white px-5 py-2 font-semibold text-[#05060a] hover:bg-white/90">무료로 시작</a>
+                <a href={`${where.app}/login`} className="whitespace-nowrap rounded-full px-4 py-2 font-semibold text-muted hover:text-white">{L("nav.login")}</a>
+                <a href={`${where.app}/register`} className="whitespace-nowrap rounded-full bg-white px-5 py-2 font-semibold text-[#05060a] hover:bg-white/90">무료로 시작</a>
               </div>
             </>
           ) : (<>

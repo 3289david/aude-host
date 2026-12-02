@@ -36,7 +36,6 @@ export function PoolDemo() {
         ))}
         <li className="flex items-center gap-2 text-muted"><i className="h-3 w-3 shrink-0 rounded-full border-2 border-dashed border-line" /><span>남음</span><b className="ml-auto">{TOTAL - used}GB</b></li>
       </ul>
-      <p className="mt-4 text-sm text-muted">서버를 만들 때마다, 또는 나중에 언제든 크기를 다시 나눌 수 있어요.</p>
       <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
         {[["RAM", "8 GB"], ["디스크", "20 GB"], ["CPU", "400%"]].map(([a, b]) => (
           <div key={a} className="rounded-xl bg-bg p-3"><div className="text-xs text-muted">{a}</div><div className="font-bold">{b}</div></div>

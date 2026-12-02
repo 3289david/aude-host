@@ -2,12 +2,11 @@ import Link from "next/link";
 import { poolPrices } from "@aude/core/pools";
 import { TUNNEL_PLANS } from "@aude/core/tunnels";
 import { Shell } from "@/components/Shell";
+import { ServerPlans, LinkPlans } from "@/components/PlanCards";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "요금제", description: "무료 서버부터 시작하세요. 크기만 고르면 끝, 30일 단위로 결제해요." };
 
-const TIERS = [4, 8, 16, 32];
-const FIT: Record<number, string> = { 4: "친구 몇 명과 가볍게", 8: "여럿이 함께 놀기 좋아요", 16: "모드 · 큰 월드도 넉넉하게", 32: "커뮤니티 서버용" };
 const GREEN = "#6ee7a0";
 
 export default function Pricing() {
@@ -24,24 +23,7 @@ export default function Pricing() {
         <section className="mt-16">
           <h2 className="fp-h font-extrabold tracking-tight">서버</h2>
           <p className="mt-3 fp-lead text-muted">사양을 고르면 그 안에서 서버를 여러 개 나눠 쓸 수 있어요.</p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            <div className="flex flex-col rounded-3xl border border-[#8fc6ff]/40 bg-[#8fc6ff]/[0.06] p-7 lg:p-8">
-              <div className="text-base font-semibold text-[#8fc6ff]">무료</div>
-              <div className="mt-4 whitespace-nowrap text-[clamp(1.9rem,2.6vw,2.6rem)] font-extrabold">0원</div>
-              <div className="mt-1 text-sm text-muted">7일마다 연장</div>
-              <ul className="mt-7 flex-1 space-y-2.5 text-[15px] text-white/80"><li>메모리 4 GB</li><li>저장공간 20 GB</li><li>서버 1개</li></ul>
-              <Link href="/order?mode=free&line=MINECRAFT" className="mt-8 rounded-full bg-[#a9d4ff] py-3.5 text-center text-[15px] font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료로 시작</Link>
-            </div>
-            {TIERS.map((gb) => (
-              <div key={gb} className={`flex flex-col rounded-3xl border p-7 lg:p-8 ${gb === 4 ? "border-accent/60 bg-accent/[0.08] shadow-[0_30px_80px_-30px_rgba(139,92,246,.6)]" : "border-white/10 bg-white/[0.03]"}`}>
-                <div className="flex items-center justify-between whitespace-nowrap text-base font-semibold text-white/80">메모리 {gb} GB{gb === 4 && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-white">인기</span>}</div>
-                <div className="mt-4 whitespace-nowrap text-[clamp(1.9rem,2.6vw,2.6rem)] font-extrabold">{(gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString()}원</div>
-                <div className="mt-1 text-sm text-muted">30일</div>
-                <ul className="mt-7 flex-1 space-y-2.5 text-[15px] text-white/80"><li>{FIT[gb]}</li><li>저장공간 {price.diskIncludedGb} GB</li><li>서버 여러 개로 나눠 쓰기</li></ul>
-                <Link href={`/order?mode=pool&ram=${gb}`} className={`mt-8 rounded-full py-3.5 text-center text-[15px] font-bold ${gb === 4 ? "bg-white text-[#05060a] hover:bg-white/90" : "border border-white/20 hover:bg-white hover:text-[#05060a]"}`}>선택</Link>
-              </div>
-            ))}
-          </div>
+          <div className="mt-8"><ServerPlans price={price} /></div>
         </section>
 
         {/* Shield */}
@@ -59,24 +41,14 @@ export default function Pricing() {
         </section>
 
         {/* Aude Link */}
-        <div className="mt-20 flex flex-wrap items-end justify-between gap-3">
-          <div><h2 className="text-2xl font-bold">Aude Link</h2><p className="mt-1 text-sm text-muted">내 컴퓨터에서 돌리는 서버를 주소 하나로.</p></div>
-          <Link href="/link" className="text-sm text-muted hover:text-white">자세히 →</Link>
-        </div>
-        <div className="mt-5 grid gap-3 md:grid-cols-2">
-          {[
-            { p: free, items: free.features },
-            { p: pro, items: pro.features },
-          ].map(({ p, items }, i) => (
-            <div key={p.id} className={`flex flex-col rounded-3xl border p-7 ${i ? "border-accent/50 bg-accent/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
-              <div className={`text-sm font-bold ${i ? "text-accent" : "text-white/70"}`}>{p.name}</div>
-              <div className="mt-2 text-3xl font-extrabold">{p.priceKrw ? `${p.priceKrw.toLocaleString()}원` : "0원"}<span className="text-sm font-normal text-muted">{p.priceKrw ? " / 30일" : ""}</span></div>
-                  {p.priceKrw > 0 && <div className="mt-1 text-xs text-[#6ee7a0]">호스팅 유료 요금제를 쓰면 무료</div>}
-              <ul className="mt-5 flex-1 space-y-2 text-sm text-white/80">{items.map((x) => <li key={x} className="flex gap-2"><span style={{ color: GREEN }}>✓</span>{x}</li>)}</ul>
-              <Link href="/tunnels" className={`mt-6 rounded-full py-2.5 text-center text-sm font-semibold ${i ? "bg-white text-[#05060a]" : "border border-white/20 hover:bg-white hover:text-[#05060a]"}`}>{i ? "프로로 시작" : "무료로 시작"}</Link>
-            </div>
-          ))}
-        </div>
+        <section className="mt-20">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="fp-h font-extrabold tracking-tight">Aude Link</h2>
+            <Link href="/link" className="text-base text-muted hover:text-white">자세히 →</Link>
+          </div>
+          <p className="mt-3 fp-lead text-muted">내 컴퓨터에서 돌리는 서버를 주소 하나로.</p>
+          <div className="mt-8"><LinkPlans /></div>
+        </section>
 
         {/* 자주 묻는 것 */}
         <h2 className="mt-20 text-2xl font-bold">자주 묻는 것</h2>

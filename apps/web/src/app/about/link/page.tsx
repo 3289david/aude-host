@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { TUNNEL_PLANS } from "@aude/core/tunnels";
 import { Shell } from "@/components/Shell";
+import { LinkPlans } from "@/components/PlanCards";
 import { FullPage } from "@/components/FullPage";
 import { COMPANY_LINE } from "@/lib/company";
 
@@ -95,19 +96,7 @@ export default function LinkLanding() {
         <section className="relative overflow-hidden">
           <div className="relative mx-auto max-w-5xl px-5 py-12 text-center">
             <h2 className="reveal fp-h font-extrabold tracking-tight">무료로 시작하고<br /><span className="text-grad-accent">필요하면 프로로 바꿔요.</span></h2>
-            <div className="reveal mx-auto mt-12 grid max-w-3xl gap-4 text-left sm:grid-cols-2">
-              {[
-                { p: free, items: free.features },
-                { p: pro, items: pro.features },
-              ].map(({ p, items }, i) => (
-                <div key={p.id} className={`rounded-3xl border p-7 ${i ? "border-accent/50 bg-accent/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
-                  <div className={`text-sm font-bold ${i ? "text-accent" : "text-white/70"}`}>{p.name}</div>
-                  <div className="mt-2 text-4xl font-extrabold">{p.priceKrw ? `${p.priceKrw.toLocaleString()}원` : "0원"}<span className="text-sm font-normal text-muted">{p.priceKrw ? " / 30일" : ""}</span></div>
-                  {p.priceKrw > 0 && <div className="mt-1 text-xs text-[#6ee7a0]">호스팅 유료 요금제를 쓰면 무료</div>}
-                  <ul className="mt-6 space-y-2.5 text-sm text-white/80">{items.map((x) => <li key={x} className="flex gap-2"><span style={{ color: GREEN }}>✓</span>{x}</li>)}</ul>
-                </div>
-              ))}
-            </div>
+            <div className="mx-auto mt-12 max-w-4xl text-left"><LinkPlans /></div>
           </div>
         </section>
 

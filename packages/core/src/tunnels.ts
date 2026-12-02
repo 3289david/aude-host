@@ -29,12 +29,12 @@ export const TUNNEL_PLANS = {
   FREE: {
     id: "FREE", name: "무료", priceKrw: 0, players: 100, speedKBps: 2048, kinds: ["http", "java", "tcp"] as TunnelKind[],
     customName: false, joinLog: false, ipBlock: false, ddos: false,
-    features: ["터널 무제한", "웹사이트 https 주소 (자물쇠 자동)", "동시 접속 100명", "TCP 터널 (마인크래프트 자바 · 봇)", "포트 없는 짧은 주소", "웹 관리창 (콘솔 · 명령어 · 접속자)"],
+    features: ["터널 무제한", "https 웹 주소", "동시 접속 100명", "웹 관리창"],
   },
   PRO: {
     id: "PRO", name: "프로", priceKrw: Number(process.env.TUNNEL_PRO_KRW ?? 5000), players: 0, speedKBps: 0, kinds: ["http", "java", "bedrock", "tcp", "udp"] as TunnelKind[],
     customName: true, joinLog: true, ipBlock: true, ddos: true,
-    features: ["무료의 모든 것", "DDoS 보호", "모든 포트 지원 (TCP · UDP)", "베드락 (휴대폰 · 콘솔)", "속도 제한 없음 · 동시 접속 무제한", "원하는 주소 이름 (myworld.krl.kr)", "접속 기록 · 원하는 사람 차단"],
+    features: ["DDoS 보호", "모든 포트 · UDP · 베드락", "속도 · 접속 무제한", "주소 이름 · 차단"],
   },
 } as const;
 export type TunnelPlan = (typeof TUNNEL_PLANS)[keyof typeof TUNNEL_PLANS];
