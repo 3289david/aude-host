@@ -81,7 +81,8 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
             <>
               <nav className="hidden min-w-0 flex-1 items-center gap-6 whitespace-nowrap text-sm text-muted md:flex">
                 <Link href="/shield" className="hover:text-white">Aude Shield</Link>
-                <Link href="/#plans" className="hover:text-white">요금제</Link>
+                <Link href="/link" className="hover:text-white">Aude Link</Link>
+                <Link href="/pricing" className="hover:text-white">요금제</Link>
                 <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>
                 <Link href="/status" className="hover:text-white">서비스 상태</Link>
               </nav>
