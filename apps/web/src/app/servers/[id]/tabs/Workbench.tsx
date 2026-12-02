@@ -124,42 +124,45 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
         <div ref={scroller} className="h-[460px] space-y-2.5 overflow-y-auto px-5 py-4 font-mono text-[13px] leading-6">
           {/* 첫 화면: 가운데에 사용량. 채팅을 시작하면 사라진다 */}
           {msgs.length === 0 && !sending && (
-            <div className="mx-auto max-w-2xl space-y-6 pt-4">
-              {/* 상태 상자 */}
-              <div className="rounded-xl border border-accent/30 bg-accent/[0.04]">
-                <div className="flex items-center gap-2 border-b border-accent/20 px-4 py-2 text-xs"><i className="h-2 w-2 rounded-full bg-accent" /><span className="font-bold text-white">aude ai</span><span className="text-muted">· {s.name}</span></div>
-                <div className="grid gap-1 px-4 py-3 text-xs text-muted">
-                  {u && (
-                    <div className="flex items-center gap-3">
-                      <span className="w-12">사용량</span>
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><i className={cx("block h-full rounded-full", full ? "bg-bad" : "bg-accent")} style={{ width: `${Math.min(100, u.pct)}%` }} /></span>
-                      <span className={cx("w-10 text-right tabular-nums", full ? "text-bad" : "text-white")}>{u.pct}%</span>
-                    </div>
-                  )}
-                  {u && <div className="flex gap-3"><span className="w-12">초기화</span><span>{full && resetAt ? `${resetAt}에 다시 쓸 수 있어요` : `${u.windowHours}시간 단위`}</span></div>}
-                </div>
+            <div className="space-y-4 text-[13px]">
+              {/* 터미널처럼: 상태 줄 */}
+              <div>
+                <div><span className="font-bold text-accent">aude</span><span className="text-muted">@</span><span className="text-white">{s.name}</span> <span className="text-muted">~ ai</span></div>
+                <div className="text-white/25">{"─".repeat(48)}</div>
+                {u && (
+                  <div className="whitespace-pre text-muted">
+                    {"사용량  "}<span className={full ? "text-bad" : "text-accent"}>{"█".repeat(Math.round(Math.min(100, u.pct) / 5))}</span><span className="text-white/15">{"░".repeat(20 - Math.round(Math.min(100, u.pct) / 5))}</span>
+                    {"  "}<span className={full ? "text-bad" : "text-white"}>{String(u.pct).padStart(3)}%</span>
+                  </div>
+                )}
+                {u && <div className="whitespace-pre text-muted">{"초기화  "}{full && resetAt ? `${resetAt}에 다시 쓸 수 있어요` : `${u.windowHours}시간 단위`}</div>}
+                <div className="text-white/25">{"─".repeat(48)}</div>
               </div>
 
               {/* 이렇게 부탁해 보세요 */}
-              <div className="flex flex-wrap gap-2">
+              <div>
+                <div className="text-muted"># 이렇게 부탁해 보세요</div>
                 {(mc ? ["렉 원인 찾아줘", "플러그인 추천해줘", "최근 오류 정리해줘"] : ["최근 오류 정리해줘", "메모리 사용량 확인해줘", "재시작해줘"]).map((q) => (
-                  <button key={q} onClick={() => { setText(q); inputRef.current?.focus(); }} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/70 transition hover:border-accent/50 hover:text-white">{q}</button>
+                  <button key={q} onClick={() => { setText(q); inputRef.current?.focus(); }} className="group block text-left text-white/70 hover:text-white">
+                    <span className="text-accent/60 group-hover:text-accent">$ </span>{q}
+                  </button>
                 ))}
               </div>
 
               {/* 최근 대화 */}
               {chats.length > 0 && (
                 <div>
-                  <div className="mb-1.5 text-xs text-muted">최근 대화</div>
+                  <div className="text-muted"># 최근 대화 · 누르면 이어서</div>
                   {chats.slice(0, 6).map((c) => (
-                    <button key={c.id} onClick={() => void openChat(c.id)} className="group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-white/[0.04]">
+                    <button key={c.id} onClick={() => void openChat(c.id)} className="group flex w-full max-w-2xl gap-2 text-left">
                       <span className="text-accent/60 group-hover:text-accent">›</span>
-                      <span className="min-w-0 flex-1 truncate text-white/75 group-hover:text-white">{c.title?.trim() || "대화"}</span>
-                      <span className="shrink-0 text-xs text-muted">{ago(c.updatedAt)}</span>
+                      <span className="min-w-0 flex-1 truncate text-white/70 group-hover:text-white group-hover:underline">{c.title?.trim() || "대화"}</span>
+                      <span className="shrink-0 text-muted">{ago(c.updatedAt)}</span>
                     </button>
                   ))}
                 </div>
               )}
+              <div className="text-muted">아래에 입력하면 새 대화를 시작해요<i className="ml-1 inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-accent" /></div>
             </div>
           )}
           {msgs.map((m, i) => <Line key={i} m={m} />)}
