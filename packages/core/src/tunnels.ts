@@ -282,3 +282,10 @@ export async function tunnelCommand(userId: string, id: string, command: string)
   await logActivity({ userId, action: "tunnel.command", meta: { tunnelId: id, command: command.slice(0, 200) } });
   return r.out ?? "";
 }
+
+/** 중계 서버용: 앱에서 "내 PC 의 어느 포트로 보낼지" 바꿨을 때 저장 */
+export async function setTunnelLocalPortByToken(token: string, port: number) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+  const r = await db.update(t.tunnels).set({ localPort: port }).where(eq(t.tunnels.tokenHash, hash(token))).returning({ id: t.tunnels.id });
+  return r.length > 0;
+}

@@ -8,7 +8,7 @@ import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import dgram from "node:dgram";
 import { randomBytes } from "node:crypto";
-import { authTunnel, touchTunnels, tunnelBlockLists, recordJoins } from "@aude/core/tunnels";
+import { authTunnel, touchTunnels, tunnelBlockLists, recordJoins, setTunnelLocalPortByToken } from "@aude/core/tunnels";
 
 const CONTROL_PORT = Number(process.env.TUNNEL_CONTROL_PORT ?? 7700);
 const BIND = process.env.TUNNEL_BIND ?? "0.0.0.0";
@@ -249,9 +249,14 @@ net.createServer((s) => {
       let i;
       while ((i = buf.indexOf("\n")) >= 0) {
         const l = buf.slice(0, i); buf = buf.slice(i + 1);
-        let msg: { t?: string; lines?: unknown; id?: string; out?: string; error?: string; server?: boolean; players?: unknown; log?: boolean; rcon?: boolean };
+        let msg: { t?: string; lines?: unknown; id?: string; out?: string; error?: string; server?: boolean; players?: unknown; log?: boolean; rcon?: boolean; port?: number };
         try { msg = JSON.parse(l); } catch { continue; }
         if (msg.t === "ping") { a.lastPing = Date.now(); send(s, { t: "pong" }); }
+        else if (msg.t === "setport") {
+          // 앱에서 보낼 포트를 바꿨다 → 저장해서 대시보드에도 보이게
+          const port = Number(msg.port);
+          void setTunnelLocalPortByToken(a.token, port).then((ok) => send(s, { t: "port", ok, localPort: port })).catch(() => send(s, { t: "port", ok: false }));
+        }
         else if (msg.t === "log" && Array.isArray(msg.lines)) {
           for (const x of msg.lines.slice(-300)) a.logs.push({ n: ++a.logN, line: String(x).slice(0, 2000) });
           if (a.logs.length > 1000) a.logs.splice(0, a.logs.length - 1000);
