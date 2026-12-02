@@ -38,7 +38,7 @@ export function PoolDemo() {
       </ul>
       <p className="mt-4 text-sm text-muted">서버를 만들 때마다, 또는 나중에 언제든 크기를 다시 나눌 수 있어요.</p>
       <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-        {[["메모리", "8 GB"], ["저장공간", "20 GB"], ["성능", "4코어"]].map(([a, b]) => (
+        {[["RAM", "8 GB"], ["디스크", "20 GB"], ["CPU", "400%"]].map(([a, b]) => (
           <div key={a} className="rounded-xl bg-bg p-3"><div className="text-xs text-muted">{a}</div><div className="font-bold">{b}</div></div>
         ))}
       </div>

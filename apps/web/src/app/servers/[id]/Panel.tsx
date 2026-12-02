@@ -54,28 +54,28 @@ export function Panel({ id }: { id: string }) {
     { id: "backups", label: "백업", subs: [{ id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> }] },
     mc
       ? { id: "plugins", label: "플러그인", subs: [{ id: "plugins", label: "플러그인", show: p.plugins, el: (x) => <Plugins {...x} /> }] }
-      : { id: "deploy", label: "코드 올리기", subs: [
-        { id: "deploy", label: "GitHub 연결", show: p.deploy, el: (x) => <Deploy {...x} /> },
+      : { id: "deploy", label: "배포", subs: [
+        { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
         { id: "telegram", label: "텔레그램", show: p.settings && s.category === "TELEGRAM_BOT", el: (x) => <Telegram {...x} /> },
       ] },
     { id: "players", label: "플레이어", subs: mc ? [{ id: "players", label: "플레이어", show: p.players, el: (x) => <Players {...x} /> }] : [] },
     { id: "world", label: "월드", subs: mc ? [
       { id: "rules", label: "게임 규칙", show: p.settings, el: (x) => <GameRules {...x} /> },
-      { id: "motd", label: "서버 소개 · 아이콘", show: p.settings, el: (x) => <MotdIcon {...x} /> },
+      { id: "motd", label: "MOTD · 아이콘", show: p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
-      { id: "join", label: "초대 링크", show: p.players, el: (x) => <JoinLink {...x} /> },
+      { id: "join", label: "화이트리스트 링크", show: p.players, el: (x) => <JoinLink {...x} /> },
       { id: "auto", label: "자동 세팅", show: p.plugins && ptero, el: (x) => <McAutoSetup {...x} /> },
     ] : [] },
     { id: "shield", label: "보안", subs: [{ id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> }] },
     { id: "settings", label: "설정", subs: [
       { id: "general", label: "일반", show: p.settings, el: (x) => <General {...x} /> },
-      { id: "startup", label: s.category === "MINECRAFT" ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
-      { id: "env", label: "비밀 설정값", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
+      { id: "startup", label: s.category === "MINECRAFT" ? "버전 · Java" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
+      { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => <Automation {...x} /> },
       { id: "status", label: "상태 페이지", show: p.settings, el: (x) => <StatusPage {...x} /> },
       { id: "discord", label: "디스코드", show: ptero, el: (x) => <Discord {...x} /> },
-      { id: "access", label: "외부 프로그램 접속", show: p["files.read"], el: (x) => <Access {...x} /> },
+      { id: "access", label: "SFTP · SSH", show: p["files.read"], el: (x) => <Access {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },
       { id: "danger", label: "삭제 · 재설치", show: p.danger, el: (x) => <Danger {...x} /> },

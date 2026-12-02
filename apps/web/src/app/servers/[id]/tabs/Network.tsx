@@ -22,7 +22,7 @@ export function Network({ s }: TabProps) {
   return (
     <div className="space-y-5">
       {s.backend === "PTERODACTYL" && (
-        <Card title={`추가 포트 (${d.allocations.length} / ${s.limits.allocations})`} actions={<Button size="sm" disabled={d.allocations.length >= s.limits.allocations} loading={busy === "add"} onClick={() => run("add", async () => { await api(`/api/servers/${s.id}/network`, { method: "POST" }); await net.reload(); }, "포트를 추가했습니다.")}>포트 추가</Button>}>
+        <Card title={`포트 할당 (${d.allocations.length} / ${s.limits.allocations})`} actions={<Button size="sm" disabled={d.allocations.length >= s.limits.allocations} loading={busy === "add"} onClick={() => run("add", async () => { await api(`/api/servers/${s.id}/network`, { method: "POST" }); await net.reload(); }, "포트를 추가했습니다.")}>포트 추가</Button>}>
           <Table head={["주소", "메모", ""]} rows={d.allocations.map((a) => [
             <span key="a" className="font-mono">{d.connectHost ?? d.publicIp ?? a.ip_alias ?? a.ip}:{a.port} {a.is_default && <Badge tone="brand">기본</Badge>}</span>,
             <input key="n" defaultValue={a.notes ?? ""} className="w-full bg-transparent text-sm outline-none" placeholder="메모" onBlur={(e) => { if (e.target.value !== (a.notes ?? "")) void run("note", () => api(`/api/servers/${s.id}/network/allocations/${a.id}`, { body: { notes: e.target.value } })); }} />,

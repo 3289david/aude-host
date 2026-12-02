@@ -4,7 +4,7 @@ import { mb, cx } from "./shared";
 export type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 export const MIN: Spec = { memoryMb: 256, diskMb: 1024, cpuPercent: 10 };
 const STEP: Spec = { memoryMb: 256, diskMb: 1024, cpuPercent: 5 };
-const LABEL = { memoryMb: "메모리", diskMb: "저장공간", cpuPercent: "성능" } as const;
+const LABEL = { memoryMb: "RAM", diskMb: "디스크", cpuPercent: "CPU" } as const;
 const fmt = (k: keyof Spec, v: number) => (k === "cpuPercent" ? `${v}%` : mb(v));
 
 /** 한 자원 배분: 큰 숫자 + 채워지는 막대 슬라이더 + 빠른 선택 버튼(¼ · ½ · ¾ · 최대) */
