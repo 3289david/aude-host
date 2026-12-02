@@ -27,7 +27,7 @@ export const TUNNEL_PLANS = {
   FREE: {
     id: "FREE", name: "무료", priceKrw: 0, players: 100, speedKBps: 2048, kinds: ["java", "tcp"] as TunnelKind[],
     customName: false, joinLog: false, ipBlock: false,
-    features: ["서버 무제한", "동시 접속 100명", "자바 · 기타 게임", "포트 없는 짧은 주소"],
+    features: ["서버 무제한", "동시 접속 100명", "자바 · 기타 게임", "포트 없는 짧은 주소", "웹 관리창 (콘솔 · 명령어 · 접속자)"],
   },
   PRO: {
     id: "PRO", name: "프로", priceKrw: Number(process.env.TUNNEL_PRO_KRW ?? 5000), players: 0, speedKBps: 0, kinds: ["java", "bedrock", "tcp"] as TunnelKind[],
@@ -241,3 +241,35 @@ export async function touchTunnels(rows: { id: string; bytes: number }[]) {
   }
 }
 const sqlAdd = (n: number) => sql`${t.tunnels.bytesTotal} + ${Math.max(0, Math.round(n))}`;
+
+// ── 웹 관리창 (모든 플랜): 중계 서버가 PC 프로그램과 주고받는다
+async function relayApi<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const base = process.env.TUNNEL_API ?? "http://127.0.0.1:7701";
+  const r = await fetch(`${base}${path}`, {
+    method: init?.method ?? "GET",
+    headers: { "x-tunnel-secret": process.env.TUNNEL_API_SECRET ?? "", ...(init?.body ? { "content-type": "application/json" } : {}) },
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+  if (!r || !r.ok) throw new Error("관리창에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.");
+  return r.json() as Promise<T>;
+}
+
+export type TunnelConsole = {
+  connected: boolean;
+  status?: { server: boolean; players: string[] | null; log: boolean; rcon: boolean } | null;
+  lines?: { n: number; line: string }[]; last?: number;
+};
+
+export async function tunnelConsole(userId: string, id: string, after: number) {
+  await own(userId, id);
+  return relayApi<TunnelConsole>(`/tunnels/${id}/console?after=${Math.max(0, Math.floor(after))}`);
+}
+
+export async function tunnelCommand(userId: string, id: string, command: string) {
+  await own(userId, id);
+  const r = await relayApi<{ out?: string; error?: string }>(`/tunnels/${id}/command`, { method: "POST", body: { command } });
+  if (r.error) throw new Error(r.error);
+  await logActivity({ userId, action: "tunnel.command", meta: { tunnelId: id, command: command.slice(0, 200) } });
+  return r.out ?? "";
+}

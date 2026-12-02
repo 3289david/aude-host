@@ -4,6 +4,8 @@
 // - TCP(자바 · 기타)는 그대로 잇고, UDP(베드락)는 [길이 2바이트 + 데이터] 묶음으로 실어 나른다.
 // - 무료 / 프로 한도(동시 접속 수 · 속도)는 여기서 지킨다.
 import net from "node:net";
+import http from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import dgram from "node:dgram";
 import { randomBytes } from "node:crypto";
 import { authTunnel, touchTunnels, tunnelBlockLists, recordJoins } from "@aude/core/tunnels";
@@ -18,6 +20,10 @@ type Agent = {
   pending: Map<string, (s: net.Socket, rest: Buffer) => void>;
   windowBytes: number; paused: Set<net.Socket>; bytes: number; lastPing: number;
   blocked: Set<string>; joinLog: boolean;
+  // 웹 관리창
+  logs: { n: number; line: string }[]; logN: number;
+  status: { server: boolean; players: string[] | null; log: boolean; rcon: boolean } | null;
+  cmds: Map<string, (r: { out?: string; error?: string }) => void>;
   udpPeers: Map<string, UdpPeer>;
 };
 type UdpPeer = { id: string; addr: string; port: number; sock?: net.Socket; queue: Buffer[]; last: number };
@@ -184,6 +190,7 @@ net.createServer((s) => {
     const a: Agent = {
       id: r.tunnel.id, token: m.token, ctl: s, maxConns: r.maxPlayers, bytesPerSec: r.plan.speedKBps * 1024,
       blocked: new Set(r.blocked), joinLog: r.joinLog,
+      logs: [], logN: 0, status: null, cmds: new Map(),
       conns: new Set(), pending: new Map(), windowBytes: 0, paused: new Set(), bytes: 0, lastPing: Date.now(), udpPeers: new Map(),
     };
     agents.set(a.id, a); byToken.set(a.token, a);
@@ -198,9 +205,19 @@ net.createServer((s) => {
       let i;
       while ((i = buf.indexOf("\n")) >= 0) {
         const l = buf.slice(0, i); buf = buf.slice(i + 1);
-        try { if (JSON.parse(l).t === "ping") { a.lastPing = Date.now(); send(s, { t: "pong" }); } } catch { /* 무시 */ }
+        let msg: { t?: string; lines?: unknown; id?: string; out?: string; error?: string; server?: boolean; players?: unknown; log?: boolean; rcon?: boolean };
+        try { msg = JSON.parse(l); } catch { continue; }
+        if (msg.t === "ping") { a.lastPing = Date.now(); send(s, { t: "pong" }); }
+        else if (msg.t === "log" && Array.isArray(msg.lines)) {
+          for (const x of msg.lines.slice(-300)) a.logs.push({ n: ++a.logN, line: String(x).slice(0, 2000) });
+          if (a.logs.length > 1000) a.logs.splice(0, a.logs.length - 1000);
+        } else if (msg.t === "status") {
+          a.status = { server: !!msg.server, players: Array.isArray(msg.players) ? msg.players.map(String).slice(0, 500) : null, log: !!msg.log, rcon: !!msg.rcon };
+        } else if (msg.t === "cmdres" && msg.id) {
+          a.cmds.get(msg.id)?.({ out: msg.out, error: msg.error }); a.cmds.delete(msg.id);
+        }
       }
-      if (buf.length > 8192) s.destroy();
+      if (buf.length > 1024 * 1024) s.destroy();
     });
     s.on("close", () => { close(a); log("agent down", a.id); });
     s.resume();
@@ -223,3 +240,38 @@ setInterval(() => {
   const j = joins; joins = [];
   void recordJoins(j).catch((e) => log("joins failed", (e as Error).message));
 }, 30_000).unref();
+
+// ── 웹 관리창 API (웹 서버만 쓴다. TUNNEL_API_SECRET 로 확인)
+const API_PORT = Number(process.env.TUNNEL_API_PORT ?? 7701);
+const API_SECRET = process.env.TUNNEL_API_SECRET ?? "";
+const okSecret = (h: string | undefined) => !!API_SECRET && !!h && h.length === API_SECRET.length && timingSafeEqual(Buffer.from(h), Buffer.from(API_SECRET));
+const json = (res: http.ServerResponse, code: number, v: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
+
+http.createServer((req, res) => {
+  if (!okSecret(req.headers["x-tunnel-secret"] as string | undefined)) return json(res, 403, { error: "forbidden" });
+  const u = new URL(req.url ?? "/", "http://x");
+  const m = u.pathname.match(/^\/tunnels\/([\w-]+)\/(console|command)$/);
+  if (!m) return json(res, 404, { error: "not found" });
+  const a = agents.get(m[1]!);
+  if (m[2] === "console" && req.method === "GET") {
+    if (!a) return json(res, 200, { connected: false });
+    const after = Number(u.searchParams.get("after") ?? 0);
+    return json(res, 200, { connected: true, status: a.status, lines: a.logs.filter((x) => x.n > after).slice(-500), last: a.logN });
+  }
+  if (m[2] === "command" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => { body += c; if (body.length > 4096) req.destroy(); });
+    req.on("end", () => {
+      if (!a) return json(res, 200, { error: "Aude Link 프로그램이 꺼져 있어요." });
+      let command = "";
+      try { command = String(JSON.parse(body).command ?? "").slice(0, 1000); } catch { /* 빈 명령 */ }
+      if (!command) return json(res, 400, { error: "명령어가 비었어요." });
+      const id = randomBytes(8).toString("hex");
+      const timer = setTimeout(() => { a.cmds.delete(id); json(res, 200, { error: "응답이 없어요. 잠시 뒤 다시 시도해 주세요." }); }, 8000);
+      a.cmds.set(id, (r) => { clearTimeout(timer); json(res, 200, r); });
+      send(a.ctl, { t: "cmd", id, command });
+    });
+    return;
+  }
+  json(res, 405, { error: "method" });
+}).listen(API_PORT, BIND, () => log(`tunnel api on ${BIND}:${API_PORT}`));

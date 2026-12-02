@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
+import { LinkConsole } from "./LinkConsole";
 
 type Kind = "java" | "bedrock" | "tcp";
 type Plan = { id: "FREE" | "PRO"; name: string; priceKrw: number; players: number; speedKBps: number; kinds: Kind[]; customName: boolean; joinLog: boolean; ipBlock: boolean; features: string[] };
@@ -25,6 +26,8 @@ export function Tunnels() {
   // 프로: 펼쳐 본 터널의 접속 기록
   const [open, setOpen] = useState<string | null>(null);
   const [joins, setJoins] = useState<Join[] | null>(null);
+  // 웹 관리창 (모든 플랜)
+  const [manage, setManage] = useState<string | null>(null);
   if (!q.data) return <div className="mx-auto max-w-6xl px-5 py-10"><Loading error={q.error} /></div>;
   const d = q.data;
   const pro = d.plan.id === "PRO";
@@ -123,6 +126,7 @@ export function Tunnels() {
                   <div className="mt-0.5 text-xs text-muted">{!x.usable ? "지금 플랜에서는 쓸 수 없어요" : x.online ? "연결됨" : "프로그램이 꺼져 있어요"} · 내 서버 포트 {x.localPort}</div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
+                  <button onClick={() => setManage(manage === x.id ? null : x.id)} className={cx(small, "border-accent/50 text-white", manage === x.id && "bg-accent/20")}>관리</button>
                   {pro && x.kind === "java" && <button disabled={!!busy} onClick={() => void short(x)} className={small}>주소 이름</button>}
                   {pro && <button onClick={() => void toggleLog(x)} className={cx(small, open === x.id && "border-accent text-white")}>접속 기록 · 차단</button>}
                   <button disabled={!!busy} onClick={() => void port(x)} className={small}>포트</button>
@@ -130,6 +134,7 @@ export function Tunnels() {
                   <button disabled={!!busy} onClick={() => void remove(x)} className={cx(small, "hover:border-bad/60 hover:text-bad")}>지우기</button>
                 </div>
               </div>
+              {manage === x.id && <LinkConsole id={x.id} java={x.kind === "java"} />}
               {/* 프로: 접속 기록 · 차단 */}
               {open === x.id && (
                 <div className="mt-4 grid gap-4 rounded-2xl border border-line bg-black/20 p-4 md:grid-cols-2">
