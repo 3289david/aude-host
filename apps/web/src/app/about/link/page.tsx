@@ -28,8 +28,8 @@ export default function LinkLanding() {
           <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 lg:grid-cols-[1.05fr_1fr]">
             <div className="fade-up text-center lg:text-left">
               <h1 className="fp-h-xl font-extrabold tracking-tight">
-                <span className="text-grad block">집에서 켠 서버,</span>
-                <span className="text-grad-accent block">친구들도 바로.</span>
+                <span className="text-grad block">내 컴퓨터 서버에</span>
+                <span className="text-grad-accent block">친구들이 들어와요.</span>
               </h1>
               <p className="mt-7 fp-lead text-muted">프로그램 하나 켜면 친구들이 바로 들어와요.</p>
               <div className="mt-9"><Start /></div>
@@ -50,7 +50,7 @@ export default function LinkLanding() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/img/link/bridge.webp" alt="" className={`reveal mx-auto w-full max-w-[520px] ${mask}`} />
             <div className="reveal">
-              <h2 className="fp-h font-extrabold tracking-tight">공유기 설정,<br />이제 그만.</h2>
+              <h2 className="fp-h font-extrabold tracking-tight">공유기 설정은<br />필요 없어요.</h2>
               <p className="mt-6 max-w-lg fp-lead text-muted">포트 열기도, 복잡한 설정도 없어요. 친구들은 Aude 주소로 들어오고, 그 길은 내 컴퓨터로 이어져요.</p>
               <ul className="mt-8 space-y-4 text-lg text-white/80">
                 {["포트 열기 필요 없음", "우리 집 IP 는 숨겨져요", "창만 켜 두면 끝"].map((p) => <li key={p} className="flex gap-3"><span style={{ color: GREEN }}>✓</span>{p}</li>)}
@@ -63,7 +63,7 @@ export default function LinkLanding() {
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_0%,rgba(139,92,246,.14),transparent)]" />
           <div className="relative mx-auto max-w-6xl px-5 py-12 text-center">
-            <h2 className="reveal fp-h font-extrabold tracking-tight">딱 3단계.</h2>
+            <h2 className="reveal fp-h font-extrabold tracking-tight">3단계면 끝나요.</h2>
             <div className="reveal mt-12 grid gap-4 text-left md:grid-cols-3">
               {[["01", "프로그램 받기", "대시보드에서 받아 실행해요."], ["02", "키 붙여 넣기", "처음 한 번만 하면 돼요."], ["03", "주소 알려주기", "친구들이 바로 들어와요."]].map(([n, a, b]) => (
                 <div key={n} className="rounded-3xl border border-white/10 bg-white/[0.03] p-7">
@@ -85,7 +85,7 @@ export default function LinkLanding() {
               <img src="/img/link/devices.webp" alt="" className={`mx-auto w-full max-w-[480px] ${mask}`} />
             </div>
             <div className="reveal">
-              <h2 className="fp-h font-extrabold tracking-tight">PC 도, 모바일도<br /><span className="text-grad-accent">같이 놀아요.</span></h2>
+              <h2 className="fp-h font-extrabold tracking-tight">PC 와 모바일에서<br /><span className="text-grad-accent">함께 접속해요.</span></h2>
               <p className="mt-6 max-w-lg fp-lead text-muted">자바 에디션은 물론, 프로에서는 휴대폰 · 콘솔용 베드락 서버도 열 수 있어요.</p>
             </div>
           </div>
@@ -94,7 +94,7 @@ export default function LinkLanding() {
         {/* 요금 */}
         <section className="relative overflow-hidden">
           <div className="relative mx-auto max-w-5xl px-5 py-12 text-center">
-            <h2 className="reveal fp-h font-extrabold tracking-tight">무료로 시작하고,<br /><span className="text-grad-accent">필요하면 프로.</span></h2>
+            <h2 className="reveal fp-h font-extrabold tracking-tight">무료로 시작하고<br /><span className="text-grad-accent">필요하면 프로로 바꿔요.</span></h2>
             <div className="reveal mx-auto mt-12 grid max-w-3xl gap-4 text-left sm:grid-cols-2">
               {[
                 { p: free, items: free.features },
@@ -114,7 +114,7 @@ export default function LinkLanding() {
         <section className="relative min-h-[80vh] overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(45%_60%_at_50%_100%,rgba(139,92,246,.25),transparent)]" />
           <div className="relative mx-auto max-w-4xl px-5 py-16 text-center">
-            <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">오늘 밤, 친구들과.</span></h2>
+            <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">지금 무료로 시작하세요.</span></h2>
             <p className="reveal mt-6 fp-lead text-white/60">가입하고 1분이면 내 서버 주소가 생겨요.</p>
             <div className="reveal mt-10"><Start /></div>
             <div className="mt-16 flex flex-wrap justify-center gap-5 text-xs text-white/40"><Link href="/legal/terms">이용약관</Link><Link href="/legal/privacy">개인정보처리방침</Link><span>© 2026 Aude Host</span></div>
