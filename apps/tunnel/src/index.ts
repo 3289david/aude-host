@@ -24,8 +24,9 @@ type Agent = {
   ddos: boolean; guard: Map<string, Guard>;
   // 웹 관리창
   logs: { n: number; line: string }[]; logN: number;
-  status: { server: boolean; players: string[] | null; log: boolean; rcon: boolean } | null;
+  status: { server: boolean; players: string[] | null; log: boolean; rcon: boolean; managed: boolean } | null;
   cmds: Map<string, (r: { out?: string; error?: string }) => void>;
+  rpcs: Map<string, (r: { result?: unknown; error?: string }) => void>;
   udpPeers: Map<string, UdpPeer>;
 };
 type UdpPeer = { id: string; addr: string; port: number; sock?: net.Socket; queue: Buffer[]; last: number };
@@ -233,7 +234,7 @@ net.createServer((s) => {
     const a: Agent = {
       id: r.tunnel.id, token: m.token, ctl: s, maxConns: r.maxPlayers, bytesPerSec: r.plan.speedKBps * 1024,
       blocked: new Set(r.blocked), joinLog: r.joinLog, ddos: r.ddos, guard: new Map(),
-      logs: [], logN: 0, status: null, cmds: new Map(),
+      logs: [], logN: 0, status: null, cmds: new Map(), rpcs: new Map(),
       conns: new Set(), pending: new Map(), windowBytes: 0, paused: new Set(), bytes: 0, lastPing: Date.now(), udpPeers: new Map(),
     };
     agents.set(a.id, a); byToken.set(a.token, a);
@@ -250,7 +251,7 @@ net.createServer((s) => {
       let i;
       while ((i = buf.indexOf("\n")) >= 0) {
         const l = buf.slice(0, i); buf = buf.slice(i + 1);
-        let msg: { t?: string; lines?: unknown; id?: string; out?: string; error?: string; server?: boolean; players?: unknown; log?: boolean; rcon?: boolean; port?: number };
+        let msg: { t?: string; lines?: unknown; id?: string; out?: string; error?: string; server?: boolean; players?: unknown; log?: boolean; rcon?: boolean; port?: number; result?: unknown; managed?: boolean };
         try { msg = JSON.parse(l); } catch { continue; }
         if (msg.t === "ping") { a.lastPing = Date.now(); send(s, { t: "pong" }); }
         else if (msg.t === "setport") {
@@ -264,12 +265,14 @@ net.createServer((s) => {
           for (const x of msg.lines.slice(-300)) a.logs.push({ n: ++a.logN, line: String(x).slice(0, 2000) });
           if (a.logs.length > 1000) a.logs.splice(0, a.logs.length - 1000);
         } else if (msg.t === "status") {
-          a.status = { server: !!msg.server, players: Array.isArray(msg.players) ? msg.players.map(String).slice(0, 500) : null, log: !!msg.log, rcon: !!msg.rcon };
+          a.status = { server: !!msg.server, players: Array.isArray(msg.players) ? msg.players.map(String).slice(0, 500) : null, log: !!msg.log, rcon: !!msg.rcon, managed: !!msg.managed };
+        } else if (msg.t === "rpcres" && msg.id) {
+          a.rpcs.get(msg.id)?.({ result: msg.result, error: msg.error }); a.rpcs.delete(msg.id);
         } else if (msg.t === "cmdres" && msg.id) {
           a.cmds.get(msg.id)?.({ out: msg.out, error: msg.error }); a.cmds.delete(msg.id);
         }
       }
-      if (buf.length > 1024 * 1024) s.destroy();
+      if (buf.length > 16 * 1024 * 1024) s.destroy();
     });
     s.on("close", () => { close(a); log("agent down", a.id); });
     s.resume();
@@ -302,13 +305,29 @@ const json = (res: http.ServerResponse, code: number, v: unknown) => { res.write
 http.createServer((req, res) => {
   if (!okSecret(req.headers["x-tunnel-secret"] as string | undefined)) return json(res, 403, { error: "forbidden" });
   const u = new URL(req.url ?? "/", "http://x");
-  const m = u.pathname.match(/^\/tunnels\/([\w-]+)\/(console|command)$/);
+  const m = u.pathname.match(/^\/tunnels\/([\w-]+)\/(console|command|rpc)$/);
   if (!m) return json(res, 404, { error: "not found" });
   const a = agents.get(m[1]!);
   if (m[2] === "console" && req.method === "GET") {
     if (!a) return json(res, 200, { connected: false });
     const after = Number(u.searchParams.get("after") ?? 0);
     return json(res, 200, { connected: true, status: a.status, lines: a.logs.filter((x) => x.n > after).slice(-500), last: a.logN });
+  }
+  // 웹 관리창 작업 (파일 · 백업 · 플러그인 · 설정 · 전원): 앱에 시키고 답을 기다린다
+  if (m[2] === "rpc" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => { body += c; if (body.length > 8 * 1024 * 1024) req.destroy(); });
+    req.on("end", () => {
+      if (!a) return json(res, 200, { error: "Aude Link 앱이 꺼져 있어요." });
+      let op = "", args: unknown = {};
+      try { const j = JSON.parse(body); op = String(j.op ?? ""); args = j.args ?? {}; } catch { /* 빈 요청 */ }
+      if (!/^[a-z]+\.[a-z]+$/.test(op)) return json(res, 400, { error: "잘못된 요청이에요." });
+      const id = randomBytes(8).toString("hex");
+      const timer = setTimeout(() => { a.rpcs.delete(id); json(res, 200, { error: "앱이 응답하지 않아요. 잠시 뒤 다시 시도해 주세요." }); }, 120_000);
+      a.rpcs.set(id, (r) => { clearTimeout(timer); json(res, 200, r); });
+      send(a.ctl, { t: "rpc", id, op, args });
+    });
+    return;
   }
   if (m[2] === "command" && req.method === "POST") {
     let body = "";

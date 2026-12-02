@@ -23,8 +23,8 @@ if (!existsSync(csc)) { console.error("C# 컴파일러를 찾지 못했어요:",
 execFileSync(csc, [
   "/nologo", "/target:winexe", "/optimize+", "/codepage:65001", "/platform:anycpu",
   `/win32icon:${join(here, "aude.ico")}`, `/out:${exe}`,
-  "/r:System.dll", "/r:System.Core.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll", "/r:System.Management.dll", `/r:${join(fw, "System.Web.Extensions.dll")}`,
-  join(here, "AudeLink.cs"),
+  "/r:System.dll", "/r:System.Core.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll", "/r:System.Management.dll", "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll", "/r:Microsoft.VisualBasic.dll", `/r:${join(fw, "System.Web.Extensions.dll")}`,
+  join(here, "AudeLink.cs"), join(here, "AudeLink.Manage.cs"),
 ], { stdio: "inherit" });
 
 if (process.env.SIGN_PFX) {

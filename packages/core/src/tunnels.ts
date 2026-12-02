@@ -283,7 +283,7 @@ async function relayApi<T>(path: string, init?: { method?: string; body?: unknow
 
 export type TunnelConsole = {
   connected: boolean;
-  status?: { server: boolean; players: string[] | null; log: boolean; rcon: boolean } | null;
+  status?: { server: boolean; players: string[] | null; log: boolean; rcon: boolean; managed?: boolean } | null;
   lines?: { n: number; line: string }[]; last?: number;
 };
 
@@ -305,4 +305,33 @@ export async function setTunnelLocalPortByToken(token: string, port: number) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
   const r = await db.update(t.tunnels).set({ localPort: port }).where(eq(t.tunnels.tokenHash, hash(token))).returning({ id: t.tunnels.id });
   return r.length > 0;
+}
+
+/** 웹 관리창 작업: 앱이 내 PC 의 서버 폴더에서 한다 (파일 · 백업 · 플러그인 · 설정 · 전원) */
+export const TUNNEL_RPC_OPS = new Set([
+  "files.list", "files.read", "files.write", "files.delete", "files.mkdir", "files.rename",
+  "props.get", "props.set",
+  "backups.list", "backups.create", "backups.delete", "backups.restore",
+  "plugins.list", "plugins.install", "plugins.remove",
+  "power.start", "power.stop", "power.restart", "power.kill",
+]);
+
+export async function tunnelRpc<T = unknown>(userId: string, id: string, op: string, args: Record<string, unknown> = {}) {
+  await own(userId, id);
+  if (!TUNNEL_RPC_OPS.has(op)) throw new Error("지원하지 않는 작업이에요.");
+  const r = await relayApi<{ result?: T; error?: string }>(`/tunnels/${id}/rpc`, { method: "POST", body: { op, args } });
+  if (r.error) throw new Error(r.error);
+  if (/^(files\.(write|delete|rename|mkdir)|backups\.(create|delete|restore)|plugins\.(install|remove)|power\.|props\.set)/.test(op))
+    await logActivity({ userId, action: `tunnel.${op}`, meta: { tunnelId: id } });
+  return r.result as T;
+}
+
+/** 플러그인 설치: Modrinth 에서 맞는 버전을 찾아 앱이 직접 받게 한다 */
+export async function tunnelInstallPlugin(userId: string, id: string, projectId: string) {
+  const { modrinth } = await import("./minecraft");
+  const list = await modrinth.versions(projectId, "paper").catch(() => []);
+  const v = list[0] ?? (await modrinth.versions(projectId, "spigot").catch(() => []))[0] ?? (await modrinth.versions(projectId, "bukkit").catch(() => []))[0];
+  const f = v?.files.find((x) => x.primary) ?? v?.files[0];
+  if (!f) throw new Error("설치할 수 있는 파일을 찾지 못했어요.");
+  return tunnelRpc(userId, id, "plugins.install", { url: f.url, filename: f.filename });
 }

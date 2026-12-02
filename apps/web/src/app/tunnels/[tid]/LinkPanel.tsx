@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
 import { LinkConsole } from "../LinkConsole";
+import { Power, Files, Backups, Plugins, World } from "./LinkTools";
 
 type Kind = "http" | "java" | "bedrock" | "tcp" | "udp";
 type T = { id: string; name: string; kind: Kind; localPort: number; subdomain: string | null; address: string; online: boolean; usable: boolean; blockedIps: string[] };
 type Data = { plan: { id: "FREE" | "PRO"; name: string }; tunnels: T[] };
-type Con = { connected: boolean; status?: { server: boolean; players: string[] | null; rcon: boolean } | null };
+type Con = { connected: boolean; status?: { server: boolean; players: string[] | null; rcon: boolean; managed?: boolean } | null };
 type Join = { ip: string; blocked: boolean; at: string };
-type Tab = "console" | "players" | "security" | "settings";
+type Tab = "console" | "files" | "backups" | "plugins" | "players" | "world" | "security" | "settings";
 
 const card = "rounded-3xl border border-line bg-white/[0.02] p-6";
 const small = "rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-40";
@@ -42,7 +43,9 @@ export function LinkPanel({ id }: { id: string }) {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "console", label: "콘솔" },
-    ...(game ? [{ id: "players" as Tab, label: "플레이어" }] : []),
+    { id: "files", label: "파일" },
+    { id: "backups", label: "백업" },
+    ...(game ? [{ id: "plugins" as Tab, label: "플러그인" }, { id: "players" as Tab, label: "플레이어" }, { id: "world" as Tab, label: "월드" }] : []),
     { id: "security", label: "보안" },
     { id: "settings", label: "설정" },
   ];
@@ -52,12 +55,15 @@ export function LinkPanel({ id }: { id: string }) {
       <header className="rounded-[2rem] border border-line bg-[radial-gradient(60%_140%_at_0%_0%,rgba(110,231,160,.16),transparent)] p-6 md:p-8">
         <Link href="/servers" className="text-sm text-muted transition hover:text-white">← 내 서버</Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="truncate text-3xl font-extrabold tracking-tight md:text-4xl">{x.name}</h1>
+          <h1 className="min-w-0 truncate text-3xl font-extrabold tracking-tight md:text-4xl">{x.name}</h1>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold"><i className={cx("h-2 w-2 rounded-full", state.dot)} />{state.label}</span>
           <span className="rounded-full bg-[#6ee7a0]/15 px-3 py-1 text-xs font-semibold text-[#6ee7a0]">Link</span>
         </div>
-        <div className="mt-4 inline-flex items-center gap-3 rounded-2xl border border-line bg-black/20 px-4 py-2.5">
-          <span className="text-xs text-muted">주소</span><span className="font-mono text-sm font-bold">{x.address}</span><Copy text={x.address} />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="inline-flex items-center gap-3 rounded-2xl border border-line bg-black/20 px-4 py-2.5">
+            <span className="text-xs text-muted">주소</span><span className="font-mono text-sm font-bold">{x.address}</span><Copy text={x.address} />
+          </div>
+          {con?.connected && <Power id={x.id} on={!!st?.managed} />}
         </div>
       </header>
 
@@ -69,6 +75,10 @@ export function LinkPanel({ id }: { id: string }) {
 
       <div key={tab} className="sub-in">
         {tab === "console" && <LinkConsole id={x.id} java={game} />}
+        {tab === "files" && <Files id={x.id} />}
+        {tab === "backups" && <Backups id={x.id} />}
+        {tab === "plugins" && <Plugins id={x.id} />}
+        {tab === "world" && <World id={x.id} />}
         {tab === "players" && <Players id={x.id} players={st?.players ?? null} rcon={!!st?.rcon} connected={!!con?.connected} />}
         {tab === "security" && <Security t={x} pro={pro} reload={q.reload} />}
         {tab === "settings" && <Settings t={x} pro={pro} reload={q.reload} />}

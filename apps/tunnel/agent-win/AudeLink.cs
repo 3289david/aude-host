@@ -109,8 +109,9 @@ namespace AudeLink
     }
 
     /// 연결 엔진: 중계 서버와 이어 두고, 친구가 들어오면 내 서버로 넘긴다
-    class Link
+    partial class Link
     {
+        static Link() { Json.MaxJsonLength = int.MaxValue; }
         public static readonly Config Config = new Config();
         readonly string relayHost; readonly int relayPort;
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -123,7 +124,7 @@ namespace AudeLink
         bool Game { get { return Kind == "java" || Kind == "bedrock"; } }
         public int LocalPort; public bool Udp;
         public bool? ServerUp; public List<string> Players; public bool Rcon;
-        public readonly string ServerDir;
+        public string ServerDir;
         public readonly List<string> Events = new List<string>();
 
         string token; TcpClient ctl; Stream ctlStream; readonly object writeLock = new object();
@@ -148,6 +149,7 @@ namespace AudeLink
             int gen = Interlocked.Increment(ref generation);
             CloseCtl();
             token = key;
+            LoadServerDir();
             lock (this) { Phase = "connecting"; Error = null; Address = null; }
             var t = new Thread(() => Run(gen)) { IsBackground = true };
             t.Start();
@@ -302,7 +304,7 @@ namespace AudeLink
                                 }
                                 Event("연결됐어요.");
                                 statusT = new Timer(_ => Status(), null, 0, 10000);
-                                if (ServerDir != null && Game) logT = new Timer(_ => Logs(), null, 1000, 1000);
+                                logT = new Timer(_ => Logs(), null, 1000, 1000);
                             }
                             else if (t == "err")
                             {
@@ -317,6 +319,12 @@ namespace AudeLink
                             {
                                 string id = S(m, "id"); bool udp = m.ContainsKey("udp") && (bool)m["udp"];
                                 ThreadPool.QueueUserWorkItem(_ => { if (udp) OpenUdp(id); else OpenTcp(id); });
+                            }
+                            else if (t == "rpc")
+                            {
+                                string id = S(m, "id"), op = S(m, "op");
+                                var args = m.ContainsKey("args") ? m["args"] as Dictionary<string, object> : null;
+                                ThreadPool.QueueUserWorkItem(_ => HandleRpc(id, op, args));
                             }
                             else if (t == "cmd")
                             {
@@ -528,6 +536,7 @@ namespace AudeLink
 
         void RunCommand(string id, string command)
         {
+            if (Managed) { SendStdin(command ?? ""); Send(M("t", "cmdres", "id", id, "out", "")); return; }
             int port; string pw;
             if (!RconInfo(out port, out pw))
             {
@@ -543,7 +552,8 @@ namespace AudeLink
             try
             {
                 bool up = true;
-                if (!Udp)
+                if (Managed) up = true;
+                else if (!Udp)
                 {
                     using (var c = new TcpClient())
                     {
@@ -565,7 +575,7 @@ namespace AudeLink
                     catch { }
                 }
                 lock (this) { ServerUp = up; Players = players; Rcon = rcon; }
-                Send(M("t", "status", "server", up, "players", players, "log", ServerDir != null && Game, "rcon", rcon));
+                Send(M("t", "status", "server", up, "players", players, "log", ServerDir != null, "rcon", rcon || Managed, "managed", Managed));
             }
             catch { }
         }
@@ -575,6 +585,8 @@ namespace AudeLink
         {
             try
             {
+                if (Managed || procOut.Count > 0) { var outLines = TakeProcOut(); if (outLines.Count > 0) Send(M("t", "log", "lines", outLines.Count > 300 ? outLines.Skip(outLines.Count - 300).ToList() : outLines)); if (Managed) return; }
+                if (ServerDir == null || !Game) return;
                 string f = Path.Combine(ServerDir, "logs", "latest.log");
                 if (!File.Exists(f)) return;
                 using (var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -653,7 +665,7 @@ namespace AudeLink
         readonly Dot dot = new Dot(), srvDot = new Dot();
         readonly Label status = new Label(), kind = new Label(), address = new Label(), target = new Label(), info = new Label();
         readonly PillButton copy = new PillButton(), change = new PillButton();
-        readonly LinkLabel remove = new LinkLabel(), rcon = new LinkLabel();
+        readonly LinkLabel remove = new LinkLabel(), rcon = new LinkLabel(), folder = new LinkLabel();
         public event Action<TunnelCard> PickRequested, RemoveRequested;
         string progName = "확인 중"; int progPort; long progAt;
 
@@ -664,6 +676,17 @@ namespace AudeLink
             Lbl(status, 11, true, Theme.Text, 34, 14);
             remove.Text = "빼기"; remove.LinkColor = Theme.Muted; remove.ActiveLinkColor = Theme.Bad; remove.Font = Theme.F(9); remove.AutoSize = true; remove.Location = new Point(322, 15); remove.BackColor = Color.Transparent;
             remove.LinkClicked += (s, e) => { if (RemoveRequested != null) RemoveRequested(this); }; Controls.Add(remove);
+            // 서버 폴더: 웹에서 파일 · 백업 · 플러그인 · 켜기/끄기를 쓰려면 고른다
+            folder.LinkColor = Theme.Muted; folder.ActiveLinkColor = Theme.Text; folder.Font = Theme.F(9); folder.AutoSize = true; folder.BackColor = Color.Transparent; folder.Location = new Point(200, 15);
+            folder.LinkClicked += (s, e) =>
+            {
+                using (var dlg = new FolderBrowserDialog { Description = "서버 폴더를 골라 주세요 (server.properties 가 있는 곳)", ShowNewFolderButton = false })
+                {
+                    if (Link.ServerDir != null) dlg.SelectedPath = Link.ServerDir;
+                    if (dlg.ShowDialog() == DialogResult.OK) Link.SetServerDir(dlg.SelectedPath);
+                }
+            };
+            Controls.Add(folder);
 
             address.Font = new Font("Consolas", 13, FontStyle.Bold); address.ForeColor = Theme.Text; address.BackColor = Color.Transparent; address.AutoEllipsis = true; address.SetBounds(16, 44, 260, 26); Controls.Add(address);
             copy.Text = "복사"; copy.Fill = Theme.Accent; copy.Fore = Color.White; copy.Font = Theme.F(9.5f, true); copy.SetBounds(282, 40, 74, 32);
@@ -725,6 +748,8 @@ namespace AudeLink
             if (phase == "error") { address.Font = Theme.F(9.5f); address.ForeColor = Theme.Bad; address.Text = error ?? ""; }
             else { address.Font = new Font("Consolas", (addr ?? "").Length > 26 ? 11 : 13, FontStyle.Bold); address.ForeColor = Theme.Text; address.Text = addr ?? "-"; }
             copy.Enabled = phase == "online" && addr != null;
+            folder.Text = Link.ServerDir != null ? "폴더: " + Path.GetFileName(Link.ServerDir.TrimEnd(Path.DirectorySeparatorChar)) : "서버 폴더 고르기";
+            folder.Location = new Point(316 - folder.PreferredWidth, 15);
 
             target.Text = lp > 0 ? ProgramOn(lp, udp) + " · " + lp : "-";
             change.Text = pro ? "바꾸기" : "프로"; change.Enabled = phase == "online"; change.Invalidate();
