@@ -28,8 +28,8 @@ export default function LinkLanding() {
           <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 lg:grid-cols-[1.05fr_1fr]">
             <div className="fade-up text-center lg:text-left">
               <h1 className="fp-h-xl font-extrabold tracking-tight">
-                <span className="text-grad block">내 컴퓨터가,</span>
-                <span className="text-grad-accent block">서버가 돼요.</span>
+                <span className="text-grad block">집에서 켠 서버,</span>
+                <span className="text-grad-accent block">친구들도 바로.</span>
               </h1>
               <p className="mt-7 fp-lead text-muted">프로그램 하나 켜면 친구들이 바로 들어와요.</p>
               <div className="mt-9"><Start /></div>
