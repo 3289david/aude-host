@@ -58,8 +58,8 @@ export default function ShieldLanding() {
           <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 lg:grid-cols-[1.05fr_1fr]">
             <div className="fade-up text-center lg:text-left">
               <h1 className="fp-h-xl font-extrabold tracking-tight">
-                <span className="text-grad block">공격은 막고,</span>
-                <span className="text-grad-accent block">플레이는 그대로.</span>
+                <span className="text-grad block">공격은 막고</span>
+                <span className="text-grad-accent block">게임은 계속돼요.</span>
               </h1>
               <p className="mt-7 whitespace-nowrap fp-lead text-muted">모든 공격을 알아서, 모든 서버에 기본으로.</p>
               <div className="mt-9 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
@@ -97,7 +97,7 @@ export default function ShieldLanding() {
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_0%,rgba(248,113,113,.10),transparent)]" />
           <div className="relative mx-auto max-w-6xl px-5 py-12 text-center">
-            <h2 className="reveal fp-h font-extrabold tracking-tight">공격이 오면,<br /><span className="text-grad-accent">알아서 더 단단하게.</span></h2>
+            <h2 className="reveal fp-h font-extrabold tracking-tight">공격이 오면<br /><span className="text-grad-accent">방어를 알아서 높여요.</span></h2>
             <p className="reveal mx-auto mt-6 max-w-2xl fp-lead text-muted">자고 있어도 Shield 가 혼자 막아요.</p>
             <div className="reveal mx-auto mt-12 grid gap-4 text-left md:grid-cols-3">
               {STEPS.map((x, k) => (
@@ -116,7 +116,7 @@ export default function ShieldLanding() {
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_100%,rgba(139,92,246,.14),transparent)]" />
           <div className="relative mx-auto max-w-7xl px-5 py-12 text-center">
-            <h2 className="reveal fp-h font-extrabold tracking-tight">무엇을 올려도<br /><span className="text-grad-accent">같이 지켜요.</span></h2>
+            <h2 className="reveal fp-h font-extrabold tracking-tight">어떤 서버든<br /><span className="text-grad-accent">똑같이 지켜요.</span></h2>
             <p className="reveal mx-auto mt-6 max-w-2xl fp-lead text-muted">설정도, 추가 요금도 없어요.</p>
             <div className="mt-12 grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
               {KINDS.map((k) => (

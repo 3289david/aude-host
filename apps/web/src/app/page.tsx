@@ -90,7 +90,7 @@ export default async function Home() {
       <section className="relative overflow-hidden border-t border-white/5">
         <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_45%,rgba(111,180,255,.12),transparent)]" />
         <div className="relative mx-auto max-w-5xl px-5 py-10 text-center">
-          <h2 className="reveal fp-h-xl font-extrabold tracking-tight">이제, <span className="text-[#8fc6ff]">무료로.</span></h2>
+          <h2 className="reveal fp-h-xl font-extrabold tracking-tight">이제 <span className="text-[#8fc6ff]">무료로 쓸 수 있어요.</span></h2>
           <div className="reveal mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:divide-x md:divide-white/10">
             {([["메모리", 4096, "MB"], ["저장공간", 20480, "MB"], ["가동", "24/7", ""], ["시작 비용", 0, "원"]] as const).map(([a, b, unit]) => (
               <div key={a} className="min-w-0 px-2"><div className="text-sm tracking-widest text-white/50">{a}</div>
@@ -112,7 +112,7 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_100%,rgba(110,231,160,.10),transparent)]" />
         <div className="relative mx-auto max-w-7xl px-5 py-10">
           <div className="reveal text-center">
-            <h2 className="fp-h font-extrabold tracking-tight">공격이 와도,<br /><span className="text-[#6ee7a0]">서버는 켜져 있어요.</span></h2>
+            <h2 className="fp-h font-extrabold tracking-tight">공격이 와도<br /><span className="text-[#6ee7a0]">서버는 켜져 있어요.</span></h2>
             <p className="mx-auto mt-7 max-w-3xl fp-lead text-muted">서버를 일부러 멈추게 하려는 공격을 자동으로 막아줘요. 마인크래프트는 가짜 접속까지 한 번 더 걸러요.</p>
             <Link href="/about/shield" className="mt-8 inline-block rounded-full border border-[#6ee7a0]/40 px-7 py-3 text-sm font-semibold text-[#6ee7a0] transition hover:bg-[#6ee7a0] hover:text-[#05060a]">Aude Shield 자세히 →</Link>
           </div>
@@ -139,7 +139,7 @@ export default async function Home() {
       <section className="relative border-t border-white/5">
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
-            <h2 className="fp-h font-extrabold tracking-tight">사양을 사서,<br /><span className="text-grad-accent">원하는 대로</span><br />나눠 쓰세요.</h2>
+            <h2 className="fp-h font-extrabold tracking-tight">사양을 사서<br /><span className="text-grad-accent">원하는 대로</span><br />나눠 쓰세요.</h2>
             <ul className="mt-10 space-y-5 fp-lead text-muted">
               <li className="flex gap-3"><span className="text-accent">●</span>필요한 크기만큼만 먼저 구매</li>
               <li className="flex gap-3"><span className="text-accent">●</span>마크, 봇, 웹사이트까지 한 사양 안에서 여러 서버 운영</li>
@@ -155,7 +155,7 @@ export default async function Home() {
       {/* 상품 */}
       <section className="relative border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-5">
-          <h2 className="reveal fp-h font-extrabold tracking-tight">뭘 올릴 건가요?</h2>
+          <h2 className="reveal fp-h font-extrabold tracking-tight">원하는 서버를 골라 보세요.</h2>
           <p className="reveal mt-4 fp-lead text-muted">원하는 걸 고르면 나머지는 알아서 준비됩니다.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ROWS.map((r) => (
@@ -183,7 +183,7 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_80%_50%,rgba(111,180,255,.12),transparent)]" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
-            <h2 className="fp-h font-extrabold tracking-tight">말만 하세요.<br />나머지는 <span className="text-grad-accent">AI</span>가 합니다.</h2>
+            <h2 className="fp-h font-extrabold tracking-tight">말로 부탁하면<br /><span className="text-grad-accent">AI</span>가 대신 해요.</h2>
             <ul className="mt-10 space-y-5 fp-lead text-white/70">
               <li className="flex gap-3"><span className="text-accent">●</span>“마크 서버 만들어줘” 한 마디로 생성부터 설치까지</li>
               <li className="flex gap-3"><span className="text-accent">●</span>만든 코드를 알려주면 서버에 알아서 올려줘요</li>
@@ -207,7 +207,7 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_20%_50%,rgba(167,139,250,.14),transparent)]" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
-            <h2 className="fp-h font-extrabold tracking-tight">복잡한 숫자 대신,<br /><span className="text-grad-accent">기억나는 주소.</span></h2>
+            <h2 className="fp-h font-extrabold tracking-tight">숫자 대신<br /><span className="text-grad-accent">기억하기 쉬운 주소로 접속해요.</span></h2>
             <p className="mt-7 whitespace-nowrap fp-lead text-muted">서버마다 짧은 주소를 무료로, 친구에겐 주소 하나만.</p>
             <ul className="mt-10 space-y-5 fp-lead text-muted">
               <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.map((d) => `*.${d}`).join(" · ")} 무료</li>
@@ -232,7 +232,7 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_80%_50%,rgba(110,231,160,.10),transparent)]" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-10 lg:grid-cols-2">
           <div className="reveal">
-            <h2 className="fp-h font-extrabold tracking-tight">내 컴퓨터 서버도,<br /><span className="text-[#6ee7a0]">주소 하나로.</span></h2>
+            <h2 className="fp-h font-extrabold tracking-tight">내 컴퓨터 서버도<br /><span className="text-[#6ee7a0]">주소 하나로 열 수 있어요.</span></h2>
             <p className="mt-7 fp-lead text-muted"><b className="text-white">Aude Link</b> 프로그램 하나 켜면 친구들이 바로 들어와요. 공유기 설정은 필요 없어요.</p>
             <Link href="/tunnels" className="mt-10 inline-block rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">무료로 열기 →</Link>
           </div>
