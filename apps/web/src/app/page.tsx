@@ -50,7 +50,7 @@ const FEATURES = [
   ["AI 도우미", "모르는 건 물어보면 대신 해줘요."],
 ];
 
-const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "기능", "도메인", "Aude Link", "요금제", "디스코드", "지금 시작"];
+const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "도메인", "Aude Link", "기능", "요금제", "디스코드", "지금 시작"];
 
 // 요금제 카드에 보여줄 RAM (GB)
 const TIERS = [4, 8, 16, 32];
@@ -197,23 +197,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 기능 */}
-      <section className="relative border-t border-white/5">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-10 lg:grid-cols-[1fr_1.6fr]">
-          <div>
-            <h2 className="reveal fp-h font-extrabold tracking-tight">필요한 건<br /><span className="text-grad">다 들어 있어요.</span></h2>
-          </div>
-          <ol className="grid gap-x-8 sm:grid-cols-2">
-            {FEATURES.map(([a, b], i) => (
-              <li key={a} className="reveal group flex items-baseline gap-4 border-b border-white/10 py-[clamp(.8rem,2vh,1.4rem)] transition-all hover:pl-2">
-                <span className="w-8 font-mono text-xs text-muted group-hover:text-accent">{String(i + 1).padStart(2, "0")}</span>
-                <div><h3 className="text-lg font-semibold lg:text-xl">{a}</h3><p className="mt-1 text-sm text-muted">{b}</p></div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
       {video("intro") && (
         <section className="border-t border-white/5"><div className="mx-auto max-w-7xl px-5 py-20"><video src={video("intro")!} autoPlay muted loop playsInline className="w-full rounded-3xl" /></div></section>
       )}
@@ -261,6 +244,23 @@ export default async function Home() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* 기능 */}
+      <section className="relative border-t border-white/5">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-10 lg:grid-cols-[1fr_1.6fr]">
+          <div>
+            <h2 className="reveal fp-h font-extrabold tracking-tight">필요한 건<br /><span className="text-grad">다 들어 있어요.</span></h2>
+          </div>
+          <ol className="grid gap-x-8 sm:grid-cols-2">
+            {FEATURES.map(([a, b], i) => (
+              <li key={a} className="reveal group flex items-baseline gap-4 border-b border-white/10 py-[clamp(.8rem,2vh,1.4rem)] transition-all hover:pl-2">
+                <span className="w-8 font-mono text-xs text-muted group-hover:text-accent">{String(i + 1).padStart(2, "0")}</span>
+                <div><h3 className="text-lg font-semibold lg:text-xl">{a}</h3><p className="mt-1 text-sm text-muted">{b}</p></div>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 

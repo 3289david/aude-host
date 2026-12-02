@@ -2,20 +2,43 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type SideItem = { href: string; label: string; warn?: boolean };
+export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "help" | "user" | "admin";
+export type SideItem = { href: string; label: string; icon: IconName; warn?: boolean };
 
-/** dash 왼쪽 세로 메뉴 (작은 화면에선 가로로 넘겨 보기) */
+const P: Record<IconName, React.ReactNode> = {
+  home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>,
+  servers: <><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></>,
+  cart: <><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" /><circle cx="10" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></>,
+  globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  shield: <><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M9 12l2 2 4-4" /></>,
+  coin: <><circle cx="12" cy="12" r="9" /><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.7 0-2.8.9-2.8 2s1 1.7 2.8 2 2.8.9 2.8 2-1.1 2-2.8 2c-1 0-2-.5-2.5-1.5M12 6.5v11" /></>,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  admin: <><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
+};
+
+function Icon({ name, className }: { name: IconName; className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">{P[name]}</svg>;
+}
+
+/** dash 메뉴: 데스크탑은 왼쪽 세로, 모바일은 위쪽 가로 (넘겨 보기) */
 export function SideNav({ items }: { items: SideItem[] }) {
   const path = usePathname();
   const on = (h: string) => path === h || path.startsWith(`${h}/`);
   return (
-    <nav className="flex gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:flex-col md:overflow-visible">
-      {items.map((x) => (
-        <Link key={x.href} href={x.href}
-          className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${on(x.href) ? "bg-accent/20 text-white" : x.warn ? "text-warn hover:bg-white/[0.04]" : "text-muted hover:bg-white/[0.04] hover:text-white"}`}>
-          {x.label}
-        </Link>
-      ))}
+    <nav className="-mx-1 flex gap-1 overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
+      {items.map((x) => {
+        const active = on(x.href);
+        return (
+          <Link key={x.href} href={x.href} aria-current={active ? "page" : undefined}
+            className={`group flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition md:gap-3 md:rounded-xl md:px-3.5 md:py-3 md:text-[15px] lg:py-3.5 ${
+              active ? "bg-accent/20 text-white" : x.warn ? "text-warn hover:bg-white/[0.05]" : "text-muted hover:bg-white/[0.05] hover:text-white"}`}>
+            <Icon name={x.icon} className={`h-4 w-4 shrink-0 md:h-5 md:w-5 ${active ? "text-accent" : ""}`} />
+            {x.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

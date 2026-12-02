@@ -35,16 +35,16 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
   // dash.aude.kr: 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
   if (where.split && !where.pub && user) {
     const items: SideItem[] = [
-      { href: "/dashboard", label: L("nav.dashboard") },
-      { href: "/servers", label: "내 서버" },
-      { href: "/order", label: L("nav.order") },
-      { href: "/sites", label: L("nav.sites") },
-      { href: "/tunnels", label: "Link" },
-      { href: "/shield", label: "Shield" },
-      { href: "/points", label: L("nav.points") },
-      { href: "/support", label: L("nav.support") },
-      { href: "/account", label: L("nav.account") },
-      ...(user.role === "ADMIN" ? [{ href: "/admin", label: L("nav.admin"), warn: true }] : []),
+      { href: "/dashboard", label: L("nav.dashboard"), icon: "home" },
+      { href: "/servers", label: "내 서버", icon: "servers" },
+      { href: "/order", label: L("nav.order"), icon: "cart" },
+      { href: "/sites", label: L("nav.sites"), icon: "globe" },
+      { href: "/tunnels", label: "Link", icon: "link" },
+      { href: "/shield", label: "Shield", icon: "shield" },
+      { href: "/points", label: L("nav.points"), icon: "coin" },
+      { href: "/support", label: L("nav.support"), icon: "help" },
+      { href: "/account", label: L("nav.account"), icon: "user" },
+      ...(user.role === "ADMIN" ? [{ href: "/admin", label: L("nav.admin"), icon: "admin" as const, warn: true }] : []),
     ];
     return (
       <div className={`relative flex min-h-screen flex-col ${dark ? "theme-dark" : ""}`}>
@@ -57,7 +57,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
         </header>
         {!user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요합니다. <Link href="/account" className="underline">다시 보내기</Link></div>}
         <div className="flex flex-1 flex-col md:flex-row">
-          <aside className="border-b border-line px-3 py-2 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:border-b-0 md:border-r md:px-3 md:py-5">
+          <aside className="sticky top-14 z-30 border-b border-line bg-bg/90 px-3 py-2 backdrop-blur md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r md:bg-transparent md:px-3 md:py-5 lg:w-64 lg:px-4">
             <SideNav items={items} />
           </aside>
           <div className="min-w-0 flex-1">
