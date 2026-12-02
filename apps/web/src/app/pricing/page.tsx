@@ -24,7 +24,7 @@ export default function Pricing() {
         {/* 서버 (가장 크게) */}
         <section className="mt-16">
           <h2 className="fp-h font-extrabold tracking-tight">서버</h2>
-          <p className="mt-3 fp-lead text-muted">메모리 크기만 고르세요. 그 안에서 서버를 여러 개 나눠 쓸 수 있어요.</p>
+          <p className="mt-3 fp-lead text-muted">사양을 고르면 그 안에서 서버를 여러 개 나눠 쓸 수 있어요.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <div className="flex flex-col rounded-3xl border border-[#8fc6ff]/40 bg-[#8fc6ff]/[0.06] p-7 lg:p-8">
               <div className="text-base font-semibold text-[#8fc6ff]">무료</div>
@@ -68,8 +68,8 @@ export default function Pricing() {
         </div>
         <div className="mt-5 grid gap-3 md:grid-cols-2">
           {[
-            { p: free, items: [`서버 ${free.tunnels}개`, `동시 접속 ${free.players}명`, "자바 · 기타 게임", "주소:포트 형태"] },
-            { p: pro, items: [`서버 ${pro.tunnels}개`, `동시 접속 ${pro.players}명`, "베드락까지 · 속도 제한 없음", "포트 없는 짧은 주소"] },
+            { p: free, items: free.features },
+            { p: pro, items: pro.features },
           ].map(({ p, items }, i) => (
             <div key={p.id} className={`flex flex-col rounded-3xl border p-7 ${i ? "border-accent/50 bg-accent/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
               <div className={`text-sm font-bold ${i ? "text-accent" : "text-white/70"}`}>{p.name}</div>

@@ -4,8 +4,9 @@ import { api } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
 
 type Kind = "java" | "bedrock" | "tcp";
-type Plan = { id: "FREE" | "PRO"; name: string; priceKrw: number; tunnels: number; players: number; speedKBps: number; kinds: Kind[]; shortAddress: boolean };
-type T = { id: string; name: string; kind: Kind; localPort: number; publicPort: number; subdomain: string | null; address: string; online: boolean; usable: boolean; bytesTotal: number };
+type Plan = { id: "FREE" | "PRO"; name: string; priceKrw: number; players: number; speedKBps: number; kinds: Kind[]; customName: boolean; joinLog: boolean; ipBlock: boolean; features: string[] };
+type T = { id: string; name: string; kind: Kind; localPort: number; publicPort: number; subdomain: string | null; address: string; online: boolean; usable: boolean; bytesTotal: number; blockedIps: string[] };
+type Join = { ip: string; blocked: boolean; at: string };
 type Data = {
   plan: Plan; proUntil: string | null; points: number; bases: string[]; tunnels: T[];
   plans: { FREE: Plan; PRO: Plan }; kinds: Record<Kind, { name: string; port: number }>; download: { windows: string | null };
@@ -21,10 +22,12 @@ export function Tunnels() {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<Kind>("java");
   const [key, setKey] = useState<{ id: string; token: string } | null>(null);
+  // 프로: 펼쳐 본 터널의 접속 기록
+  const [open, setOpen] = useState<string | null>(null);
+  const [joins, setJoins] = useState<Join[] | null>(null);
   if (!q.data) return <div className="mx-auto max-w-6xl px-5 py-10"><Loading error={q.error} /></div>;
   const d = q.data;
   const pro = d.plan.id === "PRO";
-  const left = d.plan.tunnels - d.tunnels.length;
 
   const create = () => run("create", async () => {
     const r = await api<{ tunnel: { id: string }; token: string }>("/api/tunnels", { body: { name: name.trim() || d.kinds[kind].name, kind } });
@@ -40,10 +43,23 @@ export function Tunnels() {
     await api(`/api/tunnels/${x.id}`, { method: "DELETE" }); await q.reload();
   });
   const short = (x: T) => run(`sub:${x.id}`, async () => {
-    const v = await ask.prompt("짧은 주소", x.subdomain?.split(".")[0] ?? "", { placeholder: "myworld", ok: "만들기" });
-    if (v === null) return;
-    await api(`/api/tunnels/${x.id}`, { method: "PATCH", body: { subdomain: v.trim() || null } }); await q.reload();
-  });
+    const v = await ask.prompt("주소 이름", x.subdomain?.split(".")[0] ?? "", { placeholder: "myworld", ok: "바꾸기" });
+    if (!v?.trim()) return;
+    await api(`/api/tunnels/${x.id}`, { method: "PATCH", body: { subdomain: v.trim().toLowerCase() } }); await q.reload();
+  }, "주소를 바꿨어요.");
+  const toggleLog = async (x: T) => {
+    if (open === x.id) { setOpen(null); return; }
+    setOpen(x.id); setJoins(null);
+    try { setJoins(await api<Join[]>(`/api/tunnels/${x.id}/joins`)); } catch (e) { toast.err(e); setOpen(null); }
+  };
+  const setBlocked = (x: T, ips: string[], msg: string) => run(`block:${x.id}`, async () => {
+    await api(`/api/tunnels/${x.id}`, { method: "PATCH", body: { blockedIps: ips } }); await q.reload();
+    if (open === x.id) setJoins(await api<Join[]>(`/api/tunnels/${x.id}/joins`));
+  }, msg);
+  const addBlock = async (x: T) => {
+    const v = await ask.prompt("막을 IP", "", { placeholder: "예: 203.0.113.7", ok: "막기" });
+    if (v?.trim()) void setBlocked(x, [...x.blockedIps, v.trim()], "막았어요. 30초 안에 적용돼요.");
+  };
   const port = (x: T) => run(`port:${x.id}`, async () => {
     const v = await ask.prompt("내 서버 포트", String(x.localPort), { placeholder: String(d.kinds[x.kind].port), ok: "바꾸기" });
     if (v === null) return;
@@ -93,12 +109,13 @@ export function Tunnels() {
         {/* 내 터널 */}
         <section className={box}>
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <h2 className="min-w-0 flex-1 text-lg font-bold">내 Link <span className="text-muted">{d.tunnels.length} / {d.plan.tunnels}</span></h2>
+            <h2 className="min-w-0 flex-1 text-lg font-bold">내 Link <span className="text-muted">{d.tunnels.length}</span></h2>
           </div>
           <div className="divide-y divide-line">
             {d.tunnels.length === 0 && <p className="py-8 text-center text-sm text-muted">아직 없어요. 아래에서 하나 만들어 보세요.</p>}
             {d.tunnels.map((x) => (
-              <div key={x.id} className={cx("flex flex-wrap items-center gap-4 py-4", !x.usable && "opacity-50")}>
+              <div key={x.id} className="py-4">
+              <div className={cx("flex flex-wrap items-center gap-4", !x.usable && "opacity-50")}>
                 <i className={cx("h-2.5 w-2.5 shrink-0 rounded-full", x.online ? "bg-ok" : "bg-white/20")} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{x.name} {x.name !== d.kinds[x.kind].name && <span className="text-xs font-normal text-muted">· {d.kinds[x.kind].name}</span>}</div>
@@ -106,16 +123,50 @@ export function Tunnels() {
                   <div className="mt-0.5 text-xs text-muted">{!x.usable ? "지금 플랜에서는 쓸 수 없어요" : x.online ? "연결됨" : "프로그램이 꺼져 있어요"} · 내 서버 포트 {x.localPort}</div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {pro && x.kind === "java" && <button disabled={!!busy} onClick={() => void short(x)} className={small}>{x.subdomain ? "짧은 주소 바꾸기" : "짧은 주소"}</button>}
+                  {pro && x.kind === "java" && <button disabled={!!busy} onClick={() => void short(x)} className={small}>주소 이름</button>}
+                  {pro && <button onClick={() => void toggleLog(x)} className={cx(small, open === x.id && "border-accent text-white")}>접속 기록 · 차단</button>}
                   <button disabled={!!busy} onClick={() => void port(x)} className={small}>포트</button>
                   <button disabled={!!busy} onClick={() => void reset(x)} className={small}>새 키</button>
                   <button disabled={!!busy} onClick={() => void remove(x)} className={cx(small, "hover:border-bad/60 hover:text-bad")}>지우기</button>
                 </div>
               </div>
+              {/* 프로: 접속 기록 · 차단 */}
+              {open === x.id && (
+                <div className="mt-4 grid gap-4 rounded-2xl border border-line bg-black/20 p-4 md:grid-cols-2">
+                  <div>
+                    <div className="mb-2 text-sm font-bold">최근 접속 <span className="font-normal text-muted">(7일)</span></div>
+                    {!joins ? <p className="text-xs text-muted">불러오는 중</p> : joins.length === 0 ? <p className="text-xs text-muted">아직 아무도 안 들어왔어요.</p> : (
+                      <div className="max-h-60 divide-y divide-line overflow-y-auto">
+                        {joins.map((j, i) => (
+                          <div key={i} className="flex items-center gap-3 py-1.5 text-xs">
+                            <span className="w-24 shrink-0 text-muted">{new Date(j.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                            <span className={cx("min-w-0 flex-1 truncate font-mono", j.blocked && "text-bad line-through")}>{j.ip}</span>
+                            {!x.blockedIps.includes(j.ip) && <button disabled={!!busy} onClick={() => void setBlocked(x, [...x.blockedIps, j.ip], "막았어요. 30초 안에 적용돼요.")} className={cx(small, "py-0.5 hover:border-bad/60 hover:text-bad")}>막기</button>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <div className="mb-2 flex items-center gap-2 text-sm font-bold">막은 사람 <span className="font-normal text-muted">{x.blockedIps.length}</span><button onClick={() => void addBlock(x)} className={cx(small, "ml-auto")}>IP 직접 막기</button></div>
+                    {x.blockedIps.length === 0 ? <p className="text-xs text-muted">없어요. 왼쪽 기록에서 [막기] 를 누르면 돼요.</p> : (
+                      <div className="max-h-60 divide-y divide-line overflow-y-auto">
+                        {x.blockedIps.map((ip) => (
+                          <div key={ip} className="flex items-center gap-3 py-1.5 text-xs">
+                            <span className="min-w-0 flex-1 truncate font-mono">{ip}</span>
+                            <button disabled={!!busy} onClick={() => void setBlocked(x, x.blockedIps.filter((y) => y !== ip), "풀었어요.")} className={cx(small, "py-0.5")}>풀기</button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              </div>
             ))}
           </div>
 
-          {left > 0 && (
+          {(
             <form className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
               <div className="flex rounded-full bg-white/[0.05] p-0.5 text-sm font-semibold">
                 {(["java", "bedrock", "tcp"] as const).map((k) => {
@@ -144,11 +195,7 @@ export function Tunnels() {
                 <div className="flex items-center justify-between"><span className={cx("text-sm font-bold", isPro && "text-accent")}>{p.name}</span>{mine && <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs">지금 플랜</span>}</div>
                 <div className="mt-3 text-3xl font-extrabold">{p.priceKrw ? `${p.priceKrw.toLocaleString()}원` : "0원"}<span className="text-sm font-normal text-muted">{p.priceKrw ? " / 30일" : ""}</span></div>
                 <ul className="mt-5 flex-1 space-y-2 text-sm text-white/80">
-                  <li>서버 {p.tunnels}개</li>
-                  <li>동시 접속 {p.players}명</li>
-                  <li>{p.speedKBps ? "속도 제한 있음" : "속도 제한 없음"}</li>
-                  <li>{p.kinds.includes("bedrock") ? "자바 · 베드락 · 기타 게임" : "자바 · 기타 게임"}</li>
-                  <li>{p.shortAddress ? "포트 없는 짧은 주소 (myworld.krl.kr)" : "주소:포트 형태"}</li>
+                  {p.features.map((f) => <li key={f} className="flex gap-2"><span className="text-[#6ee7a0]">✓</span>{f}</li>)}
                 </ul>
                 {isPro && (
                   <button disabled={busy === "pro"} onClick={() => void buy()} className="mt-6 rounded-full bg-white py-3 text-sm font-bold text-[#05060a] disabled:opacity-40">

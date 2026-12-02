@@ -6,7 +6,7 @@
 import net from "node:net";
 import dgram from "node:dgram";
 import { randomBytes } from "node:crypto";
-import { authTunnel, touchTunnels } from "@aude/core/tunnels";
+import { authTunnel, touchTunnels, tunnelBlockLists, recordJoins } from "@aude/core/tunnels";
 
 const CONTROL_PORT = Number(process.env.TUNNEL_CONTROL_PORT ?? 7700);
 const BIND = process.env.TUNNEL_BIND ?? "0.0.0.0";
@@ -17,11 +17,21 @@ type Agent = {
   tcp?: net.Server; udp?: dgram.Socket; conns: Set<net.Socket>;
   pending: Map<string, (s: net.Socket, rest: Buffer) => void>;
   windowBytes: number; paused: Set<net.Socket>; bytes: number; lastPing: number;
+  blocked: Set<string>; joinLog: boolean;
   udpPeers: Map<string, UdpPeer>;
 };
 type UdpPeer = { id: string; addr: string; port: number; sock?: net.Socket; queue: Buffer[]; last: number };
 
 const agents = new Map<string, Agent>(); // tunnelId → agent
+// 프로 접속 기록 (30초마다 DB 로)
+let joins: { tunnelId: string; ip: string; blocked: boolean }[] = [];
+const cleanIp = (ip?: string) => (ip ?? "").replace(/^::ffff:/, "");
+/** 들어와도 되는지 + 기록 */
+function admit(a: Agent, ip: string) {
+  const blocked = a.blocked.has(ip);
+  if (a.joinLog && joins.length < 5000) joins.push({ tunnelId: a.id, ip, blocked });
+  return !blocked;
+}
 const byToken = new Map<string, Agent>();
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
 const send = (s: net.Socket, m: unknown) => { if (!s.destroyed) s.write(JSON.stringify(m) + "\n"); };
@@ -67,7 +77,7 @@ function pipe(a: Agent, from: net.Socket, to: net.Socket) {
 // ── 공개 TCP 포트
 function openTcp(a: Agent, port: number) {
   const srv = net.createServer((client) => {
-    if (a.conns.size >= a.maxConns) { client.destroy(); return; }
+    if (a.conns.size >= a.maxConns || !admit(a, cleanIp(client.remoteAddress))) { client.destroy(); return; }
     a.conns.add(client);
     client.on("close", () => a.conns.delete(client));
     client.on("error", () => client.destroy());
@@ -109,6 +119,8 @@ function openUdp(a: Agent, port: number) {
     let p = a.udpPeers.get(key);
     if (!p) {
       if (a.udpPeers.size >= a.maxConns) return;
+      if (a.blocked.has(rinfo.address)) return;
+      admit(a, rinfo.address);
       p = { id: randomBytes(12).toString("hex"), addr: rinfo.address, port: rinfo.port, queue: [], last: Date.now() };
       a.udpPeers.set(key, p);
       const peer = p;
@@ -170,7 +182,8 @@ net.createServer((s) => {
     const old = agents.get(r.tunnel.id);
     if (old) { send(old.ctl, { t: "warn", msg: "다른 곳에서 같은 키로 연결해서 여기는 끊었어요." }); close(old); }
     const a: Agent = {
-      id: r.tunnel.id, token: m.token, ctl: s, maxConns: r.plan.players, bytesPerSec: r.plan.speedKBps * 1024,
+      id: r.tunnel.id, token: m.token, ctl: s, maxConns: r.maxPlayers, bytesPerSec: r.plan.speedKBps * 1024,
+      blocked: new Set(r.blocked), joinLog: r.joinLog,
       conns: new Set(), pending: new Map(), windowBytes: 0, paused: new Set(), bytes: 0, lastPing: Date.now(), udpPeers: new Map(),
     };
     agents.set(a.id, a); byToken.set(a.token, a);
@@ -203,4 +216,10 @@ setInterval(() => {
     rows.push({ id: a.id, bytes: a.bytes }); a.bytes = 0;
   }
   if (rows.length) void touchTunnels(rows).catch((e) => log("touch failed", (e as Error).message));
+  // 대시보드에서 바꾼 차단 목록 반영
+  if (rows.length) void tunnelBlockLists(rows.map((r) => r.id)).then((m) => {
+    for (const [id, ips] of m) { const a = agents.get(id); if (a) a.blocked = new Set(ips); }
+  }).catch(() => undefined);
+  const j = joins; joins = [];
+  void recordJoins(j).catch((e) => log("joins failed", (e as Error).message));
 }, 30_000).unref();

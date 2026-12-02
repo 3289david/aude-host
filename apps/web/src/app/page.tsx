@@ -237,7 +237,7 @@ export default async function Home() {
             <Link href="/tunnels" className="mt-10 inline-block rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">무료로 열기 →</Link>
           </div>
           <div className="reveal grid gap-3 sm:grid-cols-2">
-            {([["무료", "0원", ["서버 1개", "동시 접속 10명", "자바 · 기타 게임"]], ["프로", `${TUNNEL_PLANS.PRO.priceKrw.toLocaleString()}원`, ["서버 3개", "동시 접속 100명", "베드락 · 속도 제한 없음", "포트 없는 짧은 주소"]]] as const).map(([n, price, pts], i) => (
+            {([["무료", "0원", TUNNEL_PLANS.FREE.features], ["프로", `${TUNNEL_PLANS.PRO.priceKrw.toLocaleString()}원`, TUNNEL_PLANS.PRO.features]] as const).map(([n, price, pts], i) => (
               <div key={n} className={`rounded-3xl border p-7 ${i ? "border-[#6ee7a0]/40 bg-[#6ee7a0]/[0.05]" : "border-white/10 bg-white/[0.03]"}`}>
                 <div className={`text-sm font-bold ${i ? "text-[#6ee7a0]" : "text-white/70"}`}>{n}</div>
                 <div className="mt-2 text-3xl font-extrabold">{price}<span className="text-sm font-normal text-muted">{i ? " /30일" : ""}</span></div>

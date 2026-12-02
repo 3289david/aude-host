@@ -97,8 +97,8 @@ export default function LinkLanding() {
             <h2 className="reveal fp-h font-extrabold tracking-tight">무료로 시작하고,<br /><span className="text-grad-accent">필요하면 프로.</span></h2>
             <div className="reveal mx-auto mt-12 grid max-w-3xl gap-4 text-left sm:grid-cols-2">
               {[
-                { p: free, items: [`서버 ${free.tunnels}개`, `동시 접속 ${free.players}명`, "자바 · 기타 게임", "주소:포트 형태"] },
-                { p: pro, items: [`서버 ${pro.tunnels}개`, `동시 접속 ${pro.players}명`, "베드락까지 · 속도 제한 없음", "포트 없는 짧은 주소"] },
+                { p: free, items: free.features },
+                { p: pro, items: pro.features },
               ].map(({ p, items }, i) => (
                 <div key={p.id} className={`rounded-3xl border p-7 ${i ? "border-accent/50 bg-accent/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
                   <div className={`text-sm font-bold ${i ? "text-accent" : "text-white/70"}`}>{p.name}</div>

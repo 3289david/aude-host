@@ -117,7 +117,7 @@ function connect(token, attempt = 0) {
         say(`  친구에게 이 주소를 알려주세요`);
         say(`  ${c.accent(c.bold(m.address))}`);
         say();
-        say(c.dim(`  내 서버: 이 컴퓨터의 ${m.localPort} 포트 · 동시 접속 ${m.players}명${m.speedKBps ? ` · 속도 제한 있음` : ""}`));
+        say(c.dim(`  내 서버: 이 컴퓨터의 ${m.localPort} 포트 · 동시 접속 ${m.players ? `${m.players}명` : "무제한"}${m.speedKBps ? "" : " · 속도 제한 없음"}`));
         say(c.dim("  이 창을 닫으면 주소도 닫혀요."));
         say();
         ping = setInterval(() => line(s, { t: "ping" }), 20_000);

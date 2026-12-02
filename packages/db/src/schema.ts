@@ -932,5 +932,16 @@ export const tunnels = pgTable("tunnels", {
   cfRecordIds: jsonb("cf_record_ids").$type<string[]>(),
   lastSeenAt: ts("last_seen_at"),
   bytesTotal: bigint("bytes_total", { mode: "number" }).notNull().default(0),
+  /** 프로: 막은 IP */
+  blockedIps: jsonb("blocked_ips").$type<string[]>().notNull().default([]),
   createdAt: createdAt(),
 }, (tb) => [index("tunnels_user_idx").on(tb.userId)]);
+
+/** 프로: 누가 언제 들어왔는지 (7일 보관) */
+export const tunnelJoins = pgTable("tunnel_joins", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  tunnelId: text("tunnel_id").notNull().references(() => tunnels.id, { onDelete: "cascade" }),
+  ip: text("ip").notNull(),
+  blocked: boolean("blocked").notNull().default(false),
+  createdAt: createdAt(),
+}, (tb) => [index("tunnel_joins_idx").on(tb.tunnelId, tb.createdAt)]);

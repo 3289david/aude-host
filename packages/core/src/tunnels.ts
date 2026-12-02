@@ -2,7 +2,7 @@
 // 사용자 PC 에서 도는 서버를, PC 에 깔린 작은 프로그램(aude-tunnel)이 우리 중계 서버(apps/tunnel)로 이어 준다.
 // 친구들은 중계 서버 주소로 접속하고, 중계 서버가 그 연결을 PC 로 넘긴다. 공유기 포트 열기 필요 없음.
 import { createHash, randomBytes } from "node:crypto";
-import { db, t, eq, and, asc, count, sql } from "@aude/db";
+import { db, t, eq, and, asc, desc, count, sql, lt } from "@aude/db";
 import { cloudflare, subdomainBases } from "./cloudflare";
 import { changePoints } from "./points";
 import { logActivity } from "./activity";
@@ -14,10 +14,26 @@ export const TUNNEL_KINDS: Record<TunnelKind, { name: string; port: number; udp:
   tcp: { name: "그 밖의 게임 · 프로그램", port: 7777, udp: false },
 };
 
-/** 무료 / 프로 플랜. 숫자는 중계 서버가 실제로 지킨다 */
+/** 계정당 터널 수 (남용 방지용 안전선. 플랜 차이는 없다) */
+const MAX_TUNNELS = Number(process.env.TUNNEL_MAX_PER_USER ?? 100);
+/** 프로의 "동시 접속 무제한" 도 서버 보호를 위해 이 선은 넘지 않는다 */
+export const TUNNEL_HARD_PLAYERS = 1000;
+
+/**
+ * 무료 / 프로 플랜. 숫자는 중계 서버가 실제로 지킨다.
+ * players · speedKBps 가 0 이면 제한 없음.
+ */
 export const TUNNEL_PLANS = {
-  FREE: { id: "FREE", name: "무료", priceKrw: 0, tunnels: 1, players: 10, speedKBps: 512, kinds: ["java", "tcp"] as TunnelKind[], shortAddress: false },
-  PRO: { id: "PRO", name: "프로", priceKrw: Number(process.env.TUNNEL_PRO_KRW ?? 5000), tunnels: 3, players: 100, speedKBps: 0, kinds: ["java", "bedrock", "tcp"] as TunnelKind[], shortAddress: true },
+  FREE: {
+    id: "FREE", name: "무료", priceKrw: 0, players: 100, speedKBps: 2048, kinds: ["java", "tcp"] as TunnelKind[],
+    customName: false, joinLog: false, ipBlock: false,
+    features: ["서버 무제한", "동시 접속 100명", "자바 · 기타 게임", "포트 없는 짧은 주소"],
+  },
+  PRO: {
+    id: "PRO", name: "프로", priceKrw: Number(process.env.TUNNEL_PRO_KRW ?? 5000), players: 0, speedKBps: 0, kinds: ["java", "bedrock", "tcp"] as TunnelKind[],
+    customName: true, joinLog: true, ipBlock: true,
+    features: ["무료의 모든 것", "베드락 (휴대폰 · 콘솔)", "속도 제한 없음 · 동시 접속 무제한", "원하는 주소 이름 (myworld.krl.kr)", "누가 들어왔는지 접속 기록", "원하는 사람 차단"],
+  },
 } as const;
 export type TunnelPlan = (typeof TUNNEL_PLANS)[keyof typeof TUNNEL_PLANS];
 export const TUNNEL_PRO_DAYS = 30;
@@ -39,28 +55,25 @@ export function planOf(u: { tunnelProUntil: Date | null } | null | undefined): T
 }
 
 /** 친구에게 알려줄 주소 */
-export function tunnelAddress(x: Pick<Row, "kind" | "publicPort" | "subdomain">, plan: TunnelPlan) {
-  if (x.subdomain && plan.shortAddress && x.kind === "java") return x.subdomain;
+export function tunnelAddress(x: Pick<Row, "kind" | "publicPort" | "subdomain">) {
+  if (x.subdomain && x.kind === "java") return x.subdomain;
   return `${tunnelHost()}:${x.publicPort}`;
 }
 export const tunnelOnline = (x: Pick<Row, "lastSeenAt">) => !!x.lastSeenAt && Date.now() - x.lastSeenAt.getTime() < 90_000;
 
-/** 플랜이 내려갔을 때 쓸 수 있는 터널: 오래된 순서로 한도까지, 그리고 플랜이 지원하는 종류만 */
-function usable(list: Row[], plan: TunnelPlan) {
-  const ok = new Set(list.filter((x) => plan.kinds.includes(x.kind as TunnelKind)).slice(0, plan.tunnels).map((x) => x.id));
-  return (x: Row) => ok.has(x.id);
-}
+/** 지금 플랜에서 쓸 수 있는 터널 (프로가 끝나면 베드락은 쉬게 된다) */
+const usable = (x: Pick<Row, "kind">, plan: TunnelPlan) => plan.kinds.includes(x.kind as TunnelKind);
 
 export async function listTunnels(userId: string) {
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true, points: true } });
   const plan = planOf(u);
   const list = await db.select().from(t.tunnels).where(eq(t.tunnels.userId, userId)).orderBy(asc(t.tunnels.createdAt));
-  const can = usable(list, plan);
   return {
     plan, proUntil: u?.tunnelProUntil ?? null, points: u?.points ?? 0, relay: tunnelRelay(), host: tunnelHost(), bases: subdomainBases(),
     tunnels: list.map((x) => ({
       id: x.id, name: x.name, kind: x.kind, localPort: x.localPort, publicPort: x.publicPort, subdomain: x.subdomain,
-      address: tunnelAddress(x, plan), online: tunnelOnline(x), usable: can(x), bytesTotal: x.bytesTotal, createdAt: x.createdAt,
+      address: tunnelAddress(x), online: tunnelOnline(x), usable: usable(x, plan), bytesTotal: x.bytesTotal, createdAt: x.createdAt,
+      blockedIps: plan.ipBlock ? x.blockedIps : [],
     })),
   };
 }
@@ -78,12 +91,20 @@ export async function createTunnel(userId: string, input: { name: string; kind: 
   const plan = planOf(u);
   if (!plan.kinds.includes(input.kind)) throw new Error(`${TUNNEL_KINDS[input.kind].name}: 프로 플랜에서 쓸 수 있어요.`);
   const [n] = await db.select({ n: count() }).from(t.tunnels).where(eq(t.tunnels.userId, userId));
-  if ((n?.n ?? 0) >= plan.tunnels) throw new Error(`${plan.name} 플랜은 ${plan.tunnels}개까지 만들 수 있어요.`);
+  if ((n?.n ?? 0) >= MAX_TUNNELS) throw new Error("너무 많이 만들었어요. 안 쓰는 것을 지운 뒤 다시 만들어 주세요.");
   const token = newToken();
-  const [row] = await db.insert(t.tunnels).values({
+  let [row] = await db.insert(t.tunnels).values({
     userId, name: input.name.trim(), kind: input.kind, localPort: input.localPort ?? TUNNEL_KINDS[input.kind].port,
     publicPort: await freePort(), tokenHash: hash(token),
   }).returning();
+  // 자바는 처음부터 포트 없는 짧은 주소 (이름은 자동). 프로는 나중에 원하는 이름으로 바꿀 수 있다
+  if (input.kind === "java" && tunnelIp()) {
+    for (let i = 0; i < 5; i++) {
+      const name = `play-${randomBytes(3).toString("hex")}`;
+      try { await attachSubdomain(row!, name); row = (await db.query.tunnels.findFirst({ where: eq(t.tunnels.id, row!.id) }))!; break; }
+      catch (e) { if (!/이미 쓰고/.test((e as Error).message)) break; }
+    }
+  }
   await logActivity({ userId, action: "tunnel.created", meta: { tunnelId: row!.id, kind: input.kind } });
   return { tunnel: row!, token };
 }
@@ -123,24 +144,48 @@ export async function deleteTunnel(userId: string, id: string) {
 
 const SUB_RE = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 
-/** 프로: 포트 없는 짧은 주소 (예: myworld.krl.kr). 마인크래프트 자바만 */
-export async function setTunnelSubdomain(userId: string, id: string, sub: string | null, baseArg?: string) {
-  const x = await own(userId, id);
-  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
-  if (sub && !planOf(u).shortAddress) throw new Error("짧은 주소는 프로 플랜에서 쓸 수 있어요.");
-  if (sub && x.kind !== "java") throw new Error("짧은 주소는 마인크래프트 자바에서만 쓸 수 있어요.");
-  await dropDns(x);
-  if (!sub) { await db.update(t.tunnels).set({ subdomain: null, cfRecordIds: null }).where(eq(t.tunnels.id, id)); return null; }
+async function attachSubdomain(x: Row, name: string, baseArg?: string) {
   const base = baseArg && subdomainBases().includes(baseArg) ? baseArg : subdomainBases()[0]!;
-  const name = sub.trim().toLowerCase();
   if (!SUB_RE.test(name)) throw new Error("영문 소문자 · 숫자 · - 로 3~32자.");
   const host = `${name}.${base}`;
   if (await db.query.tunnels.findFirst({ where: eq(t.tunnels.subdomain, host), columns: { id: true } })) throw new Error("이미 쓰고 있는 주소예요.");
   if (await db.query.domains.findFirst({ where: eq(t.domains.hostname, host), columns: { id: true } })) throw new Error("이미 쓰고 있는 주소예요.");
   if (!tunnelIp()) throw new Error("짧은 주소를 준비 중이에요. 잠시 뒤 다시 시도해 주세요.");
   const ids = await cloudflare.createGameSubdomain(name, tunnelIp(), x.publicPort, base);
-  await db.update(t.tunnels).set({ subdomain: host, cfRecordIds: ids }).where(eq(t.tunnels.id, id));
+  await dropDns(x);
+  await db.update(t.tunnels).set({ subdomain: host, cfRecordIds: ids }).where(eq(t.tunnels.id, x.id));
   return host;
+}
+
+/** 프로: 짧은 주소 이름을 원하는 대로 (예: myworld.krl.kr). 마인크래프트 자바만 */
+export async function setTunnelSubdomain(userId: string, id: string, sub: string, baseArg?: string) {
+  const x = await own(userId, id);
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
+  if (!planOf(u).customName) throw new Error("주소 이름 바꾸기는 프로 플랜에서 쓸 수 있어요.");
+  if (x.kind !== "java") throw new Error("짧은 주소는 마인크래프트 자바에서만 쓸 수 있어요.");
+  return attachSubdomain(x, sub.trim().toLowerCase(), baseArg);
+}
+
+const IP_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]+$/i;
+
+/** 프로: 막을 IP 목록 */
+export async function setTunnelBlocked(userId: string, id: string, ips: string[]) {
+  await own(userId, id);
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
+  if (!planOf(u).ipBlock) throw new Error("차단은 프로 플랜에서 쓸 수 있어요.");
+  const clean = [...new Set(ips.map((x) => x.trim()).filter(Boolean))].slice(0, 500);
+  if (clean.some((x) => !IP_RE.test(x))) throw new Error("IP 주소 형식이 아니에요.");
+  await db.update(t.tunnels).set({ blockedIps: clean }).where(eq(t.tunnels.id, id));
+  return clean;
+}
+
+/** 프로: 최근 접속 기록 */
+export async function tunnelJoinLog(userId: string, id: string) {
+  await own(userId, id);
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
+  if (!planOf(u).joinLog) throw new Error("접속 기록은 프로 플랜에서 볼 수 있어요.");
+  return db.select({ ip: t.tunnelJoins.ip, blocked: t.tunnelJoins.blocked, at: t.tunnelJoins.createdAt }).from(t.tunnelJoins)
+    .where(eq(t.tunnelJoins.tunnelId, id)).orderBy(desc(t.tunnelJoins.createdAt)).limit(100);
 }
 
 /** 프로 30일: 포인트로 결제. 이미 프로면 남은 기간에 이어 붙인다 */
@@ -161,12 +206,32 @@ export async function authTunnel(token: string) {
   const u = await db.query.users.findFirst({ where: eq(t.users.id, x.userId), columns: { tunnelProUntil: true, banned: true } });
   if (u?.banned) return { error: "이용이 정지된 계정이에요." } as const;
   const plan = planOf(u);
-  const list = await db.select().from(t.tunnels).where(eq(t.tunnels.userId, x.userId)).orderBy(asc(t.tunnels.createdAt));
-  if (!usable(list, plan)(x)) return { error: `${plan.name} 플랜에서는 이 터널을 쓸 수 없어요. 프로 플랜으로 바꾸거나 다른 터널을 지워 주세요.` } as const;
-  return { tunnel: x, plan, address: tunnelAddress(x, plan), udp: TUNNEL_KINDS[x.kind as TunnelKind]?.udp ?? false } as const;
+  if (!usable(x, plan)) return { error: `${TUNNEL_KINDS[x.kind as TunnelKind]?.name ?? "이 종류"}는 프로 플랜에서 쓸 수 있어요.` } as const;
+  return {
+    tunnel: x, plan, address: tunnelAddress(x), udp: TUNNEL_KINDS[x.kind as TunnelKind]?.udp ?? false,
+    maxPlayers: plan.players || TUNNEL_HARD_PLAYERS, blocked: plan.ipBlock ? x.blockedIps : [], joinLog: plan.joinLog,
+  } as const;
 }
 
 export const tunnelTokenHash = hash;
+
+/** 중계 서버용: 연결된 터널들의 지금 차단 목록 (대시보드에서 바꾼 것 반영) */
+export async function tunnelBlockLists(ids: string[]) {
+  const out = new Map<string, string[]>();
+  for (const id of ids) {
+    const x = await db.query.tunnels.findFirst({ where: eq(t.tunnels.id, id), columns: { blockedIps: true, userId: true } });
+    if (!x) continue;
+    const u = await db.query.users.findFirst({ where: eq(t.users.id, x.userId), columns: { tunnelProUntil: true } });
+    out.set(id, planOf(u).ipBlock ? x.blockedIps : []);
+  }
+  return out;
+}
+
+/** 중계 서버용: 접속 기록 남기기 (7일 지난 건 지운다) */
+export async function recordJoins(rows: { tunnelId: string; ip: string; blocked: boolean }[]) {
+  if (rows.length) await db.insert(t.tunnelJoins).values(rows);
+  await db.delete(t.tunnelJoins).where(lt(t.tunnelJoins.createdAt, new Date(Date.now() - 7 * 86_400_000)));
+}
 
 /** 중계 서버용: 접속 상태 · 쓴 양 기록 */
 export async function touchTunnels(rows: { id: string; bytes: number }[]) {
