@@ -67,6 +67,7 @@ function ddosUdp(a: Agent, ip: string) {
 setInterval(() => { const now = Date.now(); for (const a of agents.values()) for (const [ip, g] of a.guard) if (!g.conns && g.bannedUntil < now && now - g.win > 60_000) a.guard.delete(ip); }, 30_000).unref();
 
 const agents = new Map<string, Agent>(); // tunnelId → agent
+const webHosts = new Map<string, Agent>(); // 웹사이트 터널: 주소 → agent
 // 프로 접속 기록 (30초마다 DB 로)
 let joins: { tunnelId: string; ip: string; blocked: boolean }[] = [];
 const cleanIp = (ip?: string) => (ip ?? "").replace(/^::ffff:/, "");
@@ -197,6 +198,7 @@ setInterval(() => {
 
 function close(a: Agent) {
   if (agents.get(a.id) === a) agents.delete(a.id);
+  for (const [h, x] of webHosts) if (x === a) webHosts.delete(h);
   if (byToken.get(a.token) === a) byToken.delete(a.token);
   a.tcp?.close(); a.udp?.close();
   for (const c of a.conns) c.destroy();
@@ -235,6 +237,7 @@ net.createServer((s) => {
       conns: new Set(), pending: new Map(), windowBytes: 0, paused: new Set(), bytes: 0, lastPing: Date.now(), udpPeers: new Map(),
     };
     agents.set(a.id, a); byToken.set(a.token, a);
+    if (r.webHost) webHosts.set(r.webHost.toLowerCase(), a);
     if (r.udp) openUdp(a, r.tunnel.publicPort); else openTcp(a, r.tunnel.publicPort);
     send(s, { t: "ok", name: r.tunnel.name, address: r.address, localPort: r.tunnel.localPort, udp: r.udp, plan: r.plan.name, players: r.plan.players, speedKBps: r.plan.speedKBps });
     log("agent up", a.id, r.address);
@@ -316,3 +319,53 @@ http.createServer((req, res) => {
   }
   json(res, 405, { error: "method" });
 }).listen(API_PORT, BIND, () => log(`tunnel api on ${BIND}:${API_PORT}`));
+
+// ── 웹사이트 터널: Cloudflare 가 https 를 받아 여기(80)로 넘긴다. Host 로 어느 PC 인지 찾는다
+const HTTP_PORT = Number(process.env.TUNNEL_HTTP_PORT ?? 80);
+const page = (code: number, title: string) => {
+  const body = `<!doctype html><meta charset="utf-8"><title>${title}</title><body style="font-family:sans-serif;background:#07080c;color:#eee;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center"><h2>${title}</h2><p style="color:#888">Aude Link</p></div>`;
+  return `HTTP/1.1 ${code} ${code === 404 ? "Not Found" : "Bad Gateway"}\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: ${Buffer.byteLength(body)}\r\nconnection: close\r\n\r\n${body}`;
+};
+/**
+ * 요청 하나에 연결 하나. Cloudflare 는 여러 사이트의 요청을 한 연결로 이어 보낼 수 있어서,
+ * 이어 쓰기(keep-alive)를 끊어 다른 사이트 요청이 이 PC 로 새지 않게 한다. 웹소켓(Upgrade)은 그대로.
+ */
+function rewrite(head: Buffer, end: number, ip: string) {
+  const CRLF = String.fromCharCode(13, 10);
+  const lines = head.subarray(0, end).toString("latin1").split(CRLF);
+  const upgrade = lines.some((l) => /^upgrade:/i.test(l));
+  const kept = lines.filter((l, i) => i === 0 || !/^(x-forwarded-for|x-forwarded-proto|x-real-ip)\s*:/i.test(l) && (upgrade || !/^(connection|keep-alive|proxy-connection)\s*:/i.test(l)));
+  if (!upgrade) kept.push("Connection: close");
+  kept.push(`X-Forwarded-For: ${ip}`, "X-Forwarded-Proto: https", `X-Real-IP: ${ip}`);
+  return Buffer.concat([Buffer.from(kept.join(CRLF) + CRLF + CRLF, "latin1"), head.subarray(end + 4)]);
+}
+
+net.createServer((client) => {
+  client.on("error", () => client.destroy());
+  let head = Buffer.alloc(0);
+  const onData = (c: Buffer) => {
+    head = Buffer.concat([head, c]);
+    const end = head.indexOf("\r\n\r\n");
+    if (end < 0) { if (head.length > 16384) client.destroy(); return; }
+    client.off("data", onData); client.pause();
+    const m = head.subarray(0, end).toString("latin1").match(/\r\nhost:\s*([^\r\n:]+)/i);
+    const a = m ? webHosts.get(m[1]!.trim().toLowerCase()) : undefined;
+    if (!a) { client.end(page(404, "연결된 사이트가 없어요")); return; }
+    const ip = (head.subarray(0, end).toString("latin1").match(/\r\ncf-connecting-ip:\s*([^\r\n]+)/i)?.[1] ?? cleanIp(client.remoteAddress)).trim();
+    if (a.conns.size >= a.maxConns || !admit(a, ip)) { client.end(page(502, "잠시 뒤 다시 시도해 주세요")); return; }
+    a.conns.add(client); client.on("close", () => a.conns.delete(client));
+    const id = randomBytes(12).toString("hex");
+    const timer = setTimeout(() => { a.pending.delete(id); client.end(page(502, "사이트가 응답하지 않아요")); }, OPEN_TIMEOUT);
+    a.pending.set(id, (data, rest) => {
+      clearTimeout(timer);
+      client.setTimeout(0); // 이어진 뒤에는 오래 열려 있어도 된다 (웹소켓 등)
+      data.write(rewrite(head, end, ip)); // 받아 둔 요청부터 넘긴다
+      if (rest.length) client.write(rest);
+      pipe(a, client, data); pipe(a, data, client);
+      client.resume(); data.resume();
+    });
+    send(a.ctl, { t: "open", id });
+  };
+  client.on("data", onData);
+  client.setTimeout(30_000, () => client.destroy());
+}).on("error", (e) => log("http listen failed", HTTP_PORT, e.message)).listen(HTTP_PORT, BIND, () => log(`tunnel web on ${BIND}:${HTTP_PORT}`));

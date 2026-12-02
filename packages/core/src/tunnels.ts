@@ -7,8 +7,9 @@ import { cloudflare, subdomainBases } from "./cloudflare";
 import { changePoints } from "./points";
 import { logActivity } from "./activity";
 
-export type TunnelKind = "java" | "bedrock" | "tcp" | "udp";
+export type TunnelKind = "http" | "java" | "bedrock" | "tcp" | "udp";
 export const TUNNEL_KINDS: Record<TunnelKind, { name: string; port: number; udp: boolean }> = {
+  http: { name: "웹사이트", port: 3000, udp: false },
   java: { name: "마인크래프트 자바", port: 25565, udp: false },
   bedrock: { name: "마인크래프트 베드락", port: 19132, udp: true },
   tcp: { name: "TCP (게임 · 웹 · 봇)", port: 8080, udp: false },
@@ -26,12 +27,12 @@ export const TUNNEL_HARD_PLAYERS = 1000;
  */
 export const TUNNEL_PLANS = {
   FREE: {
-    id: "FREE", name: "무료", priceKrw: 0, players: 100, speedKBps: 2048, kinds: ["java", "tcp"] as TunnelKind[],
+    id: "FREE", name: "무료", priceKrw: 0, players: 100, speedKBps: 2048, kinds: ["http", "java", "tcp"] as TunnelKind[],
     customName: false, joinLog: false, ipBlock: false, ddos: false,
-    features: ["터널 무제한", "동시 접속 100명", "TCP 터널 (마인크래프트 자바 · 웹 · 봇)", "포트 없는 짧은 주소", "웹 관리창 (콘솔 · 명령어 · 접속자)"],
+    features: ["터널 무제한", "웹사이트 https 주소 (자물쇠 자동)", "동시 접속 100명", "TCP 터널 (마인크래프트 자바 · 봇)", "포트 없는 짧은 주소", "웹 관리창 (콘솔 · 명령어 · 접속자)"],
   },
   PRO: {
-    id: "PRO", name: "프로", priceKrw: Number(process.env.TUNNEL_PRO_KRW ?? 5000), players: 0, speedKBps: 0, kinds: ["java", "bedrock", "tcp", "udp"] as TunnelKind[],
+    id: "PRO", name: "프로", priceKrw: Number(process.env.TUNNEL_PRO_KRW ?? 5000), players: 0, speedKBps: 0, kinds: ["http", "java", "bedrock", "tcp", "udp"] as TunnelKind[],
     customName: true, joinLog: true, ipBlock: true, ddos: true,
     features: ["무료의 모든 것", "DDoS 보호", "모든 포트 지원 (TCP · UDP)", "베드락 (휴대폰 · 콘솔)", "속도 제한 없음 · 동시 접속 무제한", "원하는 주소 이름 (myworld.krl.kr)", "접속 기록 · 원하는 사람 차단"],
   },
@@ -59,6 +60,7 @@ export function planOf(u: { tunnelProUntil: Date | null } | null | undefined): T
 
 /** 친구에게 알려줄 주소 */
 export function tunnelAddress(x: Pick<Row, "kind" | "publicPort" | "subdomain">) {
+  if (x.subdomain && x.kind === "http") return `https://${x.subdomain}`;
   if (x.subdomain && x.kind === "java") return x.subdomain;
   return `${x.kind === "bedrock" ? tunnelBedrockHost() : tunnelHost()}:${x.publicPort}`;
 }
@@ -100,10 +102,10 @@ export async function createTunnel(userId: string, input: { name: string; kind: 
     userId, name: input.name.trim(), kind: input.kind, localPort: input.localPort ?? TUNNEL_KINDS[input.kind].port,
     publicPort: await freePort(), tokenHash: hash(token),
   }).returning();
-  // 자바는 처음부터 포트 없는 짧은 주소 (이름은 자동). 프로는 나중에 원하는 이름으로 바꿀 수 있다
-  if (input.kind === "java" && tunnelIp()) {
+  // 자바 · 웹은 처음부터 포트 없는 짧은 주소 (이름은 자동). 프로는 나중에 원하는 이름으로 바꿀 수 있다
+  if ((input.kind === "java" || input.kind === "http") && tunnelIp()) {
     for (let i = 0; i < 5; i++) {
-      const name = `play-${randomBytes(3).toString("hex")}`;
+      const name = `${input.kind === "http" ? "web" : "play"}-${randomBytes(3).toString("hex")}`;
       try { await attachSubdomain(row!, name); row = (await db.query.tunnels.findFirst({ where: eq(t.tunnels.id, row!.id) }))!; break; }
       catch (e) { if (!/이미 쓰고/.test((e as Error).message)) break; }
     }
@@ -154,18 +156,21 @@ async function attachSubdomain(x: Row, name: string, baseArg?: string) {
   if (await db.query.tunnels.findFirst({ where: eq(t.tunnels.subdomain, host), columns: { id: true } })) throw new Error("이미 쓰고 있는 주소예요.");
   if (await db.query.domains.findFirst({ where: eq(t.domains.hostname, host), columns: { id: true } })) throw new Error("이미 쓰고 있는 주소예요.");
   if (!tunnelIp()) throw new Error("짧은 주소를 준비 중이에요. 잠시 뒤 다시 시도해 주세요.");
-  const ids = await cloudflare.createGameSubdomain(name, tunnelIp(), x.publicPort, base);
+  // 웹: Cloudflare 가 앞에서 https 를 받고 중계 서버(80)로 넘긴다. 게임: A + SRV 로 포트 없이
+  const ids = x.kind === "http"
+    ? [(await cloudflare.createRecord({ type: "A", name: host, content: tunnelIp(), proxied: true }, base)).id]
+    : await cloudflare.createGameSubdomain(name, tunnelIp(), x.publicPort, base);
   await dropDns(x);
   await db.update(t.tunnels).set({ subdomain: host, cfRecordIds: ids }).where(eq(t.tunnels.id, x.id));
   return host;
 }
 
-/** 프로: 짧은 주소 이름을 원하는 대로 (예: myworld.krl.kr). 마인크래프트 자바만 */
+/** 프로: 짧은 주소 이름을 원하는 대로 (예: myworld.krl.kr). 마인크래프트 자바 · 웹사이트 */
 export async function setTunnelSubdomain(userId: string, id: string, sub: string, baseArg?: string) {
   const x = await own(userId, id);
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { tunnelProUntil: true } });
   if (!planOf(u).customName) throw new Error("주소 이름 바꾸기는 프로 플랜에서 쓸 수 있어요.");
-  if (x.kind !== "java") throw new Error("짧은 주소는 마인크래프트 자바에서만 쓸 수 있어요.");
+  if (x.kind !== "java" && x.kind !== "http") throw new Error("짧은 주소는 마인크래프트 자바 · 웹사이트에서 쓸 수 있어요.");
   return attachSubdomain(x, sub.trim().toLowerCase(), baseArg);
 }
 
@@ -212,6 +217,7 @@ export async function authTunnel(token: string) {
   if (!usable(x, plan)) return { error: `${TUNNEL_KINDS[x.kind as TunnelKind]?.name ?? "이 종류"}는 프로 플랜에서 쓸 수 있어요.` } as const;
   return {
     tunnel: x, plan, address: tunnelAddress(x), udp: TUNNEL_KINDS[x.kind as TunnelKind]?.udp ?? false,
+    webHost: x.kind === "http" ? x.subdomain : null,
     maxPlayers: plan.players || TUNNEL_HARD_PLAYERS, blocked: plan.ipBlock ? x.blockedIps : [], joinLog: plan.joinLog, ddos: plan.ddos,
   } as const;
 }
