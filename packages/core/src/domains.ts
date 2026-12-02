@@ -32,12 +32,12 @@ export async function serverEndpoint(server: ServerRow): Promise<{ ip: string; p
   return { ip, port: def.port };
 }
 
-/** 모든 서버에 기본으로 주는 접속 호스트. 노드에 지정한 호스트 → DEFAULT_CONNECT_HOST → play.aude.kr */
+/** 모든 서버에 기본으로 주는 접속 호스트. 노드에 지정한 호스트 → DEFAULT_CONNECT_HOST → join.aude.kr */
 export function defaultHost(node?: { publicHost: string | null } | null): string {
-  return node?.publicHost?.trim() || process.env.DEFAULT_CONNECT_HOST?.trim() || "play.aude.kr";
+  return node?.publicHost?.trim() || process.env.DEFAULT_CONNECT_HOST?.trim() || "join.aude.kr";
 }
 
-/** 기본 접속 주소: play.aude.kr:포트 (포트가 없는 VPS 는 호스트만) */
+/** 기본 접속 주소: join.aude.kr:포트 (포트가 없는 VPS 는 호스트만) */
 export async function defaultAddress(server: ServerRow): Promise<string | null> {
   const ep = await serverEndpoint(server).catch(() => null);
   if (!ep) return null;

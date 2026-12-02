@@ -134,7 +134,7 @@ export const nodes = pgTable("nodes", {
   agentUrl: text("agent_url"),
   agentSecret: text("agent_secret"),
   publicIp: text("public_ip"),
-  /** 기본 접속 주소의 호스트 (예: play.aude.kr). 이 노드 IP 를 가리키는 A 레코드가 있어야 한다 */
+  /** 기본 접속 주소의 호스트 (예: join.aude.kr). 이 노드 IP 를 가리키는 A 레코드가 있어야 한다 */
   publicHost: text("public_host"),
   memoryMb: integer("memory_mb").notNull(),
   diskMb: integer("disk_mb").notNull(),

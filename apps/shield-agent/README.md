@@ -20,7 +20,7 @@ cat >/etc/systemd/system/aude-shield.service <<'EOF'
 Description=Aude Shield agent
 After=network-online.target wg-quick@wg0.service
 [Service]
-Environment=SHIELD_CONTROL_URL=https://audest.me
+Environment=SHIELD_CONTROL_URL=https://dash.aude.kr
 Environment=SHIELD_TOKEN=ags_...
 WorkingDirectory=/opt/aude/apps/shield-agent
 ExecStart=/usr/bin/npx tsx src/index.ts

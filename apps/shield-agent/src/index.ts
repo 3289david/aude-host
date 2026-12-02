@@ -4,7 +4,7 @@
 //   web      집 서버: Cloudflare Tunnel 뒤의 웹 Shield 프록시 (고객별 IP · 나라 · 요청 수 규칙)
 //
 // 환경변수
-//   SHIELD_CONTROL_URL   https://audest.me        (관리 서버)
+//   SHIELD_CONTROL_URL   https://dash.aude.kr     (관리 서버)
 //   SHIELD_TOKEN         ags_...                  (관리자 화면에서 게이트웨이를 만들 때 받은 토큰)
 //   SHIELD_ROLE          gateway | web            (관리 서버가 알려 주는 역할을 따른다. 비우면 그대로)
 //   SHIELD_IFACE         eth0                     (게이트웨이: 바깥쪽 네트워크 장치, 비우면 자동)

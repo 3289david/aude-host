@@ -43,6 +43,8 @@ const PORT_MIN = Number(process.env.TUNNEL_PORT_MIN ?? 30000);
 const PORT_MAX = Number(process.env.TUNNEL_PORT_MAX ?? 39999);
 /** 친구들이 접속하는 중계 서버 주소 */
 export const tunnelHost = () => process.env.TUNNEL_HOST ?? "tunnel.aude.kr";
+/** 베드락은 이 주소로 (같은 중계 서버를 가리킨다) */
+export const tunnelBedrockHost = () => process.env.TUNNEL_BEDROCK_HOST ?? "bedrock.aude.kr";
 /** PC 프로그램이 붙는 중계 서버 주소 */
 export const tunnelRelay = () => process.env.TUNNEL_RELAY ?? `${tunnelHost()}:7700`;
 const tunnelIp = () => process.env.TUNNEL_IP ?? "";
@@ -58,7 +60,7 @@ export function planOf(u: { tunnelProUntil: Date | null } | null | undefined): T
 /** 친구에게 알려줄 주소 */
 export function tunnelAddress(x: Pick<Row, "kind" | "publicPort" | "subdomain">) {
   if (x.subdomain && x.kind === "java") return x.subdomain;
-  return `${tunnelHost()}:${x.publicPort}`;
+  return `${x.kind === "bedrock" ? tunnelBedrockHost() : tunnelHost()}:${x.publicPort}`;
 }
 export const tunnelOnline = (x: Pick<Row, "lastSeenAt">) => !!x.lastSeenAt && Date.now() - x.lastSeenAt.getTime() < 90_000;
 

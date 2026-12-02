@@ -72,7 +72,7 @@ namespace AudeLink
     class Args
     {
         public string Key, Relay, Snapshot, ServerDir;
-        public bool NoUi;
+        public bool NoUi, Background;
         public int Seconds;
         public static Args Parse(string[] a)
         {
@@ -86,6 +86,7 @@ namespace AudeLink
                 else if (a[i] == "--server-dir") { o.ServerDir = v; i++; }
                 else if (a[i] == "--seconds") { int.TryParse(v, out o.Seconds); i++; }
                 else if (a[i] == "--no-ui") o.NoUi = true;
+                else if (a[i] == "--background") o.Background = true;
                 else if (a[i].StartsWith("audt_")) o.Key = a[i];
             }
             return o;
@@ -575,10 +576,15 @@ namespace AudeLink
             SetupTray();
 
             tick.Interval = 500; tick.Tick += (s, e) => Render(); tick.Start();
+            // Windows 시작 시 자동 실행 (끄지 않았다면 늘 등록해 둔다)
+            if (opt.Snapshot == null && link.Config.Get("autostart") != "off") AutoStart(true);
+            // 키가 있으면 바로 연결. 백그라운드로 시작했고 키가 있으면 창은 안 띄운다
+            string key0 = opt.Key ?? Environment.GetEnvironmentVariable("AUDE_TUNNEL_TOKEN") ?? link.Config.Get("token");
+            hidden = opt.Background && !string.IsNullOrEmpty(key0);
+            if (!string.IsNullOrEmpty(key0)) link.Start(key0);
             Shown += (s, e) =>
             {
-                string k = opt.Key ?? Environment.GetEnvironmentVariable("AUDE_TUNNEL_TOKEN") ?? link.Config.Get("token");
-                if (k != null) link.Start(k); else ShowKey(null);
+                if (string.IsNullOrEmpty(key0)) ShowKey(null);
                 if (opt.Snapshot != null)
                 {
                     var t = new System.Windows.Forms.Timer { Interval = Math.Max(1, opt.Seconds) * 1000 };
@@ -588,7 +594,33 @@ namespace AudeLink
             };
         }
 
-        NotifyIcon tray; bool quitting;
+        NotifyIcon tray; bool quitting, hidden;
+        // 백그라운드로 시작하면 창을 만들기만 하고 보여 주지 않는다
+        protected override void SetVisibleCore(bool value)
+        {
+            if (hidden) { value = false; if (!IsHandleCreated) CreateHandle(); }
+            base.SetVisibleCore(value);
+        }
+
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        static bool AutoStartOn()
+        {
+            try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("AudeLink") != null; } catch { return false; }
+        }
+        void AutoStart(bool on)
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey, true))
+                {
+                    if (k == null) return;
+                    if (on) k.SetValue("AudeLink", "\"" + Application.ExecutablePath + "\" --background");
+                    else k.DeleteValue("AudeLink", false);
+                }
+                link.Config.Set("autostart", on ? "on" : "off");
+            }
+            catch { }
+        }
         void SetupTray()
         {
             tray = new NotifyIcon { Icon = Icon, Text = "Aude Link", Visible = true };
@@ -596,6 +628,9 @@ namespace AudeLink
             menu.Items.Add("열기", null, (s, e) => ShowWindow());
             menu.Items.Add("주소 복사", null, (s, e) => { string a; lock (link) a = link.Address; if (!string.IsNullOrEmpty(a)) try { Clipboard.SetText(a); } catch { } });
             menu.Items.Add(new ToolStripSeparator());
+            var auto = new ToolStripMenuItem("Windows 시작 시 실행") { Checked = AutoStartOn(), CheckOnClick = true };
+            auto.CheckedChanged += (s, e) => AutoStart(auto.Checked);
+            menu.Items.Add(auto);
             menu.Items.Add("끝내기", null, (s, e) => Quit());
             tray.ContextMenuStrip = menu;
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
@@ -604,7 +639,7 @@ namespace AudeLink
             var t = new Thread(() => { while (true) { signal.WaitOne(); try { BeginInvoke((Action)ShowWindow); } catch { } } }) { IsBackground = true };
             t.Start();
         }
-        void ShowWindow() { Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
+        void ShowWindow() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
         void Quit() { quitting = true; if (tray != null) tray.Visible = false; Application.Exit(); }
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
