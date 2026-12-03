@@ -23,4 +23,21 @@ export * from "./telegram";
 export * from "./pluginMaker";
 
 export * from "./hostnames";
-export * from "./sites";
+export {
+  siteLimits,
+  sitesDir,
+  siteDnsTarget,
+  listSites,
+  createSite,
+  updateSite,
+  deleteSite,
+  addSubdomain,
+  addCustomDomain as addSiteCustomDomain,
+  verifyDomain,
+  removeDomain as removeSiteDomain,
+  deploySite,
+  contentType,
+  siteForHost,
+  resolveSiteFile,
+} from "./sites";
+export type { SiteRow, SiteDomainRow } from "./sites";
