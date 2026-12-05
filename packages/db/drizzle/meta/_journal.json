@@ -162,6 +162,13 @@
       "when": 1796478542324,
       "tag": "0022_vps_ports",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796480820384,
+      "tag": "0023_reviews",
+      "breakpoints": true
     }
   ]
 }

@@ -2,11 +2,10 @@ import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { poolPrices } from "@aude/core/pools";
-import { TUNNEL_PLANS } from "@aude/core/tunnels";
+import { publicReviews } from "@aude/core/reviews";
 import { subdomainBases } from "@aude/core/cloudflare";
 import { Shell } from "@/components/Shell";
 import { DISCORD_URL } from "@/components/Discord";
-import { ServerPlans } from "@/components/PlanCards";
 import { ModelSpin } from "@/components/ModelSpin";
 import { VoxelStage } from "@/components/VoxelStage";
 import { Typing } from "@/components/Typing";
@@ -54,7 +53,7 @@ const FEATURES = [
   ["AI 도우미", "모르는 건 물어보면 대신 해줘요."],
 ];
 
-const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "도메인", "Aude Link", "기능", "요금제", "디스코드", "지금 시작"];
+const PAGES = ["시작", "무료 서버", "공격 차단", "사양 구매", "상품", "AI", "도메인", "Aude Link", "기능", "요금제", "후기", "디스코드", "지금 시작"];
 
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
@@ -64,6 +63,7 @@ export default async function Home() {
   const locale = await getLocale();
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
   const price = poolPrices();
+  const reviews = await publicReviews(6).catch(() => []);
   const bases = subdomainBases();
   const DOMAINS = (bases.length ? bases : ["krl.kr", "mine.pub"]).slice(0, 2);
 
@@ -112,6 +112,8 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_100%,rgba(110,231,160,.10),transparent)]" />
         <div className="relative mx-auto max-w-7xl px-5 py-3 md:py-10">
           <div className="reveal text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/img/shield/hero.webp" alt="" className="mx-auto mb-1 h-[11svh] w-auto [mask-image:radial-gradient(closest-side,#000_70%,transparent)] md:mb-2 md:h-[26vh]" />
             <h2 className="fp-h font-extrabold tracking-tight">공격이 와도<br /><span className="text-[#6ee7a0]">서버는 켜져 있어요.</span></h2>
             <Link href="/about/shield" className="mt-5 inline-block rounded-full border border-[#6ee7a0]/40 px-7 py-3 md:mt-8 text-sm font-semibold text-[#6ee7a0] transition hover:bg-[#6ee7a0] hover:text-[#05060a]">Aude Shield 자세히 →</Link>
           </div>
@@ -123,10 +125,10 @@ export default async function Home() {
             ].map(([lv, name, , who], i) => (
               <div key={lv} className={`reveal relative overflow-hidden rounded-2xl border p-4 md:rounded-3xl md:p-9 lg:p-10 ${i === 2 ? "border-[#6ee7a0]/40 bg-[#6ee7a0]/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
                 <div className="flex items-center justify-between">
-                  <span className={`text-3xl font-extrabold md:text-6xl ${i === 2 ? "text-[#6ee7a0]" : "text-white"}`}>{lv}</span>
+                  <span className={`text-xl font-extrabold md:text-6xl ${i === 2 ? "text-[#6ee7a0]" : "text-white"}`}>{lv}</span>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${i === 2 ? "bg-[#6ee7a0] text-[#05060a]" : "border border-white/15 text-white/70"}`}>{who}</span>
                 </div>
-                <h3 className="mt-2 text-lg font-bold md:mt-7 md:text-2xl">{name}</h3>
+                <h3 className="mt-0.5 text-lg font-bold md:mt-7 md:text-2xl">{name}</h3>
               </div>
             ))}
           </div>
@@ -234,19 +236,10 @@ export default async function Home() {
           <div className="reveal">
             <h2 className="fp-h font-extrabold tracking-tight">내 컴퓨터 서버도<br /><span className="text-[#6ee7a0]">주소 하나로 열 수 있어요.</span></h2>
             <p className="mt-7 fp-lead text-muted"><b className="text-white">Aude Link</b> 터널링으로 게임 · 웹 · 봇을 바로 열어요. 공유기 설정은 필요 없어요.</p>
-            <ModelSpin src="/models/link.glb?v=1" poster="/img/link/hero.webp" className="mx-auto mt-4 h-[30svh] w-full max-w-md md:h-[26vh]" />
-            <Link href="/tunnels" className="mt-4 inline-block rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5 md:mt-6">무료로 열기 →</Link>
+            <ModelSpin src="/models/link.glb?v=1" poster="/img/link/hero.webp" className="mx-auto mt-4 h-[30svh] w-full max-w-md lg:hidden" />
+            <Link href="/tunnels" className="mt-4 inline-block rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5 md:mt-8">무료로 열기 →</Link>
           </div>
-          <div className="reveal hidden gap-3 sm:grid-cols-2 md:grid">
-            {([["무료", "0원", TUNNEL_PLANS.FREE.features], ["프로", `${TUNNEL_PLANS.PRO.priceKrw.toLocaleString()}원`, TUNNEL_PLANS.PRO.features]] as const).map(([n, price, pts], i) => (
-              <div key={n} className={`rounded-3xl border p-7 ${i ? "border-[#6ee7a0]/40 bg-[#6ee7a0]/[0.05]" : "border-white/10 bg-white/[0.03]"}`}>
-                <div className={`text-sm font-bold ${i ? "text-[#6ee7a0]" : "text-white/70"}`}>{n}</div>
-                <div className="mt-2 text-3xl font-extrabold">{price}<span className="text-sm font-normal text-muted">{i ? " /30일" : ""}</span></div>
-                {i ? <div className="mt-1 text-xs text-[#6ee7a0]">호스팅 유료 요금제를 쓰면 무료</div> : null}
-                <ul className="mt-5 space-y-1.5 text-sm text-white/75">{pts.map((x) => <li key={x}>{x}</li>)}</ul>
-              </div>
-            ))}
-          </div>
+          <ModelSpin src="/models/link.glb?v=1" poster="/img/link/hero.webp" className="reveal mx-auto hidden h-[56vh] w-full max-w-xl lg:block" />
         </div>
       </section>
 
@@ -269,8 +262,57 @@ export default async function Home() {
       {/* 요금제 */}
       <section id="plans" className="relative scroll-mt-20 border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-3 md:py-10">
-          <h2 className="reveal fp-h font-extrabold tracking-tight">{L("landing.plans")}</h2>
-          <div className="mt-10"><ServerPlans price={price} compactOnMobile /></div>
+          <div className="flex items-end justify-between gap-3">
+            <h2 className="reveal fp-h font-extrabold tracking-tight">{L("landing.plans")}</h2>
+            <Link href="/pricing" className="mb-1 text-sm font-semibold text-muted hover:text-white md:hidden">전체 보기 →</Link>
+          </div>
+          <div className="mt-4 grid gap-3 md:mt-10 md:gap-4 lg:grid-cols-[1.1fr_1fr]">
+            {/* 무료 (크게) */}
+            <div className="reveal relative flex flex-col overflow-hidden rounded-3xl border border-[#8fc6ff]/50 bg-[radial-gradient(80%_120%_at_0%_0%,rgba(143,198,255,.22),rgba(143,198,255,.04))] p-5 md:p-9">
+              <div className="flex items-center gap-2"><span className="text-lg font-bold text-[#8fc6ff] md:text-xl">무료 서버</span><span className="rounded-full bg-[#8fc6ff] px-2.5 py-0.5 text-xs font-bold text-[#05060a]">추천</span></div>
+              <div className="mt-1 text-5xl font-extrabold leading-none md:mt-2 md:text-7xl">0원</div>
+              <div className="mt-1 text-xs text-muted md:mt-2 md:text-base">7일마다 버튼 한 번으로 연장</div>
+              <ul className="mt-3 grid grid-cols-2 gap-1.5 text-sm text-white/85 md:mt-7 md:gap-2 md:text-base">
+                {["메모리 4 GB", "저장공간 20 GB", "공격 차단", "무료 주소", "자동 백업", "AI 도우미"].map((x, i) => <li key={x} className={`items-center gap-2 ${i >= 4 ? "hidden md:flex" : "flex"}`}><span className="text-[#6ee7a0]">✓</span>{x}</li>)}
+              </ul>
+              <Link href="/order?mode=free&line=MINECRAFT" className="mt-3 rounded-full bg-[#a9d4ff] py-2.5 text-center text-base font-bold text-[#05060a] transition hover:bg-[#c4e2ff] md:mt-auto md:py-4 md:text-lg">무료로 시작</Link>
+            </div>
+            {/* 유료: 간단하게 3개 */}
+            <div className="reveal flex flex-col gap-2 md:gap-3">
+              {([[4, "가볍게"], [8, "여럿이 함께"], [16, "모드 · 큰 월드"]] as const).map(([gb, line]) => (
+                <Link key={gb} href={`/order?mode=pool&ram=${gb}`} className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-2 transition hover:border-accent/60 md:px-7 md:py-6">
+                  <span className="text-2xl font-extrabold md:text-3xl">{gb}GB</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-muted md:text-base">{line}</span>
+                  <span className="text-right"><b className="block text-xl md:text-2xl">{(gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString()}원</b><span className="text-xs text-muted">30일</span></span>
+                </Link>
+              ))}
+              <Link href="/pricing" className="hidden py-2 text-center text-sm font-semibold text-muted hover:text-white md:block">전체 요금제 보기 →</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 이용 후기 (실제 이용자가 남긴 것만) */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="mx-auto max-w-7xl px-5 py-3 md:py-10">
+          <h2 className="reveal fp-h font-extrabold tracking-tight">써 본 사람들의 이야기</h2>
+          {reviews.length === 0 ? (
+            <div className="reveal mt-8 rounded-3xl border border-dashed border-white/15 p-8 text-center md:p-12">
+              <div className="text-xl font-bold md:text-2xl">아직 후기가 없어요.</div>
+              <p className="mt-2 text-muted">무료로 써 보고 첫 후기를 남겨 주세요.</p>
+              <Link href="/order?mode=free&line=MINECRAFT" className="mt-6 inline-block rounded-full bg-white px-8 py-3.5 text-base font-bold text-[#05060a]">무료로 시작</Link>
+            </div>
+          ) : (
+            <div className="mt-6 grid gap-3 md:mt-10 md:grid-cols-3 md:gap-4">
+              {reviews.slice(0, 6).map((r, i) => (
+                <figure key={r.id} className={`reveal flex flex-col rounded-3xl border border-white/10 bg-white/[0.03] p-5 md:p-7 ${i >= 3 ? "hidden md:flex" : ""}`}>
+                  <div className="text-[#ffd166]">{"★".repeat(r.rating)}<span className="text-white/15">{"★".repeat(5 - r.rating)}</span></div>
+                  <blockquote className="mt-3 line-clamp-4 flex-1 text-base leading-relaxed text-white/90 md:text-lg">&ldquo;{r.body}&rdquo;</blockquote>
+                  <figcaption className="mt-4 text-sm text-muted">{r.name}{r.label ? ` · ${r.label}` : ""}</figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

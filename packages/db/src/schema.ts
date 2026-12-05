@@ -950,3 +950,16 @@ export const tunnelJoins = pgTable("tunnel_joins", {
   blocked: boolean("blocked").notNull().default(false),
   createdAt: createdAt(),
 }, (tb) => [index("tunnel_joins_idx").on(tb.tunnelId, tb.createdAt)]);
+
+/** 이용 후기: 실제 이용자만 쓸 수 있고, 관리자가 숨길 수 있다 */
+export const reviews = pgTable("reviews", {
+  id: id(),
+  userId: text("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  rating: integer("rating").notNull(),
+  body: text("body").notNull(),
+  /** 무엇을 쓰는지 (마인크래프트 · 봇 · Link 등) */
+  label: text("label"),
+  hidden: boolean("hidden").notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
