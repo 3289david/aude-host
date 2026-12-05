@@ -22,7 +22,7 @@ function ownHosts(): Set<string> {
 // 로그인 없이 보는 페이지 (aude.kr 에서 보여준다)
 const PUBLIC = [/^\/$/, /^\/blog(\/|$)/, /^\/legal(\/|$)/, /^\/status(\/|$)/, /^\/about(\/|$)/, /^\/pricing$/, /^\/shield$/, /^\/link$/];
 // 두 호스트 모두에서 쓰는 것 (API, 이미지, 아이콘 등)
-const SHARED = [/^\/api\//, /^\/img\//, /^\/video\//, /^\/serve\//, /^\/[^/]+\.(ico|svg|png|jpg|webp|txt|xml|webmanifest)$/];
+const SHARED = [/^\/api\//, /^\/img\//, /^\/video\//, /^\/models\//, /^\/download\//, /^\/serve\//, /^\/[^/]+\.(ico|svg|png|jpg|webp|txt|xml|webmanifest)$/];
 
 export function proxy(req: NextRequest) {
   const full = (req.headers.get("host") ?? "").toLowerCase();
@@ -40,11 +40,11 @@ export function proxy(req: NextRequest) {
     // aude.kr/shield · /link 는 소개 페이지
     if (path === "/shield" || path === "/link") { const u = req.nextUrl.clone(); u.pathname = `/about${path}`; return NextResponse.rewrite(u); }
     if (isPublic) return NextResponse.next();
-    return go(new URL(path + req.nextUrl.search, appUrl), 308);
+    return go(new URL(path + req.nextUrl.search, appUrl), 307);
   }
   // dash: 첫 화면은 대시보드, 소개 페이지는 aude.kr 로
   if (path === "/") return go(new URL("/dashboard", appUrl), 307);
-  if (isPublic && path !== "/shield" && path !== "/link") return go(new URL(path + req.nextUrl.search, mkUrl), 308);
+  if (isPublic && path !== "/shield" && path !== "/link") return go(new URL(path + req.nextUrl.search, mkUrl), 307);
   return NextResponse.next();
 }
 

@@ -12,9 +12,29 @@ function Check({ children }: { children: React.ReactNode }) {
 }
 
 /** 서버 요금제: 무료는 넓은 띠, 사양 4개는 화면 크기에 맞춰 1 · 2 · 4 칸 */
-export function ServerPlans({ price }: { price: { ramPerGbKrw: number; cpuPer100Krw: number; diskIncludedGb: number } }) {
+export function ServerPlans({ price, compactOnMobile }: { price: { ramPerGbKrw: number; cpuPer100Krw: number; diskIncludedGb: number }; compactOnMobile?: boolean }) {
+  const cost = (gb: number) => (gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString();
   return (
-    <div className="space-y-4">
+    <>
+    {/* 모바일 (랜딩 한 화면): 짧은 목록 */}
+    {compactOnMobile && (
+      <div className="md:hidden">
+        <div className="divide-y divide-white/10 overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03]">
+          <Link href="/order?mode=free&line=MINECRAFT" className="flex items-center gap-3 px-5 py-3">
+            <span className="flex-1"><b className="block text-lg text-[#8fc6ff]">무료</b><span className="text-sm text-muted">4 GB · 7일마다 연장</span></span>
+            <span className="text-2xl font-extrabold">0원</span>
+          </Link>
+          {TIERS.map((gb) => (
+            <Link key={gb} href={`/order?mode=pool&ram=${gb}`} className={`flex items-center gap-3 px-5 py-3 ${gb === 4 ? "bg-accent/[0.1]" : ""}`}>
+              <span className="flex-1"><b className="block text-lg">메모리 {gb} GB{gb === 4 && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-xs text-white">인기</span>}</b><span className="text-sm text-muted">{FIT[gb]}</span></span>
+              <span className="text-2xl font-extrabold">{cost(gb)}원</span>
+            </Link>
+          ))}
+        </div>
+        <p className="mt-3 text-center text-sm text-muted">{INCLUDED.join(" · ")} 포함</p>
+      </div>
+    )}
+    <div className={`space-y-4 ${compactOnMobile ? "hidden md:block" : ""}`}>
       <div className="reveal flex flex-col gap-5 rounded-3xl border border-[#8fc6ff]/40 bg-[#8fc6ff]/[0.06] p-7 md:flex-row md:items-center md:p-8">
         <div className="md:w-56">
           <div className="text-lg font-bold text-[#8fc6ff]">무료</div>
@@ -50,6 +70,7 @@ export function ServerPlans({ price }: { price: { ramPerGbKrw: number; cpuPer100
         })}
       </div>
     </div>
+    </>
   );
 }
 
