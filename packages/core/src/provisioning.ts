@@ -137,7 +137,10 @@ export async function provisionServer(input: { userId: string; planId: string; n
       await db.update(t.servers).set({ pteroServerId: ps.id, pteroIdentifier: ps.identifier, status: "ACTIVE", bedrock: auto ? "AUTO" : null, ...(auto ? { features: autoSetupFeatures() } : {}) }).where(eq(t.servers.id, server.id));
     } else {
       const lxcName = `aude-${server.id.replace(/-/g, "").slice(0, 16)}`;
+      // 공인 IP 는 남는 게 있을 때만 준다. 포트 포워딩 1000개는 항상
       const ipRow = await db.query.lxcIps.findFirst({ where: and(eq(t.lxcIps.nodeId, node.id), sql`${t.lxcIps.serverId} is null`) });
+      const ports = await allocatePortBlock(node.id);
+      await db.update(t.servers).set({ portStart: ports.start, portCount: ports.count }).where(eq(t.servers.id, server.id));
       const r = await lxc.create(node, {
         name: lxcName,
         image: preset?.dockerImage ?? egg.lxcImage ?? "ubuntu:24.04",
@@ -145,9 +148,10 @@ export async function provisionServer(input: { userId: string; planId: string; n
         cpuPercent: plan.cpuPercent,
         diskMb: plan.diskMb,
         ip: ipRow?.address,
+        ports,
       });
       if (ipRow) await db.update(t.lxcIps).set({ serverId: server.id }).where(eq(t.lxcIps.id, ipRow.id));
-      await db.update(t.servers).set({ lxcName, lxcIp: ipRow?.address ?? r.ipv4, status: "ACTIVE" }).where(eq(t.servers.id, server.id));
+      await db.update(t.servers).set({ lxcName, lxcIp: r.ipv4 ?? ipRow?.address ?? null, dedicatedIp: ipRow?.address ?? null, status: "ACTIVE" }).where(eq(t.servers.id, server.id));
     }
   } catch (e) {
     await db.update(t.servers).set({ status: "INSTALL_FAILED" }).where(eq(t.servers.id, server.id));
@@ -162,6 +166,16 @@ export async function provisionServer(input: { userId: string; planId: string; n
 }
 
 /** 플랜+추가자원 반영 */
+/** VPS(LXC) 포트 포워딩: 노드마다 겹치지 않는 1000개 블록 */
+export const LXC_PORTS = Number(process.env.LXC_PORTS_PER_SERVER ?? 1000);
+const LXC_PORT_BASE = Number(process.env.LXC_PORT_BASE ?? 20000);
+const LXC_PORT_MAX = Number(process.env.LXC_PORT_MAX ?? 59999);
+export async function allocatePortBlock(nodeId: string) {
+  const used = new Set((await db.select({ p: t.servers.portStart }).from(t.servers).where(and(eq(t.servers.nodeId, nodeId), sql`${t.servers.portStart} is not null`))).map((r) => r.p));
+  for (let start = LXC_PORT_BASE; start + LXC_PORTS - 1 <= LXC_PORT_MAX; start += LXC_PORTS) if (!used.has(start)) return { start, count: LXC_PORTS };
+  throw new CapacityError();
+}
+
 export async function applyLimits(server: ServerRow) {
   const lim = await effectiveLimits(server);
   if (server.backend === "PTERODACTYL" && server.pteroServerId) {

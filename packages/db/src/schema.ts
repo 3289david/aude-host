@@ -248,6 +248,11 @@ export const servers = pgTable("servers", {
   pteroIdentifier: text("ptero_identifier").unique(),
   lxcName: text("lxc_name").unique(),
   lxcIp: text("lxc_ip"),
+  /** LXC(VPS): 호스트 포트 블록 시작 (start ~ start+count-1 → 컨테이너 같은 포트, TCP · UDP) */
+  portStart: integer("port_start"),
+  portCount: integer("port_count"),
+  /** LXC(VPS): 남는 공인 IP 가 있으면 준다 */
+  dedicatedIp: text("dedicated_ip"),
   sshUser: text("ssh_user"),
   extraMemoryMb: integer("extra_memory_mb").notNull().default(0),
   extraDiskMb: integer("extra_disk_mb").notNull().default(0),

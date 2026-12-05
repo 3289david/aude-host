@@ -16,6 +16,7 @@ import { FullPage } from "@/components/FullPage";
 import { CountUp } from "@/components/CountUp";
 import { getLocale } from "@/lib/locale";
 import { COMPANY_LINE } from "@/lib/company";
+import { LEGAL_DOCS } from "@/lib/legal";
 import { tr } from "@/lib/i18n";
 import type { Preset } from "@/lib/voxels";
 
@@ -293,7 +294,7 @@ export default async function Home() {
           <img src="/img/landing/start.webp" alt="" className="reveal mx-auto h-[26svh] w-auto [mask-image:radial-gradient(closest-side,#000_72%,transparent)] md:h-[34vh]" />
           <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">지금 시작하세요.</span></h2>
           <Link href="/register" className="mt-12 inline-block rounded-full bg-white px-12 py-5 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
-          <div className="mt-16 flex flex-wrap justify-center gap-5 text-xs text-white/40"><Link href="/legal/terms">이용약관</Link><Link href="/legal/refund">환불정책</Link><Link href="/legal/fair-use">공정이용정책</Link><Link href="/legal/privacy">개인정보처리방침</Link><span>© 2026 Aude Host</span></div>
+          <div className="mt-16 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40">{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© 2026 Aude Host</span></div>
           <p className="mt-4 text-xs text-white/40">{COMPANY_LINE}</p>
         </div>
       </section>

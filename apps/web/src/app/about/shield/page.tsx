@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import { FullPage } from "@/components/FullPage";
 import { COMPANY_LINE } from "@/lib/company";
+import { LEGAL_DOCS } from "@/lib/legal";
 
 export const metadata = {
   title: "Aude Shield · 서버 공격 차단",
@@ -136,7 +137,7 @@ export default function ShieldLanding() {
           <div className="relative mx-auto max-w-4xl px-5 py-16 text-center">
             <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">지금 바로 지키세요.</span></h2>
             <Link href="/register" className="reveal mt-10 inline-block rounded-full bg-white px-12 py-5 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
-            <div className="mt-16 flex flex-wrap justify-center gap-5 text-xs text-white/40"><Link href="/legal/terms">이용약관</Link><Link href="/legal/privacy">개인정보처리방침</Link><span>© 2026 Aude Host</span></div>
+            <div className="mt-16 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40">{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© 2026 Aude Host</span></div>
             <p className="mt-4 text-xs text-white/40">{COMPANY_LINE}</p>
           </div>
         </section>

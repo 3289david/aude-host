@@ -9,7 +9,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
   const domains = await db.select().from(t.domains).where(eq(t.domains.serverId, id));
   const allocations = a.server.backend === "PTERODACTYL" ? await pteroClient.allocations(a.server.pteroIdentifier!) : [];
   const node = a.server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, a.server.nodeId) }) : null;
-  return { allocations, domains, connectHost: defaultHost(node), publicIp: node?.publicIp ?? null, lxcIp: a.server.lxcIp, baseDomain: process.env.SUBDOMAIN_BASE ?? null, cnameTarget: process.env.CF_SAAS_CNAME_TARGET ?? null };
+  return { allocations, domains, connectHost: defaultHost(node), publicIp: node?.publicIp ?? null, lxcIp: a.server.lxcIp, dedicatedIp: a.server.dedicatedIp, portStart: a.server.portStart, portCount: a.server.portCount, baseDomain: process.env.SUBDOMAIN_BASE ?? null, cnameTarget: process.env.CF_SAAS_CNAME_TARGET ?? null };
 });
 
 export const POST = route<{ id: string }>(async (_req, { id }) => {

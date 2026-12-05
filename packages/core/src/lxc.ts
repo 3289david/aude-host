@@ -48,7 +48,7 @@ async function req<T>(node: LxcNodeRef, method: string, path: string, body?: unk
 const q = encodeURIComponent;
 
 export const lxc = {
-  create: (n: LxcNodeRef, input: { name: string; image: string; memoryMb: number; cpuPercent: number; diskMb: number; ip?: string }) =>
+  create: (n: LxcNodeRef, input: { name: string; image: string; memoryMb: number; cpuPercent: number; diskMb: number; ip?: string; ports?: { start: number; count: number } }) =>
     req<{ ok: true; ipv4: string | null }>(n, "POST", "/containers", input),
   destroy: (n: LxcNodeRef, name: string) => req(n, "DELETE", `/containers/${q(name)}`),
   power: (n: LxcNodeRef, name: string, action: "start" | "stop" | "restart" | "kill") => req(n, "POST", `/containers/${q(name)}/power`, { action }),

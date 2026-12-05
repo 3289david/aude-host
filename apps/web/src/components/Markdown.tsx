@@ -20,7 +20,7 @@ function inline(s: string, key: string): ReactNode[] {
   return out;
 }
 
-const BLOCK_START = /^(#{1,3} |```|>|!\[|---\s*$|\s*([-*]|\d+\.) )/;
+const BLOCK_START = /^(#{1,3} |```|>|!\[|---\s*$|\||\s*([-*]|\d+\.) )/;
 
 export function Markdown({ text, size = "base" }: { text: string; size?: "base" | "lg" }) {
   const lines = text.replace(/\r/g, "").split("\n");
@@ -72,6 +72,21 @@ export function Markdown({ text, size = "base" }: { text: string; size?: "base" 
         </figure>,
       );
       i++;
+    } else if (/^\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\|[\s:|-]+\|\s*$/.test(lines[i + 1]!)) {
+      // 표: | a | b | 다음 줄 |---|---|
+      const cells = (row: string) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const head = cells(l);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && /^\|.*\|\s*$/.test(lines[i]!)) rows.push(cells(lines[i++]!));
+      blocks.push(
+        <div key={k++} className="my-6 overflow-x-auto rounded-2xl border border-line">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-white/[0.04] text-white"><tr>{head.map((h, j) => <th key={j} className="whitespace-nowrap px-4 py-3 font-semibold">{inline(h, `th${k}${j}`)}</th>)}</tr></thead>
+            <tbody className="divide-y divide-line text-[#d6d3e8]">{rows.map((r, ri) => <tr key={ri}>{r.map((c, j) => <td key={j} className="px-4 py-3 align-top leading-6">{inline(c, `td${k}${ri}${j}`)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>,
+      );
     } else if (/^---\s*$/.test(l)) {
       blocks.push(<hr key={k++} className="my-10 border-0 border-t border-line" />);
       i++;

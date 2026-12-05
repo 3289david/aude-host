@@ -10,6 +10,7 @@ import { Stars } from "./Stars";
 import { SideNav, type SideItem } from "./SideNav";
 import { DISCORD_URL, DiscordIcon } from "./Discord";
 import { COMPANY_LINE } from "@/lib/company";
+import { LEGAL_DOCS } from "@/lib/legal";
 import { PageHero, type Hero } from "./PageHero";
 
 async function announcements() {
@@ -121,7 +122,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
           <span>© {new Date().getFullYear()} Aude Host</span>
           <div className="flex flex-wrap gap-5">
-            <Link href="/support">고객지원</Link><Link href="/legal/terms">{L("footer.terms")}</Link><Link href="/legal/refund">{L("footer.refund")}</Link><Link href="/legal/fair-use">{L("footer.fair")}</Link><Link href="/legal/privacy">{L("footer.privacy")}</Link>
+            <Link href="/support">고객지원</Link>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
           </div>
         </div>
         <p className="mx-auto mt-4 max-w-6xl px-5 text-xs leading-relaxed text-muted/80">{COMPANY_LINE}</p>

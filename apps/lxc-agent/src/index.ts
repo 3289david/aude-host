@@ -142,6 +142,15 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
     const lim = { memoryMb: Number(body.memoryMb), cpuPercent: Number(body.cpuPercent), diskMb: Number(body.diskMb) };
     await ok(["init", imageRef(String(body.image)), name, "-c", `limits.memory=${lim.memoryMb}MiB`, "-c", `limits.cpu.allowance=${Math.max(1, lim.cpuPercent)}%`, "-c", "security.nesting=true", "-d", `root,size=${lim.diskMb}MiB`], { timeoutMs: 600_000 });
     if (body.ip) await ok(["config", "device", "override", name, "eth0", `ipv4.address=${String(body.ip)}`]);
+    // 포트 포워딩: 호스트 start~end → 컨테이너 같은 포트 (TCP · UDP)
+    const ports = body.ports as { start?: number; count?: number } | undefined;
+    if (ports?.start && ports.count) {
+      const a = Math.floor(Number(ports.start)), b = a + Math.floor(Number(ports.count)) - 1;
+      if (a < 1024 || b > 65535 || b < a) throw new HttpErr(400, "bad port range");
+      for (const proto of ["tcp", "udp"]) {
+        await ok(["config", "device", "add", name, `fwd-${proto}`, "proxy", `listen=${proto}:0.0.0.0:${a}-${b}`, `connect=${proto}:127.0.0.1:${a}-${b}`]);
+      }
+    }
     await ok(["start", name]);
     let ipv4: string | null = null;
     for (let i = 0; i < 20 && !ipv4; i++) { await new Promise((r) => setTimeout(r, 1500)); ipv4 = (await stats(name).catch(() => null))?.ipv4[0] ?? null; }
