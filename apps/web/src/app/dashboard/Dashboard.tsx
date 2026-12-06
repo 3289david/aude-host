@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { StatusBadge, STATUS_KO, Loading, useApi, cx } from "@/components/ui";
 import { mb, krw } from "@/lib/api";
 import { AdBanner } from "@/components/AdBanner";
-import { ReviewBox } from "@/components/ReviewBox";
 import { KINDS } from "../pools/shared";
 
 type Srv = { id: string; name: string; status: string; category: string; expiresAt: string; owner: boolean; plan: { name: string; isFree: boolean; memoryMb: number; diskMb: number; cpuPercent: number }; egg: { name: string } | null };
@@ -182,7 +181,6 @@ export function Dashboard() {
 
       {onlyFree && <AdBanner />}
 
-      <ReviewBox />
 
       <section>
         <h2 className="mb-3 text-sm font-semibold tracking-widest text-muted">새로 만들기</h2>

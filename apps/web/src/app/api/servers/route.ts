@@ -13,7 +13,12 @@ export const GET = route(async () => {
     with: { plan: true, egg: true, node: true },
     orderBy: desc(t.servers.createdAt),
   });
+  // 목록에서 바로 복사할 주소: 연결된 첫 주소(도메인)
+  const doms = rows.length ? await db.select({ serverId: t.domains.serverId, hostname: t.domains.hostname }).from(t.domains).where(inArray(t.domains.serverId, rows.map((r) => r.id))) : [];
+  const addr = new Map<string, string>();
+  for (const d of doms) if (!addr.has(d.serverId)) addr.set(d.serverId, d.hostname);
   return rows.map((s) => ({
+    address: addr.get(s.id) ?? null,
     id: s.id, name: s.name, status: s.status, category: s.category, backend: s.backend, expiresAt: s.expiresAt, poolId: s.poolId,
     plan: { name: s.plan.name, isFree: s.plan.isFree, memoryMb: s.plan.memoryMb, diskMb: s.plan.diskMb, cpuPercent: s.plan.cpuPercent },
     egg: s.egg ? { name: s.egg.name, variant: s.egg.variant } : null,

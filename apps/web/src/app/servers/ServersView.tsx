@@ -8,7 +8,7 @@ import { Alloc, MIN, type Spec } from "../pools/alloc";
 import { KINDS, freeOf, type Pool, type PoolServer } from "../pools/shared";
 
 /** 사양 밖에서 따로 도는 서버 (무료 서버 등) */
-type Solo = { id: string; name: string; status: string; category: string; expiresAt: string; poolId: string | null; owner: boolean; plan: { isFree: boolean; memoryMb: number; diskMb: number; cpuPercent: number } };
+type Solo = { id: string; name: string; address?: string | null; status: string; category: string; expiresAt: string; poolId: string | null; owner: boolean; plan: { isFree: boolean; memoryMb: number; diskMb: number; cpuPercent: number } };
 
 const METHODS = [["POINTS", "포인트"], ["GROBLE", "카드"], ["BANK_TRANSFER", "무통장"], ["CRYPTO", "가상화폐"]] as const;
 const canFit = (f: Spec) => f.memoryMb >= MIN.memoryMb && f.diskMb >= MIN.diskMb && f.cpuPercent >= MIN.cpuPercent;
@@ -32,7 +32,7 @@ function Bar({ label, used, total, fmt }: { label: string; used: number; total: 
 }
 
 /** 서버 카드 하나 */
-function ServerCard({ id, name, status, category, sub, owner, actions }: { id: string; name: string; status: string; category: string; sub: string; owner?: string; actions?: React.ReactNode }) {
+function ServerCard({ id, name, status, category, sub, owner, actions, address }: { id: string; name: string; status: string; category: string; sub: string; owner?: string; actions?: React.ReactNode; address?: string | null }) {
   const k = kindOf(category);
   const [label, dot] = STATUS[status] ?? [status, "bg-muted"];
   return (
@@ -51,9 +51,33 @@ function ServerCard({ id, name, status, category, sub, owner, actions }: { id: s
       </Link>
       <div className="flex items-center gap-2 px-5 pb-5 pt-4">
         <Link href={`/servers/${id}`} className="flex-1 rounded-full bg-white py-2 text-center text-sm font-bold text-[#05060a] transition hover:-translate-y-px">관리하기</Link>
+        <Quick id={id} status={status} address={address} />
         {actions}
       </div>
     </div>
+  );
+}
+
+/** 목록에서 바로: 켜기 · 끄기 · 주소 복사 */
+function Quick({ id, status, address }: { id: string; status: string; address?: string | null }) {
+  const { busy, run } = useAction();
+  const off = status !== "ACTIVE";
+  const power = (action: "start" | "stop") => run(action, () => api(`/api/servers/${id}/power`, { body: { action } }), action === "start" ? "켜는 중이에요." : "끄는 중이에요.");
+  const btn = "grid h-9 w-9 place-items-center rounded-full border border-line text-muted transition hover:border-white/40 hover:text-white disabled:opacity-30";
+  return (
+    <>
+      <button title="켜기" aria-label="켜기" disabled={off || !!busy} onClick={() => void power("start")} className={cx(btn, "hover:border-ok/60 hover:text-ok")}>
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+      </button>
+      <button title="끄기" aria-label="끄기" disabled={off || !!busy} onClick={() => void power("stop")} className={btn}>
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+      </button>
+      {address && (
+        <button title={`주소 복사 · ${address}`} aria-label="주소 복사" onClick={() => { void navigator.clipboard.writeText(address).then(() => toast.ok(`${address} 복사했어요.`)); }} className={btn}>
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+        </button>
+      )}
+    </>
   );
 }
 
@@ -63,6 +87,7 @@ export function ServersView() {
   const want = sp.get("new");
   const pools = useApi<Pool[]>("/api/pools");
   const all = useApi<Solo[]>("/api/servers");
+  const addrOf = (sid: string) => all.data?.find((x) => x.id === sid)?.address ?? null;
   // Aude Link: 내 PC 에서 여는 서버도 같이 보여 준다
   const links = useApi<{ tunnels: { id: string; name: string; address: string; online: boolean }[] }>("/api/tunnels");
   const { busy, run } = useAction();
@@ -159,7 +184,7 @@ export function ServersView() {
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {p.servers.map((s) => (
-                <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category} owner={s.mine ? undefined : s.ownerName}
+                <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category} address={addrOf(s.id)} owner={s.mine ? undefined : s.ownerName}
                   sub={`RAM ${mb(s.memoryMb)} · CPU ${s.cpuPercent}%`}
                   actions={s.canResize && <button onClick={() => { setAlloc({ memoryMb: s.memoryMb, diskMb: s.diskMb, cpuPercent: s.cpuPercent }); setResizing({ pool: p, server: s }); }} className="rounded-full border border-line px-4 py-2 text-sm font-semibold transition hover:border-white/40">크기</button>} />
               ))}
@@ -182,7 +207,7 @@ export function ServersView() {
             {solos.map((s) => {
               const left = daysLeft(s.expiresAt);
               return (
-                <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category}
+                <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category} address={addrOf(s.id)}
                   sub={`RAM ${mb(s.plan.memoryMb)} · ${left > 0 ? `${left}일 남음` : "만료됨"}`}
                   actions={s.plan.isFree && s.owner && left <= 2 && (
                     <button disabled={busy === `f${s.id}`} onClick={() => run(`f${s.id}`, async () => { await api(`/api/servers/${s.id}/renew-free`, { method: "POST" }); await reload(); }, "7일 연장했어요.")}
