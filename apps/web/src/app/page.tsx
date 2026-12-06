@@ -48,7 +48,7 @@ const FEATURES = [
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
-const PAGES = ["시작", "서버 고르기", "후기", "장점", "공격 막기", "사양", "사양 구매", "AI", "도메인", "기능", "Aude Link", "디스코드", "지금 시작"];
+const PAGES = ["시작", "무료 사양", "서버 고르기", "장점", "AI", "주소", "공격 막기", "사양 구매", "기능", "후기", "Aude Link", "디스코드", "지금 시작"];
 
 export default function Home() {
   const free = "/order?mode=free&line=MINECRAFT";
@@ -69,6 +69,26 @@ export default function Home() {
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
             <Link href="/dashboard" className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">대시보드</Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 사양 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_45%,rgba(111,180,255,.12),transparent)]" />
+        <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
+          <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버 사양</h2>
+          <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.png" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
+          <div className="reveal mx-auto grid max-w-3xl grid-cols-2 gap-4 md:divide-x md:divide-white/10">
+            {([["램 (RAM)", 4096, "MB"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
+              <div key={a}><div className="text-sm tracking-widest text-white/50">{a}</div>
+                <div className="mt-2 whitespace-nowrap text-[clamp(1.8rem,5vw,3.4rem)] font-extrabold leading-none"><CountUp to={b} /><span className="ml-1 text-[0.45em] font-bold text-white/60">{unit}</span></div>
+              </div>
+            ))}
+          </div>
+          <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
+            <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">더 큰 사양 보기 →</Link>
           </div>
         </div>
       </section>
@@ -98,22 +118,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 후기 */}
-      <section className="relative overflow-hidden border-t border-white/5">
-        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(139,92,246,.16),transparent)]" />
-        <div className="relative mx-auto max-w-4xl px-5 py-3 text-center md:py-10">
-          <div className="reveal text-2xl text-[#ffd166] md:text-3xl">★★★★★</div>
-          <blockquote className="reveal mt-6 text-[clamp(1.15rem,2.4vw,1.9rem)] font-bold leading-relaxed text-white/90">
-            &ldquo;무료임에도 RAM 4GB와 넉넉한 저장 공간을 제공한다는 점이 정말 좋습니다. 아마 사양으로는 우리나라에서 가장 많이 주는것 같네요. 마크서버는 물론이고 디스코드봇도 같이 돌릴 수 있는 기능이 정말 편합니다. 관리패널도 다른곳들과는 다르게 쉽고 편해서 초보인 저도 쉽게 시작할 수 있었습니다&rdquo;
-          </blockquote>
-          <div className="reveal mt-6 flex items-center justify-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/review-user.png" alt="" className="h-11 w-11 rounded-full" />
-            <span className="text-base text-muted">무료 서버 이용자</span>
-          </div>
-        </div>
-      </section>
-
       {/* 장점 */}
       <section className="relative border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-3 md:py-10">
@@ -134,59 +138,6 @@ export default function Home() {
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* 공격 막기 */}
-      <section className="relative overflow-hidden border-t border-white/5">
-        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_30%_50%,rgba(248,113,113,.12),transparent)]" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain [mask-image:radial-gradient(closest-side,#000_72%,transparent)] lg:h-[56vh]" />
-          <div className="reveal text-center lg:text-left">
-            <h2 className="fp-h font-extrabold tracking-tight">누가 공격해도<br /><span className="text-grad-accent">서버는 켜져 있어요.</span></h2>
-            <ul className="mx-auto mt-6 inline-block space-y-2 text-left text-base text-white/80 md:text-lg">
-              {["Audefend 가 나쁜 접속을 알아서 막아요", "공격이 세지면 더 세게 막아요", "모든 서버에 무료로 들어 있어요"].map((x) => <li key={x}><span className="mr-2 text-[#6ee7a0]">✓</span>{x}</li>)}
-            </ul>
-            <div><Link href="/shield" className="mt-6 inline-block rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">Audefend 알아보기</Link></div>
-          </div>
-        </div>
-      </section>
-
-      {/* 사양 */}
-      <section className="relative overflow-hidden border-t border-white/5">
-        <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_45%,rgba(111,180,255,.12),transparent)]" />
-        <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
-          <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버 사양</h2>
-          <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.png" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
-          <div className="reveal mx-auto grid max-w-3xl grid-cols-2 gap-4 md:divide-x md:divide-white/10">
-            {([["램 (RAM)", 4096, "MB"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
-              <div key={a}><div className="text-sm tracking-widest text-white/50">{a}</div>
-                <div className="mt-2 whitespace-nowrap text-[clamp(1.8rem,5vw,3.4rem)] font-extrabold leading-none"><CountUp to={b} /><span className="ml-1 text-[0.45em] font-bold text-white/60">{unit}</span></div>
-              </div>
-            ))}
-          </div>
-          <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
-            <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">더 큰 사양 보기 →</Link>
-          </div>
-        </div>
-      </section>
-
-      {/* 사양 구매 */}
-      <section className="relative border-t border-white/5">
-        <div className="mx-auto grid max-w-7xl items-center gap-6 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
-          <div className="reveal">
-            <h2 className="fp-h font-extrabold tracking-tight">사양을 사서<br /><span className="text-grad-accent">원하는 대로</span><br />나눠 쓰세요.</h2>
-            <ul className="mt-10 hidden space-y-5 fp-lead text-muted md:block">
-              <li className="flex gap-3"><span className="text-accent">●</span>필요한 크기만큼만 먼저 구매</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>마크, 봇, 웹사이트까지 한 사양 안에서 여러 서버 운영</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>서버마다 크기를 자유롭게 배분하고 언제든 다시 조정</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>친구와 최대 10명까지 사양을 공유해 함께 쓰기</li>
-            </ul>
-            <Link href="/order?mode=pool" className="mt-6 inline-block md:mt-12 rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">사양 구매하기 →</Link>
-          </div>
-          <div className="reveal"><PoolDemo /></div>
         </div>
       </section>
 
@@ -238,6 +189,39 @@ export default function Home() {
         </div>
       </section>
 
+      {/* 공격 막기 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_30%_50%,rgba(248,113,113,.12),transparent)]" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain [mask-image:radial-gradient(closest-side,#000_72%,transparent)] lg:h-[56vh]" />
+          <div className="reveal text-center lg:text-left">
+            <h2 className="fp-h font-extrabold tracking-tight">누가 공격해도<br /><span className="text-grad-accent">서버는 켜져 있어요.</span></h2>
+            <ul className="mx-auto mt-6 inline-block space-y-2 text-left text-base text-white/80 md:text-lg">
+              {["Audefend 가 나쁜 접속을 알아서 막아요", "공격이 세지면 더 세게 막아요", "모든 서버에 무료로 들어 있어요"].map((x) => <li key={x}><span className="mr-2 text-[#6ee7a0]">✓</span>{x}</li>)}
+            </ul>
+            <div><Link href="/shield" className="mt-6 inline-block rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">Audefend 알아보기</Link></div>
+          </div>
+        </div>
+      </section>
+
+      {/* 사양 구매 */}
+      <section className="relative border-t border-white/5">
+        <div className="mx-auto grid max-w-7xl items-center gap-6 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
+          <div className="reveal">
+            <h2 className="fp-h font-extrabold tracking-tight">사양을 사서<br /><span className="text-grad-accent">원하는 대로</span><br />나눠 쓰세요.</h2>
+            <ul className="mt-10 hidden space-y-5 fp-lead text-muted md:block">
+              <li className="flex gap-3"><span className="text-accent">●</span>필요한 크기만큼만 먼저 구매</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>마크, 봇, 웹사이트까지 한 사양 안에서 여러 서버 운영</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>서버마다 크기를 자유롭게 배분하고 언제든 다시 조정</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>친구와 최대 10명까지 사양을 공유해 함께 쓰기</li>
+            </ul>
+            <Link href="/order?mode=pool" className="mt-6 inline-block md:mt-12 rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">사양 구매하기 →</Link>
+          </div>
+          <div className="reveal"><PoolDemo /></div>
+        </div>
+      </section>
+
       {/* 기능 */}
       <section className="relative border-t border-white/5">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-3 md:py-10 lg:grid-cols-[1fr_1.6fr]">
@@ -251,6 +235,22 @@ export default function Home() {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      {/* 후기 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(139,92,246,.16),transparent)]" />
+        <div className="relative mx-auto max-w-4xl px-5 py-3 text-center md:py-10">
+          <div className="reveal text-2xl text-[#ffd166] md:text-3xl">★★★★★</div>
+          <blockquote className="reveal mt-6 text-[clamp(1.15rem,2.4vw,1.9rem)] font-bold leading-relaxed text-white/90">
+            &ldquo;무료임에도 RAM 4GB와 넉넉한 저장 공간을 제공한다는 점이 정말 좋습니다. 아마 사양으로는 우리나라에서 가장 많이 주는것 같네요. 마크서버는 물론이고 디스코드봇도 같이 돌릴 수 있는 기능이 정말 편합니다. 관리패널도 다른곳들과는 다르게 쉽고 편해서 초보인 저도 쉽게 시작할 수 있었습니다&rdquo;
+          </blockquote>
+          <div className="reveal mt-6 flex items-center justify-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/img/review-user.png" alt="" className="h-11 w-11 rounded-full" />
+            <span className="text-base text-muted">무료 서버 이용자</span>
+          </div>
         </div>
       </section>
 
