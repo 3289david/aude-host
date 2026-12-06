@@ -9,6 +9,8 @@ import { FullPage } from "@/components/FullPage";
 import { CountUp } from "@/components/CountUp";
 import { Typing } from "@/components/Typing";
 import { PoolDemo } from "@/components/PoolDemo";
+import { AiChatDemo } from "@/components/AiChatDemo";
+import { subdomainBases } from "@aude/core/cloudflare";
 import { COMPANY_LINE } from "@/lib/company";
 import { LEGAL_DOCS } from "@/lib/legal";
 import type { Preset } from "@/lib/voxels";
@@ -30,15 +32,28 @@ const ROWS: { slug: string; href: string; title: string; preset: Preset; seed?: 
   { slug: "games", href: "/servers?new=GAME", title: "게임 서버", preset: "island", seed: 5 },
 ];
 
-/** 무료 서버에 들어 있는 것 */
-const INCLUDED = ["웹 관리 패널", "무료 주소", "자동 백업", "공격 차단", "AI 도우미", "파일 업로드 무제한"];
+const FEATURES = [
+  ["1분 안에 시작", "주문 즉시 서버가 만들어지고 바로 켜집니다."],
+  ["웹 콘솔", "켜기, 끄기, 명령 입력을 한 화면에서."],
+  ["파일 관리", "올리고, 고치고, 내려받기까지 브라우저에서."],
+  ["자동 백업", "정해둔 시간에 저장하고 클릭 한 번에 복원."],
+  ["코드 자동 반영", "코드를 고치면 서버에도 알아서 반영돼요."],
+  ["내 주소", "krl.kr · mine.pub 무료 주소, 자물쇠 보안까지 자동."],
+  ["공격 자동 차단", "모든 서버 기본 제공, 마인크래프트는 봇 접속까지 막아요."],
+  ["자동 복구", "서버가 멈추면 스스로 다시 켜고 알려줍니다."],
+  ["DB 무제한", "데이터 저장 공간은 개수 제한 없이 만들어요."],
+  ["친구와 함께 관리", "초대하고 역할별로 권한을 나눠요."],
+  ["AI 도우미", "모르는 건 물어보면 대신 해줘요."],
+];
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
-const PAGES = ["시작", "서버 고르기", "후기", "장점", "공격 막기", "사양", "나눠 쓰기", "기본 포함", "Aude Link", "디스코드", "지금 시작"];
+const PAGES = ["시작", "서버 고르기", "후기", "장점", "공격 막기", "사양", "사양 구매", "AI", "도메인", "기능", "Aude Link", "디스코드", "지금 시작"];
 
 export default function Home() {
   const free = "/order?mode=free&line=MINECRAFT";
+  const bases = subdomainBases();
+  const DOMAINS = (bases.length ? bases : ["krl.kr", "mine.pub"]).slice(0, 2);
   return (
     <Shell bare dark stars>
       <FullPage labels={PAGES}>
@@ -158,23 +173,84 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 나눠 쓰기 */}
-      <section className="relative overflow-hidden border-t border-white/5">
-        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(139,92,246,.14),transparent)]" />
-        <div className="relative mx-auto max-w-3xl px-5 py-3 text-center md:py-10">
-          <h2 className="reveal fp-h font-extrabold tracking-tight">하나 사서<br /><span className="text-grad-accent">나눠 써요.</span></h2>
-          <p className="reveal mt-4 fp-lead text-muted">램 · 저장공간을 한 번 사면, 원하는 만큼 나눠서 서버를 여러 개 만들 수 있어요.</p>
-          <div className="reveal mx-auto mt-8 max-w-xl text-left"><PoolDemo /></div>
+      {/* 사양 구매 */}
+      <section className="relative border-t border-white/5">
+        <div className="mx-auto grid max-w-7xl items-center gap-6 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
+          <div className="reveal">
+            <h2 className="fp-h font-extrabold tracking-tight">사양을 사서<br /><span className="text-grad-accent">원하는 대로</span><br />나눠 쓰세요.</h2>
+            <ul className="mt-10 hidden space-y-5 fp-lead text-muted md:block">
+              <li className="flex gap-3"><span className="text-accent">●</span>필요한 크기만큼만 먼저 구매</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>마크, 봇, 웹사이트까지 한 사양 안에서 여러 서버 운영</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>서버마다 크기를 자유롭게 배분하고 언제든 다시 조정</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>친구와 최대 10명까지 사양을 공유해 함께 쓰기</li>
+            </ul>
+            <Link href="/order?mode=pool" className="mt-6 inline-block md:mt-12 rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">사양 구매하기 →</Link>
+          </div>
+          <div className="reveal"><PoolDemo /></div>
         </div>
       </section>
 
-      {/* 기본 포함 */}
+      {/* AI */}
       <section className="relative overflow-hidden border-t border-white/5">
-        <div className="relative mx-auto max-w-4xl px-5 py-3 text-center md:py-10">
-          <h2 className="reveal fp-h font-extrabold tracking-tight">모든 서버에 기본 포함</h2>
-          <div className="reveal mx-auto mt-8 grid max-w-2xl grid-cols-2 gap-3 md:grid-cols-3">
-            {INCLUDED.map((x) => <div key={x} className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-5 text-base font-bold md:text-lg"><span className="mr-2 text-[#6ee7a0]">✓</span>{x}</div>)}
+        <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_80%_50%,rgba(111,180,255,.12),transparent)]" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-12">
+          <div className="reveal">
+            <h2 className="fp-h font-extrabold tracking-tight">말로 부탁하면<br /><span className="text-grad-accent">AI</span>가 대신 해요.</h2>
+            <ul className="mt-10 hidden space-y-5 fp-lead text-white/70 md:block">
+              <li className="flex gap-3"><span className="text-accent">●</span>“마크 서버 만들어줘” 한 마디로 생성부터 설치까지</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>만든 코드를 알려주면 서버에 알아서 올려줘요</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>문제가 생기면 원인과 해결 방법을 쉽게 알려줘요</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>삭제처럼 위험한 작업은 반드시 승인을 받고 실행</li>
+            </ul>
           </div>
+          <div className="reveal rounded-3xl border border-white/10 bg-white/[0.03] shadow-[0_30px_80px_-30px_rgba(111,180,255,.3)]">
+            <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3 text-xs text-white/50"><i className="h-2.5 w-2.5 rounded-full bg-[#6ee7a0]" />Aude AI 도우미 · 온라인</div>
+            <AiChatDemo />
+          </div>
+        </div>
+      </section>
+
+      {/* 도메인 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_20%_50%,rgba(167,139,250,.14),transparent)]" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-3 md:py-10 lg:grid-cols-2">
+          <div className="reveal">
+            <h2 className="fp-h font-extrabold tracking-tight">숫자 대신<br /><span className="text-grad-accent">기억하기 쉬운 주소로 접속해요.</span></h2>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/img/landing/domain.webp" alt="" className="mx-auto mt-3 h-[15svh] w-auto [mask-image:radial-gradient(closest-side,#000_72%,transparent)] md:hidden" />
+            <ul className="mt-10 hidden space-y-5 fp-lead text-muted md:block">
+              <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.map((d) => `*.${d}`).join(" · ")} 무료</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>마인크래프트도 주소만 입력하면 바로 접속</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>갖고 있는 내 주소도 연결, 보안은 자동</li>
+            </ul>
+          </div>
+          <div className="reveal space-y-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/img/landing/domain.webp" alt="" className="mx-auto hidden h-[30vh] w-auto [mask-image:radial-gradient(closest-side,#000_72%,transparent)] md:block" />
+            {DOMAINS.flatMap((d, i) => [[`play.${d}`, "마인크래프트"], [i ? `shop.${d}` : `mybot.${d}`, i ? "웹사이트" : "디스코드 봇"]]).map(([addr, what]) => (
+              <div key={addr} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-3 md:px-6 md:py-5">
+                <i className="h-2.5 w-2.5 rounded-full bg-[#6ee7a0]" />
+                <span className="min-w-0 flex-1 truncate font-mono text-lg font-bold sm:text-xl">{addr}</span>
+                <span className="shrink-0 text-sm text-muted">{what}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 기능 */}
+      <section className="relative border-t border-white/5">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-3 md:py-10 lg:grid-cols-[1fr_1.6fr]">
+          <div>
+            <h2 className="reveal fp-h font-extrabold tracking-tight">필요한 건<br /><span className="text-grad">다 들어 있어요.</span></h2>
+          </div>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:gap-3">
+            {FEATURES.map(([a]) => (
+              <li key={a} className="reveal flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm font-semibold md:gap-2.5 md:px-5 md:py-4 md:text-base lg:text-lg">
+                <span className="text-[#6ee7a0]">✓</span>{a}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
