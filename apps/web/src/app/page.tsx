@@ -8,6 +8,7 @@ import { VoxelStage } from "@/components/VoxelStage";
 import { FullPage } from "@/components/FullPage";
 import { CountUp } from "@/components/CountUp";
 import { Typing } from "@/components/Typing";
+import { PoolDemo } from "@/components/PoolDemo";
 import { COMPANY_LINE } from "@/lib/company";
 import { LEGAL_DOCS } from "@/lib/legal";
 import type { Preset } from "@/lib/voxels";
@@ -34,7 +35,7 @@ const INCLUDED = ["웹 관리 패널", "무료 주소", "자동 백업", "공격
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
-const PAGES = ["시작", "서버 고르기", "후기", "장점", "공격 막기", "사양", "기본 포함", "Aude Link", "디스코드", "지금 시작"];
+const PAGES = ["시작", "서버 고르기", "후기", "장점", "공격 막기", "사양", "나눠 쓰기", "기본 포함", "Aude Link", "디스코드", "지금 시작"];
 
 export default function Home() {
   const free = "/order?mode=free&line=MINECRAFT";
@@ -154,6 +155,15 @@ export default function Home() {
             <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
             <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">더 큰 사양 보기 →</Link>
           </div>
+        </div>
+      </section>
+
+      {/* 나눠 쓰기 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(139,92,246,.14),transparent)]" />
+        <div className="relative mx-auto max-w-3xl px-5 py-3 text-center md:py-10">
+          <h2 className="reveal fp-h font-extrabold tracking-tight">하나 사서<br /><span className="text-grad-accent">나눠 써요.</span></h2>
+          <div className="reveal mx-auto mt-8 max-w-xl text-left"><PoolDemo /></div>
         </div>
       </section>
 
