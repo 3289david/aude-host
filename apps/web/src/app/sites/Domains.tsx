@@ -115,13 +115,13 @@ function ServerCard({ s, reload }: { s: Srv; reload: () => Promise<void> }) {
     await api(`/api/servers/${s.id}/domains`, { body: { type: "CUSTOM", name: own } });
     setOwn("");
     await reload();
-  }, "추가했어요. 아래 DNS 설정을 넣어 주세요.");
+  }, "추가했어요. 아래 값을 도메인 산 곳에 넣어 주세요.");
 
 
   const verify = (dom: Dom) => run(`v${dom.id}`, async () => {
     const r = await api<{ domain: { verified: boolean }; checks: Check[] }>(`/api/servers/${s.id}/domains/${dom.id}`, { method: "POST" });
     setChecks((c) => ({ ...c, [dom.id]: r.checks }));
-    if (r.domain.verified) toast.ok("연결됐어요!"); else toast.err(new Error("아직 DNS 가 안 바뀌었어요. 몇 분 뒤 다시 눌러 주세요."));
+    if (r.domain.verified) toast.ok("연결됐어요!"); else toast.err(new Error("아직 연결이 안 됐어요. 몇 분 뒤 다시 눌러 주세요."));
     await reload();
   });
 
@@ -152,7 +152,7 @@ function ServerCard({ s, reload }: { s: Srv; reload: () => Promise<void> }) {
               </div>
               {dom.records.length > 0 && (
                 <div className="mt-3 overflow-x-auto">
-                  <p className="mb-2 text-xs text-muted">도메인 산 곳의 DNS 설정에 넣어 주세요.</p>
+                  <p className="mb-2 text-xs text-muted">도메인 산 곳(가비아 등) 설정에 그대로 넣어 주세요.</p>
                   <table className="w-full text-left font-mono text-xs">
                     <thead className="text-muted"><tr><th className="py-1 pr-3">종류</th><th className="py-1 pr-3">이름</th><th className="py-1 pr-3">값</th><th /></tr></thead>
                     <tbody>

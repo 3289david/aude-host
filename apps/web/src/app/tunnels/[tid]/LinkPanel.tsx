@@ -117,7 +117,7 @@ function Security({ t, pro, reload }: { t: T; pro: boolean; reload: () => Promis
   const { busy, run } = useAction();
   const [joins, setJoins] = useState<Join[] | null>(null);
   useEffect(() => { if (pro) api<Join[]>(`/api/tunnels/${t.id}/joins`).then(setJoins).catch(() => setJoins([])); }, [t.id, pro]);
-  if (!pro) return <div className={card}><p className="py-8 text-center text-sm text-muted">접속 기록 · 차단 · DDoS 보호는 프로에서 쓸 수 있어요. <Link href="/tunnels" className="text-accent underline">프로 보기</Link></p></div>;
+  if (!pro) return <div className={card}><p className="py-8 text-center text-sm text-muted">접속 기록 · 차단 · 공격 막기는 프로에서 쓸 수 있어요. <Link href="/tunnels" className="text-accent underline">프로 보기</Link></p></div>;
   const setBlocked = (ips: string[], msg: string) => run("block", async () => {
     await api(`/api/tunnels/${t.id}`, { method: "PATCH", body: { blockedIps: ips } }); await reload();
     setJoins(await api<Join[]>(`/api/tunnels/${t.id}/joins`));
@@ -163,7 +163,7 @@ function Settings({ t, pro, reload }: { t: T; pro: boolean; reload: () => Promis
   return (
     <section className={card}>
       <div className={row}>
-        <div className="min-w-0 flex-1"><div className="font-semibold">보낼 포트</div><div className="text-xs text-muted">이 PC 에서 열 프로그램의 포트</div></div>
+        <div className="min-w-0 flex-1"><div className="font-semibold">프로그램 번호</div><div className="text-xs text-muted">이 PC 에서 켠 프로그램의 번호</div></div>
         <input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, "").slice(0, 5))} className="w-28 rounded-full border border-line bg-white/[0.03] px-4 py-2 text-sm outline-none focus:border-accent" />
         <button disabled={!!busy || Number(port) === t.localPort || !Number(port)} onClick={() => void run("port", async () => { await api(`/api/tunnels/${t.id}`, { method: "PATCH", body: { localPort: Number(port) } }); await reload(); }, "바꿨어요.")} className="rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a] disabled:opacity-40">저장</button>
       </div>

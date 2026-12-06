@@ -34,7 +34,7 @@ const INCLUDED = ["웹 관리 패널", "무료 주소", "자동 백업", "공격
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
-const PAGES = ["시작", "서버 고르기", "후기", "장점", "디도스 방어", "사양", "기본 포함", "Aude Link", "디스코드", "지금 시작"];
+const PAGES = ["시작", "서버 고르기", "후기", "장점", "공격 막기", "사양", "기본 포함", "Aude Link", "디스코드", "지금 시작"];
 
 export default function Home() {
   const free = "/order?mode=free&line=MINECRAFT";
@@ -105,8 +105,8 @@ export default function Home() {
           <div className="mt-5 grid gap-3 md:mt-10 md:grid-cols-3 md:gap-5">
             {([
               ["완전 무료", "추가 비용 없이 0원이에요.", "/img/minecraft.png"],
-              ["쉬운 시작", "포트 열기 · 설치 없이 클릭 한 번이면 켜져요.", "/img/landing/domain.webp"],
-              ["공격 차단 기본", "디도스 · 봇 접속을 모든 서버에서 막아요.", "/img/shield/hero.webp"],
+              ["쉬운 시작", "어려운 설정 없이 클릭 한 번이면 켜져요.", "/img/landing/domain.webp"],
+              ["공격 차단 기본", "나쁜 접속은 알아서 막아줘요.", "/img/shield/hero.webp"],
             ] as const).map(([t, d, img]) => (
               <div key={t} className="reveal flex items-center gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4 md:block md:p-7">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -121,18 +121,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 디도스 방어 */}
+      {/* 공격 막기 */}
       <section className="relative overflow-hidden border-t border-white/5">
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_30%_50%,rgba(248,113,113,.12),transparent)]" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain [mask-image:radial-gradient(closest-side,#000_72%,transparent)] lg:h-[56vh]" />
           <div className="reveal text-center lg:text-left">
-            <h2 className="fp-h font-extrabold tracking-tight">디도스 공격이 와도<br /><span className="text-grad-accent">서버는 켜져 있어요.</span></h2>
+            <h2 className="fp-h font-extrabold tracking-tight">누가 공격해도<br /><span className="text-grad-accent">서버는 켜져 있어요.</span></h2>
             <ul className="mx-auto mt-6 inline-block space-y-2 text-left text-base text-white/80 md:text-lg">
-              {["디도스 · 봇 접속 자동 차단", "공격 오면 방어 자동 강화", "모든 서버 기본 포함 · 0원"].map((x) => <li key={x}><span className="mr-2 text-[#6ee7a0]">✓</span>{x}</li>)}
+              {["나쁜 접속은 알아서 막아요", "공격이 세지면 더 세게 막아요", "모든 서버에 무료로 들어 있어요"].map((x) => <li key={x}><span className="mr-2 text-[#6ee7a0]">✓</span>{x}</li>)}
             </ul>
-            <div><Link href="/shield" className="mt-6 inline-block rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">Audefend 보기</Link></div>
+            <div><Link href="/shield" className="mt-6 inline-block rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">자세히 보기</Link></div>
           </div>
         </div>
       </section>

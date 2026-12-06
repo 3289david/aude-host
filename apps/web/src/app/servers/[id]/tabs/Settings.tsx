@@ -108,8 +108,8 @@ function Webhooks({ serverId }: { serverId: string }) {
   const { run } = useAction();
   const hooks = d.data?.webhooks ?? [];
   return (
-    <Card title="알림 보내기 (웹훅)">
-      <p className="mb-3 text-sm text-muted">켜지거나 꺼지면 알려 줘요. 디스코드 웹훅도 돼요.</p>
+    <Card title="알림 보내기">
+      <p className="mb-3 text-sm text-muted">켜지거나 꺼지면 디스코드로 알려 줘요.</p>
       <div className="flex gap-2"><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://discord.com/api/webhooks/..." /><Button disabled={!url} onClick={() => run("add", async () => { await api(`/api/servers/${serverId}/webhooks`, { body: { url, events: ev } }); setUrl(""); await d.reload(); }, "추가했어요.")}>추가</Button></div>
       <div className="mt-3 flex flex-wrap gap-1.5">{d.data?.events.map((e) => <button key={e} onClick={() => setEv(ev.includes(e) ? ev.filter((x) => x !== e) : [...ev, e])} className={cx("rounded-full border px-3 py-1 text-xs transition", ev.includes(e) ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>{EV[e] ?? e}</button>)}</div>
       {hooks.length > 0 && (
