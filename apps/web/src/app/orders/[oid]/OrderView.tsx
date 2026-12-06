@@ -43,7 +43,7 @@ export function OrderView({ id }: { id: string }) {
       </div>
 
       {d.status === "FULFILLED" && <div className="text-center"><Link href={d.payload.serverId ? `/servers/${d.payload.serverId}` : "/servers"} className="inline-block rounded-full bg-white px-7 py-3 text-sm font-bold text-[#05060a]">{d.payload.serverId ? "서버로 이동" : "내 서버로 이동"}</Link></div>}
-      {d.status === "PAID" && <Card><p className="text-sm">{d.preorder?.status === "WAITING" ? "결제가 확인됐어요. 지금 자리가 꽉 차서 잠시 기다리는 중이에요. 자리가 생기면 서버가 알아서 만들어져요." : d.failReason ? `처리 중 오류가 발생했습니다. 고객센터에 문의하세요. (${d.failReason})` : "결제가 확인되어 처리 중입니다."}</p></Card>}
+      {d.status === "PAID" && <Card><p className="text-sm">{d.preorder?.status === "WAITING" ? "결제가 확인되었습니다. 현재 노드 수용량이 부족해 선주문 대기 중이며, 자리가 생기면 자동으로 서버가 만들어집니다." : d.failReason ? `처리 중 오류가 발생했습니다. 고객센터에 문의하세요. (${d.failReason})` : "결제가 확인되어 처리 중입니다."}</p></Card>}
 
       {d.status === "PENDING" && d.method === "BANK_TRANSFER" && (
         <Card title="무통장 입금 안내">

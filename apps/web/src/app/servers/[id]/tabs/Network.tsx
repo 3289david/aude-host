@@ -31,16 +31,16 @@ export function Network({ s }: TabProps) {
         </Card>
       )}
       {s.backend === "LXC" && (
-        <Card title="외부에서 들어오는 문">
+        <Card title="포트 포워딩">
           {d.portStart ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-mono text-lg font-bold">{d.connectHost ?? d.publicIp}:{d.portStart} ~ {d.portStart + (d.portCount ?? 0) - 1}</span>
-                <Badge tone="brand">{(d.portCount ?? 0).toLocaleString()}개</Badge>
+                <Badge tone="brand">{(d.portCount ?? 0).toLocaleString()}개 · TCP · UDP</Badge>
               </div>
-              <p className="text-sm text-muted">서버 안 프로그램을 이 번호로 켜면 친구가 바로 들어와요. 예: {d.portStart} 번으로 켜기 → {d.connectHost ?? d.publicIp}:{d.portStart}</p>
+              <p className="text-sm text-muted">서버 안에서 같은 번호 포트로 열면 바로 접속돼요. 예: 서버에서 {d.portStart} 포트로 열기 → {d.connectHost ?? d.publicIp}:{d.portStart}</p>
             </div>
-          ) : <p className="text-sm text-muted">아직 열린 문이 없어요.</p>}
+          ) : <p className="text-sm text-muted">포트 포워딩이 없어요.</p>}
           <div className="mt-4 grid gap-2 border-t border-line pt-4 text-sm sm:grid-cols-2">
             <div><span className="text-muted">전용 IP</span> <span className="font-mono">{d.dedicatedIp ?? "없음"}</span></div>
             <div><span className="text-muted">내부 IP</span> <span className="font-mono">{d.lxcIp ?? "-"}</span></div>

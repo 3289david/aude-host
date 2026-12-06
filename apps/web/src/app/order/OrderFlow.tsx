@@ -114,7 +114,7 @@ export function OrderFlow() {
           ["free", "무료 서버", "0원", `RAM ${mb(freeMem)} · 저장공간 ${mb(freeDisk)} · 7일마다 무료 연장`, "/img/thumb/minecraft.webp"],
           mine
             ? ["pool", "추가금 결제", `RAM ${mb(mine.memoryMb)}`, "지금 사양을 늘려요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
-            : ["pool", "사양 구매", `${krw(cheapest)}~`, "RAM 4GB · CPU 4개부터 · 데이터 무제한", "/img/thumb/vps.webp"],
+            : ["pool", "사양 구매", `${krw(cheapest)}~`, "RAM 4GB · 4 vCPU 부터 · 트래픽 무제한", "/img/thumb/vps.webp"],
         ] as const).map(([m, t, p, d, img]) => (
           <button key={m} type="button" onClick={() => setMode(m as Mode)}
             className={cx("group relative flex items-center gap-5 overflow-hidden rounded-3xl border p-6 text-left transition", mode === m ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25")}>

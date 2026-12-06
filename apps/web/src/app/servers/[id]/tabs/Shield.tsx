@@ -13,7 +13,7 @@ type D = {
   protected: boolean; blocked24h: number; events: Ev[]; rules: Rule[]; emergency: boolean;
 };
 
-const KIND: Record<string, string> = { blocked: "막음", banned: "자동 차단", rate_limited: "속도 제한", flood: "폭주", attack_start: "공격 감지", attack_end: "공격 끝", scan: "빈틈 찾기", failover: "보호 서버 바꿈" };
+const KIND: Record<string, string> = { blocked: "막음", banned: "자동 차단", rate_limited: "속도 제한", flood: "폭주", attack_start: "공격 감지", attack_end: "공격 끝", scan: "포트 스캔", failover: "게이트웨이 전환" };
 const box = "rounded-3xl border border-line bg-white/[0.02] p-6";
 
 function Switch({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {

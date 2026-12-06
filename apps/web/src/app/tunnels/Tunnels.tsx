@@ -5,7 +5,7 @@ import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/u
 import Link from "next/link";
 
 type Kind = "http" | "java" | "bedrock" | "tcp" | "udp";
-const KIND_LABEL: Record<Kind, string> = { http: "웹사이트", java: "자바", bedrock: "베드락", tcp: "기타 (TCP)", udp: "기타 (UDP)" };
+const KIND_LABEL: Record<Kind, string> = { http: "웹사이트", java: "자바", bedrock: "베드락", tcp: "TCP", udp: "UDP" };
 type Plan = { id: "FREE" | "PRO"; name: string; priceKrw: number; players: number; speedKBps: number; kinds: Kind[]; customName: boolean; joinLog: boolean; ipBlock: boolean; features: string[] };
 type T = { id: string; name: string; kind: Kind; localPort: number; publicPort: number; subdomain: string | null; address: string; online: boolean; usable: boolean; bytesTotal: number; blockedIps: string[] };
 type Join = { ip: string; blocked: boolean; at: string };
@@ -65,7 +65,7 @@ export function Tunnels() {
     if (v?.trim()) void setBlocked(x, [...x.blockedIps, v.trim()], "막았어요. 30초 안에 적용돼요.");
   };
   const port = (x: T) => run(`port:${x.id}`, async () => {
-    const v = await ask.prompt("프로그램 번호", String(x.localPort), { placeholder: String(d.kinds[x.kind].port), ok: "바꾸기" });
+    const v = await ask.prompt("내 서버 포트", String(x.localPort), { placeholder: String(d.kinds[x.kind].port), ok: "바꾸기" });
     if (v === null) return;
     const n = Number(v);
     if (!Number.isInteger(n) || n < 1 || n > 65535) return toast.err(new Error("1 ~ 65535 사이 숫자를 넣어 주세요."));

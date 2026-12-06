@@ -194,7 +194,7 @@ export function LiveMap({ s }: TabProps) {
         <div className="flex flex-wrap items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/img/thumb/sites.webp" alt="" className="h-20 w-28 rounded-2xl object-cover" />
-          <p className="min-w-0 flex-1 text-sm text-muted">켜면 웹에서 보는 3D 지도가 생겨요.<br />서버를 한 번 켜면 몇 분 뒤에 지도가 보여요.</p>
+          <p className="min-w-0 flex-1 text-sm text-muted">켜면 지도 플러그인(BlueMap)을 깔고 포트를 하나 더 받아요.<br />서버를 한 번 켜면 몇 분 뒤에 지도가 보여요.</p>
           <button disabled={busy === "on"} onClick={() => void run("on", async () => { await api(`/api/servers/${s.id}/mc/map`, { method: "POST" }); await d.reload(); }, "켰어요. 서버를 켜거나 다시 켜 주세요.")} className={white}>{busy === "on" ? "켜는 중…" : "지도 켜기"}</button>
         </div>
       ) : (

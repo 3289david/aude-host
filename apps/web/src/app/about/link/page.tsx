@@ -7,8 +7,8 @@ import { COMPANY_LINE } from "@/lib/company";
 import { LEGAL_DOCS } from "@/lib/legal";
 
 export const metadata = {
-  title: "Aude Link · 내 컴퓨터 서버 열기",
-  description: "공유기 설정 없이 내 컴퓨터의 게임 · 웹 · 봇을 주소 하나로 열어요. 프로는 공격 차단까지.",
+  title: "Aude Link · 터널링 플랫폼",
+  description: "공유기 설정 없이 내 컴퓨터의 게임 · 웹 · 봇을 주소 하나로 열어요. 프로는 DDoS 보호와 모든 포트 지원.",
 };
 
 const GREEN = "#6ee7a0";
@@ -53,9 +53,9 @@ export default function LinkLanding() {
             <img src="/img/link/bridge.webp" alt="" className={`reveal mx-auto w-full max-w-[520px] ${mask}`} />
             <div className="reveal">
               <h2 className="fp-h font-extrabold tracking-tight">공유기 설정은<br />필요 없어요.</h2>
-              <p className="mt-6 max-w-lg fp-lead text-muted">복잡한 설정이 하나도 없어요.</p>
+              <p className="mt-6 max-w-lg fp-lead text-muted">포트 열기도, 복잡한 설정도 없어요.</p>
               <ul className="mt-8 space-y-4 text-lg text-white/80">
-                {["어려운 설정 필요 없음", "우리 집 IP 는 숨겨져요", "창만 켜 두면 끝"].map((p) => <li key={p} className="flex gap-3"><span style={{ color: GREEN }}>✓</span>{p}</li>)}
+                {["포트 열기 필요 없음", "우리 집 IP 는 숨겨져요", "창만 켜 두면 끝"].map((p) => <li key={p} className="flex gap-3"><span style={{ color: GREEN }}>✓</span>{p}</li>)}
               </ul>
             </div>
           </div>
@@ -88,7 +88,7 @@ export default function LinkLanding() {
             </div>
             <div className="reveal">
               <h2 className="fp-h font-extrabold tracking-tight">PC 와 모바일에서<br /><span className="text-grad-accent">함께 접속해요.</span></h2>
-              <p className="mt-6 max-w-lg fp-lead text-muted">프로는 어떤 게임이든 열 수 있고, 공격도 막아줘요.</p>
+              <p className="mt-6 max-w-lg fp-lead text-muted">프로는 TCP · UDP 모든 포트를 열고 DDoS 도 막아요.</p>
             </div>
           </div>
         </section>

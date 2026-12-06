@@ -35,7 +35,7 @@ export function ShieldOverview() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Tile label="보호 중인 서비스" value={`${totals.protected}/${totals.services}`} tone={all ? "ok" : totals.services ? "warn" : undefined} />
         <Tile label="최근 24시간 막은 것" value={totals.blocked24h.toLocaleString()} sub="차단 · 속도 제한 · 자동 차단" />
-        <Tile label="보호 서버" value={`${totals.gatewaysOnline}/${totals.gateways}`} sub="온라인" tone={totals.gateways && totals.gatewaysOnline === totals.gateways ? "ok" : "warn"} />
+        <Tile label="게이트웨이" value={`${totals.gatewaysOnline}/${totals.gateways}`} sub="온라인" tone={totals.gateways && totals.gatewaysOnline === totals.gateways ? "ok" : "warn"} />
         <Tile label="보안 상태" value={d.data.emergency ? "방어 중" : all ? "정상" : totals.services ? "확인 필요" : "-"} tone={d.data.emergency ? "bad" : all ? "ok" : "warn"} />
       </div>
 
