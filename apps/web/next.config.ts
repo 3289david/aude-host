@@ -1,9 +1,14 @@
 import type { NextConfig } from "next";
+import { networkInterfaces } from "node:os";
+
+// 개발 중 같은 와이파이의 다른 기기(휴대폰 등)에서 이 PC 의 IP 로 열 수 있게
+const lanIps = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => i!.address);
 
 const config: NextConfig = {
   transpilePackages: ["@aude/core", "@aude/db"],
   serverExternalPackages: ["postgres", "ws", "nodemailer"],
   poweredByHeader: false,
+  allowedDevOrigins: lanIps,
   async headers() {
     return [
       {

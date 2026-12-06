@@ -11,6 +11,11 @@ const hostOf = (u: string | undefined) => { try { return u ? new URL(u).hostname
 // 포트까지 포함한 호스트 (로컬에서 3000 / 3001 로 나눠 볼 때)
 const hostPortOf = (u: string | undefined) => { try { return u ? new URL(u).host.toLowerCase() : ""; } catch { return ""; } };
 
+// 개발 중에는 같은 와이파이의 다른 기기가 이 PC 의 IP(예: 192.168.0.5:3001)로 들어와도 보이게 한다
+const DEV = process.env.NODE_ENV !== "production";
+const isIp = (h: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(h);
+const portOf = (u: string | undefined) => { try { return u ? new URL(u).port : ""; } catch { return ""; } };
+
 function ownHosts(): Set<string> {
   const set = new Set(["localhost", "127.0.0.1", "[::1]"]);
   const app = hostOf(process.env.APP_URL ?? "http://localhost:3000"); if (app) set.add(app);
@@ -28,23 +33,26 @@ export function proxy(req: NextRequest) {
   const full = (req.headers.get("host") ?? "").toLowerCase();
   const host = full.split(":")[0]!;
   const path = req.nextUrl.pathname;
-  if (!host || !ownHosts().has(host)) return site(req, host);
+  const lan = DEV && isIp(host);
+  if (!host || (!ownHosts().has(host) && !lan)) return site(req, host);
 
   const mkUrl = process.env.MARKETING_URL, appUrl = process.env.APP_URL;
   const mk = hostPortOf(mkUrl);
   if (!mk || !appUrl || SHARED.some((r) => r.test(path))) return NextResponse.next();
   const isPublic = PUBLIC.some((r) => r.test(path));
 
-  if (full === mk || host === mk) {
+  // IP 로 들어오면 주소도 그 IP 로 보낸다
+  const to = (u: URL) => { if (lan) u.hostname = host; return u; };
+  if (full === mk || host === mk || (lan && full.split(":")[1] === portOf(mkUrl))) {
     // aude.kr/shield 는 Audefend 소개 페이지
     // aude.kr/shield · /link 는 소개 페이지
     if (path === "/shield" || path === "/link") { const u = req.nextUrl.clone(); u.pathname = `/about${path}`; return NextResponse.rewrite(u); }
     if (isPublic) return NextResponse.next();
-    return go(new URL(path + req.nextUrl.search, appUrl), 307);
+    return go(to(new URL(path + req.nextUrl.search, appUrl)), 307);
   }
   // dash: 첫 화면은 대시보드, 소개 페이지는 aude.kr 로
-  if (path === "/") return go(new URL("/dashboard", appUrl), 307);
-  if (isPublic && path !== "/shield" && path !== "/link") return go(new URL(path + req.nextUrl.search, mkUrl), 307);
+  if (path === "/") return go(to(new URL("/dashboard", appUrl)), 307);
+  if (isPublic && path !== "/shield" && path !== "/link") return go(to(new URL(path + req.nextUrl.search, mkUrl)), 307);
   return NextResponse.next();
 }
 

@@ -26,6 +26,12 @@ async function site() {
   if (!mk) return { split: false, pub: false, app: "" };
   let mkHost = ""; try { mkHost = new URL(mk).host.toLowerCase(); } catch { /* 잘못된 값 */ }
   const host = ((await headers()).get("host") ?? "").toLowerCase();
+  const [h, port] = host.split(":");
+  // 개발 중 같은 와이파이의 기기가 IP 로 들어온 경우: 포트로 나누고 링크도 그 IP 로
+  if (process.env.NODE_ENV !== "production" && /^\d{1,3}(\.\d{1,3}){3}$/.test(h ?? "")) {
+    let mkPort = "", appUrl = app; try { mkPort = new URL(mk).port; const u = new URL(app); u.hostname = h!; appUrl = u.toString(); } catch { /* 잘못된 값 */ }
+    return { split: true, pub: port === mkPort, app: appUrl.replace(/\/$/, "") };
+  }
   return { split: true, pub: host === mkHost || host.split(":")[0] === mkHost, app: app.replace(/\/$/, "") };
 }
 
