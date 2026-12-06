@@ -185,8 +185,8 @@ export default function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(88,101,242,.22),transparent)]" />
         <div className="relative mx-auto max-w-4xl px-5 py-3 text-center md:py-10">
           <DiscordIcon className="reveal mx-auto h-20 w-20 text-[#8d97ff]" />
-          <h2 className="reveal mt-6 fp-h font-extrabold tracking-tight">디스코드 커뮤니티</h2>
-          <p className="reveal mt-4 fp-lead text-muted">질문 · 공지 · 이벤트</p>
+          <h2 className="reveal mt-6 fp-h font-extrabold tracking-tight">디스코드에서 만나요</h2>
+          <p className="reveal mt-4 fp-lead text-muted">궁금한 건 바로 답해 드려요.</p>
           <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="reveal mt-8 inline-block rounded-full bg-[#5865F2] px-10 py-4 text-lg font-bold text-white transition hover:-translate-y-0.5">디스코드 참여하기</a>
         </div>
       </section>
