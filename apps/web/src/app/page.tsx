@@ -128,7 +128,6 @@ export default function Home() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain [mask-image:radial-gradient(closest-side,#000_72%,transparent)] lg:h-[56vh]" />
           <div className="reveal text-center lg:text-left">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-base font-extrabold text-accent md:text-lg">🛡️ Audefend</div>
             <h2 className="fp-h font-extrabold tracking-tight">누가 공격해도<br /><span className="text-grad-accent">서버는 켜져 있어요.</span></h2>
             <ul className="mx-auto mt-6 inline-block space-y-2 text-left text-base text-white/80 md:text-lg">
               {["Audefend 가 나쁜 접속을 알아서 막아요", "공격이 세지면 더 세게 막아요", "모든 서버에 무료로 들어 있어요"].map((x) => <li key={x}><span className="mr-2 text-[#6ee7a0]">✓</span>{x}</li>)}
