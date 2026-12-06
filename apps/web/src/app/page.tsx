@@ -88,7 +88,7 @@ export default function Home() {
         <div className="relative mx-auto max-w-4xl px-5 py-3 text-center md:py-10">
           <div className="reveal text-2xl text-[#ffd166] md:text-3xl">★★★★★</div>
           <blockquote className="reveal mt-6 text-[clamp(1.15rem,2.4vw,1.9rem)] font-bold leading-relaxed text-white/90">
-            &ldquo;무료임에도 RAM 4GB와 넉넉한 저장 공간을 제공한다는 점이 정말 좋습니다. 아마 사양으로는 우리나라에서 가장 많이 주는것 같네요. 마크서버는 물론이고 디스코드봇도 같이 돌릴 수 있는 기능이 정말 편합니다. 관리 다른곳들과는 다르게 쉽고 편해서 초보인 저도 쉽게 시작할 수 있었습니다&rdquo;
+            &ldquo;무료임에도 RAM 4GB와 넉넉한 저장 공간을 제공한다는 점이 정말 좋습니다. 아마 사양으로는 우리나라에서 가장 많이 주는것 같네요. 마크서버는 물론이고 디스코드봇도 같이 돌릴 수 있는 기능이 정말 편합니다. 관리패널도 다른곳들과는 다르게 쉽고 편해서 초보인 저도 쉽게 시작할 수 있었습니다&rdquo;
           </blockquote>
           <div className="reveal mt-6 flex items-center justify-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
