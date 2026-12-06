@@ -163,6 +163,7 @@ export default function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(139,92,246,.14),transparent)]" />
         <div className="relative mx-auto max-w-3xl px-5 py-3 text-center md:py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">하나 사서<br /><span className="text-grad-accent">나눠 써요.</span></h2>
+          <p className="reveal mt-4 fp-lead text-muted">램 · 저장공간을 한 번 사면, 원하는 만큼 나눠서 서버를 여러 개 만들 수 있어요.</p>
           <div className="reveal mx-auto mt-8 max-w-xl text-left"><PoolDemo /></div>
         </div>
       </section>
