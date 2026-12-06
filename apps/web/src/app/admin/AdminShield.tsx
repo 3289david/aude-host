@@ -41,7 +41,7 @@ export function AdminShield() {
       <section className={cx(box, x.emergency && "border-bad/50 bg-bad/[0.06]")}>
         <div className="flex flex-wrap items-center gap-4">
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-extrabold">{x.emergency ? "🔴 긴급 방어 중" : "Aude Shield"}</h2>
+            <h2 className="text-xl font-extrabold">{x.emergency ? "🔴 긴급 방어 중" : "Audefend"}</h2>
             <p className="mt-1 text-sm text-muted">게이트웨이 {online}/{total} 온라인 · 24시간 {x.blocked24h.toLocaleString()}번 막음 · {x.modes.map((m) => `${MODE[m.mode] ?? m.mode} ${m.n}`).join(" · ")}</p>
           </div>
           <button disabled={busy === "emergency"} onClick={async () => { if (await ask.confirm(x.emergency ? "긴급 방어를 끌까요?" : "모든 서비스를 공격 모드로 바꾸고 Cloudflare Under Attack 을 켤까요?", { danger: !x.emergency })) void act({ action: "emergency", on: !x.emergency }, x.emergency ? "긴급 방어를 껐어요." : "긴급 방어를 켰어요."); }}

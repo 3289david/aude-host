@@ -848,7 +848,7 @@ export const siteDomainsRelations = relations(siteDomains, ({ one }) => ({
   site: one(sites, { fields: [siteDomains.siteId], references: [sites.id] }),
 }));
 
-// ───────── Aude Shield: 모든 호스팅 서비스 통합 보안 ─────────
+// ───────── Audefend: 모든 호스팅 서비스 통합 보안 ─────────
 /** 서비스마다 자동으로 정하는 보호 방식 */
 export const shieldMode = pgEnum("shield_mode", ["CLOUDFLARE", "GATEWAY", "AGENT", "PRIVATE"]);
 export type ShieldSettings = {

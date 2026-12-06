@@ -141,7 +141,7 @@ every("map", 60_000, async () => {
   for (const s of list) await mapStep(s).catch((e) => systemLog("warn", "map", String(e), { serverId: s.id }));
 });
 
-// ── Aude Shield: 모든 서비스에 보호 정책 · 포트 맞추기 · 게이트웨이 장애 시 옮기기 ──
+// ── Audefend: 모든 서비스에 보호 정책 · 포트 맞추기 · 게이트웨이 장애 시 옮기기 ──
 every("shield", 5 * 60_000, async () => {
   const servers = await db.select().from(t.servers).where(eq(t.servers.status, "ACTIVE"));
   for (const s of servers) {

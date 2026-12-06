@@ -1,4 +1,4 @@
-// Aude Shield: 모든 호스팅 서비스에 맞는 보호를 자동으로 정하고, 게이트웨이 · 웹 프록시 에이전트에 정책을 내려준다.
+// Audefend: 모든 호스팅 서비스에 맞는 보호를 자동으로 정하고, 게이트웨이 · 웹 프록시 에이전트에 정책을 내려준다.
 //
 // 보호 방식 (Cloudflare 무료 플랜 기준, Spectrum 없음)
 //   CLOUDFLARE  웹 · API: Cloudflare 프록시 + Tunnel(원본 IP 숨김) → 집 서버의 웹 Shield 프록시가 고객별 규칙 적용

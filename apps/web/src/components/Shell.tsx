@@ -42,7 +42,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       { href: "/order", label: L("nav.order"), icon: "cart" },
       { href: "/sites", label: L("nav.sites"), icon: "globe" },
       { href: "/tunnels", label: "Link", icon: "link" },
-      { href: "/shield", label: "Shield", icon: "shield" },
+      { href: "/shield", label: "Audefend", icon: "shield" },
       { href: "/points", label: L("nav.points"), icon: "coin" },
       { href: "/support", label: L("nav.support"), icon: "help" },
       { href: "/account", label: L("nav.account"), icon: "user" },
@@ -85,7 +85,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
             // aude.kr: 소개 메뉴만. 관리는 dash 로
             <>
               <nav className="hidden min-w-0 flex-1 items-center gap-6 whitespace-nowrap text-sm text-muted md:flex">
-                <Link href="/shield" className="hover:text-white">Aude Shield</Link>
+                <Link href="/shield" className="hover:text-white">Audefend</Link>
                 <Link href="/link" className="hover:text-white">Aude Link</Link>
                 <Link href="/pricing" className="hover:text-white">요금제</Link>
                 <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>
@@ -105,7 +105,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
             {user && <Link href="/points" className="hover:text-white">{L("nav.points")}</Link>}
             {user && <Link href="/sites" className="hover:text-white">{L("nav.sites")}</Link>}
             {user && <Link href="/tunnels" className="hover:text-white">Link</Link>}
-            {user && <Link href="/shield" className="hover:text-white">Shield</Link>}
+            {user && <Link href="/shield" className="hover:text-white">Audefend</Link>}
             {!where.split && <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>}
             {!stars && <Link href="/support" className="hover:text-white">{L("nav.support")}</Link>}
             {user?.role === "ADMIN" && <Link href="/admin" className="text-warn hover:text-white">{L("nav.admin")}</Link>}

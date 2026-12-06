@@ -40,7 +40,7 @@ export default async function StatusPage() {
     { name: "웹사이트 · 대시보드", state: "ok" },
     { name: "결제", state: "ok" },
     ...[...regions].map(([loc, s]) => ({ name: `게임 서버 · ${loc}`, state: s })),
-    { name: "Aude Shield", state: shield },
+    { name: "Audefend", state: shield },
     { name: "Aude Link", state: relayOk ? "ok" : "bad" },
   ];
   const worst: State = rows.some((r) => r.state === "bad") ? "bad" : rows.some((r) => r.state === "warn") ? "warn" : "ok";

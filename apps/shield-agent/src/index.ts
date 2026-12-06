@@ -1,4 +1,4 @@
-// Aude Shield 에이전트 (외부 패키지 없음, Node 22+)
+// Audefend 에이전트 (외부 패키지 없음, Node 22+)
 //
 //   gateway  게이트웨이 VPS (Ubuntu 24.04): nftables 로 TCP/UDP 보호 + 집 서버로 넘기기 (WireGuard)
 //   web      집 서버: Cloudflare Tunnel 뒤의 웹 Shield 프록시 (고객별 IP · 나라 · 요청 수 규칙)
@@ -125,7 +125,7 @@ async function report() {
   } catch (e) { console.error("[shield] 보고 실패:", e instanceof Error ? e.message : e); }
 }
 
-console.log(`[shield] Aude Shield 에이전트 ${VERSION} 시작 → ${CONTROL}`);
+console.log(`[shield] Audefend 에이전트 ${VERSION} 시작 → ${CONTROL}`);
 await tick();
 setInterval(() => void tick(), 15_000);
 setInterval(() => void report(), 15_000);

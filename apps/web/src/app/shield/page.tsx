@@ -3,8 +3,8 @@ import { Shell } from "@/components/Shell";
 import { getUser } from "@/lib/session";
 import { ShieldOverview } from "./ShieldOverview";
 
-export const metadata = { title: "Aude Shield" };
+export const metadata = { title: "Audefend" };
 export default async function Page() {
   if (!(await getUser())) redirect("/login?next=/shield");
-  return <Shell wide hero={{ title: "Aude Shield", accent: "모든 서비스를 한 번에 지켜요." }}><ShieldOverview /></Shell>;
+  return <Shell wide hero={{ title: "Audefend", accent: "모든 서비스를 한 번에 지켜요." }}><ShieldOverview /></Shell>;
 }

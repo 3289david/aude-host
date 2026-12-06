@@ -22,7 +22,7 @@ const portList = (ps: number[]) => `{ ${[...new Set(ps)].join(", ")} }`;
 
 export function buildRuleset(cfg: GatewayConfig, geo: Record<string, string[]>): string {
   const L: string[] = [];
-  L.push("#!/usr/sbin/nft -f", "# Aude Shield 에이전트가 만든 파일 (직접 고치지 마세요)");
+  L.push("#!/usr/sbin/nft -f", "# Audefend 에이전트가 만든 파일 (직접 고치지 마세요)");
   L.push("table inet aude_shield", "delete table inet aude_shield", "table ip aude_nat", "delete table ip aude_nat");
 
   L.push("table inet aude_shield {");

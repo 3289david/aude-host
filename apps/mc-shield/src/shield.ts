@@ -131,7 +131,7 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
   };
 
   const offlineStatus = (protocol: number, text: string) => JSON.stringify({
-    version: { name: "Aude Shield", protocol }, players: { max: 0, online: 0 }, description: { text },
+    version: { name: "Audefend", protocol }, players: { max: 0, online: 0 }, description: { text },
   });
 
   const getStatus = async (b: Backend | null, hs: Handshake): Promise<string> => {

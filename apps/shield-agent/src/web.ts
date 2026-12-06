@@ -20,7 +20,7 @@ function inCidr(ip: string, cidr: string) {
 }
 
 const page = (status: number, title: string, msg: string) =>
-  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#05060a;color:#fff;font-family:system-ui,sans-serif;text-align:center"><div><div style="font-size:48px">🛡️</div><h1 style="margin:.4em 0">${title}</h1><p style="color:#9aa">${msg}</p><p style="color:#555;font-size:12px">Aude Shield · ${status}</p></div>`;
+  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#05060a;color:#fff;font-family:system-ui,sans-serif;text-align:center"><div><div style="font-size:48px">🛡️</div><h1 style="margin:.4em 0">${title}</h1><p style="color:#9aa">${msg}</p><p style="color:#555;font-size:12px">Audefend · ${status}</p></div>`;
 
 export function startWebShield(port: number, push: (e: Ev) => void) {
   let hosts = new Map<string, Host>();

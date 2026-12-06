@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * 호스트 나누기
- *  - aude.kr (MARKETING_URL): 로그인 없이 보는 곳. 랜딩, Aude Shield 소개, 블로그, 약관, 상태
+ *  - aude.kr (MARKETING_URL): 로그인 없이 보는 곳. 랜딩, Audefend 소개, 블로그, 약관, 상태
  *  - dash.aude.kr (APP_URL): 로그인해서 관리하는 곳
  *  - 그 밖의 호스트: 사용자 웹사이트 (/serve)
  * MARKETING_URL 이 없으면 (로컬 개발) 한 호스트에서 전부 보여준다.
@@ -36,7 +36,7 @@ export function proxy(req: NextRequest) {
   const isPublic = PUBLIC.some((r) => r.test(path));
 
   if (full === mk || host === mk) {
-    // aude.kr/shield 는 Aude Shield 소개 페이지
+    // aude.kr/shield 는 Audefend 소개 페이지
     // aude.kr/shield · /link 는 소개 페이지
     if (path === "/shield" || path === "/link") { const u = req.nextUrl.clone(); u.pathname = `/about${path}`; return NextResponse.rewrite(u); }
     if (isPublic) return NextResponse.next();

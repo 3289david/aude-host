@@ -1,4 +1,4 @@
-# Aude Shield 에이전트
+# Audefend 에이전트
 
 Cloudflare 무료 플랜이 지키지 못하는 것(TCP · UDP · 게임 · VPS)과 고객별 웹 규칙을 맡는 에이전트예요.
 
@@ -13,11 +13,11 @@ Cloudflare 무료 플랜이 지키지 못하는 것(TCP · UDP · 게임 · VPS)
 apt install -y nftables wireguard nodejs npm
 sysctl -w net.ipv4.ip_forward=1 net.netfilter.nf_conntrack_max=1048576
 # WireGuard: 게이트웨이 ↔ 집 서버 (집 서버 주소가 SHIELD_ORIGIN_IP, 기본 10.66.0.1)
-# 관리자 › Aude Shield › 게이트웨이 추가 에서 토큰을 받는다
+# 관리자 › Audefend › 게이트웨이 추가 에서 토큰을 받는다
 git clone <repo> /opt/aude && cd /opt/aude && npm ci
 cat >/etc/systemd/system/aude-shield.service <<'EOF'
 [Unit]
-Description=Aude Shield agent
+Description=Audefend agent
 After=network-online.target wg-quick@wg0.service
 [Service]
 Environment=SHIELD_CONTROL_URL=https://dash.aude.kr
@@ -36,7 +36,7 @@ systemctl enable --now aude-shield
 ## 웹 Shield (집 서버)
 
 같은 방법으로 설치하고 관리자 화면에서 역할을 `web` 으로 만든 토큰을 넣어요.
-cloudflared 의 경로는 관리자 › Aude Shield › **Tunnel 동기화** 가 채워 줘요 (앱 → `http://localhost:8787`).
+cloudflared 의 경로는 관리자 › Audefend › **Tunnel 동기화** 가 채워 줘요 (앱 → `http://localhost:8787`).
 
 ## 확인
 

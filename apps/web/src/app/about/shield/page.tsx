@@ -5,7 +5,7 @@ import { COMPANY_LINE } from "@/lib/company";
 import { LEGAL_DOCS } from "@/lib/legal";
 
 export const metadata = {
-  title: "Aude Shield · 서버 공격 차단",
+  title: "Audefend · 서버 공격 차단",
   description: "서버를 멈추게 하는 공격, 가짜 접속, 해외 공격을 자동으로 막아요. 모든 Aude 서버에 추가 요금 없이 기본 포함.",
 };
 

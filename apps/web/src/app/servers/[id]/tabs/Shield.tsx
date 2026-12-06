@@ -63,7 +63,7 @@ export function Shield({ s }: TabProps) {
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" /><path d="m8.8 12 2.2 2.2 4.2-4.4" strokeLinecap="round" /></svg>
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-extrabold">Aude Shield</h2>
+            <h2 className="text-xl font-extrabold">Audefend</h2>
             <p className="mt-0.5 text-sm text-muted">{x.label}</p>
           </div>
           <div className="text-right">

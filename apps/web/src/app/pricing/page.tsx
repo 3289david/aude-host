@@ -29,7 +29,7 @@ export default function Pricing() {
         {/* Shield */}
         <section className="mt-20 grid items-center gap-8 rounded-[2rem] border border-[#6ee7a0]/30 bg-[#6ee7a0]/[0.04] p-8 md:grid-cols-[1fr_1.3fr] md:p-10">
           <div>
-            <div className="flex items-center gap-3"><h2 className="text-2xl font-bold">Aude Shield</h2><span className="rounded-full bg-[#6ee7a0] px-2.5 py-0.5 text-xs font-bold text-[#05060a]">기본 포함</span></div>
+            <div className="flex items-center gap-3"><h2 className="text-2xl font-bold">Audefend</h2><span className="rounded-full bg-[#6ee7a0] px-2.5 py-0.5 text-xs font-bold text-[#05060a]">기본 포함</span></div>
             <div className="mt-4 text-4xl font-extrabold">0원</div>
             <Link href="/shield" className="mt-6 inline-block text-sm text-muted hover:text-white">자세히 →</Link>
           </div>

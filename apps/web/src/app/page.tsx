@@ -34,7 +34,7 @@ const INCLUDED = ["웹 관리 패널", "무료 주소", "자동 백업", "공격
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
-const PAGES = ["시작", "서버 고르기", "후기", "장점", "사양", "기본 포함", "Aude Link", "디스코드", "지금 시작"];
+const PAGES = ["시작", "서버 고르기", "후기", "장점", "디도스 방어", "사양", "기본 포함", "Aude Link", "디스코드", "지금 시작"];
 
 export default function Home() {
   const free = "/order?mode=free&line=MINECRAFT";
@@ -88,7 +88,7 @@ export default function Home() {
         <div className="relative mx-auto max-w-4xl px-5 py-3 text-center md:py-10">
           <div className="reveal text-2xl text-[#ffd166] md:text-3xl">★★★★★</div>
           <blockquote className="reveal mt-6 text-[clamp(1.15rem,2.4vw,1.9rem)] font-bold leading-relaxed text-white/90">
-            &ldquo;무료임에도 RAM 4GB와 넉넉한 저장 공간을 제공한다는 점이 정말 좋습니다. 마크서버는 물론이고 디스코드봇도 같이 돌릴 수 있다는 점이 좋습니다. 아마 사양으로는 우리나라에서 가장 많이 주는것 같네요. 설정이 다른곳들과는 다르게 쉽고 편해서 초보인 저도 쉽게 시작할 수 있었습니다&rdquo;
+            &ldquo;무료임에도 RAM 4GB와 넉넉한 저장 공간을 제공한다는 점이 정말 좋습니다. 아마 사양으로는 우리나라에서 가장 많이 주는것 같네요. 마크서버는 물론이고 디스코드봇도 같이 돌릴 수 있는 기능이 정말 편합니다. 관리 다른곳들과는 다르게 쉽고 편해서 초보인 저도 쉽게 시작할 수 있었습니다&rdquo;
           </blockquote>
           <div className="reveal mt-6 flex items-center justify-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -117,6 +117,22 @@ export default function Home() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 디도스 방어 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_30%_50%,rgba(248,113,113,.12),transparent)]" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain [mask-image:radial-gradient(closest-side,#000_72%,transparent)] lg:h-[56vh]" />
+          <div className="reveal text-center lg:text-left">
+            <h2 className="fp-h font-extrabold tracking-tight">디도스 공격이 와도<br /><span className="text-grad-accent">서버는 켜져 있어요.</span></h2>
+            <ul className="mx-auto mt-6 inline-block space-y-2 text-left text-base text-white/80 md:text-lg">
+              {["디도스 · 봇 접속 자동 차단", "공격 오면 방어 자동 강화", "모든 서버 기본 포함 · 0원"].map((x) => <li key={x}><span className="mr-2 text-[#6ee7a0]">✓</span>{x}</li>)}
+            </ul>
+            <div><Link href="/shield" className="mt-6 inline-block rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">Audefend 보기</Link></div>
           </div>
         </div>
       </section>
