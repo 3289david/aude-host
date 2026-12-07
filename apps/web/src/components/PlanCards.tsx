@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { TUNNEL_PLANS } from "@aude/core/tunnels";
 
 const TIERS = [4, 8, 16, 32];
 const FIT: Record<number, string> = { 4: "친구 몇 명과", 8: "여럿이 함께", 16: "모드 · 큰 월드", 32: "커뮤니티 서버" };
@@ -71,23 +70,5 @@ export function ServerPlans({ price, compactOnMobile }: { price: { ramPerGbKrw: 
       </div>
     </div>
     </>
-  );
-}
-
-/** Aude Link 요금제: 무료 · 프로 두 장 */
-export function LinkPlans({ cta = "/tunnels" }: { cta?: string }) {
-  const free = TUNNEL_PLANS.FREE, pro = TUNNEL_PLANS.PRO;
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {[{ p: free, i: 0 }, { p: pro, i: 1 }].map(({ p, i }) => (
-        <div key={p.id} className={`reveal flex flex-col rounded-3xl border p-7 md:p-8 ${i ? "border-accent/60 bg-accent/[0.08]" : "border-white/10 bg-white/[0.03]"}`}>
-          <div className={`text-xl font-bold ${i ? "text-accent" : "text-white/80"}`}>{p.name}</div>
-          <div className="mt-3 text-5xl font-extrabold leading-none">{p.priceKrw ? `${p.priceKrw.toLocaleString()}원` : "0원"}<span className="text-lg font-normal text-muted">{p.priceKrw ? " /30일" : ""}</span></div>
-          {i ? <div className="mt-2 text-base font-semibold" style={{ color: GREEN }}>호스팅 유료 요금제면 무료</div> : <div className="mt-2 text-base text-muted">계속 무료</div>}
-          <ul className="mt-7 flex-1 space-y-2.5 text-base text-white/85 sm:text-lg">{p.features.map((x) => <Check key={x}>{x}</Check>)}</ul>
-          <Link href={cta} className={`mt-8 rounded-full py-4 text-center text-lg font-bold ${i ? "bg-white text-[#05060a] hover:bg-white/90" : "border border-white/25 hover:bg-white hover:text-[#05060a]"}`}>{i ? "프로로 시작" : "무료로 시작"}</Link>
-        </div>
-      ))}
-    </div>
   );
 }

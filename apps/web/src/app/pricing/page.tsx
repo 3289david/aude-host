@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { poolPrices } from "@aude/core/pools";
-import { TUNNEL_PLANS } from "@aude/core/tunnels";
 import { Shell } from "@/components/Shell";
-import { ServerPlans, LinkPlans } from "@/components/PlanCards";
+import { ServerPlans } from "@/components/PlanCards";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "요금제", description: "무료 서버부터 시작하세요. 크기만 고르면 끝, 30일 단위로 결제해요." };
@@ -11,7 +10,6 @@ const GREEN = "#6ee7a0";
 
 export default function Pricing() {
   const price = poolPrices();
-  const free = TUNNEL_PLANS.FREE, pro = TUNNEL_PLANS.PRO;
   return (
     <Shell bare dark stars>
       <div className="mx-auto max-w-7xl px-5 py-16">
@@ -22,7 +20,7 @@ export default function Pricing() {
         {/* 서버 (가장 크게) */}
         <section className="mt-16">
           <h2 className="fp-h font-extrabold tracking-tight">서버</h2>
-          <p className="mt-3 fp-lead text-muted">사양을 고르면 그 안에서 서버를 여러 개 나눠 쓸 수 있어요.</p>
+          <p className="mt-3 fp-lead text-muted">크기를 고르면 바로 서버가 만들어져요.</p>
           <div className="mt-8"><ServerPlans price={price} /></div>
         </section>
 
@@ -38,16 +36,6 @@ export default function Pricing() {
               <li key={x} className="flex gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 text-[15px] text-white/85"><span style={{ color: GREEN }}>✓</span>{x}</li>
             ))}
           </ul>
-        </section>
-
-        {/* Aude Link */}
-        <section className="mt-20">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="fp-h font-extrabold tracking-tight">Aude Link</h2>
-            <Link href="/link" className="text-base text-muted hover:text-white">자세히 →</Link>
-          </div>
-          <p className="mt-3 fp-lead text-muted">내 컴퓨터에서 돌리는 서버를 주소 하나로.</p>
-          <div className="mt-8"><LinkPlans /></div>
         </section>
 
         {/* 자주 묻는 것 */}

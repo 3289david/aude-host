@@ -16,7 +16,7 @@ type Overview = {
   uptime: Record<string, { ratio: number; lastOk: boolean }>;
 };
 
-const ORDER_TYPE: Record<string, string> = { POOL: "사양 구매", POOL_RENEWAL: "사양 연장", POOL_UPGRADE: "사양 늘리기", POINT_CHARGE: "포인트 충전", NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧" };
+const ORDER_TYPE: Record<string, string> = { POOL: "유료 서버 구매", POOL_RENEWAL: "유료 서버 연장", POOL_UPGRADE: "업그레이드", POINT_CHARGE: "포인트 충전", NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧" };
 const daysLeft = (d: string) => Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000);
 
 /** 오늘 / 어제 / 11월 25일 */
@@ -86,7 +86,7 @@ export function Dashboard() {
       {fresh && (
         <div className="grid gap-3 md:grid-cols-3">
           {[
-            ["1", "사양 고르기", "무료로 먼저 시작해도 돼요.", "/order?mode=pool", "사양 고르기"],
+            ["1", "서버 고르기", "무료로 먼저 시작해도 돼요.", "/order?mode=pool", "서버 고르기"],
             ["2", "서버 만들기", "마크 · 봇 · DB 뭐든지.", "/servers", "내 서버 보기"],
             ["3", "접속하기", "주소로 접속하거나 웹에서 관리해요.", "/order?mode=free", "무료 서버 받기"],
           ].map(([n, t, d, href, cta]) => (

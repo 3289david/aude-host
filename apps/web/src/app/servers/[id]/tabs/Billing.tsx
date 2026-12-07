@@ -52,7 +52,7 @@ export function Billing({ s, reload }: TabProps) {
           </div>
         )}
       </Card>
-      <p className="text-sm text-muted">더 큰 서버가 필요하면 <a href="/order?mode=pool" className="font-semibold text-accent underline-offset-4 hover:underline">사양을 사서</a> 원하는 만큼 나눠 쓰세요.</p>
+      <p className="text-sm text-muted">더 큰 서버가 필요하면 <a href="/order?mode=pool" className="font-semibold text-accent underline-offset-4 hover:underline">유료 서버</a>를 구매하세요.</p>
     </div>
   );
 }

@@ -36,7 +36,7 @@ export function OrderFlow() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(sp.get("mode") === "free" || sp.get("line") ? "free" : "pool");
 
-  // 사양 구매 / 추가금 결제
+  // 유료 서버 구매 / 업그레이드
   const prices = useApi<Prices>("/api/pools/prices");
   const me = useApi<{ points: number }>("/api/me");
   const pools = useApi<MyPool[]>("/api/pools");
@@ -57,8 +57,9 @@ export function OrderFlow() {
   const lineEggs = useMemo(() => (eggs.data ?? []).filter((e) => e.category === line), [eggs.data, line]);
   useEffect(() => { if (!lineEggs.some((e) => e.id === eggId)) setEggId(lineEggs[0]?.id ?? ""); }, [lineEggs, eggId]);
 
-  /** 이미 내 사양이 있으면 같은 화면이 "추가금 결제" 가 된다: 고른 크기까지 남은 기간만큼만 낸다 */
-  const mine = (pools.data ?? []).find((p) => p.isOwner && new Date(p.expiresAt) > new Date());
+  /** ?upgrade=<id> 로 오면 그 유료 서버의 업그레이드: 고른 크기까지 남은 기간만큼만 낸다 */
+  const upId = sp.get("upgrade");
+  const mine = upId ? (pools.data ?? []).find((p) => p.id === upId && p.isOwner && new Date(p.expiresAt) > new Date()) : undefined;
   // 처음 고른 크기: 지금보다 한 단계 큰 것
   useEffect(() => {
     if (!mine) return;
@@ -96,7 +97,7 @@ export function OrderFlow() {
       } else {
         const payload = up ? { poolId: mine!.id, ...target(spec) } : { memoryMb: spec.memoryMb, diskMb: spec.diskMb, cpuPercent: spec.cpuPercent };
         const r = await api<{ id: string; status: string }>("/api/orders", { body: { type: up ? "POOL_UPGRADE" : "POOL", method, payload, depositorName: method === "BANK_TRANSFER" ? depositor : undefined } });
-        if (r.status === "FULFILLED") { router.refresh(); if (up) toast.ok("사양을 늘렸어요."); }
+        if (r.status === "FULFILLED") { router.refresh(); if (up) toast.ok("업그레이드했어요."); }
         const want = sp.get("for");
         router.push(r.status === "FULFILLED" ? (want ? `/servers?new=${want}` : "/servers") : `/orders/${r.id}`);
       }
@@ -108,13 +109,13 @@ export function OrderFlow() {
 
   return (
     <div className="space-y-8">
-      {/* 무료 서버 / 사양 구매(또는 추가금 결제): 같은 크기로 나란히 */}
+      {/* 무료 서버 / 유료 서버(또는 업그레이드): 같은 크기로 나란히 */}
       <div className="grid gap-4 md:grid-cols-2">
         {([
           ["free", "무료 서버", "0원", `RAM ${mb(freeMem)} · 저장공간 ${mb(freeDisk)} · 7일마다 무료 연장`, "/img/thumb/minecraft.webp"],
           mine
-            ? ["pool", "추가금 결제", `RAM ${mb(mine.memoryMb)}`, "지금 사양을 늘려요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
-            : ["pool", "사양 구매", `${krw(cheapest)}~`, "RAM 4GB · 4 vCPU 부터 · 트래픽 무제한", "/img/thumb/vps.webp"],
+            ? ["pool", "업그레이드", `RAM ${mb(mine.memoryMb)}`, "더 크게 바꿔요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
+            : ["pool", "유료 서버", `${krw(cheapest)}~`, "RAM 4GB · 4 vCPU 부터 · 트래픽 무제한", "/img/thumb/vps.webp"],
         ] as const).map(([m, t, p, d, img]) => (
           <button key={m} type="button" onClick={() => setMode(m as Mode)}
             className={cx("group relative flex items-center gap-5 overflow-hidden rounded-3xl border p-6 text-left transition", mode === m ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25")}>
@@ -184,7 +185,7 @@ export function OrderFlow() {
         {/* 오른쪽: 무엇을 받는지 + 버튼 */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-3xl border border-line bg-white/[0.03] p-6">
-            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : up ? `추가금 · RAM ${mb(mine!.memoryMb)} → ${spec.name}` : `사양 · RAM ${spec.name}`}</div>
+            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : up ? `업그레이드 · RAM ${mb(mine!.memoryMb)} → ${spec.name}` : `유료 서버 · RAM ${spec.name}`}</div>
             <dl className="mt-3 divide-y divide-line">
               {up ? (
                 <>
@@ -204,7 +205,6 @@ export function OrderFlow() {
                   <Row k="포트" v="서버마다 100개" />
                   <Row k="DB" v="무제한" />
                   <Row k="백업" v="서버마다 10개" />
-                  <Row k="함께 쓰기" v="최대 10명" />
                   <Row k="공격 차단" v="기본 포함" />
                   <Row k="기간" v="30일" />
                 </>
@@ -220,10 +220,10 @@ export function OrderFlow() {
                 </>
               )}
             </dl>
-            <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "추가금" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{mode === "free" ? "무료" : krw(amount)}</span></div>
+            <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "업그레이드 금액" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{mode === "free" ? "무료" : krw(amount)}</span></div>
             <button onClick={go} disabled={busy || (mode === "free" ? !canFree : !canPay)}
               className="mt-5 w-full rounded-full bg-white py-3.5 text-base font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">
-              {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "추가금 결제하기" : "결제하기"}
+              {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "업그레이드하기" : "결제하기"}
             </button>
           </div>
         </aside>

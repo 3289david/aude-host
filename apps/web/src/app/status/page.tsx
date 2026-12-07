@@ -1,6 +1,5 @@
 import { db, t, eq, gte, sql } from "@aude/db";
 import { tcpPing } from "@aude/core/health";
-import { tunnelRelay } from "@aude/core/tunnels";
 import { Shell } from "@/components/Shell";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +14,7 @@ async function safe<T>(f: () => Promise<T>, d: T) { try { return await f(); } ca
 /** Aude Host 전체 상태 (로그인 없이 보는 페이지) */
 export default async function StatusPage() {
   const since = new Date(Date.now() - 90 * 86_400_000);
-  const [nodes, gateways, days, relayOk] = await Promise.all([
+  const [nodes, gateways, days] = await Promise.all([
     safe(() => db.select({ name: t.nodes.name, location: t.nodes.location, maintenance: t.nodes.maintenance }).from(t.nodes), []),
     safe(() => db.select({ enabled: t.shieldGateways.enabled, lastSeenAt: t.shieldGateways.lastSeenAt }).from(t.shieldGateways).where(eq(t.shieldGateways.enabled, true)), []),
     safe(() => db.select({
@@ -23,7 +22,6 @@ export default async function StatusPage() {
       ok: sql<number>`count(*) filter (where ${t.uptimeChecks.ok})::int`,
       all: sql<number>`count(*)::int`,
     }).from(t.uptimeChecks).where(gte(t.uptimeChecks.createdAt, since)).groupBy(sql`1`).orderBy(sql`1`), []),
-    safe(async () => { const r = tunnelRelay(); const i = r.lastIndexOf(":"); await tcpPing(r.slice(0, i), Number(r.slice(i + 1)), 2000); return true; }, false),
   ]);
 
   // 지역별 (같은 지역 노드를 묶는다)
@@ -41,7 +39,6 @@ export default async function StatusPage() {
     { name: "결제", state: "ok" },
     ...[...regions].map(([loc, s]) => ({ name: `게임 서버 · ${loc}`, state: s })),
     { name: "Audefend", state: shield },
-    { name: "Aude Link", state: relayOk ? "ok" : "bad" },
   ];
   const worst: State = rows.some((r) => r.state === "bad") ? "bad" : rows.some((r) => r.state === "warn") ? "warn" : "ok";
 
