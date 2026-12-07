@@ -4,18 +4,20 @@
 
 export type Tier = { id: string; name: string; fit: string; memoryMb: number; diskMb: number; cpuPercent: number; priceKrw: number; best?: boolean };
 /** 요금 묶음: 게임(마크 등) · 가벼운 앱(봇 · 웹 · DB) · 가상 컴퓨터 */
-export type Group = "game" | "light" | "vps";
+export type Group = "game" | "light" | "db" | "vps";
 
 /** 요금제 화면에 보여 줄 묶음 (가상 컴퓨터는 새로 팔지 않고, 예전 서버 연장 가격에만 쓴다) */
 export const GROUPS: { id: Group; name: string }[] = [
   { id: "game", name: "마인크래프트" },
   { id: "light", name: "디스코드 봇 · 웹사이트" },
+  { id: "db", name: "데이터베이스" },
 ];
 
 /** 서버 종류 → 요금 묶음 */
 export function groupOf(category?: string | null): Group {
   if (!category || category === "MINECRAFT" || category === "GAME") return "game";
   if (category === "GENERAL") return "vps";
+  if (category === "DATABASE") return "db";
   return "light";
 }
 
@@ -39,6 +41,13 @@ const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, str
     sizes: [
       [0.5, "가벼운 봇 하나"], [1, "봇 · 작은 웹사이트"], [1.5, "봇 두세 개"], [2, "봇 여러 개 · 웹사이트"], [3, "음악 봇 · 쇼핑몰"],
       [4, "큰 봇 · 앱"], [6, "큰 서비스"], [8, "아주 큰 서비스"], [12, "회사 서비스"], [16, "가장 큰 서비스"],
+    ],
+  },
+  db: {
+    perGbKrw: 1000, best: 1,
+    sizes: [
+      [0.5, "작은 DB 하나"], [1, "봇 · 웹사이트용 DB"], [1.5, "DB 두세 개"], [2, "DB 여러 개"], [3, "많이 쓰는 DB"],
+      [4, "큰 DB"], [6, "아주 큰 DB"], [8, "서비스용 DB"], [12, "회사용 DB"], [16, "가장 큰 DB"],
     ],
   },
   vps: {

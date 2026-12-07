@@ -7,7 +7,7 @@ import { tiersFor, GROUPS, type Group } from "@/lib/plans";
 const INCLUDED = ["자동 백업", "무료 주소", "AI 도우미"];
 const GREEN = "#6ee7a0";
 /** 묶음마다 주문 화면에서 먼저 골라 둘 종류 */
-const FIRST: Record<Group, string> = { game: "MINECRAFT", light: "DISCORD_BOT", vps: "GENERAL" };
+const FIRST: Record<Group, string> = { game: "MINECRAFT", light: "DISCORD_BOT", db: "DATABASE", vps: "GENERAL" };
 const gbOf = (mb: number) => (mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`);
 
 function Check({ children }: { children: React.ReactNode }) {

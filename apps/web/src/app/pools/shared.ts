@@ -26,4 +26,4 @@ export const KINDS: { id: string; name: string; img: string; desc: string }[] = 
   { id: "VOICE", name: "TeamSpeak", img: "teamspeak", desc: "음성 채팅 서버" },
 ];
 /** 새로 만들 때 보여 줄 종류 (음악 봇 노드 · TeamSpeak 는 숨김, 이미 있는 서버 표시는 KINDS 그대로) */
-export const MAKEABLE = KINDS.filter((k) => ["MINECRAFT", "DISCORD_BOT", "APP"].includes(k.id));
+export const MAKEABLE = KINDS.filter((k) => ["MINECRAFT", "DISCORD_BOT", "APP", "DATABASE"].includes(k.id));

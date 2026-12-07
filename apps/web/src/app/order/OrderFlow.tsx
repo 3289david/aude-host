@@ -22,8 +22,8 @@ type MyPool = { id: string; memoryMb: number; cpuPercent: number; expiresAt: str
 /** 서버 종류(앱)에 따라 고를 수 있는 크기와 가격이 다르다 (결제 검증과 같은 표) */
 const presetsFor = (category?: string | null): (Spec & { name: string; fit: string; best?: boolean })[] => tiersFor(category);
 const METHODS: [Method, string][] = [["GROBLE", "카드"], ["POINTS", "포인트"], ["BANK_TRANSFER", "무통장"], ["CRYPTO", "가상화폐"]];
-/** 새로 만들 때 안 보여 주는 종류: 일반 사용자에게는 3가지만 (마크 · 디스코드 봇 · 웹사이트) */
-const HIDDEN = ["LAVALINK", "VOICE", "TELEGRAM_BOT", "DATABASE", "GAME", "GENERAL"];
+/** 새로 만들 때 안 보여 주는 종류: 일반 사용자에게는 4가지만 (마크 · 디스코드 봇 · 웹사이트 · 데이터베이스) */
+const HIDDEN = ["LAVALINK", "VOICE", "TELEGRAM_BOT", "GAME", "GENERAL"];
 /** CPU 100% = 1 vCPU */
 const vcpu = (n: number) => `${+(n / 100).toFixed(2)} vCPU`;
 const round10 = (n: number) => Math.max(10, Math.ceil(n / 10) * 10);
@@ -110,7 +110,7 @@ export function OrderFlow() {
   /** 종류 · 템플릿 · 이름 (무료 서버 · 새 유료 서버 같이 씀) */
   /** 1단계: 어떤 서버인지 (큰 카드) */
   const typePicker = (lines: Line[]) => (
-    <div className="grid grid-cols-3 gap-3">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {lines.map((l) => {
         const k = KINDS.find((x) => x.id === l.category);
         const on = (mode === "free" || typed) && line === l.category;

@@ -26,6 +26,7 @@ const ROWS: { slug: string; href: string; title: string; preset: Preset; seed?: 
   { slug: "minecraft", href: "/order?mode=free&line=MINECRAFT", title: "마인크래프트", preset: "island", seed: 3 },
   { slug: "discord-bot", href: "/order?mode=pool&line=DISCORD_BOT", title: "디스코드 봇", preset: "robot" },
   { slug: "apps", href: "/order?mode=pool&line=APP", title: "웹사이트 · 앱", preset: "rack" },
+  { slug: "database", href: "/order?mode=pool&line=DATABASE", title: "데이터베이스", preset: "rack" },
 ];
 
 const FEATURES = [
@@ -93,7 +94,7 @@ export default function Home() {
       <section className="relative border-t border-white/5">
         <div className="mx-auto max-w-7xl px-5 py-3 md:py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">어떤 서버를 만들까요?</h2>
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 md:mt-8 md:gap-4">
+          <div className="mt-5 grid grid-cols-2 gap-3 md:mt-8 md:gap-4 lg:grid-cols-4">
             {ROWS.map((r) => (
               <Link key={r.slug} href={r.href} className="reveal group block overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-1 hover:border-white/25 md:rounded-3xl">
                 <div className="overflow-hidden bg-[#0b0d14]">
