@@ -120,17 +120,23 @@ async function readJsonFile<T>(server: ServerRow, file: string): Promise<T[]> {
 }
 
 export async function playerLists(server: ServerRow) {
-  const [whitelist, banned, ops_] = await Promise.all([
+  const [whitelist, banned, ops_, bannedIps] = await Promise.all([
     readJsonFile<{ uuid: string; name: string }>(server, "/whitelist.json"),
     readJsonFile<{ uuid: string; name: string; reason: string; created: string }>(server, "/banned-players.json"),
     readJsonFile<{ uuid: string; name: string; level: number }>(server, "/ops.json"),
+    readJsonFile<{ ip: string; reason: string; created: string }>(server, "/banned-ips.json"),
   ]);
-  return { whitelist, banned, ops: ops_ };
+  return { whitelist, banned, ops: ops_, bannedIps };
 }
 
 const SAFE_NAME = /^[A-Za-z0-9_]{1,16}$/;
 export function assertPlayerName(name: string) {
   if (!SAFE_NAME.test(name)) throw new Error("올바르지 않은 플레이어 이름입니다.");
+}
+/** IPv4 · IPv6 주소만 (마인크래프트 ban-ip 는 대역(/24)을 받지 않는다) */
+const SAFE_IP = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-fA-F:]{2,39})$/;
+export function assertIp(ip: string) {
+  if (!SAFE_IP.test(ip)) throw new Error("올바른 IP 주소를 넣어 주세요. 예: 1.2.3.4");
 }
 function cleanReason(r?: string) {
   return (r ?? "").replace(/[\r\n]/g, " ").slice(0, 100);
@@ -140,6 +146,9 @@ export const playerActions = {
   kick: (s: ServerRow, name: string, reason?: string) => (assertPlayerName(name), ops.command(s, `kick ${name} ${cleanReason(reason)}`.trim())),
   ban: (s: ServerRow, name: string, reason?: string) => (assertPlayerName(name), ops.command(s, `ban ${name} ${cleanReason(reason)}`.trim())),
   pardon: (s: ServerRow, name: string) => (assertPlayerName(name), ops.command(s, `pardon ${name}`)),
+  // IP 밴: 마인크래프트 기본 기능 (banned-ips.json)
+  banIp: (s: ServerRow, ip: string, reason?: string) => (assertIp(ip), ops.command(s, `ban-ip ${ip} ${cleanReason(reason)}`.trim())),
+  pardonIp: (s: ServerRow, ip: string) => (assertIp(ip), ops.command(s, `pardon-ip ${ip}`)),
   whitelistAdd: (s: ServerRow, name: string) => (assertPlayerName(name), ops.command(s, `whitelist add ${name}`)),
   whitelistRemove: (s: ServerRow, name: string) => (assertPlayerName(name), ops.command(s, `whitelist remove ${name}`)),
   whitelistToggle: (s: ServerRow, on: boolean) => ops.command(s, `whitelist ${on ? "on" : "off"}`),

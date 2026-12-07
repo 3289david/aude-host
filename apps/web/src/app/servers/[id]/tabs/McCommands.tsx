@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useApi, cx } from "@/components/ui";
+import { useApi, cx, Select, Combo } from "@/components/ui";
 
 /**
  * 마크 명령어 만들기. 명령어를 고르면 필요한 값(대상 · 아이템 · 개수 …)을 하나씩 골라서 실행한다.
@@ -154,9 +154,11 @@ export function InlineCommand({ serverId, cmd, onRun, onCancel }: { serverId: st
         {args.map((a, i) => {
           const v = vals[i] ?? "";
           if (a.k === "pick") return (
-            <select key={i} value={v} onChange={(e) => set(i, e.target.value)} aria-label={a.label} className={cx(ctl, "bg-[#0e1018]")}>
-              {a.options.map(([val, l]) => <option key={val} value={val}>{l}</option>)}
-            </select>
+            <span key={i} className="inline-block min-w-[140px]">
+              <Select value={v} onChange={(e) => set(i, e.target.value)} aria-label={a.label}>
+                {a.options.map(([val, l]) => <option key={val} value={val}>{l}</option>)}
+              </Select>
+            </span>
           );
           if (a.k === "num") return (
             <label key={i} className="inline-flex items-center gap-1.5 text-xs text-muted">{a.label}
@@ -166,18 +168,14 @@ export function InlineCommand({ serverId, cmd, onRun, onCancel }: { serverId: st
           if (a.k === "text") return <input key={i} value={v} maxLength={a.max ?? 200} onChange={(e) => set(i, e.target.value)} placeholder={a.placeholder ? `${a.label} · ${a.placeholder}` : a.label} className={cx(ctl, "min-w-[160px] flex-1")} />;
           if (a.k === "item") return (
             <span key={i}>
-              <input list={`items-${i}`} value={v} onChange={(e) => set(i, e.target.value.replace(/\s/g, ""))} placeholder="아이템" className={cx(ctl, "w-44 font-mono")} />
-              <datalist id={`items-${i}`}>{ITEMS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</datalist>
+              <Combo value={v} onChange={(x) => set(i, x.replace(/\s/g, ""))} options={ITEMS} placeholder="아이템" className={cx(ctl, "w-44 font-mono")} />
             </span>
           );
           const ns = names(a);
           return (
             <span key={i}>
-              <input list={`who-${i}`} value={v} onChange={(e) => set(i, e.target.value.trim())} maxLength={16} placeholder={a.label} className={cx(ctl, "w-36")} />
-              <datalist id={`who-${i}`}>
-                {ns.map((n) => <option key={n} value={n}>접속 중</option>)}
-                {a.selectors && SELECTORS.map(([s, l]) => <option key={s} value={s}>{l}</option>)}
-              </datalist>
+              <Combo value={v} onChange={(x) => set(i, x.trim())} maxLength={16} placeholder={a.label} className={cx(ctl, "w-36")}
+                options={[...ns.map((n) => [n, "접속 중"] as [string, string]), ...(a.selectors ? SELECTORS.map(([s, l]) => [s, l] as [string, string]) : [])]} />
             </span>
           );
         })}

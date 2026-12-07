@@ -51,7 +51,7 @@ export function ShieldOverview() {
                   <b className="block truncate">{x.name}</b>
                   <span className="mt-1 flex items-center gap-2 text-xs">
                     <i className={cx("h-2 w-2 rounded-full", x.protected ? "bg-ok" : "bg-warn")} />{x.protected ? "보호 중" : "연결 확인 중"}
-                    {x.underAttack && <span className="text-bad">· 공격 모드</span>}
+                    {x.underAttack && <span className="text-bad">· 공격 방어 중</span>}
                     <span className="ml-auto text-muted">24시간 {x.blocked24h.toLocaleString()} 차단</span>
                   </span>
                 </span>

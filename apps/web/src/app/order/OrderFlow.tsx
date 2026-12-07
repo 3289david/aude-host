@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, krw, mb } from "@/lib/api";
 import { Input, Loading, useApi, cx, toast } from "@/components/ui";
+import { TIERS, planName } from "@/lib/plans";
 
 type Mode = "free" | "pool";
 type Method = "GROBLE" | "POINTS" | "BANK_TRANSFER" | "CRYPTO";
@@ -15,8 +16,8 @@ type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 type MyPool = { id: string; memoryMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean };
 
 /** RAM 은 4GB 부터 4GB 씩. CPU 는 RAM 과 같게: 1GB 당 1 vCPU (100%) */
-const PRESETS: (Spec & { name: string; best?: boolean })[] = [4, 8, 12, 16, 20, 24, 28, 32].map((gb) => ({
-  name: `${gb}GB`, memoryMb: gb * 1024, diskMb: 20480, cpuPercent: gb * 100, best: gb === 4,
+const PRESETS: (Spec & { name: string; fit: string; best?: boolean })[] = TIERS.map(({ gb, name, fit }) => ({
+  name, fit, memoryMb: gb * 1024, diskMb: 20480, cpuPercent: gb * 100, best: gb === 4,
 }));
 const METHODS: [Method, string][] = [["GROBLE", "카드"], ["POINTS", "포인트"], ["BANK_TRANSFER", "무통장"], ["CRYPTO", "가상화폐"]];
 /** 새로 만들 때 안 보여 주는 종류 */
@@ -115,7 +116,7 @@ export function OrderFlow() {
           ["free", "무료 서버", "0원", `RAM ${mb(freeMem)} · 저장공간 ${mb(freeDisk)} · 7일마다 무료 연장`, "/img/thumb/minecraft.webp"],
           mine
             ? ["pool", "업그레이드", `RAM ${mb(mine.memoryMb)}`, "더 크게 바꿔요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
-            : ["pool", "유료 서버", `${krw(cheapest)}~`, "RAM 4GB · 4 vCPU 부터 · 트래픽 무제한", "/img/thumb/vps.webp"],
+            : ["pool", "유료 서버", `${krw(cheapest)}~`, "라이트 · 스탠다드 · 프로 · 맥스", "/img/thumb/vps.webp"],
         ] as const).map(([m, t, p, d, img]) => (
           <button key={m} type="button" onClick={() => setMode(m as Mode)}
             className={cx("group relative flex items-center gap-5 overflow-hidden rounded-3xl border p-6 text-left transition", mode === m ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25")}>
@@ -145,9 +146,9 @@ export function OrderFlow() {
                       className={cx("relative rounded-3xl border p-5 text-left transition disabled:cursor-default disabled:opacity-35", pick === i && !off ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] enabled:hover:-translate-y-0.5 enabled:hover:border-white/25")}>
                       {now ? <span className="absolute right-4 top-4 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">지금</span>
                         : !up && p.best && <span className="absolute right-4 top-4 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">추천</span>}
-                      <div className="text-sm text-muted">RAM · CPU</div>
-                      <div className="mt-1 text-2xl font-extrabold">{mb(p.memoryMb)}</div>
-                      <div className="text-xs text-muted">{vcpu(p.cpuPercent)}</div>
+                      <div className="text-2xl font-extrabold">{p.name}</div>
+                      <div className="mt-1 text-sm text-muted">{p.fit}</div>
+                      <div className="mt-1 text-xs text-muted">메모리 {mb(p.memoryMb)} · {vcpu(p.cpuPercent)}</div>
                       <div className="mt-2 whitespace-nowrap font-bold">
                         {off ? <span className="font-normal text-muted">-</span> : up ? <>+{krw(costOf(p))}</> : <>{krw(costOf(p))}<span className="text-xs font-normal text-muted"> /30일</span></>}
                       </div>
@@ -185,7 +186,7 @@ export function OrderFlow() {
         {/* 오른쪽: 무엇을 받는지 + 버튼 */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-3xl border border-line bg-white/[0.03] p-6">
-            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : up ? `업그레이드 · RAM ${mb(mine!.memoryMb)} → ${spec.name}` : `유료 서버 · RAM ${spec.name}`}</div>
+            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : up ? `업그레이드 · ${planName(mine!.memoryMb)} → ${spec.name}` : `${spec.name} · 메모리 ${mb(spec.memoryMb)}`}</div>
             <dl className="mt-3 divide-y divide-line">
               {up ? (
                 <>

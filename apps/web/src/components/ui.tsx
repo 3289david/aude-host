@@ -33,6 +33,55 @@ function optionsOf(children: ReactNode): Opt[] {
 }
 
 /**
+ * 글자를 치면서 고르는 칸: 브라우저 기본 자동완성(datalist) 대신 쓰는 직접 만든 제안 목록.
+ * options: [값, 설명]. 칸에 친 글자로 값 · 설명을 걸러서 보여 준다.
+ */
+export function Combo({ value, onChange, options, placeholder, className, maxLength }: { value: string; onChange: (v: string) => void; options: [string, string][]; placeholder?: string; className?: string; maxLength?: number }) {
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
+  const inp = useRef<HTMLInputElement>(null);
+  const q = value.trim().toLowerCase();
+  const shown = (q ? options.filter(([v, l]) => v.toLowerCase().includes(q) || l.toLowerCase().includes(q)) : options).slice(0, 50);
+  const place = () => { const r = inp.current?.getBoundingClientRect(); if (r) setPos({ left: r.left, top: r.bottom + 6, width: Math.max(r.width, 220) }); };
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true); window.addEventListener("resize", close);
+    return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
+  }, [open]);
+  const pick = (v: string) => { onChange(v); setOpen(false); };
+  return (
+    <>
+      <input ref={inp} value={value} maxLength={maxLength} placeholder={placeholder} autoComplete="off" className={className}
+        onFocus={() => { place(); setOpen(true); setHi(0); }}
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onChange={(e) => { onChange(e.target.value); place(); setOpen(true); setHi(0); }}
+        onKeyDown={(e) => {
+          if (!open || !shown.length) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(shown.length - 1, h + 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
+          else if (e.key === "Enter" && shown[hi] && shown[hi]![0] !== value) { e.preventDefault(); pick(shown[hi]![0]); }
+          else if (e.key === "Escape") setOpen(false);
+        }} />
+      {open && pos && shown.length > 0 && createPortal(
+        <div role="listbox" style={{ left: pos.left, top: pos.top, width: pos.width }}
+          className="sub-in fixed z-[60] max-h-64 origin-top overflow-y-auto rounded-2xl border border-white/15 bg-[#0f0d1a]/95 p-1.5 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,.8)] backdrop-blur-xl">
+          {shown.map(([v, l], i) => (
+            <button key={v} type="button" role="option" aria-selected={v === value} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => pick(v)}
+              className={cx("flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm transition", i === hi ? "bg-white/[0.08] text-white" : "text-white/80")}>
+              <span className="min-w-0 truncate font-mono">{v}</span>
+              {l && <span className="shrink-0 text-xs text-muted">{l}</span>}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+/**
  * 직접 만든 선택창. <select> 와 똑같이 쓴다: value · onChange(e => e.target.value) · <option> 자식.
  * 항목이 많으면 맨 위에 검색칸이 생긴다.
  */

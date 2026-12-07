@@ -6,6 +6,7 @@ import { api, krw, mb } from "@/lib/api";
 import { Button, Input, Loading, useApi, useAction, Modal, cx, toast } from "@/components/ui";
 import { MIN, type Spec } from "../pools/alloc";
 import { KINDS, freeOf, type Pool } from "../pools/shared";
+import { planName } from "@/lib/plans";
 
 /** 사양 밖에서 따로 도는 서버 (무료 서버 등) */
 type Solo = { id: string; name: string; address?: string | null; status: string; category: string; expiresAt: string; poolId: string | null; owner: boolean; plan: { isFree: boolean; memoryMb: number; diskMb: number; cpuPercent: number } };
@@ -145,7 +146,7 @@ export function ServersView() {
             <div className="rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(139,107,255,.18),transparent)] p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? "유료 서버" : `${p.ownerName} 님의 유료 서버`}</div>
+                  <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? `유료 서버 · ${planName(p.memoryMb)}` : `${p.ownerName} 님의 유료 서버`}</div>
                   <div className="mt-1 text-2xl font-extrabold">RAM {mb(p.memoryMb)} · {+(p.cpuPercent / 100).toFixed(2)} vCPU</div>
                   <div className={cx("mt-1 text-sm", expired ? "text-bad" : left <= 3 ? "text-warn" : "text-muted")}>{expired ? "만료됨 · 갱신하면 다시 켜져요" : `${day(p.expiresAt)}까지 · ${left}일 남음`}</div>
                 </div>
@@ -154,9 +155,7 @@ export function ServersView() {
                   <button onClick={() => setRenewing(p)} className={cx("rounded-full px-4 py-2 font-semibold transition", expired || left <= 3 ? "bg-accent text-white" : "border border-line hover:border-white/40")}>30일 연장</button>
                 </div>
               </div>
-              <div className="mt-6 grid gap-5 sm:grid-cols-3">
-                <div className="text-sm"><span className="text-muted">RAM</span> <b>{mb(p.memoryMb)}</b></div>
-                <div className="text-sm"><span className="text-muted">CPU</span> <b>{+(p.cpuPercent / 100).toFixed(2)} vCPU</b></div>
+              <div className="mt-6 max-w-sm">
                 <div>
                   <Bar label="저장공간" used={p.used.diskMb} total={p.diskMb} fmt={mb} />
                   <div className="mt-2 text-right text-xs">

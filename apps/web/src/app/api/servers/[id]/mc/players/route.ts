@@ -12,12 +12,14 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "players");
-  const b = await body(req, z.object({ action: z.enum(["kick", "ban", "pardon", "whitelistAdd", "whitelistRemove", "whitelistOn", "whitelistOff", "op", "deop"]), player: z.string().optional(), reason: z.string().max(100).optional() }));
+  const b = await body(req, z.object({ action: z.enum(["kick", "ban", "pardon", "banIp", "pardonIp", "whitelistAdd", "whitelistRemove", "whitelistOn", "whitelistOff", "op", "deop"]), player: z.string().optional(), reason: z.string().max(100).optional() }));
   const s = a.server, p = b.player ?? "";
   switch (b.action) {
     case "kick": await playerActions.kick(s, p, b.reason); break;
     case "ban": await playerActions.ban(s, p, b.reason); break;
     case "pardon": await playerActions.pardon(s, p); break;
+    case "banIp": await playerActions.banIp(s, p, b.reason); break;
+    case "pardonIp": await playerActions.pardonIp(s, p); break;
     case "whitelistAdd": await playerActions.whitelistAdd(s, p); break;
     case "whitelistRemove": await playerActions.whitelistRemove(s, p); break;
     case "whitelistOn": await playerActions.whitelistToggle(s, true); break;

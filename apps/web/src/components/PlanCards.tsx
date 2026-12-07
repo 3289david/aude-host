@@ -1,7 +1,5 @@
 import Link from "next/link";
-
-const TIERS = [4, 8, 16, 32];
-const FIT: Record<number, string> = { 4: "친구 몇 명과", 8: "여럿이 함께", 16: "모드 · 큰 월드", 32: "커뮤니티 서버" };
+import { TIERS } from "@/lib/plans";
 /** 모든 요금제에 들어 있는 것 */
 const INCLUDED = ["자동 백업", "무료 주소", "AI 도우미"];
 const GREEN = "#6ee7a0";
@@ -23,9 +21,9 @@ export function ServerPlans({ price, compactOnMobile }: { price: { ramPerGbKrw: 
             <span className="flex-1"><b className="block text-lg text-[#8fc6ff]">무료</b><span className="text-sm text-muted">4 GB · 7일마다 연장</span></span>
             <span className="text-2xl font-extrabold">0원</span>
           </Link>
-          {TIERS.map((gb) => (
+          {TIERS.map(({ gb, name, fit }) => (
             <Link key={gb} href={`/order?mode=pool&ram=${gb}`} className={`flex items-center gap-3 px-5 py-3 ${gb === 4 ? "bg-accent/[0.1]" : ""}`}>
-              <span className="flex-1"><b className="block text-lg">메모리 {gb} GB{gb === 4 && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-xs text-white">인기</span>}</b><span className="text-sm text-muted">{FIT[gb]}</span></span>
+              <span className="flex-1"><b className="block text-lg">{name} · {gb} GB{gb === 4 && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-xs text-white">인기</span>}</b><span className="text-sm text-muted">{fit}</span></span>
               <span className="text-2xl font-extrabold">{cost(gb)}원</span>
             </Link>
           ))}
@@ -48,18 +46,19 @@ export function ServerPlans({ price, compactOnMobile }: { price: { ramPerGbKrw: 
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {TIERS.map((gb) => {
+        {TIERS.map(({ gb, name, fit }) => {
           const best = gb === 4;
           return (
             <div key={gb} className={`reveal flex flex-col rounded-3xl border p-7 md:p-8 ${best ? "border-accent/60 bg-accent/[0.08] shadow-[0_30px_80px_-30px_rgba(139,92,246,.6)]" : "border-white/10 bg-white/[0.03]"}`}>
               <div className="flex items-center justify-between">
-                <span className="text-xl font-bold">메모리 {gb} GB</span>
+                <span className="text-xl font-bold">{name}</span>
                 {best && <span className="rounded-full bg-accent px-3 py-1 text-sm font-bold text-white">인기</span>}
               </div>
               <div className="mt-4 whitespace-nowrap text-[clamp(2.2rem,3.2vw,3rem)] font-extrabold leading-none">{(gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString()}원</div>
               <div className="mt-2 text-base text-muted">30일</div>
               <ul className="mt-7 flex-1 space-y-2.5 text-base text-white/85 sm:text-lg">
-                <Check>{FIT[gb]}</Check>
+                <Check>{fit}</Check>
+                <Check>메모리 {gb} GB</Check>
                 <Check>저장공간 {price.diskIncludedGb} GB</Check>
                 {INCLUDED.map((x) => <Check key={x}>{x}</Check>)}
               </ul>

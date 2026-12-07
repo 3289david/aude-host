@@ -38,12 +38,15 @@ export const DEFAULT_SETTINGS: Record<Profile, ShieldSettings> = Object.fromEntr
 
 /** 자동 공격 모드가 지금 켜져 있나 */
 export const autoAttackActive = (st: ShieldSettings) => !!st.autoAttackUntil && new Date(st.autoAttackUntil).getTime() > Date.now();
-/** 지금 공격 모드인가 (직접 켬 · 자동 감지) */
-export const attackOn = (st: ShieldSettings) => st.underAttack || autoAttackActive(st);
+/** 지금 공격 모드인가: 공격이 감지되면 자동으로만 켜진다 (직접 켜고 끄는 스위치는 없음) */
+export const attackOn = (st: ShieldSettings) => autoAttackActive(st);
 
-/** 공격 모드일 때 한도 (평소의 1/4, 최소값 보장) */
+/** 공격 모드일 때 한도 (평소의 1/4, 최소값 보장). st.underAttack = 자동 감지 또는 전체 긴급 방어 */
 export function effectiveLimits(st: ShieldSettings): ShieldSettings {
-  if (!attackOn(st)) return st;
+  // "한국에서만 접속" 은 없앴다: 예전에 켜 둔 값도 쓰지 않는다
+  st = { ...st, allowCountries: [] };
+  // underAttack 은 부르는 쪽이 계산해 넘긴다 (자동 감지 · 전체 긴급 방어)
+  if (!st.underAttack) return st;
   return { ...st, connPerIp: Math.max(2, Math.floor(st.connPerIp / 4)), newConnPerSec: Math.max(1, Math.floor(st.newConnPerSec / 4)), udpPps: Math.max(100, Math.floor(st.udpPps / 4)), webRpm: Math.max(30, Math.floor(st.webRpm / 4)) };
 }
 
@@ -199,10 +202,10 @@ async function autoAttack(evs: NonNullable<AgentReport["events"]>, bans: NonNull
   for (const [serverId, x] of score) {
     if (x.hits < ATTACK_HITS && x.bans < ATTACK_BANS) continue;
     const p = await db.query.shieldPolicies.findFirst({ where: eq(t.shieldPolicies.serverId, serverId) });
-    if (!p || p.settings.autoAttack === false) continue;
+    if (!p) continue;
     const was = autoAttackActive(p.settings);
     await db.update(t.shieldPolicies).set({ settings: { ...p.settings, autoAttackUntil: new Date(Date.now() + ATTACK_MS).toISOString() } }).where(eq(t.shieldPolicies.serverId, serverId));
-    if (!was && !p.settings.underAttack) await db.insert(t.shieldEvents).values({ serverId, kind: "attack_start", count: x.hits, detail: { auto: true, bans: x.bans } as never });
+    if (!was) await db.insert(t.shieldEvents).values({ serverId, kind: "attack_start", count: x.hits, detail: { auto: true, bans: x.bans } as never });
   }
 }
 

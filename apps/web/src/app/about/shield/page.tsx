@@ -23,7 +23,7 @@ const ROWS: { img: string; title: React.ReactNode; body: string; points: string[
   {
     img: "/img/shield/globe.webp",
     title: <>원하는 곳만<br />열어 두세요.</>,
-    body: "나라 하나, 대륙 전체, 또는 한국에서만. 버튼 몇 번이면 끝나요.",
+    body: "나라 하나, 대륙 전체도 버튼 몇 번이면 끝나요.",
     points: ["170개 넘는 나라를 지역별로", "아시아 · 유럽처럼 지역 통째로 막기", "특정 사람만 따로 막기도 가능"],
   },
 ];

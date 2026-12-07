@@ -32,7 +32,7 @@ function Search({ s, type }: { s: TabProps["s"]; type?: "modpack" }) {
   const { busy, run } = useAction();
   const [logs, setLogs] = useState<string[]>([]);
   return (
-    <Card title={type === "modpack" ? "Modrinth 모드팩" : `Modrinth ${res.data?.loader ? `(${res.data.loader})` : ""}`}>
+    <Card title={type === "modpack" ? "모드팩" : ["fabric", "forge", "neoforge", "quilt"].includes(res.data?.loader ?? "") ? "모드 찾기" : "플러그인 찾기"}>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색어" /><Input value={gv} onChange={(e) => setGv(e.target.value)} placeholder="MC 버전 (예: 1.21.4)" className="max-w-40" /><Button>검색</Button></form>
       {type === "modpack" && <p className="mt-2 text-xs text-warn">모드팩 설치는 서버를 끄고 mods/설정 파일을 덮어씁니다. 먼저 백업하세요. Forge/NeoForge 모드팩은 서버 템플릿이 해당 로더 에그여야 합니다.</p>}
       {!res.data ? <Loading error={res.error} /> : (
@@ -71,7 +71,7 @@ function Installed({ s }: { s: TabProps["s"] }) {
   if (!d.data) return <Loading error={d.error} />;
   const dir = ["fabric", "forge", "neoforge", "quilt"].includes(d.data.loader) ? "/mods" : "/plugins";
   return (
-    <Card title={`설치됨 · ${d.data.loader}`}>
+    <Card title="설치됨">
       {d.data.installed.length === 0 ? <Empty>{dir} 폴더에 jar 가 없습니다.</Empty> : d.data.installed.map((p) => (
         <div key={p.name} className="flex justify-between border-b border-line py-2 text-sm last:border-0"><span>{p.name} <span className="text-xs text-muted">{bytes(p.size)}</span></span><button className="text-xs text-bad" onClick={async () => { if (await ask.confirm(`${p.name} 을 삭제할까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/files/action`, { body: { action: "delete", root: dir, files: [p.name] } }); await d.reload(); }); }}>삭제</button></div>
       ))}

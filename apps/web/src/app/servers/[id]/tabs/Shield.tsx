@@ -16,16 +16,7 @@ type D = {
 const KIND: Record<string, string> = { blocked: "막음", banned: "자동 차단", rate_limited: "속도 제한", flood: "폭주", attack_start: "공격 감지", attack_end: "공격 끝", scan: "포트 스캔", failover: "게이트웨이 전환" };
 const box = "rounded-3xl border border-line bg-white/[0.02] p-6";
 
-function Switch({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}
-      className={cx("relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-40", on ? "bg-accent" : "bg-white/15")}>
-      <i className={cx("absolute top-1 h-5 w-5 rounded-full bg-white transition-all", on ? "left-6" : "left-1")} />
-    </button>
-  );
-}
-
-/** 서버 › 보안: 공격 모드 · 나라 · IP 차단 · 기록 (한도는 우리가 정한다) */
+/** 서버 › 보안: 공격은 자동으로 막는다. 사용자가 고르는 건 나라 · IP 차단뿐 */
 export function Shield({ s }: TabProps) {
   const d = useApi<D>(`/api/servers/${s.id}/shield`);
   const [st, setSt] = useState<Settings | null>(null);
@@ -44,7 +35,7 @@ export function Shield({ s }: TabProps) {
   const addRule = (action: "block" | "allow") => run("rule", async () => { await api(`/api/servers/${s.id}/shield`, { body: { cidr: ip.trim(), action } }); setIp(""); await d.reload(); }, action === "block" ? "막았어요." : "허용했어요.");
 
   const autoOn = !!x.autoAttackUntil;
-  const attack = st.underAttack || autoOn || x.emergency;
+  const attack = autoOn || x.emergency;
   const search = q.trim();
   const shown = search
     ? REGIONS.flatMap((r) => r.countries).filter(([cc, n]) => n.includes(search) || cc.toLowerCase() === search.toLowerCase())
@@ -52,7 +43,6 @@ export function Shield({ s }: TabProps) {
   // 통째로 막은 지역은 한 칸으로 보여 준다
   const fullRegions = REGIONS.map((r) => ({ id: r.id, name: r.name, ccs: r.countries.map(([cc]) => cc).filter((cc) => cc !== "KR") })).filter((r) => r.ccs.every((cc) => st.blockCountries.includes(cc)));
   const single = st.blockCountries.filter((cc) => !fullRegions.some((r) => r.ccs.includes(cc)));
-  const krOnly = st.allowCountries.length === 1 && st.allowCountries[0] === "KR";
 
   return (
     <div className="space-y-5">
@@ -76,40 +66,17 @@ export function Shield({ s }: TabProps) {
         </div>
       </section>
 
-      {/* 공격 모드 */}
-      {net && (
-        <section className={cx(box, "space-y-4")}>
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold">공격 모드</h2>
-              {autoOn && !st.underAttack && <p className="mt-1 text-sm text-bad">공격이 감지돼 자동으로 켜졌어요 · {new Date(x.autoAttackUntil!).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}까지</p>}
-              {x.emergency && <p className="mt-1 text-sm text-bad">전체 긴급 방어 중이에요.</p>}
-            </div>
-            <button disabled={!can || busy === "save"} onClick={() => void save({ underAttack: !st.underAttack }, st.underAttack ? "공격 모드를 껐어요." : "공격 모드를 켰어요.")}
-              className={cx("rounded-full px-6 py-3 text-sm font-bold transition hover:-translate-y-px disabled:opacity-40", st.underAttack ? "bg-bad text-white" : "bg-white text-[#05060a]")}>{st.underAttack ? "끄기" : "지금 켜기"}</button>
-          </div>
-          <div className="flex items-center gap-4 rounded-2xl bg-black/20 px-4 py-3">
-            <span className="min-w-0 flex-1 text-sm font-semibold">공격이 오면 자동으로 켜기</span>
-            <Switch on={st.autoAttack} disabled={!can || busy === "save"} onChange={(v) => void save({ autoAttack: v }, v ? "자동 공격 모드를 켰어요." : "자동 공격 모드를 껐어요.")} />
-          </div>
-        </section>
-      )}
-
       {/* 나라 */}
       {net && !priv && (
         <section className={box}>
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="min-w-0 flex-1 text-lg font-bold">나라 차단</h2>
-            <div className="flex items-center gap-3 text-sm">
-              <span className="text-muted">한국에서만 접속</span>
-              <Switch on={krOnly} disabled={!can || busy === "save"} onChange={(v) => void save({ allowCountries: v ? ["KR"] : [] }, v ? "한국에서만 들어올 수 있어요." : "모든 나라에서 들어올 수 있어요.")} />
-            </div>
           </div>
 
           {/* 막은 나라 */}
           <div className="mt-4 flex min-h-[44px] flex-wrap items-center gap-2 rounded-2xl border border-dashed border-line px-3 py-2">
             {st.blockCountries.length === 0
-              ? <span className="px-1 text-sm text-muted">{krOnly ? "한국 밖에서는 모두 막혀요." : "막은 나라가 없어요."}</span>
+              ? <span className="px-1 text-sm text-muted">막은 나라가 없어요.</span>
               : <>
                 {fullRegions.map((r) => (
                   <button key={r.id} disabled={!can} onClick={() => void save({ blockCountries: st.blockCountries.filter((cc) => !r.ccs.includes(cc)) }, `${r.name} 차단을 풀었어요.`)} className="group flex items-center gap-1.5 rounded-full bg-bad/20 py-1 pl-3 pr-2.5 text-sm font-semibold text-bad transition hover:bg-bad/30">
@@ -126,7 +93,7 @@ export function Shield({ s }: TabProps) {
           </div>
 
           {/* 고르기 */}
-          <div className={cx("mt-4", krOnly && "pointer-events-none opacity-40")}>
+          <div className="mt-4">
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex flex-wrap gap-1 rounded-2xl bg-white/[0.04] p-1">
                 {REGIONS.map((r) => {
@@ -170,8 +137,9 @@ export function Shield({ s }: TabProps) {
         </section>
       )}
 
-      {/* IP 차단 */}
-      {net && (
+      {/* IP 차단: 마인크래프트는 게임 기본 IP 밴(ban-ip)을 쓴다 */}
+      {s.category === "MINECRAFT" && !priv && <McIpBan serverId={s.id} can={can} />}
+      {net && !(s.category === "MINECRAFT" && !priv) && (
         <section className={box}>
           <h2 className="text-lg font-bold">{priv ? "접속 허용 IP" : "IP 차단"}</h2>
           {can && (
@@ -212,5 +180,40 @@ export function Shield({ s }: TabProps) {
         )}
       </section>
     </div>
+  );
+}
+
+/** 마인크래프트 IP 밴: 게임 안 /ban-ip 와 같은 목록 (banned-ips.json) */
+function McIpBan({ serverId, can }: { serverId: string; can: boolean }) {
+  const d = useApi<{ bannedIps: { ip: string; reason: string; created: string }[] }>(`/api/servers/${serverId}/mc/players`);
+  const [ip, setIp] = useState("");
+  const { busy, run } = useAction();
+  const act = (action: "banIp" | "pardonIp", target: string, msg: string) => run(action + target, async () => {
+    await api(`/api/servers/${serverId}/mc/players`, { body: { action, player: target } });
+    if (action === "banIp") setIp("");
+    await d.reload();
+  }, msg);
+  const list = d.data?.bannedIps ?? [];
+  return (
+    <section className={box}>
+      <h2 className="text-lg font-bold">IP 밴</h2>
+      {can && (
+        <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (ip.trim()) void act("banIp", ip.trim(), "밴했어요."); }}>
+          <input value={ip} onChange={(e) => setIp(e.target.value)} placeholder="1.2.3.4" className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.03] px-5 py-2.5 font-mono text-sm outline-none focus:border-accent" />
+          <button disabled={!ip.trim() || busy === "banIp" + ip.trim()} className="rounded-full bg-bad px-6 py-2.5 text-sm font-bold text-white disabled:opacity-40">밴</button>
+        </form>
+      )}
+      {!d.data ? <p className="mt-4 text-sm text-muted">{d.error ? "서버가 켜져 있을 때 볼 수 있어요." : "불러오는 중…"}</p> : list.length === 0 ? <p className="mt-4 text-sm text-muted">밴한 IP 가 없어요.</p> : (
+        <div className="mt-4 divide-y divide-line">
+          {list.map((b) => (
+            <div key={b.ip} className="flex items-center gap-3 py-2.5 text-sm">
+              <span className="font-mono">{b.ip}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted">{b.reason && b.reason !== "Banned by an operator." ? b.reason : ""}</span>
+              {can && <button onClick={async () => { if (await ask.confirm(`${b.ip} 밴을 풀까요?`)) void act("pardonIp", b.ip, "풀었어요."); }} className="text-xs text-muted hover:text-bad">풀기</button>}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
