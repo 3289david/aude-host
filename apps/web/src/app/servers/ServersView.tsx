@@ -94,23 +94,8 @@ export function ServersView() {
   const [method, setMethod] = useState<(typeof METHODS)[number][0]>("POINTS");
   const [depositor, setDepositor] = useState("");
 
-  // 유료 서버는 구매 1번 = 서버 1개. 아직 서버를 안 만든 구매가 있으면 거기에 만든다
-  const usable = (pools.data ?? []).find((p) => new Date(p.expiresAt) > new Date() && p.isOwner && p.servers.length === 0 && canFit(freeOf(p)));
-  /** + 서버 만들기: 비어 있는 유료 서버가 있으면 거기에, 없으면 구매로 */
-  const createServer = (category?: string) => {
-    if (!pools.data) return;
-    if (usable) router.push(`/pools/${usable.id}/new${category ? `?category=${category}` : ""}`);
-    else router.push(`/order?mode=pool${category ? `&for=${category}` : ""}`);
-  };
-
-
-  // 홈 상품 카드에서 넘어온 경우 (?new=MINECRAFT)
-  const [handled, setHandled] = useState(false);
-  useEffect(() => {
-    if (!want || handled || !pools.data) return;
-    setHandled(true);
-    createServer(want);
-  }, [want, pools.data, handled]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 유료 서버는 구매 1번 = 서버 1개: 종류 · 이름은 주문할 때 고른다. 예전 링크(?new=종류)는 주문 화면으로
+  useEffect(() => { if (want) router.replace(`/order?mode=pool&line=${encodeURIComponent(want)}`); }, [want]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!pools.data || !all.data) return <Loading error={pools.error ?? all.error} />;
   const solos = all.data.filter((s) => !s.poolId);
@@ -121,8 +106,8 @@ export function ServersView() {
     <div className="space-y-12">
       {/* 맨 위: 할 일 두 가지 */}
       <div className="flex flex-wrap justify-center gap-3">
-        <button onClick={() => createServer()} className="rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">+ 서버 만들기</button>
-        <Link href="/order?mode=pool" className="rounded-full border border-white/20 px-7 py-3 font-bold transition hover:border-white/50">유료 서버 구매</Link>
+        <Link href="/order?mode=pool" className="rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">+ 서버 구매</Link>
+        <Link href="/order?mode=free" className="rounded-full border border-white/20 px-7 py-3 font-bold transition hover:border-white/50">무료 서버 받기</Link>
       </div>
 
       {empty && (
@@ -179,7 +164,7 @@ export function ServersView() {
               {!expired && p.isOwner && p.servers.length === 0 && (
                 <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))}
                   className="grid min-h-[16rem] place-items-center rounded-3xl border-2 border-dashed border-line text-muted transition hover:border-accent hover:text-white">
-                  <span className="text-center"><span className="block text-4xl font-light">+</span><span className="mt-1 block font-semibold">서버 만들기</span><span className="mt-1 block text-xs">RAM {mb(p.memoryMb)}</span></span>
+                  <span className="text-center"><span className="block text-4xl font-light">+</span><span className="mt-1 block font-semibold">서버 설치하기</span><span className="mt-1 block text-xs">RAM {mb(p.memoryMb)}</span></span>
                 </button>
               )}
             </div>

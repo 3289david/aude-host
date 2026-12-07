@@ -1,25 +1,69 @@
 // 유료 서버 요금제: 서버 하나를 산다. 여러 개 사도 된다.
+// 서버 종류(앱)에 따라 고를 수 있는 크기와 가격이 다르다.
 // 화면(웹)과 결제 검증이 같은 표를 쓴다. 데이터베이스를 쓰지 않아서 브라우저 쪽 코드에서도 불러올 수 있다.
 
 export type Tier = { id: string; name: string; fit: string; memoryMb: number; diskMb: number; cpuPercent: number; priceKrw: number; best?: boolean };
+/** 요금 묶음: 게임(마크 등) · 가벼운 앱(봇 · 웹 · DB) · 가상 컴퓨터 */
+export type Group = "game" | "light" | "vps";
 
-/** 30일 가격 (원). 작은 것부터 큰 것까지 */
-export const SERVER_TIERS: Tier[] = [
-  { id: "mini", name: "미니", fit: "디스코드 봇 하나", memoryMb: 512, diskMb: 5120, cpuPercent: 50, priceKrw: 500 },
-  { id: "basic", name: "베이직", fit: "봇 · 작은 웹사이트", memoryMb: 1024, diskMb: 10240, cpuPercent: 100, priceKrw: 1500 },
-  { id: "lite", name: "라이트", fit: "친구 5명 정도", memoryMb: 2048, diskMb: 20480, cpuPercent: 200, priceKrw: 3000 },
-  { id: "standard", name: "스탠다드", fit: "친구 10명 정도", memoryMb: 4096, diskMb: 20480, cpuPercent: 400, priceKrw: 6000, best: true },
-  { id: "plus", name: "플러스", fit: "친구 20명 정도", memoryMb: 8192, diskMb: 20480, cpuPercent: 800, priceKrw: 12000 },
-  { id: "pro", name: "프로", fit: "모드 서버 · 40명 정도", memoryMb: 16384, diskMb: 20480, cpuPercent: 1600, priceKrw: 24000 },
-  { id: "max", name: "맥스", fit: "커뮤니티 · 80명 정도", memoryMb: 32768, diskMb: 20480, cpuPercent: 3200, priceKrw: 48000 },
+export const GROUPS: { id: Group; name: string }[] = [
+  { id: "game", name: "마인크래프트" },
+  { id: "light", name: "디스코드 봇 · 웹사이트" },
+  { id: "vps", name: "가상 컴퓨터" },
 ];
 
-/** 메모리 크기가 딱 맞는 요금제 */
-export const tierByMemory = (memoryMb: number) => SERVER_TIERS.find((x) => x.memoryMb === memoryMb);
+/** 서버 종류 → 요금 묶음 */
+export function groupOf(category?: string | null): Group {
+  if (!category || category === "MINECRAFT" || category === "GAME") return "game";
+  if (category === "GENERAL") return "vps";
+  return "light";
+}
+
+/** 크기별 이름 (모든 묶음 공통) */
+const NAMES: [number, string][] = [
+  [512, "미니"], [1024, "베이직"], [2048, "라이트"], [4096, "스탠다드"], [6144, "스탠다드+"],
+  [8192, "플러스"], [12288, "플러스+"], [16384, "프로"], [24576, "프로+"], [32768, "맥스"],
+];
+
+/** 묶음마다: 고를 수 있는 크기(GB), 1GB 당 30일 가격, 누구에게 맞는지 */
+const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, string][] }> = {
+  game: {
+    perGbKrw: 1500, best: 4,
+    sizes: [[2, "친구 5명 정도"], [4, "친구 10명 정도"], [6, "친구 15명 정도"], [8, "친구 20명 정도"], [12, "모드 서버 · 30명 정도"], [16, "모드 서버 · 40명 정도"], [24, "커뮤니티 · 60명 정도"], [32, "커뮤니티 · 80명 정도"]],
+  },
+  light: {
+    perGbKrw: 1000, best: 1,
+    sizes: [[0.5, "가벼운 봇 하나"], [1, "봇 · 작은 웹사이트"], [2, "봇 여러 개 · 웹사이트"], [4, "큰 봇 · 앱"], [8, "큰 서비스"]],
+  },
+  vps: {
+    perGbKrw: 1500, best: 2,
+    sizes: [[1, "작은 리눅스"], [2, "웹 서버 하나"], [4, "프로그램 여러 개"], [8, "큰 작업"], [16, "아주 큰 작업"], [32, "가장 큰 작업"]],
+  },
+};
+
+const nameOf = (memoryMb: number) => {
+  let name = NAMES[0]![1];
+  for (const [mb, n] of NAMES) if (memoryMb >= mb) name = n;
+  return name;
+};
+
+/** 이 서버 종류로 고를 수 있는 요금제 (작은 것부터) */
+export function tiersFor(category?: string | null): Tier[] {
+  const g = TABLE[groupOf(category)];
+  return g.sizes.map(([gb, fit]) => {
+    const memoryMb = gb * 1024;
+    return {
+      id: `${groupOf(category)}-${memoryMb}`, name: nameOf(memoryMb), fit, memoryMb,
+      diskMb: memoryMb <= 512 ? 5120 : memoryMb <= 1024 ? 10240 : 20480,
+      cpuPercent: Math.max(50, gb * 100),
+      priceKrw: Math.round((gb * g.perGbKrw) / 10) * 10,
+      best: gb === g.best,
+    };
+  });
+}
+
+/** 종류 · 메모리 크기가 딱 맞는 요금제 */
+export const tierFor = (category: string | null | undefined, memoryMb: number) => tiersFor(category).find((x) => x.memoryMb === memoryMb);
 
 /** 메모리 크기에 맞는 요금제 이름 (딱 맞는 게 없으면 바로 아래 단계 이름) */
-export function tierName(memoryMb: number) {
-  let name = SERVER_TIERS[0]!.name;
-  for (const x of SERVER_TIERS) if (memoryMb >= x.memoryMb) name = x.name;
-  return name;
-}
+export const tierName = nameOf;

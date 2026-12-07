@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { poolPrices } from "@aude/core/pools";
 import { Shell } from "@/components/Shell";
 import { ServerPlans } from "@/components/PlanCards";
 
@@ -9,7 +8,6 @@ export const metadata = { title: "요금제", description: "무료 서버부터 
 const GREEN = "#6ee7a0";
 
 export default function Pricing() {
-  const price = poolPrices();
   return (
     <Shell bare dark stars>
       <div className="mx-auto max-w-7xl px-5 py-16">
@@ -20,8 +18,8 @@ export default function Pricing() {
         {/* 서버 (가장 크게) */}
         <section className="mt-16">
           <h2 className="fp-h font-extrabold tracking-tight">서버</h2>
-          <p className="mt-3 fp-lead text-muted">크기를 고르면 바로 서버가 만들어져요.</p>
-          <div className="mt-8"><ServerPlans price={price} /></div>
+          <p className="mt-3 fp-lead text-muted">종류와 크기를 고르면 바로 서버가 만들어져요.</p>
+          <div className="mt-8"><ServerPlans /></div>
         </section>
 
         {/* Shield */}

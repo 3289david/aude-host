@@ -3,7 +3,7 @@ import { db, t, eq, and, sql, count } from "@aude/db";
 import type { OrderPayload } from "@aude/db/schema";
 import { provisionServer, extendServer, changePlan, CapacityError, hasCapacity, PAID_PERIOD_DAYS } from "./provisioning";
 import { changePoints } from "./points";
-import { quotePool, createPool, extendPool, poolAccess, quotePoolUpgrade, upgradePool } from "./pools";
+import { quotePool, createPool, createPoolServer, extendPool, poolAccess, poolCategory, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
 
@@ -51,11 +51,14 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
       if (cur.isFree) return next.priceKrw; // 무료 → 유료는 30일 신규 결제
       return Math.ceil((diff * remainingDays) / PAID_PERIOD_DAYS / 10) * 10;
     }
-    case "POOL":
-      return quotePool({ memoryMb: Number(payload.memoryMb), diskMb: Number(payload.diskMb), cpuPercent: Number(payload.cpuPercent) });
+    case "POOL": {
+      // 가격은 만들 서버 종류(앱)에 따라 다르다
+      const egg = payload.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, payload.eggId), columns: { category: true } }) : null;
+      return quotePool({ memoryMb: Number(payload.memoryMb), diskMb: Number(payload.diskMb), cpuPercent: Number(payload.cpuPercent) }, { category: egg?.category });
+    }
     case "POOL_RENEWAL": {
       const { pool } = await poolAccess(userId, payload.poolId ?? ""); // 공유받은 사람도 갱신(결제)할 수 있다
-      return quotePool(pool, { renewal: true });
+      return quotePool(pool, { renewal: true, category: await poolCategory(pool.id) });
     }
     case "POOL_UPGRADE":
       return (await quotePoolUpgrade(userId, payload.poolId ?? "", { memoryMb: Number(payload.memoryMb), cpuPercent: Number(payload.cpuPercent) })).krw;
@@ -170,8 +173,19 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
         await changePlan(p.serverId!, p.newPlanId!, order.userId);
         break;
       case "POOL": {
-        const pool = await createPool(order.userId, { memoryMb: Number(p.memoryMb), diskMb: Number(p.diskMb), cpuPercent: Number(p.cpuPercent) });
-        await db.update(t.orders).set({ payload: { ...p, poolId: pool.id } }).where(eq(t.orders.id, order.id));
+        const egg = p.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, p.eggId) }) : null;
+        const pool = await createPool(order.userId, { memoryMb: Number(p.memoryMb), diskMb: Number(p.diskMb), cpuPercent: Number(p.cpuPercent) }, egg?.category);
+        // 유료 서버 = 구매 1번에 서버 1개: 주문할 때 고른 종류 · 이름으로 바로 만든다 (사양 전부를 이 서버에)
+        let serverId: string | undefined;
+        if (p.serverName && egg) {
+          try {
+            if (egg) serverId = (await createPoolServer({ userId: order.userId, poolId: pool.id, name: p.serverName, category: egg.category, eggId: egg.id, presetId: p.presetId, memoryMb: pool.memoryMb, diskMb: pool.diskMb, cpuPercent: pool.cpuPercent })).id;
+          } catch (e) {
+            // 결제는 끝났으니 서버만 못 만든 것: 내 서버 화면에서 다시 만들 수 있다
+            await systemLog("error", "billing", `유료 서버 자동 생성 실패 (주문 ${order.id})`, { error: e instanceof Error ? e.message : String(e) }).catch(() => {});
+          }
+        }
+        await db.update(t.orders).set({ payload: { ...p, poolId: pool.id, serverId } }).where(eq(t.orders.id, order.id));
         break;
       }
       case "POOL_RENEWAL":

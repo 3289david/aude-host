@@ -27,5 +27,7 @@ export const POST = route(async (req) => {
   const b = await body(req, S);
   if (process.env.PAYMENT_REQUIRES_PHONE === "true" && !u.phoneVerifiedAt && b.method !== "POINTS") throw forbidden("결제 전 휴대폰 본인인증이 필요합니다.");
   const o = await createOrder({ userId: u.id, type: b.type, method: b.method, payload: b.payload, couponCode: b.couponCode, depositorName: b.depositorName });
-  return { id: o.id, status: o.status, amountKrw: o.amountKrw };
+  // 유료 서버는 결제가 끝나면 서버가 바로 만들어진다: 그 서버로 보내 준다
+  const done = o.status === "FULFILLED" ? await db.query.orders.findFirst({ where: eq(t.orders.id, o.id) }) : null;
+  return { id: o.id, status: o.status, amountKrw: o.amountKrw, serverId: done?.payload.serverId ?? null };
 });
