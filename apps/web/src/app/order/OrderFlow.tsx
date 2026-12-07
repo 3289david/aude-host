@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, krw, mb } from "@/lib/api";
 import { Input, Loading, useApi, cx, toast } from "@/components/ui";
-import { TIERS, planName } from "@/lib/plans";
+import { SERVER_TIERS, tierByMemory, planName } from "@/lib/plans";
 
 type Mode = "free" | "pool";
 type Method = "GROBLE" | "POINTS" | "BANK_TRANSFER" | "CRYPTO";
@@ -16,16 +16,15 @@ type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 type MyPool = { id: string; memoryMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean };
 
 /** RAM 은 4GB 부터 4GB 씩. CPU 는 RAM 과 같게: 1GB 당 1 vCPU (100%) */
-const PRESETS: (Spec & { name: string; fit: string; best?: boolean })[] = TIERS.map(({ gb, name, fit }) => ({
-  name, fit, memoryMb: gb * 1024, diskMb: 20480, cpuPercent: gb * 100, best: gb === 4,
-}));
+const PRESETS: (Spec & { name: string; fit: string; best?: boolean })[] = SERVER_TIERS.map(({ name, fit, memoryMb, diskMb, cpuPercent, best }) => ({ name, fit, memoryMb, diskMb, cpuPercent, best }));
 const METHODS: [Method, string][] = [["GROBLE", "카드"], ["POINTS", "포인트"], ["BANK_TRANSFER", "무통장"], ["CRYPTO", "가상화폐"]];
 /** 새로 만들 때 안 보여 주는 종류 */
 const HIDDEN = ["LAVALINK", "VOICE"];
 /** CPU 100% = 1 vCPU */
 const vcpu = (n: number) => `${+(n / 100).toFixed(2)} vCPU`;
 const round10 = (n: number) => Math.max(10, Math.ceil(n / 10) * 10);
-const monthly = (s: { memoryMb: number; cpuPercent: number }, p: Prices["prices"]) => (s.memoryMb / 1024) * p.ramPerGbKrw + (s.cpuPercent / 100) * p.cpuPer100Krw;
+/** 30일 가격: 요금제 표 가격 (예전 크기는 RAM 1GB 당 계산) */
+const monthly = (s: { memoryMb: number; cpuPercent: number }, p: Prices["prices"]) => tierByMemory(s.memoryMb)?.priceKrw ?? (s.memoryMb / 1024) * p.ramPerGbKrw + (s.cpuPercent / 100) * p.cpuPer100Krw;
 
 /** 오른쪽 요약 한 줄 */
 const Row = ({ k, v, sub }: { k: string; v: ReactNode; sub?: string }) => (
@@ -116,7 +115,7 @@ export function OrderFlow() {
           ["free", "무료 서버", "0원", `RAM ${mb(freeMem)} · 저장공간 ${mb(freeDisk)} · 7일마다 무료 연장`, "/img/thumb/minecraft.webp"],
           mine
             ? ["pool", "업그레이드", `RAM ${mb(mine.memoryMb)}`, "더 크게 바꿔요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
-            : ["pool", "유료 서버", `${krw(cheapest)}~`, "라이트 · 스탠다드 · 프로 · 맥스", "/img/thumb/vps.webp"],
+            : ["pool", "유료 서버", `${krw(cheapest)}~`, "7가지 크기 · 여러 개 구매 가능", "/img/thumb/vps.webp"],
         ] as const).map(([m, t, p, d, img]) => (
           <button key={m} type="button" onClick={() => setMode(m as Mode)}
             className={cx("group relative flex items-center gap-5 overflow-hidden rounded-3xl border p-6 text-left transition", mode === m ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25")}>
@@ -137,7 +136,7 @@ export function OrderFlow() {
         <div className="space-y-6">
           {mode === "pool" ? (
             <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
                 {PRESETS.map((p, i) => {
                   const off = smaller(p);
                   const now = up && p.memoryMb === mine!.memoryMb;
@@ -202,7 +201,7 @@ export function OrderFlow() {
                   <Row k="RAM" v={mb(spec.memoryMb)} />
                   <Row k="CPU" v={vcpu(spec.cpuPercent)} />
                   <Row k="트래픽" v="무제한" />
-                  <Row k="저장공간" v="20GB" sub="100GB 까지 무료 추가" />
+                  <Row k="저장공간" v={mb(spec.diskMb)} sub="100GB 까지 무료 추가" />
                   <Row k="포트" v="서버마다 100개" />
                   <Row k="DB" v="무제한" />
                   <Row k="백업" v="서버마다 10개" />

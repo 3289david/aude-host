@@ -87,7 +87,7 @@ export default function Home() {
           </div>
           <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
-            <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">더 큰 사양 보기 →</Link>
+            <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">유료 서버 보기 →</Link>
           </div>
         </div>
       </section>

@@ -1,10 +1,3 @@
-import { redirect } from "next/navigation";
-import { Shell } from "@/components/Shell";
-import { getUser } from "@/lib/session";
-import { ShieldOverview } from "./ShieldOverview";
-
-export const metadata = { title: "Audefend" };
-export default async function Page() {
-  if (!(await getUser())) redirect("/login?next=/shield");
-  return <Shell wide hero={{ title: "Audefend", accent: "모든 서비스를 한 번에 지켜요." }}><ShieldOverview /></Shell>;
-}
+// 대시보드에는 Audefend 화면이 없다 (보호는 서버마다 "보안" 탭에서).
+// aude.kr 을 따로 쓰지 않을 때(한 주소)만 여기서 소개 페이지를 보여 준다.
+export { default, metadata } from "../about/shield/page";

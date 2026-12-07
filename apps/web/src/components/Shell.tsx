@@ -49,7 +49,6 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       { href: "/servers", label: "내 서버", icon: "servers" },
       { href: "/order", label: L("nav.order"), icon: "cart" },
       { href: "/sites", label: L("nav.sites"), icon: "globe" },
-      { href: "/shield", label: "Audefend", icon: "shield" },
       { href: "/points", label: L("nav.points"), icon: "coin" },
       { href: "/support", label: L("nav.support"), icon: "help" },
       { href: "/account", label: L("nav.account"), icon: "user" },
@@ -108,7 +107,6 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
             {user && <Link href="/servers" className="hover:text-white">내 서버</Link>}
             {user && <Link href="/points" className="hover:text-white">{L("nav.points")}</Link>}
             {user && <Link href="/sites" className="hover:text-white">{L("nav.sites")}</Link>}
-            {user && <Link href="/shield" className="hover:text-white">Audefend</Link>}
             {!where.split && <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>}
             {!stars && <Link href="/support" className="hover:text-white">{L("nav.support")}</Link>}
             {user?.role === "ADMIN" && <Link href="/admin" className="text-warn hover:text-white">{L("nav.admin")}</Link>}

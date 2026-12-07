@@ -49,9 +49,9 @@ export function proxy(req: NextRequest) {
     if (isPublic) return NextResponse.next();
     return go(to(new URL(path + req.nextUrl.search, appUrl)), 307);
   }
-  // dash: 첫 화면은 대시보드, 소개 페이지는 aude.kr 로
+  // dash: 첫 화면은 대시보드, 소개 페이지(Audefend 포함)는 aude.kr 로
   if (path === "/") return go(to(new URL("/dashboard", appUrl)), 307);
-  if (isPublic && path !== "/shield") return go(to(new URL(path + req.nextUrl.search, mkUrl)), 307);
+  if (isPublic) return go(to(new URL(path + req.nextUrl.search, mkUrl)), 307);
   return NextResponse.next();
 }
 

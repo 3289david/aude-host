@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { TIERS } from "@/lib/plans";
+import { SERVER_TIERS } from "@/lib/plans";
+
+const gbOf = (mb: number) => (mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`);
 /** 모든 요금제에 들어 있는 것 */
 const INCLUDED = ["자동 백업", "무료 주소", "AI 도우미"];
 const GREEN = "#6ee7a0";
@@ -10,7 +12,6 @@ function Check({ children }: { children: React.ReactNode }) {
 
 /** 서버 요금제: 무료는 넓은 띠, 사양 4개는 화면 크기에 맞춰 1 · 2 · 4 칸 */
 export function ServerPlans({ price, compactOnMobile }: { price: { ramPerGbKrw: number; cpuPer100Krw: number; diskIncludedGb: number }; compactOnMobile?: boolean }) {
-  const cost = (gb: number) => (gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString();
   return (
     <>
     {/* 모바일 (랜딩 한 화면): 짧은 목록 */}
@@ -21,10 +22,10 @@ export function ServerPlans({ price, compactOnMobile }: { price: { ramPerGbKrw: 
             <span className="flex-1"><b className="block text-lg text-[#8fc6ff]">무료</b><span className="text-sm text-muted">4 GB · 7일마다 연장</span></span>
             <span className="text-2xl font-extrabold">0원</span>
           </Link>
-          {TIERS.map(({ gb, name, fit }) => (
-            <Link key={gb} href={`/order?mode=pool&ram=${gb}`} className={`flex items-center gap-3 px-5 py-3 ${gb === 4 ? "bg-accent/[0.1]" : ""}`}>
-              <span className="flex-1"><b className="block text-lg">{name} · {gb} GB{gb === 4 && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-xs text-white">인기</span>}</b><span className="text-sm text-muted">{fit}</span></span>
-              <span className="text-2xl font-extrabold">{cost(gb)}원</span>
+          {SERVER_TIERS.map(({ id, name, fit, memoryMb, priceKrw, best }) => (
+            <Link key={id} href={`/order?mode=pool&ram=${memoryMb / 1024}`} className={`flex items-center gap-3 px-5 py-3 ${best ? "bg-accent/[0.1]" : ""}`}>
+              <span className="flex-1"><b className="block text-lg">{name} · {gbOf(memoryMb)}{best && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-xs text-white">인기</span>}</b><span className="text-sm text-muted">{fit}</span></span>
+              <span className="text-2xl font-extrabold">{priceKrw.toLocaleString()}원</span>
             </Link>
           ))}
         </div>
@@ -45,24 +46,23 @@ export function ServerPlans({ price, compactOnMobile }: { price: { ramPerGbKrw: 
         <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-[#a9d4ff] px-8 py-4 text-center text-lg font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료로 시작</Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {TIERS.map(({ gb, name, fit }) => {
-          const best = gb === 4;
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {SERVER_TIERS.map(({ id, name, fit, memoryMb, diskMb, priceKrw, best }) => {
           return (
-            <div key={gb} className={`reveal flex flex-col rounded-3xl border p-7 md:p-8 ${best ? "border-accent/60 bg-accent/[0.08] shadow-[0_30px_80px_-30px_rgba(139,92,246,.6)]" : "border-white/10 bg-white/[0.03]"}`}>
+            <div key={id} className={`reveal flex flex-col rounded-3xl border p-7 md:p-8 ${best ? "border-accent/60 bg-accent/[0.08] shadow-[0_30px_80px_-30px_rgba(139,92,246,.6)]" : "border-white/10 bg-white/[0.03]"}`}>
               <div className="flex items-center justify-between">
                 <span className="text-xl font-bold">{name}</span>
                 {best && <span className="rounded-full bg-accent px-3 py-1 text-sm font-bold text-white">인기</span>}
               </div>
-              <div className="mt-4 whitespace-nowrap text-[clamp(2.2rem,3.2vw,3rem)] font-extrabold leading-none">{(gb * (price.ramPerGbKrw + price.cpuPer100Krw)).toLocaleString()}원</div>
+              <div className="mt-4 whitespace-nowrap text-[clamp(2.2rem,3.2vw,3rem)] font-extrabold leading-none">{priceKrw.toLocaleString()}원</div>
               <div className="mt-2 text-base text-muted">30일</div>
               <ul className="mt-7 flex-1 space-y-2.5 text-base text-white/85 sm:text-lg">
                 <Check>{fit}</Check>
-                <Check>메모리 {gb} GB</Check>
-                <Check>저장공간 {price.diskIncludedGb} GB</Check>
+                <Check>메모리 {gbOf(memoryMb)}</Check>
+                <Check>저장공간 {gbOf(diskMb)}</Check>
                 {INCLUDED.map((x) => <Check key={x}>{x}</Check>)}
               </ul>
-              <Link href={`/order?mode=pool&ram=${gb}`} className={`mt-8 rounded-full py-4 text-center text-lg font-bold ${best ? "bg-white text-[#05060a] hover:bg-white/90" : "border border-white/25 hover:bg-white hover:text-[#05060a]"}`}>선택</Link>
+              <Link href={`/order?mode=pool&ram=${memoryMb / 1024}`} className={`mt-8 rounded-full py-4 text-center text-lg font-bold ${best ? "bg-white text-[#05060a] hover:bg-white/90" : "border border-white/25 hover:bg-white hover:text-[#05060a]"}`}>선택</Link>
             </div>
           );
         })}

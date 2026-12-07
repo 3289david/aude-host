@@ -7,6 +7,9 @@ import { logActivity } from "./activity";
 import { randomToken } from "./security";
 
 const DAY = 86_400_000;
+import { SERVER_TIERS, tierByMemory } from "./tiers";
+export { SERVER_TIERS, tierByMemory, tierName } from "./tiers";
+
 export const POOL_PERIOD_DAYS = 30;
 /** 사양 서버마다 쓸 수 있는 포트 수 (만들 때 1개, 나머지는 서버의 네트워크 탭에서 필요할 때 추가) */
 export const POOL_PORTS = Number(process.env.POOL_PORTS ?? 100);
@@ -33,6 +36,9 @@ export function poolPrices() {
 export type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 
 export function validatePoolSpec(s: Spec) {
+  // 요금제 표(SERVER_TIERS)에 있는 크기면 그대로 OK
+  const tier = tierByMemory(s.memoryMb);
+  if (tier && s.diskMb === tier.diskMb && Number.isInteger(s.cpuPercent) && s.cpuPercent > 0 && s.cpuPercent <= POOL_LIMITS.pool.cpuPercent.max) return;
   const L = POOL_LIMITS.pool;
   for (const k of ["memoryMb", "diskMb", "cpuPercent"] as const) {
     const v = s[k], l = L[k];
@@ -42,8 +48,15 @@ export function validatePoolSpec(s: Spec) {
 
 export function quotePool(s: Spec, opts: { renewal?: boolean } = {}): number {
   if (!opts.renewal) validatePoolSpec(s); // 갱신은 늘어난 저장공간 그대로 (무료)
+  return monthlyKrw(s.memoryMb, s.cpuPercent);
+}
+
+/** 30일 가격: 요금제 표에 있는 크기면 표의 가격, 아니면 예전 계산 (RAM 1GB 당) */
+export function monthlyKrw(memoryMb: number, cpuPercent: number) {
+  const tier = tierByMemory(memoryMb);
+  if (tier) return tier.priceKrw;
   const p = poolPrices();
-  const raw = (s.memoryMb / 1024) * p.ramPerGbKrw + (s.cpuPercent / 100) * p.cpuPer100Krw; // 저장공간은 무료
+  const raw = (memoryMb / 1024) * p.ramPerGbKrw + (cpuPercent / 100) * p.cpuPer100Krw; // 저장공간은 무료
   return Math.max(10, Math.ceil(raw / 10) * 10);
 }
 
@@ -52,7 +65,8 @@ export const cpuForRam = (memoryMb: number) => Math.floor(memoryMb / 1024) * 100
 
 export async function createPool(userId: string, input: Spec) {
   validatePoolSpec(input);
-  const s = { ...input, cpuPercent: Math.max(input.cpuPercent, cpuForRam(input.memoryMb)) };
+  const tier = tierByMemory(input.memoryMb);
+  const s = { ...input, cpuPercent: Math.max(input.cpuPercent, tier?.cpuPercent ?? cpuForRam(input.memoryMb)) };
   const [pool] = await db.insert(t.resourcePools).values({ ownerId: userId, ...s, expiresAt: new Date(Date.now() + POOL_PERIOD_DAYS * DAY) }).returning();
   if (!pool) throw new Error("사양 생성 실패");
   await logActivity({ userId, action: "pool.created", meta: { poolId: pool.id, ...s } });
@@ -176,13 +190,10 @@ export async function quotePoolUpgrade(userId: string, poolId: string, want: { m
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
   if (!pool || pool.ownerId !== userId) throw new Error("내 사양만 늘릴 수 있어요.");
   if (pool.expiresAt < new Date()) throw new Error("만료된 사양은 먼저 연장해 주세요.");
-  const L = POOL_LIMITS.pool;
-  const ok = (v: number, l: { min: number; max: number; step: number }) => Number.isInteger(v) && v >= l.min && v <= l.max && v % l.step === 0;
-  if (!ok(want.memoryMb, L.memoryMb) || !ok(want.cpuPercent, L.cpuPercent)) throw new Error("고를 수 없는 크기예요.");
+  if (!tierByMemory(want.memoryMb) || !Number.isInteger(want.cpuPercent) || want.cpuPercent <= 0 || want.cpuPercent > POOL_LIMITS.pool.cpuPercent.max) throw new Error("고를 수 없는 크기예요.");
   if (want.memoryMb < pool.memoryMb || want.cpuPercent < pool.cpuPercent) throw new Error("줄이기는 할 수 없어요.");
   if (want.memoryMb === pool.memoryMb && want.cpuPercent === pool.cpuPercent) throw new Error("늘릴 만큼 골라 주세요.");
-  const p = poolPrices();
-  const monthly = (m: number, c: number) => (m / 1024) * p.ramPerGbKrw + (c / 100) * p.cpuPer100Krw;
+  const monthly = monthlyKrw;
   const days = Math.max(1, Math.ceil((pool.expiresAt.getTime() - Date.now()) / DAY));
   const raw = ((monthly(want.memoryMb, want.cpuPercent) - monthly(pool.memoryMb, pool.cpuPercent)) * Math.min(days, POOL_PERIOD_DAYS)) / POOL_PERIOD_DAYS;
   return { krw: raw <= 0 ? 0 : Math.max(10, Math.ceil(raw / 10) * 10), days };
