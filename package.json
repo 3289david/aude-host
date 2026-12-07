@@ -8,8 +8,7 @@
     "apps/worker",
     "apps/bot",
     "apps/ssh-gateway",
-    "apps/mc-shield",
-    "apps/tunnel"
+    "apps/mc-shield"
   ],
   "scripts": {
     "db:generate": "npm -w @aude/db run generate",

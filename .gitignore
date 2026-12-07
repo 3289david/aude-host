@@ -23,9 +23,5 @@ scripts/dev-test-account.md
 .DS_Store
 Thumbs.db
 
-# Aude Link: 예전 Node 단일 실행 파일(90MB)은 올리지 않는다. AudeLink.exe(100KB)는 같이 배포
-apps/web/public/download/aude-tunnel.exe
-apps/tunnel/agent/aude-tunnel.json
-apps/web/public/download/aude-tunnel.json
 apps/web/public/download/aude-link.json
 apps/web/public/download/aude-link-error.log

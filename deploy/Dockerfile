@@ -11,7 +11,6 @@ COPY apps/worker ./apps/worker
 COPY apps/bot ./apps/bot
 COPY apps/ssh-gateway ./apps/ssh-gateway
 COPY apps/mc-shield ./apps/mc-shield
-COPY apps/tunnel ./apps/tunnel
 RUN npm ci || npm install
 ARG NEXT_PUBLIC_PORTONE_IMP_CODE=""
 ARG NEXT_PUBLIC_ADSENSE_CLIENT=""

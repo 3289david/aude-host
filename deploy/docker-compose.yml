@@ -42,17 +42,4 @@ services:
       MC_SHIELD_STATS_BIND: 0.0.0.0
     ports: ["25565:25565"]
     depends_on: [db]
-  # Aude Link 중계 서버. 친구들이 붙는 공개 포트(30000-39999 TCP/UDP)와 PC 프로그램이 붙는 7700 을 연다.
-  # 웹사이트 터널은 Cloudflare 가 이 서버의 80 으로 넘긴다. Caddy 와 같은 서버면 TUNNEL_HTTP_PORT 를 8080 으로 바꾸고
-  # Cloudflare Origin Rules 로 *.krl.kr 의 목적지 포트를 8080 으로 지정한다. 관리 API(7701)는 내부 망에서만.
-  tunnel:
-    build: { context: .., dockerfile: deploy/Dockerfile }
-    command: npm -w @aude/tunnel run start
-    restart: unless-stopped
-    env_file: ../.env
-    environment:
-      TUNNEL_BIND: 0.0.0.0
-      TUNNEL_HTTP_PORT: "${TUNNEL_HTTP_PORT:-8080}"
-    ports: ["7700:7700", "${TUNNEL_HTTP_PORT:-8080}:${TUNNEL_HTTP_PORT:-8080}", "30000-39999:30000-39999/tcp", "30000-39999:30000-39999/udp"]
-    depends_on: [db]
 volumes: { pgdata: {}, plugins: {} }
