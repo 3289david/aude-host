@@ -8,7 +8,6 @@ import { VoxelStage } from "@/components/VoxelStage";
 import { FullPage } from "@/components/FullPage";
 import { CountUp } from "@/components/CountUp";
 import { Typing } from "@/components/Typing";
-import { PoolDemo } from "@/components/PoolDemo";
 import { AiChatDemo } from "@/components/AiChatDemo";
 import { subdomainBases } from "@aude/core/cloudflare";
 import { COMPANY_LINE } from "@/lib/company";
@@ -48,7 +47,7 @@ const FEATURES = [
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
-const PAGES = ["시작", "무료 사양", "서버 고르기", "장점", "AI", "주소", "공격 막기", "사양 구매", "기능", "후기", "Aude Link", "디스코드", "지금 시작"];
+const PAGES = ["시작", "무료 사양", "서버 고르기", "장점", "AI", "주소", "공격 막기", "기능", "후기", "디스코드", "지금 시작"];
 
 export default function Home() {
   const free = "/order?mode=free&line=MINECRAFT";
@@ -65,7 +64,7 @@ export default function Home() {
             <span className="text-grad block">누구나 가능한</span>
             <span className="mt-1 block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>
           </h1>
-          <p className="fade-up mx-auto mt-6 fp-lead text-white/75">{["무료 4GB 램", "20GB 저장공간", "24시간 작동", "AI 도우미"].map((x, i) => <span key={x} className="whitespace-nowrap">{i ? " · " : ""}{x}</span>)}</p>
+          <p className="fade-up mx-auto mt-6 fp-lead text-white/75">{["무료 4GB 램", "20GB 저장공간", "24시간 작동", "AI 도우미"].map((x, i) => <span key={x}>{i ? " · " : ""}<span className="whitespace-nowrap">{x}</span></span>)}</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
             <Link href="/dashboard" className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">대시보드</Link>
@@ -205,23 +204,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 사양 구매 */}
-      <section className="relative border-t border-white/5">
-        <div className="mx-auto grid max-w-7xl items-center gap-6 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
-          <div className="reveal">
-            <h2 className="fp-h font-extrabold tracking-tight">사양을 사서<br /><span className="text-grad-accent">원하는 대로</span><br />나눠 쓰세요.</h2>
-            <ul className="mt-10 hidden space-y-5 fp-lead text-muted md:block">
-              <li className="flex gap-3"><span className="text-accent">●</span>필요한 크기만큼만 먼저 구매</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>마크, 봇, 웹사이트까지 한 사양 안에서 여러 서버 운영</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>서버마다 크기를 자유롭게 배분하고 언제든 다시 조정</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>친구와 최대 10명까지 사양을 공유해 함께 쓰기</li>
-            </ul>
-            <Link href="/order?mode=pool" className="mt-6 inline-block md:mt-12 rounded-full bg-white px-9 py-4 text-base font-semibold text-[#05060a] transition hover:-translate-y-0.5">사양 구매하기 →</Link>
-          </div>
-          <div className="reveal"><PoolDemo /></div>
-        </div>
-      </section>
-
       {/* 기능 */}
       <section className="relative border-t border-white/5">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-3 md:py-10 lg:grid-cols-[1fr_1.6fr]">
@@ -251,19 +233,6 @@ export default function Home() {
             <img src="/img/review-user.png" alt="" className="h-11 w-11 rounded-full" />
             <span className="text-base text-muted">무료 서버 이용자</span>
           </div>
-        </div>
-      </section>
-
-      {/* Aude Link */}
-      <section className="relative overflow-hidden border-t border-white/5">
-        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_80%_50%,rgba(110,231,160,.10),transparent)]" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
-          <div className="reveal text-center lg:text-left">
-            <h2 className="fp-h font-extrabold tracking-tight">내 컴퓨터 서버도<br /><span className="text-[#6ee7a0]">주소 하나로.</span></h2>
-            <p className="mt-4 fp-lead text-muted">Aude Link · 공유기 설정 없이 바로 열어요.</p>
-            <Link href="/link" className="mt-6 inline-block rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">Aude Link 보기</Link>
-          </div>
-          <ModelSpin src="/models/link.glb?v=1" poster="/img/link/hero.webp" className="reveal mx-auto h-[34svh] w-full max-w-xl lg:h-[56vh]" />
         </div>
       </section>
 

@@ -8,6 +8,7 @@ import { HeaderActions } from "./HeaderActions";
 import { Logo } from "./Logo";
 import { Stars } from "./Stars";
 import { SideNav, type SideItem } from "./SideNav";
+import { MobileMenu } from "./MobileMenu";
 import { DISCORD_URL, DiscordIcon } from "./Discord";
 import { COMPANY_LINE } from "@/lib/company";
 import { LEGAL_DOCS } from "@/lib/legal";
@@ -38,6 +39,7 @@ async function site() {
 export async function Shell({ children, wide, bare, dark = true, stars = false, hero }: { children: React.ReactNode; wide?: boolean; bare?: boolean; dark?: boolean; stars?: boolean; hero?: Hero }) {
   const [user, locale, ann, where] = await Promise.all([getUser().catch(() => null), getLocale(), announcements(), site()]);
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
+  const pubNav = [{ href: "/shield", label: "Audefend" }, { href: "/pricing", label: "요금제" }, { href: "/blog", label: L("nav.blog") }, { href: "/status", label: "서비스 상태" }];
   const actions = <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
   // dash.aude.kr: 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
@@ -85,22 +87,19 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       {dark && stars && <Stars />}
       {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
       <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5">
+        <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 md:gap-8">
           <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Aude Host</Link>
           {where.pub ? (
             // aude.kr: 소개 메뉴만. 관리는 dash 로
             <>
               <nav className="hidden min-w-0 flex-1 items-center gap-6 whitespace-nowrap text-sm text-muted md:flex">
-                <Link href="/shield" className="hover:text-white">Audefend</Link>
-                <Link href="/link" className="hover:text-white">Aude Link</Link>
-                <Link href="/pricing" className="hover:text-white">요금제</Link>
-                <Link href="/blog" className="hover:text-white">{L("nav.blog")}</Link>
-                <Link href="/status" className="hover:text-white">서비스 상태</Link>
+                {pubNav.map((i) => <Link key={i.href} href={i.href} className="hover:text-white">{i.label}</Link>)}
               </nav>
               <div className="ml-auto flex items-center gap-2 text-sm">
-                <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="flex items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
-                <a href={`${where.app}/login`} className="whitespace-nowrap rounded-full px-4 py-2 font-semibold text-muted hover:text-white">{L("nav.login")}</a>
-                <a href={`${where.app}/register`} className="whitespace-nowrap rounded-full bg-white px-5 py-2 font-semibold text-[#05060a] hover:bg-white/90">무료로 시작</a>
+                <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
+                <a href={`${where.app}/login`} className="whitespace-nowrap rounded-full px-3 py-2 font-semibold text-muted hover:text-white sm:px-4">{L("nav.login")}</a>
+                <a href={`${where.app}/register`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">무료로 시작</a>
+                <MobileMenu items={[...pubNav, { href: DISCORD_URL, label: "디스코드" }]} />
               </div>
             </>
           ) : (<>
