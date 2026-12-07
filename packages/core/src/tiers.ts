@@ -6,10 +6,10 @@ export type Tier = { id: string; name: string; fit: string; memoryMb: number; di
 /** 요금 묶음: 게임(마크 등) · 가벼운 앱(봇 · 웹 · DB) · 가상 컴퓨터 */
 export type Group = "game" | "light" | "vps";
 
+/** 요금제 화면에 보여 줄 묶음 (가상 컴퓨터는 새로 팔지 않고, 예전 서버 연장 가격에만 쓴다) */
 export const GROUPS: { id: Group; name: string }[] = [
   { id: "game", name: "마인크래프트" },
   { id: "light", name: "디스코드 봇 · 웹사이트" },
-  { id: "vps", name: "가상 컴퓨터" },
 ];
 
 /** 서버 종류 → 요금 묶음 */
@@ -21,19 +21,25 @@ export function groupOf(category?: string | null): Group {
 
 /** 크기별 이름 (모든 묶음 공통) */
 const NAMES: [number, string][] = [
-  [512, "미니"], [1024, "베이직"], [2048, "라이트"], [4096, "스탠다드"], [6144, "스탠다드+"],
-  [8192, "플러스"], [12288, "플러스+"], [16384, "프로"], [24576, "프로+"], [32768, "맥스"],
+  [512, "미니"], [1024, "베이직"], [2048, "라이트"], [4096, "스탠다드"], [8192, "플러스"], [16384, "프로"], [32768, "맥스"],
 ];
 
 /** 묶음마다: 고를 수 있는 크기(GB), 1GB 당 30일 가격, 누구에게 맞는지 */
 const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, string][] }> = {
   game: {
     perGbKrw: 1500, best: 4,
-    sizes: [[2, "친구 5명 정도"], [4, "친구 10명 정도"], [6, "친구 15명 정도"], [8, "친구 20명 정도"], [12, "모드 서버 · 30명 정도"], [16, "모드 서버 · 40명 정도"], [24, "커뮤니티 · 60명 정도"], [32, "커뮤니티 · 80명 정도"]],
+    sizes: [
+      [1, "혼자 · 2명 정도"], [2, "친구 5명 정도"], [3, "친구 8명 정도"], [4, "친구 10명 정도"], [5, "친구 12명 정도"], [6, "친구 15명 정도"],
+      [8, "친구 20명 정도"], [10, "모드 서버 · 25명 정도"], [12, "모드 서버 · 30명 정도"], [16, "모드 서버 · 40명 정도"], [20, "커뮤니티 · 50명 정도"],
+      [24, "커뮤니티 · 60명 정도"], [28, "커뮤니티 · 70명 정도"], [32, "커뮤니티 · 80명 정도"],
+    ],
   },
   light: {
     perGbKrw: 1000, best: 1,
-    sizes: [[0.5, "가벼운 봇 하나"], [1, "봇 · 작은 웹사이트"], [2, "봇 여러 개 · 웹사이트"], [4, "큰 봇 · 앱"], [8, "큰 서비스"]],
+    sizes: [
+      [0.5, "가벼운 봇 하나"], [1, "봇 · 작은 웹사이트"], [1.5, "봇 두세 개"], [2, "봇 여러 개 · 웹사이트"], [3, "음악 봇 · 쇼핑몰"],
+      [4, "큰 봇 · 앱"], [6, "큰 서비스"], [8, "아주 큰 서비스"], [12, "회사 서비스"], [16, "가장 큰 서비스"],
+    ],
   },
   vps: {
     perGbKrw: 1500, best: 2,
@@ -54,8 +60,8 @@ export function tiersFor(category?: string | null): Tier[] {
     const memoryMb = gb * 1024;
     return {
       id: `${groupOf(category)}-${memoryMb}`, name: nameOf(memoryMb), fit, memoryMb,
-      diskMb: memoryMb <= 512 ? 5120 : memoryMb <= 1024 ? 10240 : 20480,
-      cpuPercent: Math.max(50, gb * 100),
+      diskMb: memoryMb <= 512 ? 5120 : memoryMb <= 1536 ? 10240 : 20480,
+      cpuPercent: Math.max(50, Math.round(gb * 100)),
       priceKrw: Math.round((gb * g.perGbKrw) / 10) * 10,
       best: gb === g.best,
     };

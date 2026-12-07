@@ -22,8 +22,8 @@ type MyPool = { id: string; memoryMb: number; cpuPercent: number; expiresAt: str
 /** 서버 종류(앱)에 따라 고를 수 있는 크기와 가격이 다르다 (결제 검증과 같은 표) */
 const presetsFor = (category?: string | null): (Spec & { name: string; fit: string; best?: boolean })[] => tiersFor(category);
 const METHODS: [Method, string][] = [["GROBLE", "카드"], ["POINTS", "포인트"], ["BANK_TRANSFER", "무통장"], ["CRYPTO", "가상화폐"]];
-/** 새로 만들 때 안 보여 주는 종류: 일반 사용자에게는 4가지만 (마크 · 디스코드 봇 · 웹사이트 · 가상 컴퓨터) */
-const HIDDEN = ["LAVALINK", "VOICE", "TELEGRAM_BOT", "DATABASE", "GAME"];
+/** 새로 만들 때 안 보여 주는 종류: 일반 사용자에게는 3가지만 (마크 · 디스코드 봇 · 웹사이트) */
+const HIDDEN = ["LAVALINK", "VOICE", "TELEGRAM_BOT", "DATABASE", "GAME", "GENERAL"];
 /** CPU 100% = 1 vCPU */
 const vcpu = (n: number) => `${+(n / 100).toFixed(2)} vCPU`;
 const round10 = (n: number) => Math.max(10, Math.ceil(n / 10) * 10);
@@ -55,6 +55,8 @@ export function OrderFlow() {
   const [line, setLine] = useState(sp.get("line") ?? "MINECRAFT");
   const [eggId, setEggId] = useState("");
   const [name, setName] = useState("");
+  // 앱 종류를 먼저 고른 다음에 크기를 고른다 (주소로 종류가 정해져 오면 바로 크기부터)
+  const [typed, setTyped] = useState(!!sp.get("line"));
   const [busy, setBusy] = useState(false);
 
   const freePlan = useMemo(() => (plans.data ?? []).find((p) => p.category === line && p.isFree), [plans.data, line]);
@@ -99,17 +101,34 @@ export function OrderFlow() {
   const spec = PRESETS.find((p) => p.memoryMb === pickMb) ?? PRESETS.find((p) => p.best) ?? PRESETS[0]!;
   const amount = costOf(spec);
   const lack = method === "POINTS" && (me.data?.points ?? 0) < amount;
-  const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (!!name.trim() && !!eggId));
+  const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (typed && !!name.trim() && !!eggId));
   const canFree = !!name.trim() && !!freePlan && !!eggId;
-  const cheapest = round10(monthly(PRESETS[0]!, pr));
+  // 가장 싼 유료 서버 (모든 종류 중)
+  const cheapest = Math.min(...paidLines.map((l) => tiersFor(l.category)[0]?.priceKrw ?? Infinity), round10(monthly(PRESETS[0]!, pr)));
   const freeMem = freePlan?.memoryMb ?? 4096, freeDisk = freePlan?.diskMb ?? 20480;
 
   /** 종류 · 템플릿 · 이름 (무료 서버 · 새 유료 서버 같이 씀) */
-  const picker = (lines: Line[]) => (
+  /** 1단계: 어떤 서버인지 (큰 카드) */
+  const typePicker = (lines: Line[]) => (
+    <div className="grid grid-cols-3 gap-3">
+      {lines.map((l) => {
+        const k = KINDS.find((x) => x.id === l.category);
+        const on = (mode === "free" || typed) && line === l.category;
+        return (
+          <button key={l.category} type="button" onClick={() => { setLine(l.category); setTyped(true); }}
+            className={cx("overflow-hidden rounded-3xl border text-left transition hover:-translate-y-0.5", on ? "border-accent ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:border-white/25")}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="aspect-[16/9] w-full object-cover" />}
+            <div className="px-4 py-3 text-base font-bold md:text-lg">{kindName(l)}</div>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  /** 마지막 단계: 템플릿 · 이름 */
+  const namePicker = () => (
             <>
-              <div className="flex flex-wrap gap-2">
-                {lines.map((l) => <button key={l.category} type="button" onClick={() => setLine(l.category)} className={cx("rounded-full px-5 py-2.5 text-sm font-semibold transition", line === l.category ? "bg-white text-[#05060a]" : "border border-line text-muted hover:text-white")}>{kindName(l)}</button>)}
-              </div>
               {lineEggs.length > 1 && (
                 <div className="flex flex-wrap gap-2">
                   {lineEggs.map((e) => <button key={e.id} onClick={() => setEggId(e.id)} className={cx("rounded-full px-4 py-2 text-xs font-semibold transition", eggId === e.id ? "bg-accent text-white" : "border border-line text-muted hover:text-white")}>{e.name}</button>)}
@@ -120,6 +139,9 @@ export function OrderFlow() {
               </div>
             </>
   );
+
+  /** 단계 제목 */
+  const step = (n: number, title: string) => <h3 className="text-lg font-bold"><span className="mr-2 text-accent">{n}</span>{title}</h3>;
 
   const go = async () => {
     setBusy(true);
@@ -169,19 +191,21 @@ export function OrderFlow() {
         <div className="space-y-6">
           {mode === "pool" ? (
             <>
-              {!up && picker(paidLines)}
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+              {!up && <>{step(1, "어떤 서버인가요?")}{typePicker(paidLines)}</>}
+              {(up || typed) && <>
+              {step(up ? 1 : 2, up ? "더 큰 크기를 고르세요" : "크기를 고르세요")}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
                 {PRESETS.map((p, i) => {
                   const off = smaller(p);
                   const now = up && p.memoryMb === mine!.memoryMb;
                   return (
                     <button key={p.memoryMb} type="button" disabled={off} onClick={() => setPickMb(p.memoryMb)}
-                      className={cx("relative rounded-3xl border p-5 text-left transition disabled:cursor-default disabled:opacity-35", spec.memoryMb === p.memoryMb && !off ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] enabled:hover:-translate-y-0.5 enabled:hover:border-white/25")}>
+                      className={cx("relative rounded-2xl border p-4 text-left transition disabled:cursor-default disabled:opacity-35", spec.memoryMb === p.memoryMb && !off ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] enabled:hover:-translate-y-0.5 enabled:hover:border-white/25")}>
                       {now ? <span className="absolute right-4 top-4 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">지금</span>
                         : !up && p.best && <span className="absolute right-4 top-4 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">추천</span>}
-                      <div className="text-2xl font-extrabold">{p.name}</div>
+                      <div className="text-2xl font-extrabold">{mb(p.memoryMb)}</div>
+                      <div className="mt-0.5 text-xs font-semibold text-accent">{p.name}</div>
                       <div className="mt-1 text-sm text-muted">{p.fit}</div>
-                      <div className="mt-1 text-xs text-muted">메모리 {mb(p.memoryMb)} · {vcpu(p.cpuPercent)}</div>
                       <div className="mt-2 whitespace-nowrap font-bold">
                         {off ? <span className="font-normal text-muted">-</span> : up ? <>+{krw(costOf(p))}</> : <>{krw(costOf(p))}<span className="text-xs font-normal text-muted"> /30일</span></>}
                       </div>
@@ -198,9 +222,11 @@ export function OrderFlow() {
               </div>
               {method === "BANK_TRANSFER" && <div className="max-w-xs"><Input className="auth-input" placeholder="입금자명" value={depositor} onChange={(e) => setDepositor(e.target.value)} /></div>}
               {lack && <p className="text-sm text-warn">포인트가 부족해요. <Link href="/points" className="underline">충전하기</Link></p>}
+              {!up && <>{step(3, "이름을 지어 주세요")}{namePicker()}</>}
+              </>}
             </>
           ) : freeLines.length === 0 ? <p className="text-muted">지금은 무료 서버를 만들 수 없어요.</p> : (
-            picker(freeLines)
+            <>{typePicker(freeLines)}{namePicker()}</>
 
           )}
         </div>
