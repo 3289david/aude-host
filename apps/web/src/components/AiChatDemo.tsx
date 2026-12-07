@@ -3,14 +3,14 @@ import { useEffect, useState } from "react";
 
 const STEPS: { who: "me" | "ai" | "log"; text: string }[] = [
   { who: "me", text: "마인크래프트 1.21 서버 만들고, 친구 3명 OP 줘" },
-  { who: "ai", text: "좋아요. Paper 1.21 서버를 만드는 중이에요." },
-  { who: "log", text: "✓ 서버 생성 완료 · RAM 4GB · 디스크 20GB" },
-  { who: "log", text: "✓ Paper 1.21 설치 · 포트 25565 열기" },
-  { who: "log", text: "✓ 친구 3명 OP 권한 부여" },
+  { who: "ai", text: "좋아요. 마크 서버를 만드는 중이에요." },
+  { who: "log", text: "✓ 서버를 만들었어요 · 램 4GB" },
+  { who: "log", text: "✓ 마크 1.21 설치 완료" },
+  { who: "log", text: "✓ 친구 3명에게 관리자 권한" },
   { who: "ai", text: "끝났어요! 주소는 myworld.mine.pub 입니다." },
-  { who: "me", text: "디스코드 봇도 GitHub에서 배포해줘" },
-  { who: "ai", text: "저장소를 받아 빌드하고 24시간 실행할게요. 위험한 작업은 먼저 물어볼게요." },
-  { who: "log", text: "✓ npm install · 빌드 · 봇 온라인" },
+  { who: "me", text: "디스코드 봇도 24시간 켜 줘" },
+  { who: "ai", text: "봇 파일을 올려 두고 24시간 켜 둘게요. 위험한 작업은 먼저 물어볼게요." },
+  { who: "log", text: "✓ 봇이 켜졌어요" },
 ];
 
 export function AiChatDemo() {

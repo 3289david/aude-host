@@ -34,16 +34,16 @@ const FEATURES = [
   ["웹 콘솔", "켜기, 끄기, 명령 입력을 한 화면에서."],
   ["파일 관리", "올리고, 고치고, 내려받기까지 브라우저에서."],
   ["자동 백업", "정해둔 시간에 저장하고 클릭 한 번에 복원."],
-  ["코드 자동 반영", "코드를 고치면 서버에도 알아서 반영돼요."],
+  ["자동 업데이트", "고친 내용이 서버에도 알아서 반영돼요."],
   ["내 주소", "krl.kr · mine.pub 무료 주소, 자물쇠 보안까지 자동."],
   ["공격 자동 차단", "모든 서버 기본 제공, 마인크래프트는 봇 접속까지 막아요."],
   ["자동 복구", "서버가 멈추면 스스로 다시 켜고 알려줍니다."],
-  ["DB 무제한", "데이터 저장 공간은 개수 제한 없이 만들어요."],
+  ["데이터베이스 무제한", "데이터 저장 공간은 개수 제한 없이 만들어요."],
   ["친구와 함께 관리", "초대하고 역할별로 권한을 나눠요."],
   ["AI 도우미", "모르는 건 물어보면 대신 해줘요."],
 ];
 
-const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "텔레그램 봇", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
+const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "데이터베이스", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
 const PAGES = ["시작", "무료 사양", "서버 고르기", "장점", "AI", "주소", "공격 막기", "기능", "후기", "디스코드", "지금 시작"];
 
@@ -77,7 +77,7 @@ export default function Home() {
           <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버 사양</h2>
           <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.png" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
           <div className="reveal mx-auto grid max-w-3xl grid-cols-2 gap-4 md:divide-x md:divide-white/10">
-            {([["램 (RAM)", 4096, "MB"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
+            {([["램 (RAM)", 4, "GB"], ["저장공간", 20, "GB"]] as const).map(([a, b, unit]) => (
               <div key={a}><div className="text-sm tracking-widest text-white/50">{a}</div>
                 <div className="mt-2 whitespace-nowrap text-[clamp(1.8rem,5vw,3.4rem)] font-extrabold leading-none"><CountUp to={b} /><span className="ml-1 text-[0.45em] font-bold text-white/60">{unit}</span></div>
               </div>
@@ -122,8 +122,8 @@ export default function Home() {
           <div className="mt-5 grid gap-3 md:mt-10 md:grid-cols-3 md:gap-5">
             {([
               ["완전 무료", "추가 비용 없이 0원이에요.", "/img/minecraft.png"],
-              ["쉬운 시작", "어려운 설정 없이 클릭 한 번이면 켜져요.", "/img/landing/domain.webp"],
-              ["공격 차단 기본", "나쁜 접속은 알아서 막아줘요.", "/img/shield/hero.webp"],
+              ["쉬운 시작", "어려운 설정 없이 클릭 한 번이면 켜져요.", "/img/landing/start.webp"],
+              ["공격 차단 기본", "나쁜 접속은 알아서 막아줘요.", "/img/shield/gate.webp"],
             ] as const).map(([t, d, img]) => (
               <div key={t} className="reveal flex items-center gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4 md:block md:p-7">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -167,7 +167,7 @@ export default function Home() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/img/landing/domain.webp" alt="" className="mx-auto mt-3 h-[15svh] w-auto [mask-image:radial-gradient(closest-side,#000_72%,transparent)] md:hidden" />
             <ul className="mt-10 hidden space-y-5 fp-lead text-muted md:block">
-              <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.map((d) => `*.${d}`).join(" · ")} 무료</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.join(" · ")} 주소 무료</li>
               <li className="flex gap-3"><span className="text-accent">●</span>마인크래프트도 주소만 입력하면 바로 접속</li>
               <li className="flex gap-3"><span className="text-accent">●</span>갖고 있는 내 주소도 연결, 보안은 자동</li>
             </ul>
