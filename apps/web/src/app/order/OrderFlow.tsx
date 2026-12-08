@@ -39,7 +39,8 @@ const Row = ({ k, v, sub }: { k: string; v: ReactNode; sub?: string }) => (
 export function OrderFlow() {
   const sp = useSearchParams();
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>(sp.get("mode") === "pool" ? "pool" : sp.get("mode") === "free" || sp.get("line") ? "free" : "pool");
+  // 모드 · 단계는 주소에 둔다: 새로고침 · 뒤로 가기에도 그대로. 모드가 없으면 무료/유료 고르는 화면부터
+  const mode: Mode | null = sp.get("mode") === "pool" || sp.get("upgrade") ? "pool" : sp.get("mode") === "free" ? "free" : null;
 
   // 유료 서버 구매 / 업그레이드
   const prices = useApi<Prices>("/api/pools/prices");
@@ -54,10 +55,9 @@ export function OrderFlow() {
   const plans = useApi<Plan[]>("/api/plans");
   const eggs = useApi<Egg[]>("/api/eggs");
   const [line, setLine] = useState(sp.get("line") ?? "MINECRAFT");
+  useEffect(() => { const l = sp.get("line"); if (l) setLine(l); }, [sp]);
   const [eggId, setEggId] = useState("");
   const [name, setName] = useState("");
-  // 앱 종류를 먼저 고른 다음에 크기를 고른다 (주소로 종류가 정해져 오면 바로 크기부터)
-  const [typed, setTyped] = useState(!!sp.get("line"));
   const [busy, setBusy] = useState(false);
   // 무료 서버: 이메일 · 휴대폰 인증을 마쳤는지 (위에서 먼저 보여 준다)
   const [verified, setVerified] = useState(false);
@@ -104,47 +104,35 @@ export function OrderFlow() {
   const spec = PRESETS.find((p) => p.memoryMb === pickMb) ?? PRESETS.find((p) => p.best) ?? PRESETS[0]!;
   const amount = costOf(spec);
   const lack = method === "POINTS" && (me.data?.points ?? 0) < amount;
-  const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (typed && !!name.trim() && !!eggId));
+  const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (!!name.trim() && !!eggId));
   const canFree = verified && !!name.trim() && !!freePlan && !!eggId;
   // 가장 싼 유료 서버 (모든 종류 중)
   const cheapest = Math.min(...paidLines.map((l) => tiersFor(l.category)[0]?.priceKrw ?? Infinity), round10(monthly(PRESETS[0]!, pr)));
   const freeMem = freePlan?.memoryMb ?? 4096, freeDisk = freePlan?.diskMb ?? 20480;
 
-  /** 종류 · 템플릿 · 이름 (무료 서버 · 새 유료 서버 같이 씀) */
-  /** 1단계: 어떤 서버인지 (큰 카드) */
-  const typePicker = (lines: Line[]) => (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {lines.map((l) => {
-        const k = KINDS.find((x) => x.id === l.category);
-        const on = (mode === "free" || typed) && line === l.category;
-        return (
-          <button key={l.category} type="button" onClick={() => { setLine(l.category); setTyped(true); }}
-            className={cx("overflow-hidden rounded-3xl border text-left transition hover:-translate-y-0.5", on ? "border-accent ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:border-white/25")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="aspect-[16/9] w-full object-cover" />}
-            <div className="px-4 py-3 text-base font-bold md:text-lg">{kindName(l)}</div>
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  /** 마지막 단계: 템플릿 · 이름 */
-  const namePicker = () => (
-            <>
-              {lineEggs.length > 1 && (
-                <div className="flex flex-wrap gap-2">
-                  {lineEggs.map((e) => <button key={e.id} onClick={() => setEggId(e.id)} className={cx("rounded-full px-4 py-2 text-xs font-semibold transition", eggId === e.id ? "bg-accent text-white" : "border border-line text-muted hover:text-white")}>{e.name}</button>)}
-                </div>
-              )}
-              <div className="rounded-3xl border border-white/15 bg-white/[0.04] p-2 pl-6 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/25">
-                <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (mode === "free" ? canFree : canPay)) void go(); }} placeholder="서버 이름" className="w-full bg-transparent py-3 text-xl font-bold outline-none placeholder:text-white/25" />
-              </div>
-            </>
-  );
-
-  /** 단계 제목 */
-  const step = (n: number, title: string) => <h3 className="text-lg font-bold"><span className="mr-2 text-accent">{n}</span>{title}</h3>;
+  // ───── 단계 ─────
+  type Step = "mode" | "kind" | "size" | "name" | "pay";
+  const STEPS: Step[] = !mode ? ["mode"] : mode === "free" ? ["mode", "kind", "name"] : up ? ["size", "pay"] : ["mode", "kind", "size", "name", "pay"];
+  // 주소에 단계가 없으면: 종류 · 크기가 이미 정해져 왔으면 그다음부터
+  const fallback: Step = !mode ? "mode" : up ? "size" : !sp.get("line") ? "kind" : mode === "free" ? "name" : sp.get("ram") ? "name" : "size";
+  const want: Step = (STEPS as string[]).includes(sp.get("step") ?? "") ? (sp.get("step") as Step) : fallback;
+  // 새로고침으로 이름이 비었으면 결제 대신 이름 단계를 보여 준다
+  const cur: Step = want === "pay" && !up && !name.trim() ? "name" : want;
+  const at = STEPS.indexOf(cur);
+  const goTo = (s: Step, extra: Record<string, string | null> = {}) => {
+    const q = new URLSearchParams(sp.toString());
+    q.set("step", s);
+    for (const [k, v] of Object.entries(extra)) { if (v === null) q.delete(k); else q.set(k, v); }
+    router.push(`/order?${q.toString()}`, { scroll: false });
+    window.scrollTo({ top: 0 });
+  };
+  const next = () => { const n = STEPS[at + 1]; if (n) goTo(n, cur === "size" ? { line, ram: String(spec.memoryMb / 1024) } : n === "size" || n === "name" ? { line } : {}); };
+  const back = () => { if (at > 0) router.back(); else router.push("/order"); };
+  const lines = mode === "free" ? freeLines : paidLines;
+  const lineName = (() => { const l = lines.find((x) => x.category === line); return l ? kindName(l) : "-"; })();
+  const TITLE: Record<Step, string> = { mode: "어떤 서버를 받을까요?", kind: "어떤 서버인가요?", size: up ? "더 큰 크기를 고르세요" : "크기를 고르세요", name: "이름을 지어 주세요", pay: "결제할게요" };
+  const canNext = cur === "kind" ? lines.some((l) => l.category === line) : cur === "size" ? !smaller(spec) : cur === "name" ? !!name.trim() && !!eggId : true;
+  const last = at === STEPS.length - 1;
 
   const go = async () => {
     setBusy(true);
@@ -165,58 +153,101 @@ export function OrderFlow() {
     } finally { setBusy(false); }
   };
 
-  return (
-    <div className="space-y-8">
-      {/* 무료 서버 / 유료 서버(또는 업그레이드): 같은 크기로 나란히 */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {([
-          ["free", "무료 서버", "0원", "마크 4GB · 봇 · 웹 · DB 1GB · 7일마다 무료 연장", "/img/thumb/minecraft.webp"],
-          mine
-            ? ["pool", "업그레이드", `RAM ${mb(mine.memoryMb)}`, "더 크게 바꿔요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
-            : ["pool", "유료 서버", `${krw(cheapest)}~`, "종류마다 알맞은 크기 · 여러 개 구매 가능", "/img/thumb/vps.webp"],
-        ] as const).map(([m, t, p, d, img]) => (
-          <button key={m} type="button" onClick={() => setMode(m as Mode)}
-            className={cx("group relative flex items-center gap-5 overflow-hidden rounded-3xl border p-6 text-left transition", mode === m ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={img} alt="" className="h-20 w-24 shrink-0 rounded-2xl object-cover" />
-            <span className="min-w-0">
-              <span className="block text-lg font-bold">{t}</span>
-              <span className="mt-0.5 block text-3xl font-extrabold">{p}</span>
-              <span className="mt-1 block text-xs text-muted">{d}</span>
-            </span>
-            {m === "free" && <span className="absolute right-4 top-4 rounded-full bg-ok px-2.5 py-0.5 text-[11px] font-bold text-[#05060a]">FREE</span>}
-          </button>
-        ))}
-      </div>
+  const card = (on: boolean) => cx("rounded-3xl border text-left transition", on ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25");
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        {/* 왼쪽: 고르기 */}
-        <div className="space-y-6">
-          {mode === "free" && <VerifyGate onReady={setVerified} />}
-          {mode === "pool" ? (
-            <>
-              {!up && <>{step(1, "어떤 서버인가요?")}{typePicker(paidLines)}</>}
-              {(up || typed) && <>
-              {step(up ? 1 : 2, up ? "더 큰 크기를 고르세요" : "크기를 고르세요")}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
-                {PRESETS.map((p, i) => {
-                  const off = smaller(p);
-                  const now = up && p.memoryMb === mine!.memoryMb;
-                  return (
-                    <button key={p.memoryMb} type="button" disabled={off} onClick={() => setPickMb(p.memoryMb)}
-                      className={cx("relative rounded-2xl border p-4 text-left transition disabled:cursor-default disabled:opacity-35", spec.memoryMb === p.memoryMb && !off ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] enabled:hover:-translate-y-0.5 enabled:hover:border-white/25")}>
-                      {now ? <span className="absolute right-4 top-4 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">지금</span>
-                        : !up && p.best && <span className="absolute right-4 top-4 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">추천</span>}
-                      <div className="text-2xl font-extrabold">{mb(p.memoryMb)}</div>
-                      <div className="mt-0.5 text-xs font-semibold text-accent">{p.name}</div>
-                      <div className="mt-1 text-sm text-muted">{p.fit}</div>
-                      <div className="mt-2 whitespace-nowrap font-bold">
-                        {off ? <span className="font-normal text-muted">-</span> : up ? <>+{krw(costOf(p))}</> : <>{krw(costOf(p))}<span className="text-xs font-normal text-muted"> /30일</span></>}
-                      </div>
-                    </button>
-                  );
-                })}
+  return (
+    <div className="mx-auto max-w-4xl pb-28">
+      {/* 단계 표시 */}
+      {STEPS.length > 1 && (
+        <div className="mb-8 flex gap-1.5">
+          {STEPS.map((x, i) => <div key={x} className={cx("h-1.5 flex-1 rounded-full", i <= at ? "bg-gradient-to-r from-accent to-[#c4b2ff]" : "bg-white/10")} />)}
+        </div>
+      )}
+      <div key={cur} className="tab-in-r space-y-6">
+        <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">{TITLE[cur]}</h2>
+
+        {/* 1. 무료 / 유료 */}
+        {cur === "mode" && (
+          <div className="grid gap-4 md:grid-cols-2">
+            {([
+              ["free", "무료 서버", "0원", "마크 4GB · 봇 · 웹 · DB 1GB · 7일마다 무료 연장", "/img/thumb/minecraft.webp"],
+              ["pool", "유료 서버", `${krw(cheapest)}~`, "종류마다 알맞은 크기 · 여러 개 구매 가능", "/img/thumb/vps.webp"],
+            ] as const).map(([m, t, p, d, img]) => (
+              <button key={m} type="button" onClick={() => goTo("kind", { mode: m, ram: null, upgrade: null })} className={cx("group relative flex items-center gap-5 overflow-hidden p-6", card(mode === m))}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img} alt="" className="h-20 w-24 shrink-0 rounded-2xl object-cover" />
+                <span className="min-w-0">
+                  <span className="block text-lg font-bold">{t}</span>
+                  <span className="mt-0.5 block text-3xl font-extrabold">{p}</span>
+                  <span className="mt-1 block text-xs text-muted">{d}</span>
+                </span>
+                {m === "free" && <span className="absolute right-4 top-4 rounded-full bg-ok px-2.5 py-0.5 text-[11px] font-bold text-[#05060a]">FREE</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* 2. 종류 */}
+        {cur === "kind" && (lines.length === 0 ? <p className="text-muted">지금은 만들 수 있는 서버가 없어요.</p> : (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {lines.map((l) => {
+              const k = KINDS.find((x) => x.id === l.category);
+              return (
+                <button key={l.category} type="button" onClick={() => { setLine(l.category); const n = STEPS[at + 1]; if (n) goTo(n, { line: l.category }); }} className={cx("overflow-hidden", card(line === l.category))}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="aspect-[16/9] w-full object-cover" />}
+                  <div className="px-4 py-3 text-base font-bold md:text-lg">{kindName(l)}</div>
+                  {mode === "pool" && <div className="px-4 pb-3 text-xs text-muted">{krw(tiersFor(l.category)[0]?.priceKrw ?? 0)}부터</div>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+
+        {/* 3. 크기 */}
+        {cur === "size" && (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            {PRESETS.map((p) => {
+              const off = smaller(p);
+              const now = up && p.memoryMb === mine!.memoryMb;
+              return (
+                <button key={p.memoryMb} type="button" disabled={off} onClick={() => setPickMb(p.memoryMb)}
+                  className={cx("relative rounded-2xl border p-4 text-left transition disabled:cursor-default disabled:opacity-35", spec.memoryMb === p.memoryMb && !off ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] enabled:hover:-translate-y-0.5 enabled:hover:border-white/25")}>
+                  {now ? <span className="absolute right-3 top-3 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">지금</span>
+                    : !up && p.best && <span className="absolute right-3 top-3 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">추천</span>}
+                  <div className="text-2xl font-extrabold">{mb(p.memoryMb)}</div>
+                  <div className="mt-0.5 text-xs font-semibold text-accent">{p.name}</div>
+                  <div className="mt-1 text-sm text-muted">{p.fit}</div>
+                  <div className="mt-2 whitespace-nowrap font-bold">
+                    {off ? <span className="font-normal text-muted">-</span> : up ? <>+{krw(costOf(p))}</> : <>{krw(costOf(p))}<span className="text-xs font-normal text-muted"> /30일</span></>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 4. 이름 (무료는 여기서 인증 · 만들기) */}
+        {cur === "name" && (
+          <div className="space-y-5">
+            {mode === "free" && <VerifyGate onReady={setVerified} />}
+            <div className="text-sm text-muted">{lineName}{mode === "pool" ? ` · ${spec.name} ${mb(spec.memoryMb)} · ${krw(amount)}/30일` : ` · 무료 ${mb(freeMem)} · 저장공간 ${mb(freeDisk)}`}</div>
+            {lineEggs.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {lineEggs.map((e) => <button key={e.id} type="button" onClick={() => setEggId(e.id)} className={cx("rounded-full px-4 py-2 text-xs font-semibold transition", eggId === e.id ? "bg-accent text-white" : "border border-line text-muted hover:text-white")}>{e.name}</button>)}
               </div>
+            )}
+            <div className="rounded-3xl border border-white/15 bg-white/[0.04] p-2 pl-6 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/25">
+              <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { if (mode === "free" ? canFree : canNext) { if (mode === "free") void go(); else next(); } } }}
+                placeholder={line === "MINECRAFT" ? "우리 야생 서버" : line === "DISCORD_BOT" ? "내 디스코드 봇" : "내 서버"} className="w-full bg-transparent py-3 text-xl font-bold outline-none placeholder:text-white/25" />
+            </div>
+          </div>
+        )}
+
+        {/* 5. 결제 */}
+        {cur === "pay" && (
+          <div className="grid gap-6 md:grid-cols-[1fr_320px]">
+            <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
                 {METHODS.map(([id, label]) => (
                   <button key={id} type="button" onClick={() => setMethod(id)} className={cx("rounded-full px-5 py-2.5 text-sm font-semibold transition", method === id ? "bg-white text-[#05060a]" : "border border-line text-muted hover:text-white")}>
@@ -226,62 +257,47 @@ export function OrderFlow() {
               </div>
               {method === "BANK_TRANSFER" && <div className="max-w-xs"><Input className="auth-input" placeholder="입금자명" value={depositor} onChange={(e) => setDepositor(e.target.value)} /></div>}
               {lack && <p className="text-sm text-warn">포인트가 부족해요. <Link href="/points" className="underline">충전하기</Link></p>}
-              {!up && <>{step(3, "이름을 지어 주세요")}{namePicker()}</>}
-              </>}
-            </>
-          ) : freeLines.length === 0 ? <p className="text-muted">지금은 무료 서버를 만들 수 없어요.</p> : (
-            <>{typePicker(freeLines)}{namePicker()}</>
-
-          )}
-        </div>
-
-        {/* 오른쪽: 무엇을 받는지 + 버튼 */}
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-3xl border border-line bg-white/[0.03] p-6">
-            <div className="text-sm text-muted">{mode === "free" ? "무료 서버" : up ? `업그레이드 · ${planName(mine!.memoryMb)} → ${spec.name}` : `${spec.name} · 메모리 ${mb(spec.memoryMb)}`}</div>
-            <dl className="mt-3 divide-y divide-line">
-              {up ? (
-                <>
-                  <Row k="RAM" v={`${mb(mine!.memoryMb)} → ${mb(spec.memoryMb)}`} />
-                  <Row k="CPU" v={`${vcpu(mine!.cpuPercent)} → ${vcpu(target(spec).cpuPercent)}`} />
-                  <Row k="트래픽" v="무제한" />
-                  <Row k="저장공간" v="그대로" sub="100GB 까지 무료 추가" />
-                  <Row k="남은 기간" v={`${daysLeft}일`} sub="이 기간만큼만 내요 · 만료일 그대로" />
-                  <Row k="안의 서버" v="그대로" sub="끄지 않고 바로 늘어나요" />
-                </>
-              ) : mode === "pool" ? (
-                <>
-                  <Row k="종류" v={(() => { const l = paidLines.find((x) => x.category === line); return l ? kindName(l) : "-"; })()} />
-                  <Row k="RAM" v={mb(spec.memoryMb)} />
-                  <Row k="CPU" v={vcpu(spec.cpuPercent)} />
-                  <Row k="트래픽" v="무제한" />
-                  <Row k="저장공간" v={mb(spec.diskMb)} sub="100GB 까지 무료 추가" />
-                  <Row k="포트" v="서버마다 100개" />
-                  <Row k="DB" v="무제한" />
-                  <Row k="백업" v="서버마다 10개" />
-                  <Row k="공격 차단" v="기본 포함" />
-                  <Row k="기간" v="30일" />
-                </>
-              ) : (
-                <>
-                  <Row k="종류" v={(() => { const l = freeLines.find((x) => x.category === line); return l ? kindName(l) : "-"; })()} />
-                  <Row k="RAM" v={mb(freeMem)} />
-                  <Row k="저장공간" v={mb(freeDisk)} />
-                  <Row k="트래픽" v="무제한" />
-                  <Row k="백업" v="10개" />
-                  <Row k="공격 차단" v="기본 포함" />
-                  <Row k="기간" v="7일" sub="버튼 한 번으로 무료 연장" />
-                </>
-              )}
-            </dl>
-            <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "업그레이드 금액" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{mode === "free" ? "무료" : krw(amount)}</span></div>
-            <button onClick={go} disabled={busy || (mode === "free" ? !canFree : !canPay)}
-              className="mt-5 w-full rounded-full bg-white py-3.5 text-base font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">
-              {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "업그레이드하기" : "결제하기"}
-            </button>
+            </div>
+            <div className="rounded-3xl border border-line bg-white/[0.03] p-6">
+              <dl className="divide-y divide-line">
+                {up ? (
+                  <>
+                    <Row k="크기" v={`${mb(mine!.memoryMb)} → ${mb(spec.memoryMb)}`} />
+                    <Row k="CPU" v={`${vcpu(mine!.cpuPercent)} → ${vcpu(target(spec).cpuPercent)}`} />
+                    <Row k="남은 기간" v={`${daysLeft}일`} sub="이 기간만큼만 내요 · 만료일 그대로" />
+                  </>
+                ) : (
+                  <>
+                    <Row k="서버" v={name || "-"} sub={lineName} />
+                    <Row k="크기" v={`${spec.name} · ${mb(spec.memoryMb)}`} sub={vcpu(spec.cpuPercent)} />
+                    <Row k="저장공간" v={mb(spec.diskMb)} sub="100GB 까지 무료 추가" />
+                    <Row k="공격 차단 · 백업" v="기본 포함" />
+                    <Row k="기간" v="30일" />
+                  </>
+                )}
+              </dl>
+              <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "업그레이드 금액" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{krw(amount)}</span></div>
+            </div>
           </div>
-        </aside>
+        )}
       </div>
+
+      {/* 아래: 이전 · 다음 */}
+      {cur !== "mode" && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/85 backdrop-blur">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-3 md:pl-64">
+            <button type="button" onClick={back} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">이전</button>
+            <span className="text-sm text-muted">{at + 1} / {STEPS.length}</span>
+            {last ? (
+              <button type="button" onClick={go} disabled={busy || (mode === "free" ? !canFree : !canPay)} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">
+                {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "업그레이드하기" : `${krw(amount)} 결제하기`}
+              </button>
+            ) : (
+              <button type="button" onClick={next} disabled={!canNext} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">다음</button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

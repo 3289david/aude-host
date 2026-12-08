@@ -8,6 +8,7 @@ import { VoxelStage } from "@/components/VoxelStage";
 import { FullPage } from "@/components/FullPage";
 import { CountUp } from "@/components/CountUp";
 import { Typing } from "@/components/Typing";
+import { tiersFor } from "@/lib/plans";
 import { AiChatDemo } from "@/components/AiChatDemo";
 import { subdomainBases } from "@aude/core/cloudflare";
 import { COMPANY_LINE } from "@/lib/company";
@@ -45,7 +46,7 @@ const FEATURES = [
 
 const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", "데이터베이스", "나만의 웹사이트", "말로 만드는 서버", "친구들과 함께 쓰는 서버"];
 
-const PAGES = ["시작", "무료 사양", "서버 고르기", "장점", "AI", "주소", "공격 막기", "기능", "후기", "디스코드", "지금 시작"];
+const PAGES = ["시작", "무료 사양", "저렴한 가격", "서버 고르기", "장점", "AI", "주소", "공격 막기", "기능", "후기", "디스코드", "지금 시작"];
 
 export default function Home() {
   const free = "/order?mode=free&line=MINECRAFT";
@@ -62,7 +63,7 @@ export default function Home() {
             <span className="text-grad block">누구나 가능한</span>
             <span className="mt-1 block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>
           </h1>
-          <p className="fade-up mx-auto mt-6 fp-lead text-white/75">{["마크 서버 무료 4GB", "봇 · 웹 무료 1GB", "24시간 작동", "AI 도우미"].map((x, i) => <span key={x}>{i ? " · " : ""}<span className="whitespace-nowrap">{x}</span></span>)}</p>
+          <p className="fade-up mx-auto mt-6 fp-lead text-white/75">{["무료 4GB 램", "20GB 저장공간", "24시간 작동", "AI 도우미"].map((x, i) => <span key={x}>{i ? " · " : ""}<span className="whitespace-nowrap">{x}</span></span>)}</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
             <Link href="/dashboard" className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">대시보드</Link>
@@ -74,20 +75,41 @@ export default function Home() {
       <section className="relative overflow-hidden border-t border-white/5">
         <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_45%,rgba(111,180,255,.12),transparent)]" />
         <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
-          <h2 className="reveal fp-h font-extrabold tracking-tight">무료 마크 서버 사양</h2>
+          <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버 사양</h2>
           <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.png" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
-          <div className="reveal mx-auto grid max-w-3xl grid-cols-3 gap-4 md:divide-x md:divide-white/10">
-            {([["램 (RAM)", 4, "GB"], ["CPU", 4, "코어"], ["저장공간", 20, "GB"]] as const).map(([a, b, unit]) => (
+          <div className="reveal mx-auto grid max-w-3xl grid-cols-2 gap-4 md:divide-x md:divide-white/10">
+            {([["램 (RAM)", 4096, "MB"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
               <div key={a}><div className="text-sm tracking-widest text-white/50">{a}</div>
                 <div className="mt-2 whitespace-nowrap text-[clamp(1.8rem,5vw,3.4rem)] font-extrabold leading-none"><CountUp to={b} /><span className="ml-1 text-[0.45em] font-bold text-white/60">{unit}</span></div>
               </div>
             ))}
           </div>
-          <p className="reveal mt-4 text-sm text-muted">디스코드 봇 · 웹사이트 · 데이터베이스는 1GB · 1코어 무료</p>
           <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
             <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">유료 서버 보기 →</Link>
           </div>
+        </div>
+      </section>
+
+      {/* 저렴한 가격 */}
+      <section className="relative overflow-hidden border-t border-white/5">
+        <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_45%,rgba(139,92,246,.16),transparent)]" />
+        <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
+          <h2 className="reveal fp-h font-extrabold tracking-tight">더 필요하면<br /><span className="text-grad-accent">월 500원부터.</span></h2>
+          <div className="reveal mx-auto mt-6 grid max-w-3xl grid-cols-2 gap-3 md:mt-8 md:grid-cols-4">
+            {([["디스코드 봇", "DISCORD_BOT", "/img/thumb/discord-bot.webp"], ["웹사이트 · 앱", "APP", "/img/thumb/apps.webp"], ["데이터베이스", "DATABASE", "/img/thumb/database.webp"], ["마인크래프트", "MINECRAFT", "/img/thumb/minecraft.webp"]] as const).map(([t, c, img]) => (
+              <Link key={c} href={`/order?mode=pool&line=${c}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] text-left transition hover:-translate-y-1 hover:border-white/25">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img} alt="" className="aspect-[5/2] w-full object-cover md:aspect-[16/9]" />
+                <div className="px-4 py-2.5 md:py-3">
+                  <div className="text-sm text-muted">{t}</div>
+                  <div className="mt-0.5 text-2xl font-extrabold">{(tiersFor(c)[0]?.priceKrw ?? 0).toLocaleString()}원<span className="ml-1 text-xs font-normal text-muted">부터</span></div>
+                </div>
+              </Link>
+            ))}
+          </div>
+          <p className="reveal mt-5 text-sm text-muted">30일 단위 · 자동 결제 없음 · 여러 개 구매 가능</p>
+          <Link href="/pricing" className="reveal mt-6 inline-block rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">요금제 보기</Link>
         </div>
       </section>
 
