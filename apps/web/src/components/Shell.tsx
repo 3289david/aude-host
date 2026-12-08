@@ -40,7 +40,7 @@ async function site() {
 export async function Shell({ children, wide, bare, dark = true, stars = false, hero }: { children: React.ReactNode; wide?: boolean; bare?: boolean; dark?: boolean; stars?: boolean; hero?: Hero }) {
   const [user, locale, ann, where] = await Promise.all([getUser().catch(() => null), getLocale(), announcements(), site()]);
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
-  const pubNav = [{ href: "/shield", label: "Audefend" }, { href: "/pricing", label: "요금제" }, { href: "/blog", label: L("nav.blog") }, { href: "/status", label: "서비스 상태" }];
+  const pubNav = [{ href: "/shield", label: "Audefend" }, { href: "/pricing", label: "요금제" }, { href: "/docs", label: "가이드" }, { href: "/faq", label: "FAQ" }, { href: "/blog", label: L("nav.blog") }, { href: "/status", label: "서비스 상태" }];
   const actions = <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
   // dash.aude.kr: 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
@@ -125,7 +125,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
           <span>© {new Date().getFullYear()} Aude Host</span>
           <div className="flex flex-wrap gap-5">
-            <Link href="/support">고객지원</Link>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
+            <Link href="/support">고객지원</Link><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
           </div>
         </div>
         <p className="mx-auto mt-4 max-w-6xl px-5 text-xs leading-relaxed text-muted/80">{COMPANY_LINE}</p>
