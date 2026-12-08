@@ -17,7 +17,7 @@ export default async function Page() {
           <Link href={`/blog/${top.slug}`} className="group grid overflow-hidden rounded-[2rem] border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60 md:grid-cols-[1.15fr_1fr]">
             <div className="relative overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/img/${coverOf(top.slug, top.title)}.png`} alt="" className="aspect-[16/10] h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+              <img loading="lazy" decoding="async" src={`/img/${coverOf(top.slug, top.title)}.webp`} alt="" className="aspect-[16/10] h-full w-full object-cover transition duration-500 group-hover:scale-105" />
               <span className="absolute left-5 top-5 rounded-full bg-accent px-3 py-1 text-xs font-bold text-white">새 글</span>
             </div>
             <div className="flex flex-col justify-center p-7 md:p-10">
@@ -35,7 +35,7 @@ export default async function Page() {
                 <Link key={p.slug} href={`/blog/${p.slug}`} className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60">
                   <div className="overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/img/thumb/${coverOf(p.slug, p.title)}.webp`} alt="" className="aspect-[16/9] w-full object-cover transition duration-500 group-hover:scale-105" />
+                    <img loading="lazy" decoding="async" src={`/img/thumb/${coverOf(p.slug, p.title)}.webp`} alt="" className="aspect-[16/9] w-full object-cover transition duration-500 group-hover:scale-105" />
                   </div>
                   <div className="flex flex-1 flex-col p-6">
                     <div className="text-xs text-muted">{postDate(p.publishedAt)}</div>

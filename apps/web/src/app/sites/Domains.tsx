@@ -93,7 +93,7 @@ export function Domains() {
               <button key={x.id} disabled={!!busy} onClick={() => create(x.id)}
                 className="group flex items-center gap-3 rounded-2xl border border-line bg-white/[0.03] p-3 text-left transition hover:-translate-y-0.5 hover:border-accent disabled:opacity-50">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="h-12 w-14 rounded-xl object-cover" />}
+                {k && <img loading="lazy" decoding="async" src={`/img/thumb/${k.img}.webp`} alt="" className="h-12 w-14 rounded-xl object-cover" />}
                 <span className="min-w-0 flex-1"><span className="block truncate font-bold">{x.name}</span><span className="block text-xs text-muted">{going ? "연결하는 중…" : k?.name ?? x.category}</span></span>
                 <span className="text-muted transition group-hover:translate-x-1 group-hover:text-white">→</span>
               </button>
@@ -129,7 +129,7 @@ function ServerCard({ s, reload }: { s: Srv; reload: () => Promise<void> }) {
     <article className="overflow-hidden rounded-3xl border border-line bg-white/[0.03]">
       <header className="flex flex-wrap items-center gap-4 p-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="h-14 w-16 rounded-xl object-cover" />}
+        {k && <img loading="lazy" decoding="async" src={`/img/thumb/${k.img}.webp`} alt="" className="h-14 w-16 rounded-xl object-cover" />}
         <div className="min-w-0 flex-1">
           <Link href={`/servers/${s.id}`} className="block truncate text-xl font-extrabold hover:text-accent">{s.name}</Link>
           <div className="mt-0.5 text-sm text-muted">{k?.name ?? s.category} · {KIND_LABEL[s.kind]}</div>

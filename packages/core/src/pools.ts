@@ -227,18 +227,29 @@ export const STORAGE_MAX_MB = 100 * 1024;
 export const STORAGE_AUTO_PCT = 80;
 
 /** 사양 안 서버들이 실제로 쓰는 디스크 (지금 값 → 안 되면 최근 측정값) */
-export async function poolDiskUsedMb(poolId: string): Promise<number> {
+// 목록을 열 때마다 패널에 묻지 않도록 1분 동안 기억한다
+const diskCache = new Map<string, { at: number; mb: number }>();
+
+export async function poolDiskUsedMb(poolId: string, opts: { fresh?: boolean } = {}): Promise<number> {
+  const hit = diskCache.get(poolId);
+  if (!opts.fresh && hit && Date.now() - hit.at < 60_000) return hit.mb;
+  const mb = await measureDisk(poolId);
+  diskCache.set(poolId, { at: Date.now(), mb });
+  return mb;
+}
+
+async function measureDisk(poolId: string): Promise<number> {
   const servers = await db.select().from(t.servers).where(and(eq(t.servers.poolId, poolId), ne(t.servers.status, "DELETED")));
-  let total = 0;
-  for (const s of servers) {
+  // 서버들을 한꺼번에 묻는다
+  const each = await Promise.all(servers.map(async (s) => {
     const live = await ops.resources(s).then((x) => x.diskMb).catch(() => null);
-    if (live !== null) { total += live; continue; }
+    if (live !== null) return live;
     const [last] = await db.select({ d: t.resourceSamples.diskMb }).from(t.resourceSamples)
       .where(and(eq(t.resourceSamples.serverId, s.id), gt(t.resourceSamples.createdAt, new Date(Date.now() - 30 * 60_000))))
       .orderBy(desc(t.resourceSamples.createdAt)).limit(1);
-    total += last?.d ?? 0;
-  }
-  return Math.round(total);
+    return last?.d ?? 0;
+  }));
+  return Math.round(each.reduce((a, b) => a + b, 0));
 }
 
 async function grantStorage(poolId: string) {
@@ -251,7 +262,7 @@ export async function requestStorage(userId: string, poolId: string) {
   if (pool.diskMb >= STORAGE_MAX_MB) throw new Error("저장공간은 최대 100GB 까지예요.");
   const pending = await db.query.storageRequests.findFirst({ where: and(eq(t.storageRequests.poolId, poolId), eq(t.storageRequests.status, "PENDING")) });
   if (pending) throw new Error("이미 검토 중인 신청이 있어요.");
-  const used = await poolDiskUsedMb(poolId);
+  const used = await poolDiskUsedMb(poolId, { fresh: true });
   const usagePct = Math.min(100, Math.round((used / pool.diskMb) * 100));
   if (usagePct < STORAGE_AUTO_PCT) throw new Error(`지금 ${usagePct}% 쓰는 중이에요. 80% 넘게 쓰면 바로 늘려 드려요.`);
   const auto = true;

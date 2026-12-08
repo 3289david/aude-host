@@ -31,7 +31,7 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
   const samples = metrics.data?.samples ?? [];
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_320px]">
       <div className="space-y-5">
         <Workbench s={s} startAi={startAi} onStats={(x) => setLive((p) => ({ ...p, ...x }))} />
       </div>

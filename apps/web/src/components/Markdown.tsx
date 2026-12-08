@@ -67,7 +67,7 @@ export function Markdown({ text, size = "base" }: { text: string; size?: "base" 
       blocks.push(
         <figure key={k++} className="my-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={alt} className="w-full rounded-3xl border border-line object-cover" />
+          <img loading="lazy" decoding="async" src={src} alt={alt} className="w-full rounded-3xl border border-line object-cover" />
           {alt && <figcaption className="mt-3 text-center text-sm text-muted">{alt}</figcaption>}
         </figure>,
       );

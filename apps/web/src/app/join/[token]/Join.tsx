@@ -32,7 +32,7 @@ export function Join({ token }: { token: string }) {
     <div className="theme-dark grid min-h-screen place-items-center bg-[radial-gradient(60%_50%_at_50%_0%,rgba(139,107,255,.25),transparent)] bg-[#05060a] px-5 text-white">
       <div className="w-full max-w-md">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/img/thumb/minecraft.webp" alt="" className="mx-auto mb-6 h-32 w-44 rounded-3xl object-cover" />
+        <img loading="lazy" decoding="async" src="/img/thumb/minecraft.webp" alt="" className="mx-auto mb-6 h-32 w-44 rounded-3xl object-cover" />
         {!info && !err && <p className="text-center text-white/60">불러오는 중…</p>}
         {!info && err && <p className="text-center text-white/70">{err}</p>}
         {info && !done && (

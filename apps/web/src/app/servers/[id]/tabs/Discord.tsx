@@ -23,7 +23,7 @@ export function Discord({ s }: TabProps) {
       <section className="overflow-hidden rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(88,101,242,.25),transparent)] p-6">
         <div className="flex flex-wrap items-center gap-5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/img/thumb/discord-bot.webp" alt="" className="h-20 w-28 rounded-2xl object-cover" />
+          <img loading="lazy" decoding="async" src="/img/thumb/discord-bot.webp" alt="" className="h-20 w-28 rounded-2xl object-cover" />
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-extrabold">내 디스코드에서 관리하기</h2>
             <p className="mt-1 text-sm text-muted">켜기 · 끄기 · 상태 확인{mc ? " · 채팅 연동 · OP 역할" : ""}을 디스코드에서 해요.</p>

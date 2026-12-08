@@ -142,7 +142,7 @@ function Bubble({ role, body, typing }: { role: Role; body: string; typing?: boo
     <div className="flex items-start gap-2.5">
       {staff ? <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ok/20 text-[11px] font-extrabold text-ok">상담</span>
         /* eslint-disable-next-line @next/next/no-img-element */
-        : <img src="/logo-512.png" alt="오드 도우미" className="mt-0.5 h-8 w-8 shrink-0 rounded-full bg-accent/15 p-1" />}
+        : <img loading="lazy" decoding="async" src="/logo-512.png" alt="오드 도우미" className="mt-0.5 h-8 w-8 shrink-0 rounded-full bg-accent/15 p-1" />}
       <div className={cx("max-w-[80%] whitespace-pre-wrap rounded-3xl rounded-tl-lg px-4 py-2.5 text-[15px] leading-7", staff ? "border border-ok/30 bg-ok/10" : "bg-white/[0.06]")}>
         {body || (typing && <span className="inline-flex gap-1 py-2"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/60" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/60 [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/60 [animation-delay:240ms]" /></span>)}
         {typing && body && <span className="ml-0.5 inline-block h-4 w-0.5 translate-y-0.5 animate-pulse bg-white/70" />}

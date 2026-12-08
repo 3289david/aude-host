@@ -68,7 +68,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       </div>
       <div className="hidden aspect-[3/4] overflow-hidden rounded-3xl border border-line bg-[#05060a] shadow-[0_30px_100px_-30px_rgba(139,107,255,.45)] md:block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={mode === "login" ? "/img/auth-login.webp" : "/img/auth-register.webp"} alt="" className="h-full w-full object-cover" width={1000} height={1333} />
+        <img loading="lazy" decoding="async" src={mode === "login" ? "/img/auth-login.webp" : "/img/auth-register.webp"} alt="" className="h-full w-full object-cover" width={1000} height={1333} />
       </div>
     </div>
   );

@@ -76,7 +76,7 @@ export default function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_45%,rgba(111,180,255,.12),transparent)]" />
         <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버 사양</h2>
-          <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.png" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
+          <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.webp" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
           <div className="reveal mx-auto grid max-w-3xl grid-cols-3 gap-3 md:gap-4 md:divide-x md:divide-white/10">
             {([["램 (RAM)", 4096, "MB"], ["CPU", 4, "코어"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
               <div key={a}><div className="text-sm tracking-widest text-white/50">{a}</div>
@@ -100,7 +100,7 @@ export default function Home() {
             {([["디스코드 봇", "DISCORD_BOT", "/img/thumb/discord-bot.webp"], ["앱 · 웹사이트", "APP", "/img/thumb/apps.webp"], ["데이터베이스", "DATABASE", "/img/thumb/database.webp"], ["마인크래프트", "MINECRAFT", "/img/thumb/minecraft.webp"]] as const).map(([t, c, img]) => (
               <Link key={c} href={`/order?mode=pool&line=${c}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] text-left transition hover:-translate-y-1 hover:border-white/25">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img} alt="" className="aspect-[5/2] w-full object-cover md:aspect-[16/9]" />
+                <img loading="lazy" decoding="async" src={img} alt="" className="aspect-[5/2] w-full object-cover md:aspect-[16/9]" />
                 <div className="px-4 py-2.5 md:py-3">
                   <div className="text-sm text-muted">{t}</div>
                   <div className="mt-0.5 text-2xl font-extrabold">{(tiersFor(c)[0]?.priceKrw ?? 0).toLocaleString()}원<span className="ml-1 text-xs font-normal text-muted">부터</span></div>
@@ -122,7 +122,7 @@ export default function Home() {
                 <div className="overflow-hidden bg-[#0b0d14]">
                   {photo(r.slug) ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo(r.slug)!} alt={r.title} className="h-[13svh] w-full object-cover transition duration-500 group-hover:scale-[1.05] md:h-[clamp(120px,18vh,300px)]" />
+                    <img loading="lazy" decoding="async" src={photo(r.slug)!} alt={r.title} className="h-[13svh] w-full object-cover transition duration-500 group-hover:scale-[1.05] md:h-[clamp(120px,18vh,300px)]" />
                   ) : (
                     <VoxelStage preset={r.preset} seed={r.seed} className="pointer-events-none h-[13svh] w-full md:h-[clamp(120px,18vh,300px)]" />
                   )}
@@ -143,13 +143,13 @@ export default function Home() {
           <h2 className="reveal fp-h font-extrabold tracking-tight">왜 Aude 인가요?</h2>
           <div className="mt-5 grid gap-3 md:mt-10 md:grid-cols-3 md:gap-5">
             {([
-              ["완전 무료", "추가 비용 없이 0원이에요.", "/img/minecraft.png"],
+              ["완전 무료", "추가 비용 없이 0원이에요.", "/img/minecraft.webp"],
               ["쉬운 시작", "어려운 설정 없이 클릭 한 번이면 켜져요.", "/img/landing/start.webp"],
               ["공격 차단 기본", "나쁜 접속은 알아서 막아줘요.", "/img/shield/gate.webp"],
             ] as const).map(([t, d, img]) => (
               <div key={t} className="reveal flex items-center gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4 md:block md:p-7">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img} alt="" className="h-[11svh] w-[11svh] shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)] md:mx-auto md:h-44 md:w-44" />
+                <img loading="lazy" decoding="async" src={img} alt="" className="h-[11svh] w-[11svh] shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)] md:mx-auto md:h-44 md:w-44" />
                 <div className="md:mt-4 md:text-center">
                   <h3 className="text-xl font-extrabold md:text-2xl">{t}</h3>
                   <p className="mt-1 text-sm text-muted md:text-base">{d}</p>
@@ -186,7 +186,7 @@ export default function Home() {
           <div className="reveal">
             <h2 className="fp-h font-extrabold tracking-tight">숫자 대신<br /><span className="text-grad-accent">기억하기 쉬운 주소로 접속해요.</span></h2>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/landing/domain.webp" alt="" className="mx-auto mt-3 h-[15svh] w-auto [mask-image:radial-gradient(closest-side,#000_72%,transparent)] md:hidden" />
+            <img loading="lazy" decoding="async" src="/img/landing/domain.webp" alt="" className="mx-auto mt-3 h-[15svh] w-auto [mask-image:radial-gradient(closest-side,#000_72%,transparent)] md:hidden" />
             <ul className="mt-10 hidden space-y-5 fp-lead text-muted md:block">
               <li className="flex gap-3"><span className="text-accent">●</span>{DOMAINS.join(" · ")} 주소 무료</li>
               <li className="flex gap-3"><span className="text-accent">●</span>마인크래프트도 주소만 입력하면 바로 접속</li>
@@ -195,7 +195,7 @@ export default function Home() {
           </div>
           <div className="reveal space-y-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/landing/domain.webp" alt="" className="mx-auto hidden h-[30vh] w-auto [mask-image:radial-gradient(closest-side,#000_72%,transparent)] md:block" />
+            <img loading="lazy" decoding="async" src="/img/landing/domain.webp" alt="" className="mx-auto hidden h-[30vh] w-auto [mask-image:radial-gradient(closest-side,#000_72%,transparent)] md:block" />
             {DOMAINS.flatMap((d, i) => [[`play.${d}`, "마인크래프트"], [i ? `shop.${d}` : `mybot.${d}`, i ? "웹사이트" : "디스코드 봇"]]).map(([addr, what]) => (
               <div key={addr} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-3 md:px-6 md:py-5">
                 <i className="h-2.5 w-2.5 rounded-full bg-[#6ee7a0]" />
@@ -212,7 +212,7 @@ export default function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_30%_50%,rgba(248,113,113,.12),transparent)]" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain [mask-image:radial-gradient(closest-side,#000_72%,transparent)] lg:h-[56vh]" />
+          <img loading="lazy" decoding="async" src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain [mask-image:radial-gradient(closest-side,#000_72%,transparent)] lg:h-[56vh]" />
           <div className="reveal text-center lg:text-left">
             <h2 className="fp-h font-extrabold tracking-tight">누가 공격해도<br /><span className="text-grad-accent">서버는 켜져 있어요.</span></h2>
             <ul className="mx-auto mt-6 inline-block space-y-2 text-left text-base text-white/80 md:text-lg">
@@ -249,7 +249,7 @@ export default function Home() {
           </blockquote>
           <div className="reveal mt-6 flex items-center justify-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/review-user.png" alt="" className="h-11 w-11 rounded-full" />
+            <img loading="lazy" decoding="async" src="/img/review-user.png" alt="" className="h-11 w-11 rounded-full" />
             <span className="text-base text-muted">무료 서버 이용자</span>
           </div>
         </div>

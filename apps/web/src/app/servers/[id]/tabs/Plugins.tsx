@@ -61,7 +61,7 @@ function Search({ s, word, modpack }: { s: TabProps["s"]; word: string; modpack?
           {res.data.hits.map((h) => (
             <button key={h.project_id} onClick={() => setProj(h)} className="flex gap-3 rounded-2xl border border-line p-3 text-left transition hover:border-white/30 hover:bg-white/[0.03]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {h.icon_url ? <img src={h.icon_url} alt="" className="h-11 w-11 shrink-0 rounded-lg" /> : <div className="h-11 w-11 shrink-0 rounded-lg bg-line" />}
+              {h.icon_url ? <img loading="lazy" decoding="async" src={h.icon_url} alt="" className="h-11 w-11 shrink-0 rounded-lg" /> : <div className="h-11 w-11 shrink-0 rounded-lg bg-line" />}
               <span className="min-w-0"><b className="block truncate">{h.title}</b><span className="line-clamp-2 text-xs text-muted">{h.description}</span><span className="text-xs text-muted">{h.downloads.toLocaleString()} 다운로드</span></span>
             </button>
           ))}

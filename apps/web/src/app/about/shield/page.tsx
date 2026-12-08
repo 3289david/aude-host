@@ -73,7 +73,7 @@ export default function ShieldLanding() {
               </div>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/shield/hero.webp" alt="보호막에 둘러싸인 서버" className={`fade-up float-slow mx-auto h-[28svh] w-auto md:h-auto md:w-full md:max-w-[520px] ${mask}`} />
+            <img loading="lazy" decoding="async" src="/img/shield/hero.webp" alt="보호막에 둘러싸인 서버" className={`fade-up float-slow mx-auto h-[28svh] w-auto md:h-auto md:w-full md:max-w-[520px] ${mask}`} />
           </div>
         </section>
 
@@ -82,7 +82,7 @@ export default function ShieldLanding() {
           <section key={r.img} className="relative overflow-hidden">
             <div className={`relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:gap-12 md:py-12 lg:grid-cols-2 ${i % 2 ? "lg:[&>*:first-child]:order-2" : ""}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={r.img} alt="" className={`reveal mx-auto h-[26svh] w-auto md:h-auto md:w-full md:max-w-[480px] ${mask}`} />
+              <img loading="lazy" decoding="async" src={r.img} alt="" className={`reveal mx-auto h-[26svh] w-auto md:h-auto md:w-full md:max-w-[480px] ${mask}`} />
               <div className="reveal">
                 <h2 className="fp-h font-extrabold tracking-tight">{r.title}</h2>
                 <p className="mt-3 max-w-lg fp-lead text-muted md:mt-6">{r.body}</p>

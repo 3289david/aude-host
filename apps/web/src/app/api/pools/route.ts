@@ -13,20 +13,25 @@ export const GET = route(async () => {
   const pending = await storageState(pools.map((p) => p.id));
   return Promise.all(pools.map(async (p) => {
     const isOwner = p.ownerId === u.id;
-    const servers = await db.query.servers.findMany({ where: and(eq(t.servers.poolId, p.id), ne(t.servers.status, "DELETED")), with: { plan: true, egg: true, owner: true } });
-    const members = await db.select({ id: t.users.id, name: t.users.name, email: t.users.email }).from(t.poolMembers).innerJoin(t.users, eq(t.users.id, t.poolMembers.userId)).where(eq(t.poolMembers.poolId, p.id));
-    const owner = isOwner ? null : await db.query.users.findFirst({ where: eq(t.users.id, p.ownerId) });
+    // 서로 상관없는 조회는 한꺼번에
+    const [servers, members, owner, diskUsedMb, used] = await Promise.all([
+      db.query.servers.findMany({ where: and(eq(t.servers.poolId, p.id), ne(t.servers.status, "DELETED")), with: { plan: true, egg: true, owner: true } }),
+      db.select({ id: t.users.id, name: t.users.name, email: t.users.email }).from(t.poolMembers).innerJoin(t.users, eq(t.users.id, t.poolMembers.userId)).where(eq(t.poolMembers.poolId, p.id)),
+      isOwner ? Promise.resolve(null) : db.query.users.findFirst({ where: eq(t.users.id, p.ownerId) }),
+      poolDiskUsedMb(p.id).catch(() => 0),
+      poolUsage(p.id),
+    ]);
     // 종류: 안의 서버, 없으면 살 때 고른 종류 (이름 · 가격을 그 종류의 표에서)
     const category = servers[0]?.category ?? await poolCategory(p.id);
     return {
       category,
       // 실제로 쓰는 저장공간 (80% 넘으면 늘리기 버튼)
-      diskUsedMb: await poolDiskUsedMb(p.id).catch(() => 0),
+      diskUsedMb,
       id: p.id, memoryMb: p.memoryMb, diskMb: p.diskMb, cpuPercent: p.cpuPercent, expiresAt: p.expiresAt, renewKrw: quotePool(p, { renewal: true, category }), storagePending: pending.has(p.id), storageMaxed: p.diskMb >= STORAGE_MAX_MB,
       isOwner, ownerName: isOwner ? u.name : owner?.name ?? "",
       // 공유받은 사람에게는 다른 사람의 이메일을 보여주지 않는다
       members: members.map((m) => ({ id: m.id, name: m.name, email: isOwner ? m.email : null, me: m.id === u.id })),
-      used: await poolUsage(p.id),
+      used,
       servers: servers.map((s) => ({
         id: s.id, name: s.name, status: s.status, category: s.category, egg: s.egg?.name ?? null,
         memoryMb: s.plan.memoryMb, diskMb: s.plan.diskMb, cpuPercent: s.plan.cpuPercent,

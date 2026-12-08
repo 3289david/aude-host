@@ -29,7 +29,7 @@ function ServerCard({ href, img, contain, badge, title, sub, warn, quick, main, 
   const pic = (
     <div className="relative overflow-hidden bg-[#0b0d14]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={img} alt="" className={cx("aspect-[16/8] w-full transition duration-500 group-hover:scale-105", contain ? "object-contain p-3 [mask-image:radial-gradient(closest-side,#000_75%,transparent)]" : "object-cover")} />
+      <img loading="lazy" decoding="async" src={img} alt="" className={cx("aspect-[16/8] w-full transition duration-500 group-hover:scale-105", contain ? "object-contain p-3 [mask-image:radial-gradient(closest-side,#000_75%,transparent)]" : "object-cover")} />
       {badge && <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold backdrop-blur"><i className={cx("h-2 w-2 rounded-full", badge[1])} />{badge[0]}</span>}
     </div>
   );
@@ -112,7 +112,7 @@ export function ServersView() {
       {empty && (
         <div className="rounded-[2rem] border border-line bg-white/[0.03] p-10 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/img/servers/empty.webp" alt="" className="mx-auto mb-4 h-40 w-40 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]" />
+          <img loading="lazy" decoding="async" src="/img/servers/empty.webp" alt="" className="mx-auto mb-4 h-40 w-40 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]" />
           <p className="text-xl font-bold">아직 서버가 없어요</p>
           <p className="mt-2 text-muted">무료 서버로 시작하거나, 유료 서버를 구매해 보세요.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">

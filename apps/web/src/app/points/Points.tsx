@@ -81,7 +81,7 @@ function Charge() {
 
   const pill = (on: boolean) => cx("rounded-2xl border p-4 text-left transition", on ? "border-accent bg-accent/10 ring-2 ring-accent/40" : "border-line hover:border-white/30");
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
       <div className="space-y-8">
         <section>
           <h2 className="mb-3 text-lg font-bold">얼마나 충전할까요?</h2>

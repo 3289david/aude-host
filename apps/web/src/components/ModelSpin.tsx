@@ -80,7 +80,7 @@ export function ModelSpin({ src, poster, className = "", speed = 0.35 }: { src: 
   return (
     <div ref={host} className={`relative ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {poster && <img src={poster} alt="" className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-700 [mask-image:radial-gradient(closest-side,#000_72%,transparent)] ${ready ? "opacity-0" : "opacity-100"}`} />}
+      {poster && <img loading="lazy" decoding="async" src={poster} alt="" className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-700 [mask-image:radial-gradient(closest-side,#000_72%,transparent)] ${ready ? "opacity-0" : "opacity-100"}`} />}
     </div>
   );
 }

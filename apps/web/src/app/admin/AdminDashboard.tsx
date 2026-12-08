@@ -118,7 +118,7 @@ export function AdminDashboard({ go }: { go: (id: string) => void }) {
         </div>
       ) : <div className="w-fit rounded-full border border-ok/30 bg-ok/10 px-4 py-2 text-sm text-ok">✓ 처리할 일이 없어요</div>}
 
-      <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Panel title="매출 · 30일">
           <Bars days={days} values={revVals} fmt={(n) => `${won(n)}원`} detail={(i) => `주문 ${rev.get(days[i]!)?.orders ?? 0}건`} />
         </Panel>

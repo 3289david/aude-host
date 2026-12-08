@@ -70,7 +70,7 @@ export function OrderView({ id }: { id: string }) {
           {rates.error && <p className="mt-2 text-sm text-bad">{rates.error}</p>}
           {d.crypto && (
             <div className="mt-4 flex flex-col gap-4 rounded-lg bg-panel2 p-4 sm:flex-row">
-              {qr && <img src={qr} alt="주소 QR" className="h-36 w-36 rounded bg-white p-1" />}
+              {qr && <img loading="lazy" decoding="async" src={qr} alt="주소 QR" className="h-36 w-36 rounded bg-white p-1" />}
               <div className="space-y-2 text-sm">
                 <div>보낼 금액: <b className="font-mono">{d.crypto.amountCrypto}</b> <Copy text={d.crypto.amountCrypto} /></div>
                 <div className="break-all">주소: <span className="font-mono">{d.crypto.address}</span> <Copy text={d.crypto.address} /></div>

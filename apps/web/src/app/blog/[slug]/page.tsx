@@ -36,7 +36,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         {/* 대표 그림 */}
         <div className="relative mt-10 overflow-hidden rounded-[2rem] border border-line">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/img/${coverOf(slug, p.title)}.png`} alt="" className="aspect-[16/8] w-full object-cover" />
+          <img loading="lazy" decoding="async" src={`/img/${coverOf(slug, p.title)}.webp`} alt="" className="aspect-[16/8] w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#05060a]/70 via-transparent to-transparent" />
         </div>
 
@@ -62,7 +62,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             {others.map((o) => (
               <Link key={o.slug} href={`/blog/${o.slug}`} className="group overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/img/thumb/${coverOf(o.slug, o.title)}.webp`} alt="" className="aspect-[16/8] w-full object-cover" />
+                <img loading="lazy" decoding="async" src={`/img/thumb/${coverOf(o.slug, o.title)}.webp`} alt="" className="aspect-[16/8] w-full object-cover" />
                 <div className="p-5"><div className="font-bold group-hover:text-accent">{o.title}</div><div className="mt-1 line-clamp-2 text-sm text-muted">{o.excerpt}</div><div className="mt-2 text-xs text-muted">{date(o.publishedAt)}</div></div>
               </Link>
             ))}

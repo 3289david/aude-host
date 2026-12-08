@@ -47,7 +47,7 @@ export function Players({ s }: TabProps) {
   const row = (n: string, right: React.ReactNode, sub?: string) => (
     <div key={n} className="flex items-center gap-3 py-2.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`https://mc-heads.net/avatar/${encodeURIComponent(n)}/32`} alt="" className="h-8 w-8 rounded-lg bg-white/5" />
+      <img loading="lazy" decoding="async" src={`https://mc-heads.net/avatar/${encodeURIComponent(n)}/32`} alt="" className="h-8 w-8 rounded-lg bg-white/5" />
       <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{n}</span>{sub && <span className="block truncate text-xs text-muted">{sub}</span>}</span>
       <span className="flex shrink-0 gap-1.5">{right}</span>
     </div>
@@ -55,7 +55,7 @@ export function Players({ s }: TabProps) {
   const empty = (t: string) => <p className="py-10 text-center text-sm text-muted">{t}</p>;
 
   return (
-    <div className="grid gap-6 md:grid-cols-[200px_1fr]">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
       <div className="flex gap-1 overflow-x-auto md:flex-col">
         {nav.map((n) => (
           <button key={n.id} onClick={() => { setSec(n.id); setName(""); }}

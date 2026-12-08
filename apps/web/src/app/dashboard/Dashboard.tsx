@@ -139,7 +139,7 @@ export function Dashboard() {
                   <Link href={`/servers/${s.id}`} className="block">
                     <div className="relative overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="aspect-[16/8] w-full object-cover transition duration-500 group-hover:scale-105" />}
+                      {k && <img loading="lazy" decoding="async" src={`/img/thumb/${k.img}.webp`} alt="" className="aspect-[16/8] w-full object-cover transition duration-500 group-hover:scale-105" />}
                       <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold backdrop-blur"><i className={cx("h-2 w-2 rounded-full", dot)} />{label}</span>
                       {u && <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs backdrop-blur">가동률 {(u.ratio * 100).toFixed(1)}%</span>}
                     </div>
@@ -169,7 +169,7 @@ export function Dashboard() {
             <Link key={m.href} href={m.href} className="group w-40 shrink-0 overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60 sm:w-auto">
               <div className="overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/img/thumb/${m.img}.webp`} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
+                <img loading="lazy" decoding="async" src={`/img/thumb/${m.img}.webp`} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
               </div>
               <div className="px-4 py-3">
                 <div className="flex items-center justify-between text-sm font-bold">{m.label}<span className="text-muted transition group-hover:translate-x-0.5 group-hover:text-white">+</span></div>

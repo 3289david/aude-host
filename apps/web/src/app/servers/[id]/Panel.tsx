@@ -165,7 +165,7 @@ export function Panel({ id }: { id: string }) {
       {/* 작은 메뉴 (2개 이상일 때만) */}
       <Slide k={cur.id} index={mains.findIndex((m) => m.id === cur.id)}>
       {(cur.id === "settings" || cur.id === "world") && cur.subs.length > 1 ? (
-        <div className="grid gap-6 md:grid-cols-[200px_1fr]">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
           <div className="flex gap-1 overflow-x-auto md:flex-col">
             {cur.subs.map((x) => (
               <button key={x.id} onClick={() => setSub((v) => ({ ...v, [cur.id]: x.id }))}

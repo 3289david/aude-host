@@ -109,7 +109,7 @@ export function OrderFlow() {
   const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (!!name.trim() && !!eggId));
   const canFree = verified && !!name.trim() && !!freePlan && !!eggId;
   // 가장 싼 유료 서버 (모든 종류 중)
-  const cheapest = Math.min(...paidLines.map((l) => tiersFor(l.category)[0]?.priceKrw ?? Infinity), round10(monthly(PRESETS[0]!, pr)));
+  const cheapest = Math.min(...[...paidLines.map((l) => l.category), "MINECRAFT", "DISCORD_BOT", "DATABASE"].map((c) => tiersFor(c)[0]?.priceKrw ?? Infinity)); // 가장 싼 요금제 (봇 · DB 500원부터)
   const freeMem = freePlan?.memoryMb ?? 4096, freeDisk = freePlan?.diskMb ?? 20480;
 
   // ───── 단계: 한 페이지에 하나씩 고른다 ─────
@@ -230,7 +230,7 @@ export function OrderFlow() {
           {/* 단계마다 그림 */}
           {PIC[cur] && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={PIC[cur]!} alt="" className="h-16 w-16 shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)] md:h-20 md:w-20" />
+            <img loading="lazy" decoding="async" src={PIC[cur]!} alt="" className="h-16 w-16 shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)] md:h-20 md:w-20" />
           )}
           <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">{TITLE[cur]}</h2>
         </div>
@@ -244,7 +244,7 @@ export function OrderFlow() {
             ] as const).map(([m, t, p, d, img]) => (
               <button key={m} type="button" onClick={() => goTo("kind", { mode: m, ram: null, upgrade: null })} className={cx("group relative flex items-center gap-5 overflow-hidden p-6", card(mode === m))}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img} alt="" className="h-24 w-24 shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]" />
+                <img loading="lazy" decoding="async" src={img} alt="" className="h-24 w-24 shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]" />
                 <span className="min-w-0">
                   <span className="block text-lg font-bold">{t}</span>
                   <span className="mt-0.5 block text-3xl font-extrabold">{p}</span>
@@ -264,7 +264,7 @@ export function OrderFlow() {
               return (
                 <button key={l.category} type="button" onClick={() => { setLine(l.category); const n = STEPS[at + 1]; if (n) goTo(n, { line: l.category }); }} className={cx("overflow-hidden", card(line === l.category))}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="aspect-[16/9] w-full object-cover" />}
+                  {k && <img loading="lazy" decoding="async" src={`/img/thumb/${k.img}.webp`} alt="" className="aspect-[16/9] w-full object-cover" />}
                   <div className="px-4 py-3 text-base font-bold md:text-lg">{kindName(l)}</div>
                   {mode === "pool" && <div className="px-4 pb-3 text-xs text-muted">{krw(tiersFor(l.category)[0]?.priceKrw ?? 0)}부터</div>}
                 </button>
@@ -295,7 +295,7 @@ export function OrderFlow() {
               <button key={e.id} type="button" onClick={() => setEggId(e.id)} className={cx("group overflow-hidden", card(eggId === e.id))}>
                 <div className="overflow-hidden bg-[#0b0d14]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={eggImg(e.variant, line)} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <img loading="lazy" decoding="async" src={eggImg(e.variant, line)} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
                 </div>
                 <div className="flex items-center gap-2 px-4 py-3">
                   <span className={cx("h-4 w-4 shrink-0 rounded-full border-2", eggId === e.id ? "border-accent bg-accent shadow-[inset_0_0_0_3px_#0b0d14]" : "border-white/30")} />

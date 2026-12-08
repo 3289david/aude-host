@@ -99,7 +99,7 @@ export function NewServer({ poolId }: { poolId: string }) {
                 className={cx("group overflow-hidden rounded-3xl border text-left transition hover:-translate-y-0.5", kind === x.id ? "border-accent ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:border-accent/60")}>
                 <div className="overflow-hidden">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/img/thumb/${x.img}.webp`} alt="" className="aspect-[16/9] w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <img loading="lazy" decoding="async" src={`/img/thumb/${x.img}.webp`} alt="" className="aspect-[16/9] w-full object-cover transition duration-500 group-hover:scale-105" />
                 </div>
                 <div className="px-5 py-4">
                   <div className="text-lg font-bold">{x.name}</div>
@@ -118,7 +118,7 @@ export function NewServer({ poolId }: { poolId: string }) {
               <button key={e.id} type="button" onClick={() => go(3, { egg: e.id })}
                 className={cx("flex items-center gap-4 rounded-3xl border p-4 text-left transition hover:-translate-y-0.5", eggId === e.id ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:border-accent/60")}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={eggImg(e.variant, kind)} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />
+                <img loading="lazy" decoding="async" src={eggImg(e.variant, kind)} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />
                 <span className="min-w-0 flex-1 text-lg font-bold">{e.name}</span>
                 <span className="text-muted">→</span>
               </button>
@@ -129,7 +129,7 @@ export function NewServer({ poolId }: { poolId: string }) {
         {step === 3 && (
           <div className="flex items-center gap-4 rounded-3xl border border-white/15 bg-white/[0.04] p-2 pl-6 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/25">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="h-12 w-14 shrink-0 rounded-xl object-cover" />}
+            {k && <img loading="lazy" decoding="async" src={`/img/thumb/${k.img}.webp`} alt="" className="h-12 w-14 shrink-0 rounded-xl object-cover" />}
             <input ref={nameRef} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") next(); }}
               placeholder={kind === "MINECRAFT" ? "우리 야생 서버" : kind === "DISCORD_BOT" ? "내 디스코드 봇" : "내 서버"}
               className="min-w-0 flex-1 bg-transparent py-4 text-2xl font-bold outline-none placeholder:text-white/25" />

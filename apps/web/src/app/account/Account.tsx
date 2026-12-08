@@ -181,7 +181,7 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
         ) : totp ? (
           <div className="flex flex-wrap items-start gap-6">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={totp.qr} alt="QR" className="h-40 w-40 rounded-2xl bg-white p-2" />
+            <img loading="lazy" decoding="async" src={totp.qr} alt="QR" className="h-40 w-40 rounded-2xl bg-white p-2" />
             <div className="min-w-0 flex-1 space-y-3">
               <p className="text-sm text-muted">인증 앱으로 QR 을 찍고 나온 숫자를 적어 주세요.</p>
               <p className="break-all font-mono text-xs text-white/50">{totp.secret}</p>
@@ -211,7 +211,7 @@ function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
       <Box title="마크 닉네임" sub="디스코드 역할로 OP 를 줄 때 · 채팅 연동에서 써요.">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {/^[A-Za-z0-9_]{3,16}$/.test(mc) && <img src={`https://mc-heads.net/avatar/${mc}/48`} alt="" className="h-12 w-12 rounded-xl" />}
+          {/^[A-Za-z0-9_]{3,16}$/.test(mc) && <img loading="lazy" decoding="async" src={`https://mc-heads.net/avatar/${mc}/48`} alt="" className="h-12 w-12 rounded-xl" />}
           <input value={mc} onChange={(e) => setMc(e.target.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 16))} placeholder="Steve" className={input + " max-w-xs font-mono"} />
           <button disabled={busy === "mc" || mc === (u.mcName ?? "") || (mc !== "" && mc.length < 3)} onClick={() => void run("mc", async () => { await api("/api/me", { method: "PATCH", body: { mcName: mc || null } }); await reload(); }, "저장했어요.")} className={primary}>저장</button>
         </div>

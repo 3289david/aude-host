@@ -50,7 +50,7 @@ export function Admin() {
   }, []);
   const setSec = (id: string) => { setSecState(id); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); };
   return (
-    <div className="grid gap-6 lg:grid-cols-[200px_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[200px_1fr]">
       <aside className="no-bar flex gap-1 overflow-x-auto lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:space-y-5 lg:self-start lg:overflow-y-auto lg:pb-6">
         {NAV.map((g) => (
           <div key={g.group} className="flex gap-1 lg:block lg:space-y-0.5">

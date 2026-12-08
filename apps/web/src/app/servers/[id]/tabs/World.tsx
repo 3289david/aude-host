@@ -127,7 +127,7 @@ export function MotdIcon({ s }: TabProps) {
         {/* 마크 서버 목록처럼 보기 */}
         <div className="flex items-center gap-3 rounded-xl bg-[#1d1d1d] p-3 font-mono text-[15px] leading-6 shadow-inner" style={{ fontFamily: "Minecraft, ui-monospace, monospace" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {icon ? <img src={icon} alt="" className="h-16 w-16 shrink-0 [image-rendering:pixelated]" /> : <div className="grid h-16 w-16 shrink-0 place-items-center bg-[#2b2b2b] text-xs text-[#777]">아이콘</div>}
+          {icon ? <img loading="lazy" decoding="async" src={icon} alt="" className="h-16 w-16 shrink-0 [image-rendering:pixelated]" /> : <div className="grid h-16 w-16 shrink-0 place-items-center bg-[#2b2b2b] text-xs text-[#777]">아이콘</div>}
           <div className="min-w-0 flex-1">
             <div className="flex justify-between text-white"><span className="truncate">{s.name}</span><span className="shrink-0 text-[#AAAAAA]">0/{max}</span></div>
             <div className="truncate"><Preview text={lines[0] ?? ""} /></div>
@@ -154,7 +154,7 @@ export function MotdIcon({ s }: TabProps) {
       <Box title="서버 아이콘" sub="그림을 올리거나, 설명을 쓰면 AI 가 그려요. 64×64 로 맞춰 넣어요.">
         <div className="flex flex-wrap items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {icon && <img src={icon} alt="" className="h-24 w-24 rounded-2xl ring-1 ring-white/10 [image-rendering:pixelated]" />}
+          {icon && <img loading="lazy" decoding="async" src={icon} alt="" className="h-24 w-24 rounded-2xl ring-1 ring-white/10 [image-rendering:pixelated]" />}
           <label className={ghost + " cursor-pointer"}>
             그림 올리기
             <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => {
@@ -193,7 +193,7 @@ export function LiveMap({ s }: TabProps) {
       {!m ? (
         <div className="flex flex-wrap items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/img/thumb/sites.webp" alt="" className="h-20 w-28 rounded-2xl object-cover" />
+          <img loading="lazy" decoding="async" src="/img/thumb/sites.webp" alt="" className="h-20 w-28 rounded-2xl object-cover" />
           <p className="min-w-0 flex-1 text-sm text-muted">켜면 지도 플러그인(BlueMap)을 깔고 포트를 하나 더 받아요.<br />서버를 한 번 켜면 몇 분 뒤에 지도가 보여요.</p>
           <button disabled={busy === "on"} onClick={() => void run("on", async () => { await api(`/api/servers/${s.id}/mc/map`, { method: "POST" }); await d.reload(); }, "켰어요. 서버를 켜거나 다시 켜 주세요.")} className={white}>{busy === "on" ? "켜는 중…" : "지도 켜기"}</button>
         </div>

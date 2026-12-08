@@ -43,7 +43,7 @@ export function DiscordBot({ s, reload }: TabProps) {
         {x.connected && x.bot ? (
           <div className="mt-4 flex flex-wrap items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={x.bot.avatar} alt="" className="h-14 w-14 rounded-full" />
+            <img loading="lazy" decoding="async" src={x.bot.avatar} alt="" className="h-14 w-14 rounded-full" />
             <div className="min-w-0 flex-1">
               <div className="text-xl font-extrabold">{x.bot.username}</div>
               <div className="text-sm text-muted">토큰이 연결돼 있어요 · 봇 코드에서 DISCORD_TOKEN 으로 읽어요</div>
