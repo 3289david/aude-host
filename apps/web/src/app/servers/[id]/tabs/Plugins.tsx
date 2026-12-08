@@ -1,79 +1,129 @@
 "use client";
-import { useState } from "react";
-import { api, bytes, dt } from "@/lib/api";
-import { Button, Card, Input, Select, Textarea, Field, Loading, useApi, useAction, Badge, Modal, Empty, StatusBadge, Tabs, ask } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { api, bytes } from "@/lib/api";
+import { Button, Card, Input, Select, Loading, useApi, useAction, Modal, Empty, Tabs, ask, toast } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type Hit = { project_id: string; title: string; description: string; downloads: number; icon_url: string | null; versions: string[] };
 type Ver = { id: string; name: string; version: string; gameVersions: string[]; loaders: string[]; date: string };
-type Job = { id: string; prompt: string; status: string; log: string; createdAt: string };
+
+/** 지원하는 로더 7가지: 플러그인 3 + 모드 4 */
+const MOD_LOADERS = ["fabric", "forge", "neoforge", "quilt"];
+const LOADER_NAME: Record<string, string> = { paper: "Paper", purpur: "Purpur", spigot: "Spigot", fabric: "Fabric", forge: "Forge", neoforge: "NeoForge", quilt: "Quilt" };
+
+/** 마크 버전 순서 (1.21.4 > 1.21 > 1.20.6) */
+const cmpMc = (a: string, b: string) => {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (y[i] ?? 0) - (x[i] ?? 0); if (d) return d; }
+  return 0;
+};
 
 export function Plugins({ s }: TabProps) {
+  const loader = (s.mcLoader ?? s.egg?.variant ?? "").toLowerCase();
+  const mod = MOD_LOADERS.includes(loader);
+  const word = mod ? "모드" : "플러그인";
+  // 플러그인 서버에는 모드팩 탭이 없다 (모드팩은 모드 로더에서만)
+  const tabs = [{ id: "search" as const, label: `${word} 찾기 · 설치` }, { id: "installed" as const, label: `설치된 ${word}` }, ...(mod ? [{ id: "modpack" as const, label: "모드팩" }] : [])];
   const [sub, setSub] = useState<"search" | "installed" | "modpack">("search");
   return (
     <div className="space-y-4">
-      <Tabs value={sub} onChange={setSub} tabs={[{ id: "search", label: "검색 · 설치" }, { id: "installed", label: "설치됨" }, { id: "modpack", label: "모드팩" }]} />
-      {sub === "search" && <Search s={s} type={undefined} />}
-      {sub === "installed" && <Installed s={s} />}
-      {sub === "modpack" && <Search s={s} type="modpack" />}
+      <div className="flex flex-wrap items-center gap-3">
+        <Tabs value={sub} onChange={setSub} tabs={tabs} />
+        {LOADER_NAME[loader] && <span className="ml-auto rounded-full bg-white/[0.06] px-3 py-1 text-xs text-muted">이 서버: {LOADER_NAME[loader]}</span>}
+      </div>
+      {sub === "search" && <Search s={s} word={word} />}
+      {sub === "installed" && <Installed s={s} mod={mod} word={word} />}
+      {sub === "modpack" && mod && <Search s={s} word="모드팩" modpack />}
     </div>
   );
 }
 
-function Search({ s, type }: { s: TabProps["s"]; type?: "modpack" }) {
+function Search({ s, word, modpack }: { s: TabProps["s"]; word: string; modpack?: boolean }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [gv, setGv] = useState("");
+  const games = useApi<{ versions: string[] }>(`/api/servers/${s.id}/mc/game-versions`);
   // 모드팩도 우리 서버를 거쳐 Modrinth 에서 찾는다 (브라우저에서 바로 부르면 막혀요)
-  const url = `/api/servers/${s.id}/mc/plugins?q=${encodeURIComponent(query)}${type === "modpack" ? "&type=modpack" : ""}${gv ? `&version=${gv}` : ""}`;
+  const url = `/api/servers/${s.id}/mc/plugins?q=${encodeURIComponent(query)}${modpack ? "&type=modpack" : ""}${gv ? `&version=${gv}` : ""}`;
   const res = useApi<{ hits: Hit[]; loader?: string }>(url, [url]);
   const [proj, setProj] = useState<Hit | null>(null);
-  const vers = useApi<Ver[]>(proj ? `/api/servers/${s.id}/mc/plugin-versions?project=${proj.project_id}${type === "modpack" ? "&all=1" : ""}${gv ? `&version=${gv}` : ""}` : null, [proj?.project_id, gv]);
-  const { busy, run } = useAction();
-  const [logs, setLogs] = useState<string[]>([]);
   return (
-    <Card title={type === "modpack" ? "모드팩" : ["fabric", "forge", "neoforge", "quilt"].includes(res.data?.loader ?? "") ? "모드 찾기" : "플러그인 찾기"}>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색어" /><Input value={gv} onChange={(e) => setGv(e.target.value)} placeholder="MC 버전 (예: 1.21.4)" className="max-w-40" /><Button>검색</Button></form>
-      {type === "modpack" && <p className="mt-2 text-xs text-warn">모드팩 설치는 서버를 끄고 mods/설정 파일을 덮어씁니다. 먼저 백업하세요. Forge/NeoForge 모드팩은 서버 템플릿이 해당 로더 에그여야 합니다.</p>}
-      {!res.data ? <Loading error={res.error} /> : (
+    <Card title={`${word} 찾기`}>
+      <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(q); }}>
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${word} 이름`} className="min-w-0 flex-1" />
+        {/* 마크 버전: 드롭다운 */}
+        <div className="w-40"><Select value={gv} onChange={(e) => setGv(e.target.value)}><option value="">모든 버전</option>{(games.data?.versions ?? []).map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
+        <Button>검색</Button>
+      </form>
+      {modpack && <p className="mt-2 text-xs text-warn">설치하면 서버를 끄고 모드 · 설정을 바꿔요. 먼저 백업해 두세요.</p>}
+      {!res.data ? <Loading error={res.error} /> : res.data.hits.length === 0 ? <div className="mt-4"><Empty>찾는 {word}이(가) 없어요.</Empty></div> : (
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {res.data.hits.map((h) => (
-            <button key={h.project_id} onClick={() => setProj(h)} className="flex gap-3 rounded-lg border border-line p-3 text-left hover:bg-panel2">
-              {h.icon_url ? <img src={h.icon_url} alt="" className="h-10 w-10 rounded" /> : <div className="h-10 w-10 rounded bg-line" />}
+            <button key={h.project_id} onClick={() => setProj(h)} className="flex gap-3 rounded-2xl border border-line p-3 text-left transition hover:border-white/30 hover:bg-white/[0.03]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {h.icon_url ? <img src={h.icon_url} alt="" className="h-11 w-11 shrink-0 rounded-lg" /> : <div className="h-11 w-11 shrink-0 rounded-lg bg-line" />}
               <span className="min-w-0"><b className="block truncate">{h.title}</b><span className="line-clamp-2 text-xs text-muted">{h.description}</span><span className="text-xs text-muted">{h.downloads.toLocaleString()} 다운로드</span></span>
             </button>
           ))}
         </div>
       )}
-      <Modal open={!!proj} onClose={() => { setProj(null); setLogs([]); }} title={proj?.title ?? ""}>
-        {!vers.data ? <Loading error={vers.error} /> : vers.data.length === 0 ? <Empty>이 서버와 호환되는 버전이 없습니다.</Empty> : (
-          <div className="space-y-2">
-            {vers.data.map((v) => (
-              <div key={v.id} className="flex items-center justify-between gap-3 rounded-lg bg-panel2 px-3 py-2 text-sm">
-                <span><b>{v.version}</b> <span className="text-xs text-muted">{v.gameVersions.slice(-3).join(", ")} · {v.loaders.join(", ")} · {dt(v.date)}</span></span>
-                <Button size="sm" loading={busy === v.id} onClick={() => run(v.id, async () => {
-                  if (type === "modpack") { if (!await ask.confirm("모드팩을 설치할까요? 기존 mods 와 설정이 덮어써집니다.")) return; const r = await api<{ logs: string[] }>(`/api/servers/${s.id}/mc/modpack`, { body: { versionId: v.id } }); setLogs(r.logs); }
-                  else await api(`/api/servers/${s.id}/mc/install`, { body: { versionId: v.id } });
-                }, type === "modpack" ? "모드팩을 설치했습니다." : "설치했습니다. 서버를 재시작하세요.")}>설치</Button>
-              </div>
-            ))}
-            {logs.length > 0 && <pre className="mt-3 max-h-48 overflow-auto rounded bg-bg p-3 text-xs">{logs.join("\n")}</pre>}
-          </div>
-        )}
-      </Modal>
+      {proj && <InstallModal s={s} proj={proj} modpack={modpack} word={word} defaultGame={gv} onClose={() => setProj(null)} />}
     </Card>
   );
 }
 
-function Installed({ s }: { s: TabProps["s"] }) {
+/** 설치 창: ① 마크 버전 → ② 그 버전 안의 빌드 → 설치 */
+function InstallModal({ s, proj, modpack, word, defaultGame, onClose }: { s: TabProps["s"]; proj: Hit; modpack?: boolean; word: string; defaultGame: string; onClose: () => void }) {
+  const vers = useApi<Ver[]>(`/api/servers/${s.id}/mc/plugin-versions?project=${proj.project_id}${modpack ? "&all=1" : ""}`, [proj.project_id]);
+  const games = useMemo(() => [...new Set((vers.data ?? []).flatMap((v) => v.gameVersions))].filter((g) => /^\d+\.\d+(\.\d+)?$/.test(g)).sort(cmpMc), [vers.data]);
+  const [game, setGame] = useState("");
+  const builds = useMemo(() => (vers.data ?? []).filter((v) => v.gameVersions.includes(game)), [vers.data, game]);
+  const [build, setBuild] = useState("");
+  const { busy, run } = useAction();
+  const [logs, setLogs] = useState<string[]>([]);
+  // 처음 고른 것: 검색에서 고른 버전 → 없으면 가장 최신 / 빌드는 그 버전의 가장 최신
+  useEffect(() => { if (games.length && !games.includes(game)) setGame(games.includes(defaultGame) ? defaultGame : games[0]!); }, [games]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setBuild(builds[0]?.id ?? ""); }, [builds]);
+  const install = () => run("i", async () => {
+    if (modpack) {
+      if (!await ask.confirm("모드팩을 설치할까요? 지금 있는 모드와 설정이 바뀌어요.")) return;
+      const r = await api<{ logs: string[] }>(`/api/servers/${s.id}/mc/modpack`, { body: { versionId: build } }); setLogs(r.logs); toast.ok("모드팩을 설치했어요.");
+    } else {
+      await api(`/api/servers/${s.id}/mc/install`, { body: { versionId: build } }); toast.ok(`${word}을(를) 설치했어요. 서버를 다시 켜면 적용돼요.`); onClose();
+    }
+  });
+  return (
+    <Modal open onClose={onClose} title={proj.title}>
+      {!vers.data ? <Loading error={vers.error} /> : games.length === 0 ? <Empty>이 서버에 맞는 버전이 없어요.</Empty> : (
+        <div className="space-y-4">
+          <div>
+            <div className="mb-1.5 text-sm font-semibold">① 마인크래프트 버전</div>
+            <Select value={game} onChange={(e) => setGame(e.target.value)}>{games.map((g) => <option key={g} value={g}>{g}</option>)}</Select>
+          </div>
+          <div>
+            <div className="mb-1.5 text-sm font-semibold">② {word} 버전 <span className="font-normal text-muted">· {builds.length}개</span></div>
+            <Select value={build} onChange={(e) => setBuild(e.target.value)}>{builds.map((v, i) => <option key={v.id} value={v.id}>{v.version}{i === 0 ? " (최신)" : ""}</option>)}</Select>
+          </div>
+          <Button className="w-full" disabled={!build} loading={busy === "i"} onClick={() => void install()}>설치하기</Button>
+          {logs.length > 0 && <pre className="max-h-48 overflow-auto rounded-xl bg-bg p-3 text-xs">{logs.join("\n")}</pre>}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function Installed({ s, mod, word }: { s: TabProps["s"]; mod: boolean; word: string }) {
   const d = useApi<{ loader: string; installed: { name: string; size: number }[] }>(`/api/servers/${s.id}/mc/plugins?installed=1`);
   const { run } = useAction();
   if (!d.data) return <Loading error={d.error} />;
-  const dir = ["fabric", "forge", "neoforge", "quilt"].includes(d.data.loader) ? "/mods" : "/plugins";
+  const dir = mod || MOD_LOADERS.includes(d.data.loader) ? "/mods" : "/plugins";
   return (
-    <Card title="설치됨">
-      {d.data.installed.length === 0 ? <Empty>{dir} 폴더에 jar 가 없습니다.</Empty> : d.data.installed.map((p) => (
-        <div key={p.name} className="flex justify-between border-b border-line py-2 text-sm last:border-0"><span>{p.name} <span className="text-xs text-muted">{bytes(p.size)}</span></span><button className="text-xs text-bad" onClick={async () => { if (await ask.confirm(`${p.name} 을 삭제할까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/files/action`, { body: { action: "delete", root: dir, files: [p.name] } }); await d.reload(); }); }}>삭제</button></div>
+    <Card title={`설치된 ${word}`}>
+      {d.data.installed.length === 0 ? <Empty>아직 설치한 {word}이(가) 없어요.</Empty> : d.data.installed.map((p) => (
+        <div key={p.name} className="flex items-center justify-between gap-3 border-b border-line py-2.5 text-sm last:border-0">
+          <span className="min-w-0 truncate">{p.name.replace(/\.jar$/i, "")} <span className="text-xs text-muted">{bytes(p.size)}</span></span>
+          <button className="shrink-0 text-xs text-muted hover:text-bad" onClick={async () => { if (await ask.confirm(`${p.name} 을(를) 지울까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/files/action`, { body: { action: "delete", root: dir, files: [p.name] } }); await d.reload(); }); }}>지우기</button>
+        </div>
       ))}
     </Card>
   );

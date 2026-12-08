@@ -53,6 +53,8 @@ export function Panel({ id }: { id: string }) {
   const p = s.permissions;
   const ptero = s.backend === "PTERODACTYL";
   const mc = s.category === "MINECRAFT";
+  // 모드 로더 서버(Fabric · Forge · NeoForge · Quilt)는 "플러그인" 대신 "모드"
+  const modded = ["fabric", "forge", "neoforge", "quilt"].includes((s.mcLoader ?? s.egg?.variant ?? "").toLowerCase());
 
   // 큰 메뉴 5개 + 그 안의 작은 메뉴. 권한·종류에 안 맞는 것은 숨긴다
   const mains: Main[] = ([
@@ -62,7 +64,7 @@ export function Panel({ id }: { id: string }) {
     { id: "files", label: "파일", subs: [{ id: "files", label: "파일", show: p["files.read"], el: (x) => <Files {...x} /> }] },
     { id: "backups", label: "백업", subs: [{ id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> }] },
     mc
-      ? { id: "plugins", label: "플러그인", subs: [{ id: "plugins", label: "플러그인", show: p.plugins, el: (x) => <Plugins {...x} /> }] }
+      ? { id: "plugins", label: modded ? "모드" : "플러그인", subs: [{ id: "plugins", label: modded ? "모드" : "플러그인", show: p.plugins, el: (x) => <Plugins {...x} /> }] }
       : { id: "deploy", label: "배포", subs: [
         { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
         { id: "telegram", label: "텔레그램", show: p.settings && s.category === "TELEGRAM_BOT", el: (x) => <Telegram {...x} /> },
