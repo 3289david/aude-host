@@ -12,6 +12,7 @@ import { Network } from "./tabs/Network";
 import { Players } from "./tabs/Players";
 import { Plugins } from "./tabs/Plugins";
 import { Telegram } from "./tabs/Telegram";
+import { DiscordBot } from "./tabs/DiscordBot";
 import { Deploy } from "./tabs/Deploy";
 import { Team } from "./tabs/Team";
 import { General, Automation, StatusPage, Access } from "./tabs/Settings";
@@ -50,6 +51,8 @@ export function Panel({ id }: { id: string }) {
   // 큰 메뉴 5개 + 그 안의 작은 메뉴. 권한·종류에 안 맞는 것은 숨긴다
   const mains: Main[] = ([
     { id: "console", label: "콘솔", subs: [{ id: "console", label: "콘솔", show: true, el: (x) => <Overview {...x} startAi={startAi} /> }] },
+    // 디스코드 봇 전용: 토큰 연결 · 초대 링크 · 상태 · 자동 재시작 알림 · 시작 템플릿
+    { id: "bot", label: "봇 관리", subs: [{ id: "bot", label: "봇 관리", show: p.settings && s.category === "DISCORD_BOT", el: (x) => <DiscordBot {...x} /> }] },
     { id: "files", label: "파일", subs: [{ id: "files", label: "파일", show: p["files.read"], el: (x) => <Files {...x} /> }] },
     { id: "backups", label: "백업", subs: [{ id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> }] },
     mc

@@ -35,8 +35,19 @@ export async function dispatchServerWebhooks(serverId: string, event: string, da
 export async function sendWebhook(url: string, secret: string, payload: unknown): Promise<{ ok: boolean; status: number }> {
   const body = JSON.stringify(payload);
   const isDiscord = /discord(app)?\.com\/api\/webhooks\//.test(url);
+  // 디스코드로 보낼 때는 한국어로 짧게 (자주 쓰는 알림만, 나머지는 원래 내용)
+  const ev = (payload as { event: string }).event;
+  const KO: Record<string, [string, number]> = {
+    "server.crashed": ["🔴 서버(봇)가 멈췄어요", 0xef4444], "server.auto_restarted": ["🟢 자동으로 다시 켰어요", 0x22c55e],
+    "power.start": ["▶️ 서버를 켰어요", 0x22c55e], "power.stop": ["⏹️ 서버를 껐어요", 0x9ca3af], "power.restart": ["🔄 서버를 다시 켰어요", 0x8b5cf6],
+    "health.down": ["⚠️ 서버가 응답하지 않아요", 0xf59e0b], "health.recovered": ["✅ 서버가 다시 응답해요", 0x22c55e],
+    "server.expired": ["⌛ 기간이 끝났어요. 연장해 주세요", 0xf59e0b], "server.renewed": ["📅 기간을 연장했어요", 0x22c55e],
+  };
+  const ko = KO[ev];
   const finalBody = isDiscord
-    ? JSON.stringify({ content: null, embeds: [{ title: `Aude Host: ${(payload as { event: string }).event}`, description: "```json\n" + body.slice(0, 3900) + "\n```" }] })
+    ? JSON.stringify({ content: null, embeds: [ko
+      ? { title: ko[0], color: ko[1], footer: { text: "Aude Host" }, timestamp: new Date().toISOString() }
+      : { title: `Aude Host: ${ev}`, description: "```json\n" + body.slice(0, 3900) + "\n```" }] })
     : body;
   try {
     const res = await fetch(url, {
