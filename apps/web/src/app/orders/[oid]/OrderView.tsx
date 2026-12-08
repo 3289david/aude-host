@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api, krw, dt } from "@/lib/api";
 import { Button, Card, Loading, StatusBadge, useApi, useAction, Copy, cx } from "@/components/ui";
+import { OrderDocs, type Docs } from "./OrderDocs";
 
 type Crypto = { asset: string; address: string; amountCrypto: string; status: string; expiresAt: string; txHash: string | null };
-type Order = { id: string; type: string; status: string; method: string; amountKrw: number; discountKrw: number; depositorName: string | null; createdAt: string; expiresAt: string; payload: { serverId?: string }; banks: { bankName: string; accountNo: string; holder: string }[]; crypto: Crypto | null; preorder: { status: string } | null; grobleUrl: string | null; failReason: string | null };
+type Order = { id: string; type: string; status: string; method: string; amountKrw: number; discountKrw: number; depositorName: string | null; createdAt: string; expiresAt: string; payload: { serverId?: string }; banks: { bankName: string; accountNo: string; holder: string }[]; crypto: Crypto | null; preorder: { status: string } | null; grobleUrl: string | null; failReason: string | null; docs: Docs | null };
 type Rate = { asset: string; label: string; krw: number };
 
 const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
@@ -20,7 +21,9 @@ const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
 
 export function OrderView({ id }: { id: string }) {
   const o = useApi<Order>(`/api/orders/${id}`);
-  const rates = useApi<Rate[]>("/api/crypto/rates");
+  const o0 = o.data;
+  const rates = useApi<Rate[]>(o0?.method === "CRYPTO" && o0.status === "PENDING" ? "/api/crypto/rates" : null, [o0?.method, o0?.status]);
+  const me = useApi<{ email: string }>("/api/me");
   const { busy, run } = useAction();
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => {
@@ -44,6 +47,8 @@ export function OrderView({ id }: { id: string }) {
 
       {d.status === "FULFILLED" && <div className="text-center"><Link href={d.payload.serverId ? `/servers/${d.payload.serverId}` : "/servers"} className="inline-block rounded-full bg-white px-7 py-3 text-sm font-bold text-[#05060a]">{d.payload.serverId ? "서버로 이동" : "내 서버로 이동"}</Link></div>}
       {d.status === "PAID" && <Card><p className="text-sm">{d.preorder?.status === "WAITING" ? "결제가 확인되었습니다. 현재 노드 수용량이 부족해 선주문 대기 중이며, 자리가 생기면 자동으로 서버가 만들어집니다." : d.failReason ? `처리 중 오류가 발생했습니다. 고객센터에 문의하세요. (${d.failReason})` : "결제가 확인되어 처리 중입니다."}</p></Card>}
+
+      {d.docs && <OrderDocs orderId={d.id} email={me.data?.email ?? null} docs={d.docs} reload={o.reload} />}
 
       {d.status === "PENDING" && d.method === "BANK_TRANSFER" && (
         <Card title="무통장 입금 안내">

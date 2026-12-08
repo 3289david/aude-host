@@ -9,11 +9,13 @@ import { Avatar } from "@/components/Avatar";
 type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
-type Tab = "me" | "security" | "links" | "dev";
+type Tab = "me" | "security" | "pay" | "links" | "dev";
+type Sess = { id: string; browser: string; os: string; mobile: boolean; ip: string; createdAt: string; lastSeenAt: string; current: boolean };
+type Ord = { id: string; type: string; status: string; method: string; amountKrw: number; createdAt: string; paidAt: string | null };
 
 declare global { interface Window { IMP?: { init: (c: string) => void; certification: (p: Record<string, unknown>, cb: (r: { success: boolean; imp_uid: string; error_msg?: string }) => void) => void } } }
 
-const TABS: [Tab, string][] = [["me", "내 정보"], ["security", "보안"], ["links", "연결"], ["dev", "개발자"]];
+const TABS: [Tab, string][] = [["me", "내 정보"], ["security", "보안"], ["pay", "결제"], ["links", "연결"], ["dev", "개발자"]];
 
 /* 공통 모양 */
 const input = "w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 outline-none transition placeholder:text-white/25 focus:border-accent";
@@ -66,6 +68,7 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
       <div key={tab} className="tab-in-r mx-auto max-w-3xl space-y-5">
         {tab === "me" && <Profile u={u} reload={me.reload} portoneCode={portoneCode} />}
         {tab === "security" && <Security u={u} reload={me.reload} />}
+        {tab === "pay" && <Payments />}
         {tab === "links" && <Links u={u} reload={me.reload} />}
         {tab === "dev" && <Tokens />}
       </div>
@@ -193,7 +196,65 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
           </div>
         ) : <button className={primary} onClick={() => run("setup", async () => setTotp(await api("/api/auth/totp/setup", { method: "POST" })))}>켜기</button>}
       </Box>
+      <Sessions />
     </>
+  );
+}
+
+/** 로그인한 기기: 모르는 기기는 바로 로그아웃 */
+function Sessions() {
+  const list = useApi<Sess[]>("/api/account/sessions");
+  const { busy, run } = useAction();
+  const others = (list.data ?? []).filter((x) => !x.current).length;
+  const out = async (id?: string) => {
+    if (!(await ask.confirm(id ? "이 기기에서 로그아웃할까요?" : `이 기기를 빼고 ${others}곳에서 모두 로그아웃할까요?`, { ok: "로그아웃", danger: true }))) return;
+    await run(id ?? "all", async () => { await api(`/api/account/sessions${id ? `?id=${id}` : ""}`, { method: "DELETE" }); await list.reload(); }, "로그아웃했어요.");
+  };
+  return (
+    <Box title="로그인한 기기" sub="모르는 기기가 있으면 로그아웃하고 비밀번호를 바꾸세요.">
+      {!list.data ? <Loading error={list.error} /> : (
+        <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
+          {list.data.map((x) => (
+            <div key={x.id} className="flex items-center gap-3 px-4 py-3.5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.05] text-muted">
+                {x.mobile
+                  ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>
+                  : <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-semibold">{x.browser} · {x.os}{x.current && <span className="rounded-full bg-ok/15 px-2 py-0.5 text-xs font-bold text-ok">이 기기</span>}</div>
+                <div className="truncate text-xs text-muted">{x.ip} · {x.current ? "지금 쓰는 중" : `마지막 ${dt(x.lastSeenAt)}`} · 로그인 {dt(x.createdAt)}</div>
+              </div>
+              {!x.current && <button disabled={busy === x.id} onClick={() => void out(x.id)} className={ghost}>로그아웃</button>}
+            </div>
+          ))}
+        </div>
+      )}
+      {others > 0 && <button disabled={busy === "all"} onClick={() => void out()} className={cx(ghost, "mt-4 border-bad/40 text-bad hover:border-bad hover:text-bad")}>다른 기기 모두 로그아웃</button>}
+    </Box>
+  );
+}
+
+const ORDER_KO: Record<string, string> = { NEW_SERVER: "서버 구매", RENEWAL: "기간 연장", UPGRADE: "사양 변경", AI_CREDIT: "AI 사용량", POINT_CHARGE: "포인트 충전", POOL: "서버 구매", POOL_RENEWAL: "기간 연장", POOL_UPGRADE: "사양 변경" };
+const METHOD_KO: Record<string, string> = { BANK_TRANSFER: "무통장", GROBLE: "카드", CRYPTO: "가상화폐", POINTS: "포인트", FREE: "무료" };
+
+/** 결제 내역 + 증빙 (거래명세서 · 현금영수증 · 세금계산서는 주문 화면에서) */
+function Payments() {
+  const list = useApi<Ord[]>("/api/orders");
+  const paid = (list.data ?? []).filter((o) => (o.status === "PAID" || o.status === "FULFILLED") && o.amountKrw > 0);
+  return (
+    <Box title="결제 내역" sub="눌러서 거래명세서를 보거나 현금영수증 · 세금계산서를 신청하세요.">
+      {!list.data ? <Loading error={list.error} /> : paid.length === 0 ? <p className="text-sm text-muted">아직 결제한 내역이 없어요.</p> : (
+        <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
+          {paid.map((o) => (
+            <a key={o.id} href={`/orders/${o.id}`} className="group flex items-center justify-between gap-3 px-4 py-3.5 transition hover:bg-white/[0.03]">
+              <div className="min-w-0"><div className="font-semibold">{ORDER_KO[o.type] ?? o.type}</div><div className="text-xs text-muted">{dt(o.paidAt ?? o.createdAt)} · {METHOD_KO[o.method] ?? o.method}</div></div>
+              <span className="flex shrink-0 items-center gap-3"><b className="tabular-nums">{o.amountKrw.toLocaleString()}원</b><span className="text-muted transition group-hover:translate-x-1">→</span></span>
+            </a>
+          ))}
+        </div>
+      )}
+    </Box>
   );
 }
 

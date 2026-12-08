@@ -11,14 +11,14 @@ services:
     restart: unless-stopped
     env_file: ../.env
     ports: ["3000:3000"]
-    depends_on: [db]
+    depends_on: [db, mail]
   worker:
     build: { context: .., dockerfile: deploy/Dockerfile }
     command: npm -w @aude/worker run start
     restart: unless-stopped
     env_file: ../.env
     volumes: [plugins:/var/lib/aude/plugins]
-    depends_on: [db]
+    depends_on: [db, mail]
   bot:
     build: { context: .., dockerfile: deploy/Dockerfile }
     command: npm -w @aude/bot run start
@@ -42,4 +42,19 @@ services:
       MC_SHIELD_STATS_BIND: 0.0.0.0
     ports: ["25565:25565"]
     depends_on: [db]
-volumes: { pgdata: {}, plugins: {} }
+  # 우리 메일 서버 (보내기 전용): Postfix + OpenDKIM. 앱은 SMTP_HOST=mail, SMTP_PORT=587 로 보낸다.
+  # 바깥으로 포트를 열지 않는다 (같은 도커 네트워크의 web · worker · bot 만 보낼 수 있음 = 스팸 중계 불가).
+  # DNS 설정(SPF · DKIM · DMARC · PTR)은 deploy/MAIL.md 를 따른다.
+  mail:
+    image: boky/postfix:v4.4.0
+    restart: unless-stopped
+    hostname: ${MAIL_HOSTNAME:-mail.aude.kr}
+    environment:
+      ALLOWED_SENDER_DOMAINS: ${MAIL_DOMAIN:-aude.kr}
+      POSTFIX_myhostname: ${MAIL_HOSTNAME:-mail.aude.kr}
+      DKIM_AUTOGENERATE: "true"
+      DKIM_SELECTOR: aude
+      POSTFIX_message_size_limit: "26214400"
+      INBOUND_DEBUGGING: "0"
+    volumes: [dkim:/etc/opendkim/keys, mailspool:/var/spool/postfix]
+volumes: { pgdata: {}, plugins: {}, dkim: {}, mailspool: {} }

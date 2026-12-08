@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { db, t, eq, and, isNull, count } from "@aude/db";
+import { db, t, eq, and, ne, isNull, count } from "@aude/db";
 import { hashPassword, verifyPassword } from "@aude/core/security";
 import { route, requireUser, body, bad } from "@/lib/http";
+import { currentSessionHash } from "@/lib/session";
 
 export const GET = route(async () => {
   const u = await requireUser();
@@ -44,5 +45,7 @@ export const PATCH = route(async (req) => {
     set.passwordHash = hashPassword(b.newPassword);
   }
   if (Object.keys(set).length) await db.update(t.users).set(set).where(eq(t.users.id, u.id));
+  // 비밀번호를 바꾸면 이 기기 빼고 모두 로그아웃 (누가 몰래 로그인해 있어도 쫓겨난다)
+  if (b.newPassword) await db.delete(t.sessions).where(and(eq(t.sessions.userId, u.id), ne(t.sessions.tokenHash, (await currentSessionHash()) ?? "")));
   return { ok: true };
 });

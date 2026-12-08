@@ -44,10 +44,19 @@ export function route<P = Record<string, string>>(fn: (req: NextRequest, params:
       return NextResponse.json(r ?? { ok: true });
     } catch (e) {
       if (e instanceof HttpError) return NextResponse.json({ error: friendly(e.message) }, { status: e.status });
-      if (e instanceof ZodError) return NextResponse.json({ error: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ") }, { status: 400 });
-      console.error("[api]", req.method, req.nextUrl.pathname, e);
+      if (e instanceof ZodError) {
+        console.warn("[api] 입력 오류", req.nextUrl.pathname, e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", "));
+        return NextResponse.json({ error: "입력한 내용을 다시 확인해 주세요." }, { status: 400 });
+      }
       const msg = e instanceof Error ? e.message : "서버 오류";
-      return NextResponse.json({ error: friendly(msg) }, { status: 500 });
+      const shown = friendly(msg);
+      // 일부러 만든 한국어 안내(예: "휴대폰 번호를 확인해 주세요")는 사용자 잘못 → 400. 그 밖은 진짜 오류 → 500 + 로그
+      if (shown === msg && /[가-힣]/.test(msg)) {
+        console.warn("[api] 안내", req.method, req.nextUrl.pathname, msg);
+        return NextResponse.json({ error: msg }, { status: 400 });
+      }
+      console.error("[api]", req.method, req.nextUrl.pathname, e);
+      return NextResponse.json({ error: shown }, { status: 500 });
     }
   };
 }

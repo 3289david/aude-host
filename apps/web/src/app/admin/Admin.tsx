@@ -4,7 +4,7 @@ import { cx, useApi } from "@/components/ui";
 import { Resource, type FieldDef } from "./Resource";
 import { AdminDashboard } from "./AdminDashboard";
 import { AdminShield } from "./AdminShield";
-import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests } from "./Sections";
+import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests, TaxDocs, MailTest } from "./Sections";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
 const F: Record<string, FieldDef[]> = {
@@ -28,7 +28,7 @@ const F: Record<string, FieldDef[]> = {
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
   { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
   { group: "인프라", items: [{ id: "shield", label: "Audefend" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }] },
-  { group: "결제", items: [{ id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
+  { group: "결제", items: [{ id: "taxDocs", label: "세금 증빙" }, { id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
   { group: "콘텐츠", items: [{ id: "announcements", label: "공지 배너" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
   { group: "설정", items: [{ id: "discordConfig", label: "디스코드 설정" }, { id: "linktreeLinks", label: "링크트리" }, { id: "siteSettings", label: "사이트 설정 · 약관" }, { id: "adminRoles", label: "관리자 권한" }, { id: "logs", label: "로그" }] },
@@ -36,7 +36,7 @@ const NAV: { group: string; items: { id: string; label: string }[] }[] = [
 const LABEL = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.id, i.label])));
 
 /** 메뉴 옆에 띄울 처리 대기 수 */
-const QUEUE: Record<string, string> = { orders: "pendingOrders", crypto: "cryptoReview", preorders: "preorders", grants: "grants", tickets: "openTickets" };
+const QUEUE: Record<string, string> = { orders: "pendingOrders", crypto: "cryptoReview", preorders: "preorders", grants: "grants", tickets: "openTickets", taxDocs: "taxDocs", storage: "storage" };
 
 export function Admin() {
   const [sec, setSecState] = useState("stats");
@@ -48,7 +48,8 @@ export function Admin() {
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
-  const setSec = (id: string) => { setSecState(id); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); };
+  // 메뉴를 옮길 때마다 처리 대기 수를 새로 (방금 처리한 건 숫자에서 빠지게)
+  const setSec = (id: string) => { setSecState(id); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); void stats.reload(); };
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[200px_1fr]">
       <aside className="no-bar flex gap-1 overflow-x-auto lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:space-y-5 lg:self-start lg:overflow-y-auto lg:pb-6">
@@ -67,7 +68,7 @@ export function Admin() {
         ))}
       </aside>
       <div key={sec} className="sub-in min-w-0 space-y-5">
-        {sec === "stats" && <AdminDashboard go={setSec} />}
+        {sec === "stats" && <><AdminDashboard go={setSec} /><MailTest /></>}
         {sec === "orders" && <Orders />}
         {sec === "crypto" && <CryptoReview />}
         {sec === "preorders" && <Preorders />}
@@ -76,6 +77,7 @@ export function Admin() {
         {sec === "grants" && <Grants />}
         {sec === "tickets" && <Tickets />}
         {sec === "storage" && <StorageRequests />}
+        {sec === "taxDocs" && <TaxDocs />}
         {sec === "nodes" && <><NodesStatus /><Resource res="nodes" title="노드" fields={F.nodes!} columns={["name", "location", "backend", "pteroNodeId", "publicIp", "memoryMb", "maintenance"]} /></>}
         {sec === "eggs" && <><EggImport /><Resource res="eggs" title="서버 템플릿" fields={F.eggs!} columns={["name", "category", "variant", "pteroEggId", "lxcImage", "allowCustomImage", "enabled"]} /></>}
         {sec === "logs" && <Logs />}

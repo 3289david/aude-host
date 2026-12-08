@@ -188,3 +188,64 @@ export function StorageRequests() {
   return <Card title="저장공간 추가 신청">{!d.data ? <Loading error={d.error} /> : <Table head={["회원", "사양", "사용량", "신청", ""]} rows={d.data.map((x) => [x.email, `RAM ${mb(x.memoryMb)} · 디스크 ${mb(x.diskMb)} → ${mb(Math.min(x.diskMb + 20480, 102400))}`, `${x.usagePct}%`, dt(x.createdAt),
     <span key="a" className="flex gap-3 text-xs"><button className="text-ok" disabled={busy === x.id} onClick={() => act(x.id, true)}>승인 (+20GB)</button><button className="text-bad" disabled={busy === x.id} onClick={() => act(x.id, false)}>거절</button></span>])} empty="검토할 신청이 없어요." />}</Card>;
 }
+
+type TaxRow = { id: string; kind: "CASH_RECEIPT" | "TAX_INVOICE"; status: string; info: Record<string, string | undefined>; approvalNo: string | null; note: string | null; createdAt: string; issuedAt: string | null; orderId: string; docNo: string; item: string; amountKrw: number; supply: number; vat: number; paidAt: string | null; email: string; name: string };
+const bizFmt = (v = "") => (v.length === 10 ? `${v.slice(0, 3)}-${v.slice(3, 5)}-${v.slice(5)}` : v);
+
+/** 현금영수증 · 세금계산서: 홈택스에서 발행하고 승인번호를 넣으면 손님에게 메일이 간다 */
+export function TaxDocs() {
+  const [status, setStatus] = useState("REQUESTED");
+  const d = useApi<TaxRow[]>(`/api/admin/tax-docs?status=${status}`, [status]);
+  const { busy, run } = useAction();
+  const issue = async (x: TaxRow) => {
+    const no = await ask.prompt(`${x.kind === "CASH_RECEIPT" ? "현금영수증" : "세금계산서"} 승인번호 (홈택스에서 발행한 번호)`, "", { ok: "발행 완료" });
+    if (no) await run(x.id, async () => { await api(`/api/admin/tax-docs/${x.id}`, { body: { action: "issue", approvalNo: no } }); await d.reload(); }, "발행 완료로 바꾸고 메일을 보냈어요.");
+  };
+  const reject = async (x: TaxRow) => {
+    const note = await ask.prompt("반려 이유 (손님에게 메일로 가요)", "", { ok: "반려" });
+    if (note !== null) await run(x.id, async () => { await api(`/api/admin/tax-docs/${x.id}`, { body: { action: "reject", note } }); await d.reload(); }, "반려했어요.");
+  };
+  const who = (x: TaxRow) => x.kind === "CASH_RECEIPT"
+    ? <span key="w">{x.info.purpose === "INCOME" ? "소득공제" : "지출증빙"} · <b className="font-mono">{x.info.purpose === "INCOME" ? x.info.identity : bizFmt(x.info.identity)}</b></span>
+    : <span key="w"><b>{x.info.company}</b> ({x.info.ceo}) · <span className="font-mono">{bizFmt(x.info.bizNo)}</span><span className="block text-xs text-muted">{[x.info.address, x.info.bizType, x.info.bizItem].filter(Boolean).join(" · ") || "주소 · 업태 없음"} · 받을 메일 {x.info.email}</span></span>;
+  return (
+    <Card title="세금 증빙 (현금영수증 · 세금계산서)" actions={<Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="REQUESTED">발행 대기</option><option value="ISSUED">발행 완료</option><option value="REJECTED">반려</option></Select>}>
+      <p className="mb-4 text-sm text-muted">홈택스에서 발행한 뒤 승인번호를 넣으세요. 세금계산서는 거래한 다음 달 10일까지 발행해야 해요.</p>
+      {!d.data ? <Loading error={d.error} /> : d.data.length === 0 ? <Empty>신청이 없어요.</Empty> : (
+        <div className="space-y-3">
+          {d.data.map((x) => (
+            <div key={x.id} className="rounded-2xl border border-line bg-white/[0.02] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2"><Badge tone={x.kind === "CASH_RECEIPT" ? "brand" : "warn"}>{x.kind === "CASH_RECEIPT" ? "현금영수증" : "세금계산서"}</Badge><b>{krw(x.amountKrw)}</b><span className="text-xs text-muted">공급 {krw(x.supply)} · 세액 {krw(x.vat)}</span></span>
+                <span className="font-mono text-xs text-muted">{x.docNo}</span>
+              </div>
+              <div className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                <div><span className="text-muted">발행 대상 </span>{who(x)}</div>
+                <div><span className="text-muted">손님 </span>{x.name} · {x.email}</div>
+                <div><span className="text-muted">품목 </span>{x.item}</div>
+                <div><span className="text-muted">결제일 </span>{x.paidAt ? dt(x.paidAt) : "-"}</div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3 text-sm">
+                {x.status === "REQUESTED" ? <>
+                  <Button size="sm" loading={busy === x.id} onClick={() => void issue(x)}>승인번호 넣기</Button>
+                  <button className="text-bad" disabled={busy === x.id} onClick={() => void reject(x)}>반려</button>
+                </> : <span className="text-muted">{x.status === "ISSUED" ? `승인번호 ${x.approvalNo} · ${x.issuedAt ? dt(x.issuedAt) : ""}` : `반려: ${x.note}`}</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** 우리 메일 서버 연결 확인 + 테스트 메일 */
+export function MailTest() {
+  const { busy, run } = useAction();
+  const [res, setRes] = useState<string | null>(null);
+  return (
+    <Card title="메일 서버" actions={<Button size="sm" loading={busy === "m"} onClick={() => run("m", async () => { const r = await api<{ to: string; host: string }>("/api/admin/mail-test", { body: {} }); setRes(`${r.host} 로 연결해서 ${r.to} 에 보냈어요. 원본 보기에서 SPF · DKIM · DMARC 를 확인하세요.`); })}>테스트 메일 보내기</Button>}>
+      <p className="text-sm text-muted">{res ?? "가입 인증 · 만료 알림 · 거래명세서 메일이 나가는 우리 메일 서버예요. 설정 방법은 deploy/MAIL.md."}</p>
+    </Card>
+  );
+}

@@ -72,6 +72,8 @@ export const sessions = pgTable("sessions", {
   ip: text("ip"),
   userAgent: text("user_agent"),
   expiresAt: ts("expires_at").notNull(),
+  // 마지막으로 쓴 때 (로그인 기기 목록에 보여준다, 5분마다 갱신)
+  lastSeenAt: ts("last_seen_at"),
   createdAt: createdAt(),
 });
 
@@ -498,6 +500,28 @@ export const orders = pgTable("orders", {
   failReason: text("fail_reason"),
   createdAt: createdAt(),
 }, (tb) => [index("orders_user_idx").on(tb.userId, tb.createdAt), index("orders_status_idx").on(tb.status)]);
+
+// 세금 증빙: 현금영수증 · 세금계산서 신청 (주문 1개에 하나만). 관리자가 홈택스에서 발행하고 승인번호를 넣으면 메일로 보낸다.
+export const taxDocKind = pgEnum("tax_doc_kind", ["CASH_RECEIPT", "TAX_INVOICE"]);
+export const taxDocStatus = pgEnum("tax_doc_status", ["REQUESTED", "ISSUED", "REJECTED"]);
+export type TaxDocInfo = {
+  // 현금영수증
+  purpose?: "INCOME" | "EXPENSE"; identity?: string;
+  // 세금계산서
+  bizNo?: string; company?: string; ceo?: string; address?: string; bizType?: string; bizItem?: string; email?: string;
+};
+export const taxDocs = pgTable("tax_docs", {
+  id: id(),
+  orderId: text("order_id").notNull().unique().references(() => orders.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: taxDocKind("kind").notNull(),
+  status: taxDocStatus("status").notNull().default("REQUESTED"),
+  info: jsonb("info").$type<TaxDocInfo>().notNull(),
+  approvalNo: text("approval_no"),
+  note: text("note"),
+  issuedAt: ts("issued_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("tax_docs_status_idx").on(tb.status, tb.createdAt)]);
 
 export const bankAccounts = pgTable("bank_accounts", {
   id: id(),

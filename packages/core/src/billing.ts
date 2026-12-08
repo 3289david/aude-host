@@ -147,6 +147,8 @@ export async function markPaid(orderId: string, source: string): Promise<OrderRo
   }
   await logActivity({ userId: order.userId, action: "order.paid", meta: { orderId, source, amount: order.amountKrw } });
   await notify("payment", "결제 확인", `${order.type} / ${order.amountKrw.toLocaleString()}원 (${source})`, [{ name: "주문", value: order.id }]);
+  // 거래명세서를 메일로 (기다리지 않는다: 메일이 늦어도 서버는 바로 만든다)
+  if (order.amountKrw > 0) void import("./taxDocs").then((m) => m.sendStatement(order.id)).catch(() => undefined);
   return fulfillOrder(order.id);
 }
 

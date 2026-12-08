@@ -23,9 +23,11 @@ export const GET = route(async () => {
   const [cryptoReview] = await db.select({ n: count() }).from(t.cryptoPayments).where(eq(t.cryptoPayments.status, "REVIEW"));
   const [preorders] = await db.select({ n: count() }).from(t.preorders).where(eq(t.preorders.status, "WAITING"));
   const [grants] = await db.select({ n: count() }).from(t.pendingGrants).where(eq(t.pendingGrants.status, "PENDING"));
+  const [taxDocs] = await db.select({ n: count() }).from(t.taxDocs).where(eq(t.taxDocs.status, "REQUESTED"));
+  const [storage] = await db.select({ n: count() }).from(t.storageRequests).where(eq(t.storageRequests.status, "PENDING"));
   return {
     users: users?.n ?? 0, newUsers30d: newUsers?.n ?? 0, serversByStatus: byStatus, activeByCategory: byCat,
     revenue30d: Number(rev30?.s ?? 0), revenuePrev30d: Number(revPrev?.s ?? 0), signups: signups as unknown as { day: string; n: number }[], recentOrders, recentUsers, revenue24h: Number(rev1?.s ?? 0), daily: daily as unknown as { day: string; krw: number; orders: number }[],
-    queues: { pendingOrders: pendingOrders?.n ?? 0, openTickets: openTickets?.n ?? 0, cryptoReview: cryptoReview?.n ?? 0, preorders: preorders?.n ?? 0, grants: grants?.n ?? 0 },
+    queues: { pendingOrders: pendingOrders?.n ?? 0, openTickets: openTickets?.n ?? 0, cryptoReview: cryptoReview?.n ?? 0, preorders: preorders?.n ?? 0, grants: grants?.n ?? 0, taxDocs: taxDocs?.n ?? 0, storage: storage?.n ?? 0 },
   };
 });

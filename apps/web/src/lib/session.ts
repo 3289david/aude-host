@@ -45,12 +45,23 @@ export async function getUser(): Promise<SessionUser | null> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const rows = await db
-    .select({ user: t.users })
+    .select({ user: t.users, sid: t.sessions.id, seen: t.sessions.lastSeenAt })
     .from(t.sessions)
     .innerJoin(t.users, eq(t.users.id, t.sessions.userId))
     .where(and(eq(t.sessions.tokenHash, sha256(token)), gt(t.sessions.expiresAt, new Date())))
     .limit(1);
-  const u = rows[0]?.user ?? null;
+  const r = rows[0];
+  const u = r?.user ?? null;
   if (u?.banned) return null;
+  // 로그인 기기 목록용: 5분에 한 번만 '마지막 사용'을 적는다 (기다리지 않음)
+  if (r && (!r.seen || Date.now() - r.seen.getTime() > 5 * 60_000)) {
+    void clientIp().then((ip) => db.update(t.sessions).set({ lastSeenAt: new Date(), ip }).where(eq(t.sessions.id, r.sid))).catch(() => undefined);
+  }
   return u;
+}
+
+/** 지금 이 브라우저의 세션 (기기 목록에서 '이 기기' 표시 · 다른 기기 모두 로그아웃) */
+export async function currentSessionHash(): Promise<string | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? sha256(token) : null;
 }
