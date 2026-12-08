@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, krw, mb } from "@/lib/api";
 import { Input, Loading, useApi, cx, toast } from "@/components/ui";
-import { tiersFor, tierFor, planName } from "@/lib/plans";
+import { tiersFor, tierFor, planName, type Tier } from "@/lib/plans";
 import { KINDS } from "../pools/shared";
 import { VerifyGate } from "@/components/VerifyGate";
+import { TierTable } from "@/components/TierTable";
 
 /** 종류 이름은 한국어로 */
 const kindName = (l: { category: string; title: string }) => KINDS.find((k) => k.id === l.category)?.name ?? l.title;
@@ -21,7 +22,7 @@ type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 type MyPool = { id: string; memoryMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean; servers: { category: string }[] };
 
 /** 서버 종류(앱)에 따라 고를 수 있는 크기와 가격이 다르다 (결제 검증과 같은 표) */
-const presetsFor = (category?: string | null): (Spec & { name: string; fit: string; best?: boolean })[] => tiersFor(category);
+const presetsFor = (category?: string | null): Tier[] => tiersFor(category);
 const METHODS: [Method, string][] = [["GROBLE", "카드"], ["POINTS", "포인트"], ["BANK_TRANSFER", "무통장"], ["CRYPTO", "가상화폐"]];
 /** 새로 만들 때 안 보여 주는 종류: 일반 사용자에게는 4가지만 (마크 · 디스코드 봇 · 웹사이트 · 데이터베이스) */
 const HIDDEN = ["LAVALINK", "VOICE", "TELEGRAM_BOT", "GAME", "GENERAL"];
@@ -44,7 +45,7 @@ export function OrderFlow() {
 
   // 유료 서버 구매 / 업그레이드
   const prices = useApi<Prices>("/api/pools/prices");
-  const me = useApi<{ points: number }>("/api/me");
+  const me = useApi<{ points: number; emailVerified: boolean; phoneVerified: boolean }>("/api/me");
   const pools = useApi<MyPool[]>("/api/pools");
   /** 고른 크기 (메모리 MB). 종류를 바꾸면 그 종류에 없는 크기는 추천 크기로 */
   const [pickMb, setPickMb] = useState(() => Math.round(Number(sp.get("ram") ?? 0) * 1024));
@@ -110,11 +111,17 @@ export function OrderFlow() {
   const cheapest = Math.min(...paidLines.map((l) => tiersFor(l.category)[0]?.priceKrw ?? Infinity), round10(monthly(PRESETS[0]!, pr)));
   const freeMem = freePlan?.memoryMb ?? 4096, freeDisk = freePlan?.diskMb ?? 20480;
 
-  // ───── 단계 ─────
-  type Step = "mode" | "kind" | "size" | "name" | "pay";
-  const STEPS: Step[] = !mode ? ["mode"] : mode === "free" ? ["mode", "kind", "name"] : up ? ["size", "pay"] : ["mode", "kind", "size", "name", "pay"];
+  // ───── 단계: 한 페이지에 하나씩 고른다 ─────
+  type Step = "mode" | "kind" | "verify" | "size" | "loader" | "name" | "pay";
+  const needVerify = mode === "free" && !(me.data?.emailVerified && me.data?.phoneVerified);
+  const needLoader = lineEggs.length > 1;
+  const STEPS: Step[] = !mode ? ["mode"]
+    : mode === "free" ? ["mode", "kind", ...(needVerify ? ["verify" as const] : []), ...(needLoader ? ["loader" as const] : []), "name"]
+    : up ? ["size", "pay"]
+    : ["mode", "kind", "size", ...(needLoader ? ["loader" as const] : []), "name", "pay"];
   // 주소에 단계가 없으면: 종류 · 크기가 이미 정해져 왔으면 그다음부터
-  const fallback: Step = !mode ? "mode" : up ? "size" : !sp.get("line") ? "kind" : mode === "free" ? "name" : sp.get("ram") ? "name" : "size";
+  const after = (s: Step) => STEPS[STEPS.indexOf(s) + 1] ?? s;
+  const fallback: Step = !mode ? "mode" : up ? "size" : !sp.get("line") ? "kind" : mode === "pool" && sp.get("ram") ? after("size") : after("kind");
   const want: Step = (STEPS as string[]).includes(sp.get("step") ?? "") ? (sp.get("step") as Step) : fallback;
   // 새로고침으로 이름이 비었으면 결제 대신 이름 단계를 보여 준다
   const cur: Step = want === "pay" && !up && !name.trim() ? "name" : want;
@@ -126,13 +133,15 @@ export function OrderFlow() {
     router.push(`/order?${q.toString()}`, { scroll: false });
     window.scrollTo({ top: 0 });
   };
-  const next = () => { const n = STEPS[at + 1]; if (n) goTo(n, cur === "size" ? { line, ram: String(spec.memoryMb / 1024) } : n === "size" || n === "name" ? { line } : {}); };
+  const next = () => { const n = STEPS[at + 1]; if (n) goTo(n, cur === "size" ? { line, ram: String(spec.memoryMb / 1024) } : { line }); };
   const back = () => { if (at > 0) router.back(); else router.push("/order"); };
   const lines = mode === "free" ? freeLines : paidLines;
   const lineName = (() => { const l = lines.find((x) => x.category === line); return l ? kindName(l) : "-"; })();
-  const TITLE: Record<Step, string> = { mode: "어떤 서버를 받을까요?", kind: "어떤 서버인가요?", size: up ? "더 큰 크기를 고르세요" : "크기를 고르세요", name: "이름을 지어 주세요", pay: "결제할게요" };
-  const canNext = cur === "kind" ? lines.some((l) => l.category === line) : cur === "size" ? !smaller(spec) : cur === "name" ? !!name.trim() && !!eggId : true;
+  const loaderTitle = line === "MINECRAFT" ? "서버 버전을 고르세요" : line === "APP" ? "어떤 언어로 만들었나요?" : "어떤 방식으로 할까요?";
+  const TITLE: Record<Step, string> = { mode: "어떤 서버를 받을까요?", kind: "어떤 서버인가요?", verify: "먼저 인증해 주세요", size: up ? "더 큰 크기를 고르세요" : "크기를 고르세요", loader: loaderTitle, name: "이름을 지어 주세요", pay: "결제할게요" };
+  const canNext = cur === "kind" ? lines.some((l) => l.category === line) : cur === "verify" ? verified : cur === "size" ? !smaller(spec) : cur === "loader" ? !!eggId : cur === "name" ? !!name.trim() && !!eggId : true;
   const last = at === STEPS.length - 1;
+  const eggName = lineEggs.find((e) => e.id === eggId)?.name;
 
   const go = async () => {
     setBusy(true);
@@ -154,19 +163,70 @@ export function OrderFlow() {
   };
 
   const card = (on: boolean) => cx("rounded-3xl border text-left transition", on ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:-translate-y-0.5 hover:border-white/25");
+  // 오른쪽 요약: 종류를 고른 다음부터 보여 준다
+  const showAside = cur !== "mode" && cur !== "kind";
+
+  /** 오른쪽: 무엇을 받는지 (기본 제공) + 금액 */
+  const aside = (
+    <aside className="lg:sticky lg:top-24 lg:self-start">
+      <div className="rounded-3xl border border-line bg-white/[0.03] p-6">
+        <div className="text-sm text-muted">{mode === "free" ? `무료 서버 · ${lineName}` : up ? "업그레이드" : `${lineName} · ${spec.name}`}</div>
+        <dl className="mt-3 divide-y divide-line">
+          {up ? (
+            <>
+              <Row k="RAM" v={`${mb(mine!.memoryMb)} → ${mb(spec.memoryMb)}`} />
+              <Row k="CPU" v={`${vcpu(mine!.cpuPercent)} → ${vcpu(target(spec).cpuPercent)}`} />
+              <Row k="트래픽" v="무제한" />
+              <Row k="저장공간" v="그대로" sub="100GB 까지 무료 추가" />
+              <Row k="남은 기간" v={`${daysLeft}일`} sub="이 기간만큼만 내요 · 만료일 그대로" />
+              <Row k="안의 서버" v="그대로" sub="끄지 않고 바로 늘어나요" />
+            </>
+          ) : mode === "pool" ? (
+            <>
+              {name.trim() && <Row k="이름" v={name} />}
+              {eggName && <Row k={line === "MINECRAFT" ? "버전" : "방식"} v={eggName} />}
+              <Row k="RAM" v={mb(spec.memoryMb)} />
+              <Row k="CPU" v={vcpu(spec.cpuPercent)} />
+              <Row k="트래픽" v="무제한" />
+              <Row k="저장공간" v={mb(spec.diskMb)} sub="100GB 까지 무료 추가" />
+              <Row k="포트" v="서버마다 100개" />
+              <Row k="DB" v="무제한" />
+              <Row k="백업" v="서버마다 10개" />
+              <Row k="공격 차단" v="기본 포함" />
+              <Row k="기간" v="30일" />
+            </>
+          ) : (
+            <>
+              {name.trim() && <Row k="이름" v={name} />}
+              {eggName && <Row k={line === "MINECRAFT" ? "버전" : "방식"} v={eggName} />}
+              <Row k="RAM" v={mb(freeMem)} />
+              <Row k="CPU" v={vcpu(freePlan?.cpuPercent ?? 100)} />
+              <Row k="저장공간" v={mb(freeDisk)} sub="100GB 까지 무료 추가" />
+              <Row k="트래픽" v="무제한" />
+              <Row k="백업" v="10개" />
+              <Row k="공격 차단" v="기본 포함" />
+              <Row k="기간" v="7일" sub="버튼 한 번으로 무료 연장" />
+            </>
+          )}
+        </dl>
+        <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "업그레이드 금액" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{mode === "free" ? "무료" : krw(amount)}</span></div>
+      </div>
+    </aside>
+  );
 
   return (
-    <div className="mx-auto max-w-4xl pb-28">
+    <div className="mx-auto max-w-6xl pb-28">
       {/* 단계 표시 */}
       {STEPS.length > 1 && (
         <div className="mb-8 flex gap-1.5">
           {STEPS.map((x, i) => <div key={x} className={cx("h-1.5 flex-1 rounded-full", i <= at ? "bg-gradient-to-r from-accent to-[#c4b2ff]" : "bg-white/10")} />)}
         </div>
       )}
-      <div key={cur} className="tab-in-r space-y-6">
+      <div className={cx("grid gap-6", showAside && "lg:grid-cols-[1fr_340px]")}>
+      <div key={cur} className="tab-in-r min-w-0 space-y-6">
         <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">{TITLE[cur]}</h2>
 
-        {/* 1. 무료 / 유료 */}
+        {/* 무료 / 유료 */}
         {cur === "mode" && (
           <div className="grid gap-4 md:grid-cols-2">
             {([
@@ -187,7 +247,7 @@ export function OrderFlow() {
           </div>
         )}
 
-        {/* 2. 종류 */}
+        {/* 종류 */}
         {cur === "kind" && (lines.length === 0 ? <p className="text-muted">지금은 만들 수 있는 서버가 없어요.</p> : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {lines.map((l) => {
@@ -204,88 +264,63 @@ export function OrderFlow() {
           </div>
         ))}
 
-        {/* 3. 크기 */}
+        {/* 인증 (무료) */}
+        {cur === "verify" && (
+          <>
+            <VerifyGate onReady={setVerified} title="무료 서버는 이메일 · 휴대폰 인증 뒤에 받을 수 있어요" />
+            {verified && <p className="text-sm text-ok">인증을 모두 마쳤어요. 다음으로 넘어가세요.</p>}
+          </>
+        )}
+
+        {/* 크기 */}
         {cur === "size" && (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-            {PRESETS.map((p) => {
-              const off = smaller(p);
-              const now = up && p.memoryMb === mine!.memoryMb;
-              return (
-                <button key={p.memoryMb} type="button" disabled={off} onClick={() => setPickMb(p.memoryMb)}
-                  className={cx("relative rounded-2xl border p-4 text-left transition disabled:cursor-default disabled:opacity-35", spec.memoryMb === p.memoryMb && !off ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] enabled:hover:-translate-y-0.5 enabled:hover:border-white/25")}>
-                  {now ? <span className="absolute right-3 top-3 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">지금</span>
-                    : !up && p.best && <span className="absolute right-3 top-3 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">추천</span>}
-                  <div className="text-2xl font-extrabold">{mb(p.memoryMb)}</div>
-                  <div className="mt-0.5 text-xs font-semibold text-accent">{p.name}</div>
-                  <div className="mt-1 text-sm text-muted">{p.fit}</div>
-                  <div className="mt-2 whitespace-nowrap font-bold">
-                    {off ? <span className="font-normal text-muted">-</span> : up ? <>+{krw(costOf(p))}</> : <>{krw(costOf(p))}<span className="text-xs font-normal text-muted"> /30일</span></>}
-                  </div>
-                </button>
-              );
-            })}
+          <TierTable tiers={PRESETS} selected={spec.memoryMb} onPick={(t) => setPickMb(t.memoryMb)}
+            disabled={(t) => smaller(t)} badge={(t) => (up && t.memoryMb === mine!.memoryMb ? "지금" : !up && t.best ? "추천" : null)}
+            price={(t) => (up ? <>+{krw(costOf(t))}</> : <>{krw(costOf(t))}</>)} />
+        )}
+
+        {/* 버전 · 언어 */}
+        {cur === "loader" && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {lineEggs.map((e) => (
+              <button key={e.id} type="button" onClick={() => setEggId(e.id)} className={cx("flex items-center gap-4 p-5", card(eggId === e.id))}>
+                <span className={cx("h-4 w-4 shrink-0 rounded-full border-2", eggId === e.id ? "border-accent bg-accent shadow-[inset_0_0_0_3px_#0b0d14]" : "border-white/30")} />
+                <span className="text-lg font-bold">{e.name}</span>
+              </button>
+            ))}
           </div>
         )}
 
-        {/* 4. 이름 (무료는 여기서 인증 · 만들기) */}
+        {/* 이름 */}
         {cur === "name" && (
-          <div className="space-y-5">
-            {mode === "free" && <VerifyGate onReady={setVerified} />}
-            <div className="text-sm text-muted">{lineName}{mode === "pool" ? ` · ${spec.name} ${mb(spec.memoryMb)} · ${krw(amount)}/30일` : ` · 무료 ${mb(freeMem)} · 저장공간 ${mb(freeDisk)}`}</div>
-            {lineEggs.length > 1 && (
-              <div className="flex flex-wrap gap-2">
-                {lineEggs.map((e) => <button key={e.id} type="button" onClick={() => setEggId(e.id)} className={cx("rounded-full px-4 py-2 text-xs font-semibold transition", eggId === e.id ? "bg-accent text-white" : "border border-line text-muted hover:text-white")}>{e.name}</button>)}
-              </div>
-            )}
-            <div className="rounded-3xl border border-white/15 bg-white/[0.04] p-2 pl-6 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/25">
-              <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { if (mode === "free" ? canFree : canNext) { if (mode === "free") void go(); else next(); } } }}
-                placeholder={line === "MINECRAFT" ? "우리 야생 서버" : line === "DISCORD_BOT" ? "내 디스코드 봇" : "내 서버"} className="w-full bg-transparent py-3 text-xl font-bold outline-none placeholder:text-white/25" />
-            </div>
+          <div className="rounded-3xl border border-white/15 bg-white/[0.04] p-2 pl-6 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/25">
+            <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { if (last ? (mode === "free" ? canFree : canPay) : canNext) { if (last) void go(); else next(); } } }}
+              placeholder={line === "MINECRAFT" ? "우리 야생 서버" : line === "DISCORD_BOT" ? "내 디스코드 봇" : "내 서버"} className="w-full bg-transparent py-3 text-xl font-bold outline-none placeholder:text-white/25" />
           </div>
         )}
 
-        {/* 5. 결제 */}
+        {/* 결제 수단 */}
         {cur === "pay" && (
-          <div className="grid gap-6 md:grid-cols-[1fr_320px]">
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                {METHODS.map(([id, label]) => (
-                  <button key={id} type="button" onClick={() => setMethod(id)} className={cx("rounded-full px-5 py-2.5 text-sm font-semibold transition", method === id ? "bg-white text-[#05060a]" : "border border-line text-muted hover:text-white")}>
-                    {label}{id === "POINTS" && me.data ? ` · ${me.data.points.toLocaleString()}P` : ""}
-                  </button>
-                ))}
-              </div>
-              {method === "BANK_TRANSFER" && <div className="max-w-xs"><Input className="auth-input" placeholder="입금자명" value={depositor} onChange={(e) => setDepositor(e.target.value)} /></div>}
-              {lack && <p className="text-sm text-warn">포인트가 부족해요. <Link href="/points" className="underline">충전하기</Link></p>}
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {METHODS.map(([id, label]) => (
+                <button key={id} type="button" onClick={() => setMethod(id)} className={cx("rounded-full px-5 py-2.5 text-sm font-semibold transition", method === id ? "bg-white text-[#05060a]" : "border border-line text-muted hover:text-white")}>
+                  {label}{id === "POINTS" && me.data ? ` · ${me.data.points.toLocaleString()}P` : ""}
+                </button>
+              ))}
             </div>
-            <div className="rounded-3xl border border-line bg-white/[0.03] p-6">
-              <dl className="divide-y divide-line">
-                {up ? (
-                  <>
-                    <Row k="크기" v={`${mb(mine!.memoryMb)} → ${mb(spec.memoryMb)}`} />
-                    <Row k="CPU" v={`${vcpu(mine!.cpuPercent)} → ${vcpu(target(spec).cpuPercent)}`} />
-                    <Row k="남은 기간" v={`${daysLeft}일`} sub="이 기간만큼만 내요 · 만료일 그대로" />
-                  </>
-                ) : (
-                  <>
-                    <Row k="서버" v={name || "-"} sub={lineName} />
-                    <Row k="크기" v={`${spec.name} · ${mb(spec.memoryMb)}`} sub={vcpu(spec.cpuPercent)} />
-                    <Row k="저장공간" v={mb(spec.diskMb)} sub="100GB 까지 무료 추가" />
-                    <Row k="공격 차단 · 백업" v="기본 포함" />
-                    <Row k="기간" v="30일" />
-                  </>
-                )}
-              </dl>
-              <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "업그레이드 금액" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{krw(amount)}</span></div>
-            </div>
+            {method === "BANK_TRANSFER" && <div className="max-w-xs"><Input className="auth-input" placeholder="입금자명" value={depositor} onChange={(e) => setDepositor(e.target.value)} /></div>}
+            {lack && <p className="text-sm text-warn">포인트가 부족해요. <Link href="/points" className="underline">충전하기</Link></p>}
           </div>
         )}
+      </div>
+      {showAside && aside}
       </div>
 
       {/* 아래: 이전 · 다음 */}
       {cur !== "mode" && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/85 backdrop-blur">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-3 md:pl-64">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 md:pl-64">
             <button type="button" onClick={back} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">이전</button>
             <span className="text-sm text-muted">{at + 1} / {STEPS.length}</span>
             {last ? (
@@ -298,6 +333,8 @@ export function OrderFlow() {
           </div>
         </div>
       )}
+      {/* 무료: 인증 단계를 건너뛰어도 인증 상태는 계속 확인한다 */}
+      {mode === "free" && cur !== "verify" && <div className="hidden"><VerifyGate onReady={setVerified} /></div>}
     </div>
   );
 }

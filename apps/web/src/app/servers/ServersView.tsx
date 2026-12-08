@@ -131,7 +131,7 @@ export function ServersView() {
             <div className="rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(139,107,255,.18),transparent)] p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? `유료 서버 · ${planName(p.memoryMb)}` : `${p.ownerName} 님의 유료 서버`}</div>
+                  <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? `유료 서버 · ${planName(p.memoryMb, p.servers[0]?.category)}` : `${p.ownerName} 님의 유료 서버`}</div>
                   <div className="mt-1 text-2xl font-extrabold">RAM {mb(p.memoryMb)} · {+(p.cpuPercent / 100).toFixed(2)} vCPU</div>
                   <div className={cx("mt-1 text-sm", expired ? "text-bad" : left <= 3 ? "text-warn" : "text-muted")}>{expired ? "만료됨 · 갱신하면 다시 켜져요" : `${day(p.expiresAt)}까지 · ${left}일 남음`}</div>
                 </div>

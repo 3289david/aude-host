@@ -21,19 +21,17 @@ export function groupOf(category?: string | null): Group {
   return "light";
 }
 
-/** 크기별 이름 (모든 묶음 공통) */
-const NAMES: [number, string][] = [
-  [512, "미니"], [1024, "베이직"], [2048, "라이트"], [4096, "스탠다드"], [8192, "플러스"], [16384, "프로"], [32768, "맥스"],
-];
+/** 요금제 이름: 묶음 안에서 작은 것부터 차례로 하나씩 (같은 이름이 두 번 나오지 않게) */
+const LADDER = ["미니", "스몰", "베이직", "라이트", "스탠다드", "플러스", "프로", "프로 플러스", "비즈니스", "울트라", "엔터프라이즈", "맥스", "메가", "기가"];
 
 /** 묶음마다: 고를 수 있는 크기(GB), 1GB 당 30일 가격, 누구에게 맞는지. 가장 싼 요금제는 500원 */
 const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, string][] }> = {
   game: {
     perGbKrw: 1500, best: 4,
     sizes: [
-      [1, "혼자 · 2명 정도"], [2, "친구 5명 정도"], [3, "친구 8명 정도"], [4, "친구 10명 정도"], [5, "친구 12명 정도"], [6, "친구 15명 정도"],
-      [8, "친구 20명 정도"], [10, "모드 서버 · 25명 정도"], [12, "모드 서버 · 30명 정도"], [16, "모드 서버 · 40명 정도"], [20, "커뮤니티 · 50명 정도"],
-      [24, "커뮤니티 · 60명 정도"], [28, "커뮤니티 · 70명 정도"], [32, "커뮤니티 · 80명 정도"],
+      [1, "혼자 · 2명 정도"], [2, "친구 5명 정도"], [4, "친구 10명 정도"], [6, "친구 15명 정도"],
+      [8, "친구 20명 정도"], [12, "모드 서버 · 30명 정도"], [16, "모드 서버 · 40명 정도"], [20, "커뮤니티 · 50명 정도"],
+      [24, "커뮤니티 · 60명 정도"], [32, "커뮤니티 · 80명 정도"],
     ],
   },
   light: {
@@ -56,20 +54,15 @@ const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, str
   },
 };
 
-const nameOf = (memoryMb: number) => {
-  let name = NAMES[0]![1];
-  for (const [mb, n] of NAMES) if (memoryMb >= mb) name = n;
-  return name;
-};
-
 /** 이 서버 종류로 고를 수 있는 요금제 (작은 것부터) */
 export function tiersFor(category?: string | null): Tier[] {
   const g = TABLE[groupOf(category)];
-  return g.sizes.map(([gb, fit]) => {
+  return g.sizes.map(([gb, fit], i) => {
     const memoryMb = gb * 1024;
     return {
-      id: `${groupOf(category)}-${memoryMb}`, name: nameOf(memoryMb), fit, memoryMb,
-      diskMb: memoryMb <= 256 ? 2048 : memoryMb <= 768 ? 5120 : memoryMb <= 1536 ? 10240 : 20480,
+      id: `${groupOf(category)}-${memoryMb}`, name: LADDER[i] ?? `${gb}GB`, fit, memoryMb,
+      // 저장공간은 모든 요금제 20GB (신청하면 100GB 까지 무료로 늘어난다)
+      diskMb: 20480,
       cpuPercent: Math.max(25, Math.round(gb * 100)),
       priceKrw: Math.round((gb * g.perGbKrw) / 10) * 10,
       best: gb === g.best,
@@ -80,5 +73,10 @@ export function tiersFor(category?: string | null): Tier[] {
 /** 종류 · 메모리 크기가 딱 맞는 요금제 */
 export const tierFor = (category: string | null | undefined, memoryMb: number) => tiersFor(category).find((x) => x.memoryMb === memoryMb);
 
-/** 메모리 크기에 맞는 요금제 이름 (딱 맞는 게 없으면 바로 아래 단계 이름) */
-export const tierName = nameOf;
+/** 메모리 크기에 맞는 요금제 이름 (그 종류의 표에서 딱 맞거나 바로 아래 단계) */
+export function tierName(memoryMb: number, category?: string | null) {
+  const list = tiersFor(category);
+  let name = list[0]?.name ?? "";
+  for (const x of list) if (memoryMb >= x.memoryMb) name = x.name;
+  return name;
+}

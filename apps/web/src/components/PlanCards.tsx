@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { tiersFor, GROUPS, type Group } from "@/lib/plans";
+import { TierTable } from "@/components/TierTable";
 
 /** 모든 요금제에 들어 있는 것 */
 const INCLUDED = ["자동 백업", "무료 주소", "AI 도우미"];
@@ -41,21 +42,8 @@ export function ServerPlans() {
         ))}
       </div>
 
-      {/* 크기 · 가격: 촘촘하게 한눈에 */}
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
-        {tiers.map((x) => (
-          <Link key={x.id} href={`/order?mode=pool&line=${FIRST[group]}&ram=${x.memoryMb / 1024}`}
-            className={`group flex flex-col rounded-3xl border p-5 transition hover:-translate-y-0.5 md:p-6 ${x.best ? "border-accent/60 bg-accent/[0.08]" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-2xl font-extrabold">{gbOf(x.memoryMb)}<span className="ml-2 text-xs font-semibold text-accent">{x.name}</span></span>
-              {x.best && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-white">인기</span>}
-            </div>
-            <div className="mt-1 text-sm text-muted">{x.fit}</div>
-            <div className="mt-3 whitespace-nowrap text-2xl font-extrabold">{x.priceKrw.toLocaleString()}원<span className="ml-1 text-sm font-normal text-muted">/30일</span></div>
-            <div className="mt-2 text-xs text-white/60">저장공간 {gbOf(x.diskMb)}</div>
-          </Link>
-        ))}
-      </div>
+      {/* 크기 · 가격: AWS 처럼 세로 표 */}
+      <TierTable tiers={tiers} hrefOf={(x) => `/order?mode=pool&line=${FIRST[group]}&ram=${x.memoryMb / 1024}&step=name`} />
       <p className="text-center text-sm text-muted">모든 서버에 {INCLUDED.join(" · ")} · 공격 차단 포함 · 여러 개 구매 가능</p>
     </div>
   );
