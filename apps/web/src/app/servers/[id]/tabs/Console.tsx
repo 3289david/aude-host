@@ -4,6 +4,7 @@ import type { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { api } from "@/lib/api";
 import { toast } from "@/components/ui";
+import { logKo } from "@/lib/logKo";
 
 type Conn = { kind: "ptero"; socket: string; token: string; canWrite: boolean } | { kind: "lxc"; url: string; canWrite: boolean };
 export type LiveStats = { state: string; cpu: number; memoryMb: number; diskMb: number; netRx: number; netTx: number; uptimeMs: number };
@@ -19,6 +20,11 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
   const [cmd, setCmd] = useState("");
   const history = useRef<string[]>([]);
   const hIdx = useRef(-1);
+  // 로그를 한국어로 (기본). 원문이 필요하면 위의 버튼으로
+  const [ko, setKo] = useState(true);
+  const koRef = useRef(true);
+  koRef.current = ko;
+  const tr = (line: string) => (koRef.current ? logKo(line) : line);
 
   useEffect(() => {
     let disposed = false;
@@ -50,8 +56,8 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
             ws.onmessage = async (ev) => {
               const m = JSON.parse(ev.data as string) as { event: string; args?: string[] };
               if (m.event === "auth success") { setStatus("연결됨"); ws.send(JSON.stringify({ event: "send logs", args: [null] })); ws.send(JSON.stringify({ event: "send stats", args: [null] })); }
-              else if (m.event === "console output" || m.event === "install output") term.writeln(m.args?.[0] ?? "");
-              else if (m.event === "daemon message") term.writeln(`\x1b[33m[Aude] ${m.args?.[0] ?? ""}\x1b[0m`);
+              else if (m.event === "console output" || m.event === "install output") term.writeln(tr(m.args?.[0] ?? ""));
+              else if (m.event === "daemon message") term.writeln(`\x1b[33m[Aude] ${tr(m.args?.[0] ?? "")}\x1b[0m`);
               else if (m.event === "status") { setStatus(m.args?.[0] ?? ""); onStats?.({ state: m.args?.[0] }); }
               else if (m.event === "stats") {
                 const s = JSON.parse(m.args?.[0] ?? "{}") as { state: string; cpu_absolute: number; memory_bytes: number; disk_bytes: number; network: { rx_bytes: number; tx_bytes: number }; uptime: number };
@@ -99,7 +105,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     termRef.current?.writeln(`\x1b[36m> ${c}\x1b[0m`);
     try {
       const r = await api<{ result: unknown }>(`/api/servers/${serverId}/command`, { body: { command: c } });
-      if (r.result) termRef.current?.writeln(typeof r.result === "string" ? r.result : JSON.stringify(r.result));
+      if (r.result) termRef.current?.writeln(typeof r.result === "string" ? tr(r.result) : JSON.stringify(r.result));
     } catch (e) {
       termRef.current?.writeln(`\x1b[31m보내지 못했어요: ${e instanceof Error ? e.message : String(e)}\x1b[0m`);
       toast.err(e);
@@ -113,7 +119,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
 
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-bg">
-      <div className="flex items-center justify-between border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span>{status}</span></div>
+      <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span className="flex items-center gap-3"><button type="button" onClick={() => setKo((v) => !v)} className="rounded-full border border-line px-2.5 py-0.5 hover:text-white" title="새로 나오는 줄부터 바뀌어요">{ko ? "원문 보기" : "한국어로 보기"}</button><span>{status}</span></span></div>
       <div ref={el} className="px-2 py-1" style={{ height }} />
       {!hideInput && (conn ? conn.canWrite : canWrite) && (
         <form className="flex items-center gap-2 border-t border-line bg-black/30 px-3 py-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
