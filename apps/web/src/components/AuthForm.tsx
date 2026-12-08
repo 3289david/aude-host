@@ -14,7 +14,8 @@ const ERRORS: Record<string, string> = {
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const sp = useSearchParams();
-  const next = sp.get("next") ?? "/dashboard";
+  // 가입하면 바로 무료 서버 받기로, 로그인하면 대시보드로 (다른 곳에서 왔으면 그곳으로)
+  const next = sp.get("next") ?? (mode === "register" ? "/order?mode=free&line=MINECRAFT" : "/dashboard");
   const [f, setF] = useState({ email: "", password: "", name: "", totp: "", agree: false });
   const [needTotp, setNeedTotp] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         if (r.needsTotp) { setNeedTotp(true); return; }
       } else {
         await api("/api/auth/register", { body: { email: f.email, password: f.password, name: f.name, fingerprint: fp, agree: f.agree } });
-        toast.ok("가입했습니다. 메일을 확인하세요.");
+        toast.ok("가입했어요. 인증 메일도 보냈어요.");
       }
       router.push(next.startsWith("/") ? next : "/dashboard");
       router.refresh();
@@ -61,7 +62,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <Button className="w-full !py-3 !text-base" loading={busy} disabled={mode === "register" && !f.agree}>{mode === "login" ? "로그인" : "가입하기"}</Button>
       </form>
       <div className="mt-6 flex justify-between text-sm text-muted">
-        {mode === "login" ? <><Link href="/register">계정 만들기</Link><Link href="/forgot-password">비밀번호 찾기</Link></> : <Link href="/login">로그인</Link>}
+        {/* 가입 ↔ 로그인을 오가도 돌아갈 곳(next)은 그대로 */}
+        {mode === "login" ? <><Link href={sp.get("next") ? `/register?next=${encodeURIComponent(sp.get("next")!)}` : "/register"}>계정 만들기</Link><Link href="/forgot-password">비밀번호 찾기</Link></> : <Link href={sp.get("next") ? `/login?next=${encodeURIComponent(sp.get("next")!)}` : "/login"}>로그인</Link>}
       </div>
       </div>
       <div className="hidden aspect-[3/4] overflow-hidden rounded-3xl border border-line bg-[#05060a] shadow-[0_30px_100px_-30px_rgba(139,107,255,.45)] md:block">

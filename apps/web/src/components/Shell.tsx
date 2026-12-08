@@ -24,16 +24,17 @@ async function announcements() {
 /** 지금 보는 곳이 aude.kr(로그인 없이 보는 곳)인지. MARKETING_URL 이 없으면 한 곳에서 전부 */
 async function site() {
   const mk = process.env.MARKETING_URL, app = process.env.APP_URL ?? "";
-  if (!mk) return { split: false, pub: false, app: "" };
+  if (!mk) return { split: false, pub: false, app: "", home: "/" };
   let mkHost = ""; try { mkHost = new URL(mk).host.toLowerCase(); } catch { /* 잘못된 값 */ }
   const host = ((await headers()).get("host") ?? "").toLowerCase();
   const [h, port] = host.split(":");
   // 개발 중 같은 와이파이의 기기가 IP 로 들어온 경우: 포트로 나누고 링크도 그 IP 로
   if (process.env.NODE_ENV !== "production" && /^\d{1,3}(\.\d{1,3}){3}$/.test(h ?? "")) {
     let mkPort = "", appUrl = app; try { mkPort = new URL(mk).port; const u = new URL(app); u.hostname = h!; appUrl = u.toString(); } catch { /* 잘못된 값 */ }
-    return { split: true, pub: port === mkPort, app: appUrl.replace(/\/$/, "") };
+    let home = mk; try { const m = new URL(mk); m.hostname = h!; home = m.toString(); } catch { /* 잘못된 값 */ }
+    return { split: true, pub: port === mkPort, app: appUrl.replace(/\/$/, ""), home: home.replace(/\/$/, "") || "/" };
   }
-  return { split: true, pub: host === mkHost || host.split(":")[0] === mkHost, app: app.replace(/\/$/, "") };
+  return { split: true, pub: host === mkHost || host.split(":")[0] === mkHost, app: app.replace(/\/$/, ""), home: mk.replace(/\/$/, "") || "/" };
 }
 
 export async function Shell({ children, wide, bare, dark = true, stars = false, hero }: { children: React.ReactNode; wide?: boolean; bare?: boolean; dark?: boolean; stars?: boolean; hero?: Hero }) {
@@ -86,7 +87,8 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
       <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 md:gap-8">
-          <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Aude Host</Link>
+          {/* 로그인 전 dash 화면에서는 로고가 aude.kr 로 */}
+          <a href={where.pub || user ? "/" : where.home} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Aude Host</a>
           {where.pub ? (
             // aude.kr: 소개 메뉴만. 관리는 dash 로
             <>
@@ -103,7 +105,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
           ) : (<>
           <nav className="hidden min-w-0 flex-1 items-center gap-5 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none] md:flex">
             {user && <Link href="/dashboard" className="hover:text-white">{L("nav.dashboard")}</Link>}
-            <Link href="/order" className="hover:text-white">{L("nav.order")}</Link>
+            {user && <Link href="/order" className="hover:text-white">{L("nav.order")}</Link>}
             {user && <Link href="/servers" className="hover:text-white">내 서버</Link>}
             {user && <Link href="/points" className="hover:text-white">{L("nav.points")}</Link>}
             {user && <Link href="/sites" className="hover:text-white">{L("nav.sites")}</Link>}

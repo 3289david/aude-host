@@ -6,6 +6,7 @@ import { api, krw, mb } from "@/lib/api";
 import { Input, Loading, useApi, cx, toast } from "@/components/ui";
 import { tiersFor, tierFor, planName } from "@/lib/plans";
 import { KINDS } from "../pools/shared";
+import { VerifyGate } from "@/components/VerifyGate";
 
 /** 종류 이름은 한국어로 */
 const kindName = (l: { category: string; title: string }) => KINDS.find((k) => k.id === l.category)?.name ?? l.title;
@@ -58,6 +59,8 @@ export function OrderFlow() {
   // 앱 종류를 먼저 고른 다음에 크기를 고른다 (주소로 종류가 정해져 오면 바로 크기부터)
   const [typed, setTyped] = useState(!!sp.get("line"));
   const [busy, setBusy] = useState(false);
+  // 무료 서버: 이메일 · 휴대폰 인증을 마쳤는지 (위에서 먼저 보여 준다)
+  const [verified, setVerified] = useState(false);
 
   const freePlan = useMemo(() => (plans.data ?? []).find((p) => p.category === line && p.isFree), [plans.data, line]);
   const freeLines = useMemo(() => (catalog.data ?? []).filter((l) => !HIDDEN.includes(l.category) && (plans.data ?? []).some((p) => p.category === l.category && p.isFree)), [catalog.data, plans.data]);
@@ -102,7 +105,7 @@ export function OrderFlow() {
   const amount = costOf(spec);
   const lack = method === "POINTS" && (me.data?.points ?? 0) < amount;
   const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (typed && !!name.trim() && !!eggId));
-  const canFree = !!name.trim() && !!freePlan && !!eggId;
+  const canFree = verified && !!name.trim() && !!freePlan && !!eggId;
   // 가장 싼 유료 서버 (모든 종류 중)
   const cheapest = Math.min(...paidLines.map((l) => tiersFor(l.category)[0]?.priceKrw ?? Infinity), round10(monthly(PRESETS[0]!, pr)));
   const freeMem = freePlan?.memoryMb ?? 4096, freeDisk = freePlan?.diskMb ?? 20480;
@@ -189,6 +192,7 @@ export function OrderFlow() {
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         {/* 왼쪽: 고르기 */}
         <div className="space-y-6">
+          {mode === "free" && <VerifyGate onReady={setVerified} />}
           {mode === "pool" ? (
             <>
               {!up && <>{step(1, "어떤 서버인가요?")}{typePicker(paidLines)}</>}

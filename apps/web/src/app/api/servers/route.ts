@@ -36,7 +36,8 @@ export const POST = route(async (req) => {
   const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, b.planId) });
   if (!plan || !plan.active) throw bad("플랜을 찾을 수 없습니다.");
   if (!plan.isFree) throw bad("유료 플랜은 주문으로 생성합니다.");
-  if (process.env.FREE_REQUIRES_PHONE === "true" && !u.phoneVerifiedAt) throw forbidden("무료 서버는 휴대폰 본인인증 후 만들 수 있습니다.");
+  // 무료 서버는 이메일 + 휴대폰 인증을 모두 마쳐야 한다 (한 사람이 여러 계정으로 받는 것 방지)
+  if (!u.phoneVerifiedAt) throw forbidden("무료 서버는 휴대폰 인증 후 만들 수 있어요.");
   const [n] = await db.select({ n: count() }).from(t.servers).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
     .where(and(eq(t.servers.ownerId, u.id), eq(t.plans.isFree, true), ne(t.servers.status, "DELETED")));
   if ((n?.n ?? 0) >= MAX_FREE) throw bad(`무료 서버는 ${MAX_FREE}개까지 만들 수 있습니다.`);
