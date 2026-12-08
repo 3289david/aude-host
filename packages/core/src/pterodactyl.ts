@@ -41,6 +41,12 @@ const client = <T = Json>(m: string, p: string, b?: unknown) => call<T>("client"
 type Attr<T> = { object: string; attributes: T };
 type List<T> = { object: "list"; data: Attr<T>[]; meta?: { pagination?: { total_pages: number; current_page: number } } };
 
+/**
+ * 패널 버전: PTERO_VERSION=2 면 Pterodactyl v2 (v2.0.0-beta 이상).
+ * v2 는 nest 가 없고 에그가 /eggs 에 바로 있다. 나머지 API 경로는 v1 과 같다.
+ */
+export const isPteroV2 = () => (process.env.PTERO_VERSION ?? "1").trim().startsWith("2");
+
 async function allPages<T>(path: string): Promise<T[]> {
   const out: T[] = [];
   let page = 1;
@@ -90,13 +96,17 @@ export const ptero = {
     return all.filter((a) => !a.assigned).slice(0, count);
   },
   async listNests(): Promise<{ id: number; name: string }[]> {
+    // v2: nest 가 없어서 "전체" 하나로 묶는다 (id 0)
+    if (isPteroV2()) return [{ id: 0, name: "전체 에그" }];
     return allPages<{ id: number; name: string }>("/nests");
   },
   async listEggs(nestId: number): Promise<PteroEgg[]> {
+    if (isPteroV2()) return allPages<PteroEgg>("/eggs?include=variables");
     const r = await app<List<PteroEgg>>("GET", `/nests/${nestId}/eggs?include=variables`);
     return r.data.map((d) => d.attributes);
   },
-  async getEgg(nestId: number, eggId: number): Promise<PteroEgg> {
+  async getEgg(nestId: number | null, eggId: number): Promise<PteroEgg> {
+    if (isPteroV2() || !nestId) return (await app<Attr<PteroEgg>>("GET", `/eggs/${eggId}?include=variables`)).attributes;
     return (await app<Attr<PteroEgg>>("GET", `/nests/${nestId}/eggs/${eggId}?include=variables`)).attributes;
   },
   async createServer(input: {

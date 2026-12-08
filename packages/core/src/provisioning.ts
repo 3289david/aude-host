@@ -2,7 +2,7 @@
 import { BEDROCK_VARIANTS } from "./minecraft";
 import { autoSetupFeatures } from "./mcExtras";
 import { db, t, eq, and, ne, sql, inArray } from "@aude/db";
-import { ptero, type PteroServer } from "./pterodactyl";
+import { ptero, isPteroV2, type PteroServer } from "./pterodactyl";
 import { lxc } from "./lxc";
 import { effectiveLimits, ops, type ServerRow } from "./serverOps";
 import { logActivity, systemLog } from "./activity";
@@ -110,7 +110,8 @@ export async function provisionServer(input: { userId: string; planId: string; n
 
   try {
     if (plan.backend === "PTERODACTYL") {
-      if (!node.pteroNodeId || !egg.pteroEggId || !egg.pteroNestId) throw new Error("Pterodactyl 노드/에그 매핑이 없습니다.");
+      // v2 는 nest 가 없어도 된다
+      if (!node.pteroNodeId || !egg.pteroEggId || (!egg.pteroNestId && !isPteroV2())) throw new Error("Pterodactyl 노드/에그 매핑이 없습니다.");
       const pteroUserId = await ensurePteroUser(user);
       // plan.allocations 는 "쓸 수 있는 최대 포트 수". 만들 때는 기본 포트만 잡고 나머지는 사용자가 네트워크 탭에서 추가한다.
       const allocs = await ptero.freeAllocations(node.pteroNodeId, Math.min(plan.allocations, Number(process.env.PORTS_AT_CREATE ?? 1)));

@@ -146,7 +146,7 @@ export function ServersView() {
             </div>
           );
           if (!srv) return (
-            <ServerCard key={p.id} img="/img/servers/install.webp" contain badge={["설치 전", "bg-warn"]}
+            <ServerCard key={p.id} img="/img/servers/install.webp" badge={["설치 전", "bg-warn"]}
               title={kind ? `새 ${kind.name}` : "새 유료 서버"} sub={plan} warn={!expired && left <= 3}
               main={p.isOwner && !expired && <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))} className={primary}>설치하기</button>}
               extra={<>{upgrade}{renew}</>} foot={storage} />

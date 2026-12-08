@@ -22,6 +22,6 @@ export const POST = route(async (req) => {
   const e = await ptero.getEgg(b.nestId, b.eggId);
   const environment: Record<string, string> = {};
   for (const v of e.relationships?.variables?.data ?? []) environment[v.attributes.env_variable] = v.attributes.default_value ?? "";
-  const [row] = await db.insert(t.eggs).values({ name: e.name, description: e.description, category: b.category, variant: b.variant, pteroNestId: b.nestId, pteroEggId: b.eggId, dockerImage: e.docker_image || Object.values(e.docker_images)[0] || null, startup: e.startup, environment, allowCustomImage: b.allowCustomImage }).returning();
+  const [row] = await db.insert(t.eggs).values({ name: e.name, description: e.description, category: b.category, variant: b.variant, pteroNestId: b.nestId || null, pteroEggId: b.eggId, dockerImage: e.docker_image || Object.values(e.docker_images)[0] || null, startup: e.startup, environment, allowCustomImage: b.allowCustomImage }).returning();
   return row;
 });
