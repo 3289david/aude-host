@@ -169,6 +169,13 @@
       "when": 1796480820384,
       "tag": "0023_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796480880384,
+      "tag": "0024_free_plans",
+      "breakpoints": true
     }
   ]
 }

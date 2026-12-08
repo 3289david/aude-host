@@ -170,7 +170,7 @@ export function OrderFlow() {
       {/* 무료 서버 / 유료 서버(또는 업그레이드): 같은 크기로 나란히 */}
       <div className="grid gap-4 md:grid-cols-2">
         {([
-          ["free", "무료 서버", "0원", `RAM ${mb(freeMem)} · 저장공간 ${mb(freeDisk)} · 7일마다 무료 연장`, "/img/thumb/minecraft.webp"],
+          ["free", "무료 서버", "0원", "마크 4GB · 봇 · 웹 · DB 1GB · 7일마다 무료 연장", "/img/thumb/minecraft.webp"],
           mine
             ? ["pool", "업그레이드", `RAM ${mb(mine.memoryMb)}`, "더 크게 바꿔요 · 남은 기간만큼만 내요", "/img/thumb/vps.webp"]
             : ["pool", "유료 서버", `${krw(cheapest)}~`, "종류마다 알맞은 크기 · 여러 개 구매 가능", "/img/thumb/vps.webp"],
