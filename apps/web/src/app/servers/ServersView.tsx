@@ -60,7 +60,7 @@ function ServerCard({ id, name, status, category, sub, owner, actions, address }
 }
 
 /** 목록에서 바로: 켜기 · 끄기 · 주소 복사 */
-function Quick({ id, status, address }: { id: string; status: string; address?: string | null }) {
+export function Quick({ id, status, address }: { id: string; status: string; address?: string | null }) {
   const { busy, run } = useAction();
   const off = status !== "ACTIVE";
   const power = (action: "start" | "stop") => run(action, () => api(`/api/servers/${id}/power`, { body: { action } }), action === "start" ? "켜는 중이에요." : "끄는 중이에요.");

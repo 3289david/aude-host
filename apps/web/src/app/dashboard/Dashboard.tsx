@@ -5,8 +5,10 @@ import { StatusBadge, STATUS_KO, Loading, useApi, cx } from "@/components/ui";
 import { mb, krw } from "@/lib/api";
 import { AdBanner } from "@/components/AdBanner";
 import { KINDS } from "../pools/shared";
+import { Quick } from "../servers/ServersView";
+import { tiersFor } from "@/lib/plans";
 
-type Srv = { id: string; name: string; status: string; category: string; expiresAt: string; owner: boolean; plan: { name: string; isFree: boolean; memoryMb: number; diskMb: number; cpuPercent: number }; egg: { name: string } | null };
+type Srv = { id: string; name: string; address?: string | null; status: string; category: string; expiresAt: string; owner: boolean; plan: { name: string; isFree: boolean; memoryMb: number; diskMb: number; cpuPercent: number }; egg: { name: string } | null };
 type Me = { points: number; emailVerified: boolean; unreadMessages: number };
 type Order = { id: string; type: string; status: string; amountKrw: number; createdAt: string };
 type Msg = { id: string; title: string; body: string; readAt: string | null };
@@ -27,28 +29,14 @@ const dayLabel = (d: string) => {
   if (k(new Date(d)) === k(new Date(t.getTime() - 86_400_000))) return "어제";
   return new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 };
-/** 새로 만들 수 있는 것 (복셀 이미지 카드) */
-const MAKE = [
-  { href: "/order?mode=pool&line=MINECRAFT", img: "minecraft", label: "마크 서버" },
-  { href: "/order?mode=pool&line=DISCORD_BOT", img: "discord-bot", label: "디스코드 봇" },
-  { href: "/order?mode=pool&line=DATABASE", img: "database", label: "데이터베이스" },
-  { href: "/order?mode=pool&line=APP", img: "apps", label: "앱" },
+/** 서버 받기 (복셀 이미지 카드 · 종류마다 시작 가격) */
+const MAKE: { href: string; img: string; label: string; from?: number }[] = [
+  { href: "/order?mode=pool&line=MINECRAFT", img: "minecraft", label: "마크 서버", from: tiersFor("MINECRAFT")[0]?.priceKrw },
+  { href: "/order?mode=pool&line=DISCORD_BOT", img: "discord-bot", label: "디스코드 봇", from: tiersFor("DISCORD_BOT")[0]?.priceKrw },
+  { href: "/order?mode=pool&line=DATABASE", img: "database", label: "데이터베이스", from: tiersFor("DATABASE")[0]?.priceKrw },
+  { href: "/order?mode=pool&line=APP", img: "apps", label: "앱", from: tiersFor("APP")[0]?.priceKrw },
   { href: "/sites", img: "sites", label: "주소 달기" },
 ];
-
-/** CPU 100% = 1 vCPU */
-const vcpu = (n: number) => `${+(n / 100).toFixed(2)} vCPU`;
-
-/** 얇은 사용량 막대 (내 서버 화면과 같은 모양) */
-function Bar({ label, used, total, fmt }: { label: string; used: number; total: number; fmt: (n: number) => string }) {
-  const pct = total ? Math.min(100, (used / total) * 100) : 0;
-  return (
-    <div>
-      <div className="flex items-baseline justify-between text-xs"><span className="text-muted">{label}</span><span className="tabular-nums"><b>{fmt(used)}</b><span className="text-muted"> / {fmt(total)}</span></span></div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={cx("h-full rounded-full", pct > 90 ? "bg-warn" : "bg-gradient-to-r from-accent to-[#c4b2ff]")} style={{ width: `${pct}%` }} /></div>
-    </div>
-  );
-}
 
 export function Dashboard() {
   const servers = useApi<Srv[]>("/api/servers");
@@ -64,7 +52,6 @@ export function Dashboard() {
   const on = list.filter((s) => s.status === "ACTIVE" && up(s.id)?.lastOk !== false).length;
   const pending = (orders.data ?? []).filter((o) => o.status === "PENDING");
   const unread = (msgs.data ?? []).filter((m) => !m.readAt);
-  const sum = (k: keyof Spec, used?: boolean) => (pools.data ?? []).reduce((a, p) => a + (used ? p.used[k] : p[k]), 0);
   const soonest = [...(pools.data ?? []).map((p) => p.expiresAt), ...list.filter((s) => !s.plan.isFree).map((s) => s.expiresAt)].map(daysLeft).sort((a, b) => a - b)[0];
   const expiring = list.filter((s) => daysLeft(s.expiresAt) <= 3);
   const hasPool = (pools.data?.length ?? 0) > 0;
@@ -106,21 +93,13 @@ export function Dashboard() {
             <div className="text-xs font-semibold tracking-widest text-muted">보유 포인트</div>
             <div className="mt-1 text-3xl font-extrabold tracking-tight">{me.data?.points.toLocaleString() ?? "-"}<span className="text-lg text-muted"> P</span></div>
             <div className={cx("mt-1 text-sm", soonest !== undefined && soonest <= 3 ? "text-warn" : "text-muted")}>
-              켜진 서버 {on} / {list.length}{soonest !== undefined && ` · ${soonest <= 0 ? "만료된 게 있어요" : `${soonest}일 뒤 만료`}`}
+              서버 {list.length}개 · 켜짐 {on}개{soonest !== undefined && ` · ${soonest <= 0 ? "기간이 끝난 서버가 있어요" : `가장 빨리 끝나는 서버 ${soonest}일 뒤`}`}
             </div>
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
             <Link href="/points" className="rounded-full border border-line px-4 py-2 font-semibold transition hover:border-white/40">충전</Link>
-            <Link href="/servers" className={cx("rounded-full px-4 py-2 font-semibold transition", soonest !== undefined && soonest <= 3 ? "bg-accent text-white" : "border border-line hover:border-white/40")}>연장</Link>
           </div>
         </div>
-        {hasPool && (
-          <div className="mt-6 grid gap-5 sm:grid-cols-3">
-            <Bar label="RAM" used={sum("memoryMb", true)} total={sum("memoryMb")} fmt={mb} />
-            <Bar label="CPU" used={sum("cpuPercent", true)} total={sum("cpuPercent")} fmt={vcpu} />
-            <Bar label="저장공간" used={sum("diskMb", true)} total={sum("diskMb")} fmt={mb} />
-          </div>
-        )}
       </div>
 
       {todo.length > 0 && (
@@ -169,8 +148,9 @@ export function Dashboard() {
                       <div className="mt-0.5 text-sm text-muted">{k?.name ?? s.category} · RAM {mb(s.plan.memoryMb)} · <span className={cx(left <= 3 && "text-warn")}>{s.plan.isFree ? "무료" : left <= 0 ? "만료" : `${left}일 남음`}</span></div>
                     </div>
                   </Link>
-                  <div className="px-5 pb-5 pt-4">
-                    <Link href={`/servers/${s.id}`} className="block rounded-full bg-white py-2 text-center text-sm font-bold text-[#05060a] transition hover:-translate-y-px">관리하기</Link>
+                  <div className="flex items-center gap-2 px-5 pb-5 pt-4">
+                    {s.owner && <Quick id={s.id} status={s.status} address={s.address} />}
+                    <Link href={`/servers/${s.id}`} className="ml-auto rounded-full bg-white px-5 py-2 text-center text-sm font-bold text-[#05060a] transition hover:-translate-y-px">관리하기</Link>
                   </div>
                 </div>
               );
@@ -183,7 +163,7 @@ export function Dashboard() {
 
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold tracking-widest text-muted">새로 만들기</h2>
+        <h2 className="mb-3 text-sm font-semibold tracking-widest text-muted">서버 받기</h2>
         <div className="no-bar -mx-5 flex gap-3 overflow-x-auto px-5 sm:mx-0 sm:grid sm:grid-cols-5 sm:px-0">
           {MAKE.map((m) => (
             <Link key={m.href} href={m.href} className="group w-40 shrink-0 overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60 sm:w-auto">
@@ -191,7 +171,10 @@ export function Dashboard() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/img/thumb/${m.img}.webp`} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
               </div>
-              <div className="flex items-center justify-between px-4 py-3 text-sm font-bold">{m.label}<span className="text-muted transition group-hover:translate-x-0.5 group-hover:text-white">+</span></div>
+              <div className="px-4 py-3">
+                <div className="flex items-center justify-between text-sm font-bold">{m.label}<span className="text-muted transition group-hover:translate-x-0.5 group-hover:text-white">+</span></div>
+                {m.from !== undefined && <div className="mt-0.5 text-xs text-muted">{m.from.toLocaleString()}원부터</div>}
+              </div>
             </Link>
           ))}
         </div>
@@ -204,9 +187,10 @@ export function Dashboard() {
             <div className="mt-4 text-xs font-semibold tracking-widest text-muted">이번 달 쓴 돈</div>
             <div className="mt-1 text-3xl font-extrabold tracking-tight">{krw(thisMonth)}</div>
           </div>
-          {(orders.data?.length ?? 0) === 0 ? <p className="px-6 pb-6 text-sm text-muted">아직 없어요.</p> : (
+          {paid.length === 0 ? <p className="px-6 pb-6 text-sm text-muted">아직 없어요.</p> : (
             <div className="divide-y divide-line border-t border-line px-6">
-              {orders.data!.slice(0, 4).map((o) => (
+              {/* 끝난 결제만 최근 3개. 나머지(대기 · 취소 포함)는 내역에서 */}
+              {paid.slice(0, 3).map((o) => (
                 <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center gap-3 py-3 text-sm transition hover:text-accent">
                   <div className="min-w-0 flex-1"><div className="truncate font-semibold">{ORDER_TYPE[o.type] ?? o.type}</div><div className="text-xs text-muted">{dayLabel(o.createdAt)}</div></div>
                   <b className="whitespace-nowrap tabular-nums">{krw(o.amountKrw)}</b>
