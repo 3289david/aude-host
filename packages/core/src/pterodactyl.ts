@@ -157,6 +157,7 @@ export type ClientResources = {
 };
 export type FileObject = { name: string; mode: string; size: number; is_file: boolean; is_symlink: boolean; mimetype: string; created_at: string; modified_at: string };
 export type Backup = { uuid: string; name: string; ignored_files: string[]; sha256_hash: string | null; bytes: number; created_at: string; completed_at: string | null; is_successful: boolean; is_locked: boolean };
+export type PteroDatabase = { id: string; host: { address: string; port: number }; name: string; username: string; connections_from: string; max_connections: number; relationships?: { password?: { attributes: { password: string } } } };
 export type Schedule = {
   id: number; name: string; cron: { day_of_week: string; day_of_month: string; month: string; hour: string; minute: string };
   is_active: boolean; only_when_online: boolean; last_run_at: string | null; next_run_at: string | null;
@@ -200,6 +201,11 @@ export const pteroClient = {
   backupDownloadUrl: async (ident: string, uuid: string) => (await client<Attr<{ url: string }>>("GET", `/servers/${ident}/backups/${uuid}/download`)).attributes.url,
 
   // 예약 작업
+  // ── 서버 안 데이터베이스 (MySQL) ──
+  listDatabases: async (ident: string) => (await client<List<PteroDatabase>>("GET", `/servers/${ident}/databases?include=password`)).data.map((d) => d.attributes),
+  createDatabase: async (ident: string, database: string, remote = "%") => (await client<Attr<PteroDatabase>>("POST", `/servers/${ident}/databases?include=password`, { database, remote })).attributes,
+  rotateDatabase: async (ident: string, id: string) => (await client<Attr<PteroDatabase>>("POST", `/servers/${ident}/databases/${id}/rotate-password?include=password`)).attributes,
+  deleteDatabase: (ident: string, id: string) => client("DELETE", `/servers/${ident}/databases/${id}`),
   listSchedules: async (ident: string) => (await client<List<Schedule>>("GET", `/servers/${ident}/schedules?include=tasks`)).data.map((d) => d.attributes),
   createSchedule: async (ident: string, s: { name: string; minute: string; hour: string; day_of_month: string; month: string; day_of_week: string; is_active: boolean; only_when_online: boolean }) =>
     (await client<Attr<Schedule>>("POST", `/servers/${ident}/schedules`, s)).attributes,

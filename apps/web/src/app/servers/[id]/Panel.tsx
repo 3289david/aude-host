@@ -13,6 +13,7 @@ import { Players } from "./tabs/Players";
 import { Plugins } from "./tabs/Plugins";
 import { Telegram } from "./tabs/Telegram";
 import { DiscordBot } from "./tabs/DiscordBot";
+import { Databases } from "./tabs/Databases";
 import { Deploy } from "./tabs/Deploy";
 import { Team } from "./tabs/Team";
 import { General, Automation, StatusPage, Access } from "./tabs/Settings";
@@ -88,6 +89,7 @@ export function Panel({ id }: { id: string }) {
       ) },
       { id: "startup", label: s.category === "MINECRAFT" ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
+      { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
       { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => <Automation {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
