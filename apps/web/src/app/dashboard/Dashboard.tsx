@@ -183,7 +183,7 @@ export function Dashboard() {
       <div className="grid items-start gap-5">
         <section className="overflow-hidden rounded-3xl border border-line bg-white/[0.02]">
           <div className="bg-[radial-gradient(80%_140%_at_100%_0%,rgba(139,107,255,.16),transparent)] p-6">
-            <div className="flex items-center justify-between"><h2 className="font-bold">결제</h2><Link href="/points" className="text-sm text-accent hover:underline">내역 →</Link></div>
+            <div className="flex items-center justify-between"><h2 className="font-bold">결제</h2><Link href="/account?tab=pay" className="text-sm text-accent hover:underline">내역 →</Link></div>
             <div className="mt-4 text-xs font-semibold tracking-widest text-muted">이번 달 쓴 돈</div>
             <div className="mt-1 text-3xl font-extrabold tracking-tight">{krw(thisMonth)}</div>
           </div>

@@ -293,13 +293,13 @@ function Bedrock({ s, addr, reload }: { s: TabProps["s"]; addr: { host: string; 
   const [busy, setBusy] = useState(false);
   if (s.bedrock) {
     const ready = s.bedrock === "ON";
-    return <Addr label="Bedrock 서버 주소" value={addr?.host ?? null} port={addr?.port} note={ready ? undefined : s.bedrock === "INSTALLED" ? "한 번 켜면 열려요" : "준비 중"} />;
+    return <Addr label="휴대폰 · 콘솔 주소" value={addr?.host ?? null} port={addr?.port} note={ready ? undefined : s.bedrock === "INSTALLED" ? "한 번 켜면 열려요" : "준비 중"} />;
   }
   if (!s.permissions.plugins) return null;
   return (
-    <button disabled={busy} onClick={async () => { setBusy(true); try { await api(`/api/servers/${s.id}/bedrock`, { method: "POST" }); toast.ok("Bedrock 접속을 준비할게요."); await reload(); } catch (e) { toast.err(e); } finally { setBusy(false); } }}
+    <button disabled={busy} onClick={async () => { setBusy(true); try { await api(`/api/servers/${s.id}/bedrock`, { method: "POST" }); toast.ok("휴대폰 · 콘솔(베드락) 접속을 준비할게요."); await reload(); } catch (e) { toast.err(e); } finally { setBusy(false); } }}
       className="rounded-2xl border border-dashed border-line px-4 text-sm font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-50">
-      {busy ? "켜는 중…" : "+ Bedrock 서버 주소 만들기"}
+      {busy ? "켜는 중…" : "+ 휴대폰 · 콘솔 주소 만들기"}
     </button>
   );
 }

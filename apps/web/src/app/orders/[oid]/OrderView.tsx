@@ -46,21 +46,21 @@ export function OrderView({ id }: { id: string }) {
       </div>
 
       {d.status === "FULFILLED" && <div className="text-center"><Link href={d.payload.serverId ? `/servers/${d.payload.serverId}` : "/servers"} className="inline-block rounded-full bg-white px-7 py-3 text-sm font-bold text-[#05060a]">{d.payload.serverId ? "서버로 이동" : "내 서버로 이동"}</Link></div>}
-      {d.status === "PAID" && <Card><p className="text-sm">{d.preorder?.status === "WAITING" ? "결제가 확인되었습니다. 현재 노드 수용량이 부족해 선주문 대기 중이며, 자리가 생기면 자동으로 서버가 만들어집니다." : d.failReason ? `처리 중 오류가 발생했습니다. 고객센터에 문의하세요. (${d.failReason})` : "결제가 확인되어 처리 중입니다."}</p></Card>}
+      {d.status === "PAID" && <Card><p className="text-sm">{d.preorder?.status === "WAITING" ? "결제가 확인되었어요. 현재 노드 수용량이 부족해 선주문 대기 중이며, 자리가 생기면 자동으로 서버가 만들어져요." : d.failReason ? `처리 중 오류가 발생했어요. 고객센터에 문의하세요. (${d.failReason})` : "결제가 확인되어 처리 중이에요."}</p></Card>}
 
       {d.docs && <OrderDocs orderId={d.id} email={me.data?.email ?? null} docs={d.docs} reload={o.reload} />}
 
       {d.status === "PENDING" && d.method === "BANK_TRANSFER" && (
         <Card title="무통장 입금 안내">
-          {d.banks.length === 0 ? <p className="text-sm text-muted">등록된 입금 계좌가 없습니다. 고객센터에 문의하세요.</p> : d.banks.map((b) => (
+          {d.banks.length === 0 ? <p className="text-sm text-muted">등록된 입금 계좌가 없어요. 고객센터에 문의하세요.</p> : d.banks.map((b) => (
             <div key={b.accountNo} className="mb-3 rounded-lg bg-panel2 p-3 text-sm"><b>{b.bankName}</b> {b.accountNo} <Copy text={b.accountNo} /><div className="text-muted">예금주 {b.holder}</div></div>
           ))}
-          <p className="text-sm">입금자명 <b>{d.depositorName}</b> 으로 <b>{krw(d.amountKrw)}</b> 을 정확히 입금하세요. 입금이 확인되면 자동으로 처리됩니다.</p>
+          <p className="text-sm">입금자명 <b>{d.depositorName}</b> 으로 <b>{krw(d.amountKrw)}</b> 을 정확히 입금하세요. 입금이 확인되면 자동으로 처리돼요.</p>
         </Card>
       )}
 
       {d.status === "PENDING" && d.method === "GROBLE" && (
-        <Card title="카드 결제">{d.grobleUrl ? <a href={d.grobleUrl} target="_blank" rel="noreferrer" className="inline-block rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white">카드로 결제하기</a> : <p className="text-sm text-muted">카드 결제 링크가 설정되지 않았습니다. 고객센터에 문의하세요.</p>}</Card>
+        <Card title="카드 결제">{d.grobleUrl ? <a href={d.grobleUrl} target="_blank" rel="noreferrer" className="inline-block rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white">카드로 결제하기</a> : <p className="text-sm text-muted">카드 결제 링크가 설정되지 않았어요. 고객센터에 문의하세요.</p>}</Card>
       )}
 
       {d.status === "PENDING" && d.method === "CRYPTO" && (
@@ -80,14 +80,14 @@ export function OrderView({ id }: { id: string }) {
                 <div>보낼 금액: <b className="font-mono">{d.crypto.amountCrypto}</b> <Copy text={d.crypto.amountCrypto} /></div>
                 <div className="break-all">주소: <span className="font-mono">{d.crypto.address}</span> <Copy text={d.crypto.address} /></div>
                 <div className="text-muted">상태 <StatusBadge s={d.crypto.status} /> · 기한 {dt(d.crypto.expiresAt)}</div>
-                <p className="text-xs text-warn">금액을 소수점까지 정확히 보내야 자동 확인됩니다. 수수료는 보내는 쪽에서 부담하세요.</p>
+                <p className="text-xs text-warn">금액을 소수점까지 정확히 보내야 자동 확인돼요. 수수료는 보내는 쪽에서 부담하세요.</p>
               </div>
             </div>
           )}
         </Card>
       )}
 
-      {d.status === "PENDING" && <Button variant="ghost" loading={busy === "cancel"} onClick={() => run("cancel", async () => { await api(`/api/orders/${id}`, { method: "DELETE" }); await o.reload(); }, "주문을 취소했습니다.")}>주문 취소</Button>}
+      {d.status === "PENDING" && <Button variant="ghost" loading={busy === "cancel"} onClick={() => run("cancel", async () => { await api(`/api/orders/${id}`, { method: "DELETE" }); await o.reload(); }, "주문을 취소했어요.")}>주문 취소</Button>}
     </div>
   );
 }

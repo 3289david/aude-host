@@ -67,7 +67,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
             </div>
           </div>
         </header>
-        {!user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요합니다. <Link href="/account" className="underline">다시 보내기</Link></div>}
+        {!user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요해요. <Link href="/account" className="underline">다시 보내기</Link></div>}
         <div className="flex flex-1 flex-col md:flex-row">
           <aside className="sticky top-14 z-30 border-b border-line bg-bg/90 px-3 py-2 backdrop-blur md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r md:bg-transparent md:px-3 md:py-5 lg:w-64 lg:px-4">
             <SideNav items={items} discord={DISCORD_URL} />
@@ -118,7 +118,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
           </>)}
         </div>
       </header>
-      {user && !user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요합니다. <Link href="/account" className="underline">다시 보내기</Link></div>}
+      {user && !user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요해요. <Link href="/account" className="underline">다시 보내기</Link></div>}
       {hero && <div className="relative"><PageHero {...hero} /></div>}
       <main className={`relative ${bare ? "flex-1" : `mx-auto w-full max-w-6xl flex-1 px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
       <footer className="relative border-t border-line py-8 text-sm text-muted">

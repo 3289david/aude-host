@@ -11,7 +11,8 @@ const view = (d: Awaited<ReturnType<typeof pteroClient.listDatabases>>[number]) 
 /** 서버 안 데이터베이스 목록 */
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "settings");
-  if (a.server.backend !== "PTERODACTYL" || !a.server.pteroIdentifier) return { databases: [], supported: false };
+  if (a.server.backend !== "PTERODACTYL") return { databases: [], supported: false };
+  if (!a.server.pteroIdentifier) return { databases: [], supported: true, preparing: true };
   return { databases: (await pteroClient.listDatabases(a.server.pteroIdentifier)).map(view), supported: true };
 });
 

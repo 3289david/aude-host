@@ -62,7 +62,7 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
 type Tip = [string, string?, string?];
 function GettingStarted({ s }: { s: TabProps["s"] }) {
   const tips: Record<string, Tip[]> = {
-    MINECRAFT: [["위의 켜기 버튼으로 서버를 켜세요."], ["플러그인 · 모드팩 설치하기", "plugins"], ["무료 주소 만들기 (포트 없이 접속)", "settings", "network"], ["친구 초대해서 함께 관리하기", "settings", "team"]],
+    MINECRAFT: [["위의 켜기 버튼으로 서버를 켜세요."], ["플러그인 · 모드 설치하기", "plugins"], ["무료 주소 만들기 (포트 없이 접속)", "settings", "network"], ["친구 초대해서 함께 관리하기", "settings", "team"]],
     DISCORD_BOT: [["봇 토큰 연결하기", "bot"], ["시작 템플릿 넣기 (discord.js · discord.py)", "bot"], ["멈추면 자동으로 다시 켜기", "bot"]],
     TELEGRAM_BOT: [["BotFather 토큰 저장하기", "deploy", "telegram"], ["멈추면 자동으로 다시 켜기", "settings", "automation"]],
     APP: [["GitHub 자동 배포 켜기", "deploy"], ["주소 만들기", "settings", "network"], ["멈추면 자동으로 다시 켜기", "settings", "automation"]],

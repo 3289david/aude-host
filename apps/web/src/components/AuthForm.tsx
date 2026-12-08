@@ -7,8 +7,8 @@ import { api, fingerprint } from "@/lib/api";
 import { Button, Input, Field, toast } from "./ui";
 
 const ERRORS: Record<string, string> = {
-  oauth_state: "로그인 요청이 만료됐습니다.", oauth_token: "디스코드 인증에 실패했습니다.", banned: "이용이 제한된 계정입니다.",
-  totp_required: "2단계 인증 계정은 이메일로 로그인하세요.", discord_no_email: "인증된 이메일이 없습니다.", invalid: "잘못되었거나 만료된 링크입니다.",
+  oauth_state: "로그인 요청이 만료됐어요.", oauth_token: "디스코드 인증에 실패했어요.", banned: "이용이 제한된 계정이에요.",
+  totp_required: "2단계 인증 계정은 이메일로 로그인하세요.", discord_no_email: "인증된 이메일이 없어요.", invalid: "잘못되었거나 만료된 링크예요.",
   oauth_disabled: "이 로그인 방법은 아직 준비 중이에요.", oauth_no_email: "인증된 이메일이 있는 계정만 가입할 수 있어요.",
 };
 

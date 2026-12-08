@@ -133,7 +133,7 @@ export function VoxelStage({ preset = "island", seed = 1, interactive = false, c
   return (
     <div className={`relative ${className}`}>
       <div ref={host} className="absolute inset-0" />
-      {failed && <div className="absolute inset-0 flex items-center justify-center text-sm text-white/60">WebGL을 사용할 수 없습니다.</div>}
+      {failed && <div className="absolute inset-0 flex items-center justify-center text-sm text-white/60">WebGL을 사용할 수 없어요.</div>}
       {interactive && (
         <div className="absolute inset-x-0 bottom-3 flex justify-center px-2">
           <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-2 backdrop-blur">

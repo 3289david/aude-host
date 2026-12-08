@@ -119,7 +119,7 @@ export async function addPoolMember(ownerId: string, poolId: string, email: stri
   const [row] = await db.insert(t.poolMembers).values({ poolId, userId: target.id }).onConflictDoNothing().returning();
   if (!row) throw new Error("이미 공유된 사용자예요.");
   const owner = await db.query.users.findFirst({ where: eq(t.users.id, ownerId) });
-  await db.insert(t.userMessages).values({ userId: target.id, title: "사양을 공유받았어요", body: `${owner?.name ?? "누군가"} 님이 RAM ${Math.round(pool.memoryMb / 1024)}GB 사양을 함께 쓰도록 초대했어요. '내 사양'에서 서버를 만들 수 있어요.` });
+  await db.insert(t.userMessages).values({ userId: target.id, title: "서버를 공유받았어요", body: `${owner?.name ?? "누군가"} 님이 RAM ${Math.round(pool.memoryMb / 1024)}GB 사양을 함께 쓰도록 초대했어요. '내 서버'에서 서버를 만들 수 있어요.` });
   await logActivity({ userId: ownerId, action: "pool.member_added", meta: { poolId, member: target.id } });
   return { id: target.id, name: target.name, email: target.email };
 }
@@ -200,7 +200,7 @@ export async function extendPool(poolId: string, days: number, actorId: string |
  */
 export async function quotePoolUpgrade(userId: string, poolId: string, want: { memoryMb: number; cpuPercent: number }) {
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
-  if (!pool || pool.ownerId !== userId) throw new Error("내 사양만 늘릴 수 있어요.");
+  if (!pool || pool.ownerId !== userId) throw new Error("내 서버만 늘릴 수 있어요.");
   if (pool.expiresAt < new Date()) throw new Error("만료된 사양은 먼저 연장해 주세요.");
   const category = await poolCategory(poolId);
   if (!tierFor(category, want.memoryMb) || !Number.isInteger(want.cpuPercent) || want.cpuPercent <= 0 || want.cpuPercent > POOL_LIMITS.pool.cpuPercent.max) throw new Error("고를 수 없는 크기예요.");

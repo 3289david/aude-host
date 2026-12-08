@@ -7,7 +7,7 @@ const STEPS: { who: "me" | "ai" | "log"; text: string }[] = [
   { who: "log", text: "✓ 서버를 만들었어요 · 램 4GB" },
   { who: "log", text: "✓ 마크 1.21 설치 완료" },
   { who: "log", text: "✓ 친구 3명에게 관리자 권한" },
-  { who: "ai", text: "끝났어요! 주소는 myworld.mine.pub 입니다." },
+  { who: "ai", text: "끝났어요! 주소는 myworld.mine.pub 이에요." },
   { who: "me", text: "디스코드 봇도 24시간 켜 줘" },
   { who: "ai", text: "봇 파일을 올려 두고 24시간 켜 둘게요. 위험한 작업은 먼저 물어볼게요." },
   { who: "log", text: "✓ 봇이 켜졌어요" },

@@ -22,7 +22,7 @@ export default async function Page({ params }: { params: Promise<{ oid: string }
           <span className="text-sm font-semibold">Aude Host</span>
         </div>
         <div className="mt-6" dangerouslySetInnerHTML={{ __html: statementHtml(o, u) }} />
-        <p className="mt-8 text-xs text-[#6b6b66]">위 금액을 정히 영수(청구)합니다. 이 문서는 거래 확인용이며 세금계산서 · 현금영수증을 대신하지 않습니다.</p>
+        <p className="mt-8 text-xs text-[#6b6b66]">위 금액을 정히 영수(청구)합니다. 이 문서는 거래 확인용이며 세금계산서 · 현금영수증을 대신하지 않아요.</p>
       </div>
       <div className="mx-auto mt-6 flex max-w-[720px] justify-center gap-3 print:hidden">
         <a href={`/orders/${o.id}`} className="rounded-full border border-[#1c1c1a]/20 px-5 py-2.5 text-sm font-semibold">주문으로</a>

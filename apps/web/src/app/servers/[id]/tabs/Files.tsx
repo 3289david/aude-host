@@ -33,7 +33,7 @@ export function Files({ s }: TabProps) {
       const res = await fetch(u.url, { method: "POST", body: form });
       if (!res.ok) throw new Error(`업로드 실패 (${res.status})`);
       await list.reload();
-    }, `${files.length}개 파일을 올렸습니다.`);
+    }, `${files.length}개 파일을 올렸어요.`);
   };
   const crumbs = dir.split("/").filter(Boolean);
   const selArr = [...sel];
@@ -45,19 +45,19 @@ export function Files({ s }: TabProps) {
         {crumbs.map((c, i) => <span key={i}>/<button className="text-brand2" onClick={() => setDir("/" + crumbs.slice(0, i + 1).join("/"))}>{c}</button></span>)}
       </div>
     } actions={w && <>
-      <Button size="sm" variant="ghost" onClick={async () => { const n = await ask.prompt("새 폴더 이름"); if (n) void act({ action: "mkdir", root: dir, name: n }, "폴더를 만들었습니다."); }}>새 폴더</Button>
+      <Button size="sm" variant="ghost" onClick={async () => { const n = await ask.prompt("새 폴더 이름"); if (n) void act({ action: "mkdir", root: dir, name: n }, "폴더를 만들었어요."); }}>새 폴더</Button>
       <Button size="sm" variant="ghost" onClick={async () => { const n = await ask.prompt("새 파일 이름"); if (n) setEdit({ path: join(dir, n), content: "" }); }}>새 파일</Button>
-      <Button size="sm" variant="ghost" onClick={async () => { const url = await ask.prompt("내려받을 https 주소"); if (url) void act({ action: "pull", url, directory: dir }, "다운로드를 시작했습니다."); }}>URL로 받기</Button>
+      <Button size="sm" variant="ghost" onClick={async () => { const url = await ask.prompt("내려받을 https 주소"); if (url) void act({ action: "pull", url, directory: dir }, "다운로드를 시작했어요."); }}>URL로 받기</Button>
       <Button size="sm" loading={busy === "upload"} onClick={() => upRef.current?.click()}>업로드</Button>
       <input ref={upRef} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
     </>}>
       {w && selArr.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-panel2 p-2 text-sm">
           <span className="text-muted">{selArr.length}개 선택</span>
-          <Button size="sm" variant="subtle" onClick={() => act({ action: "compress", root: dir, files: selArr }, "압축했습니다.")}>압축</Button>
-          {selArr.length === 1 && <Button size="sm" variant="subtle" onClick={() => act({ action: "copy", location: join(dir, selArr[0]!) }, "복사했습니다.")}>복사</Button>}
-          {selArr.length === 1 && <Button size="sm" variant="subtle" onClick={async () => { const to = await ask.prompt("새 이름 (경로 포함 가능)", selArr[0]); if (to) void act({ action: "rename", root: dir, from: selArr[0], to }, "이름을 바꿨습니다."); }}>이름 변경/이동</Button>}
-          <Button size="sm" variant="danger" onClick={async () => { if (await ask.confirm(`${selArr.length}개 항목을 삭제할까요?`)) void act({ action: "delete", root: dir, files: selArr }, "삭제했습니다."); }}>삭제</Button>
+          <Button size="sm" variant="subtle" onClick={() => act({ action: "compress", root: dir, files: selArr }, "압축했어요.")}>압축</Button>
+          {selArr.length === 1 && <Button size="sm" variant="subtle" onClick={() => act({ action: "copy", location: join(dir, selArr[0]!) }, "복사했어요.")}>복사</Button>}
+          {selArr.length === 1 && <Button size="sm" variant="subtle" onClick={async () => { const to = await ask.prompt("새 이름 (경로 포함 가능)", selArr[0]); if (to) void act({ action: "rename", root: dir, from: selArr[0], to }, "이름을 바꿨어요."); }}>이름 변경/이동</Button>}
+          <Button size="sm" variant="danger" onClick={async () => { if (await ask.confirm(`${selArr.length}개 항목을 삭제할까요?`)) void act({ action: "delete", root: dir, files: selArr }, "삭제했어요."); }}>삭제</Button>
         </div>
       )}
       {!list.data ? <Loading error={list.error} /> : (
@@ -71,17 +71,17 @@ export function Files({ s }: TabProps) {
               <span className="hidden w-40 text-right text-xs text-muted md:inline">{dt(f.modified_at)}</span>
               <span className="flex w-28 justify-end gap-2 text-xs">
                 {f.is_file && <button className="text-brand2" onClick={() => void download(f.name)}>받기</button>}
-                {w && f.is_file && ARCHIVE.test(f.name) && <button className="text-brand2" onClick={() => act({ action: "decompress", root: dir, file: f.name }, "압축을 풀었습니다.")}>풀기</button>}
+                {w && f.is_file && ARCHIVE.test(f.name) && <button className="text-brand2" onClick={() => act({ action: "decompress", root: dir, file: f.name }, "압축을 풀었어요.")}>풀기</button>}
               </span>
             </div>
           ))}
-          {list.data.length === 0 && <div className="p-6 text-center text-muted">빈 폴더입니다.</div>}
+          {list.data.length === 0 && <div className="p-6 text-center text-muted">빈 폴더예요.</div>}
         </div>
       )}
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.path ?? ""}>
         {edit && <div className="space-y-3">
           <Textarea rows={22} value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} readOnly={!w} spellCheck={false} />
-          {w && <Button loading={busy === "save"} onClick={() => run("save", async () => { await api(`/api/servers/${s.id}/files/content`, { method: "PUT", body: { file: edit.path, content: edit.content } }); await list.reload(); }, "저장했습니다.")}>저장</Button>}
+          {w && <Button loading={busy === "save"} onClick={() => run("save", async () => { await api(`/api/servers/${s.id}/files/content`, { method: "PUT", body: { file: edit.path, content: edit.content } }); await list.reload(); }, "저장했어요.")}>저장</Button>}
         </div>}
       </Modal>
     </Card>

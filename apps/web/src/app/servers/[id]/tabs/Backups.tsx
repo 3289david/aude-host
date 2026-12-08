@@ -17,10 +17,10 @@ export function Backups({ s }: TabProps) {
           <div key="a" className="flex justify-end gap-2 text-xs">
             <button className="text-brand2" onClick={() => run("dl", async () => { const r = await api<{ url: string }>(`/api/servers/${s.id}/backups/${b.id}`); window.open(r.url, "_blank"); })}>받기</button>
             <button className="text-brand2" onClick={() => run("lock", async () => { await api(`/api/servers/${s.id}/backups/${b.id}`, { body: { action: "lock" } }); await list.reload(); })}>{b.locked ? "잠금 해제" : "잠금"}</button>
-            <button className="text-warn" onClick={async () => { if (await ask.confirm("현재 데이터가 이 백업으로 덮어써집니다. 복원할까요?")) void run("restore", () => api(`/api/servers/${s.id}/backups/${b.id}`, { body: { action: "restore" } }), "복원을 시작했습니다."); }}>복원</button>
+            <button className="text-warn" onClick={async () => { if (await ask.confirm("현재 데이터가 이 백업으로 덮어써져요. 복원할까요?")) void run("restore", () => api(`/api/servers/${s.id}/backups/${b.id}`, { body: { action: "restore" } }), "복원을 시작했어요."); }}>복원</button>
             {!b.locked && <button className="text-bad" onClick={async () => { if (await ask.confirm("백업을 삭제할까요?")) void run("del", async () => { await api(`/api/servers/${s.id}/backups/${b.id}`, { method: "DELETE" }); await list.reload(); }); }}>삭제</button>}
           </div>,
-        ])} empty="백업이 없습니다." />
+        ])} empty="백업이 없어요." />
       )}
     </Card>
   );

@@ -369,7 +369,7 @@ export function Meter({ label, value, max, unit }: { label: string; value: numbe
 }
 
 export function Sparkline({ points, max, height = 60, color = "var(--color-brand)" }: { points: number[]; max?: number; height?: number; color?: string }) {
-  if (points.length < 2) return <div className="text-xs text-muted" style={{ height }}>기록이 부족합니다.</div>;
+  if (points.length < 2) return <div className="text-xs text-muted" style={{ height }}>기록이 부족해요.</div>;
   const m = max ?? Math.max(...points, 1);
   const w = 400;
   const d = points.map((p, i) => `${i === 0 ? "M" : "L"}${(i / (points.length - 1)) * w},${height - (p / m) * (height - 4) - 2}`).join(" ");
@@ -377,5 +377,5 @@ export function Sparkline({ points, max, height = 60, color = "var(--color-brand
 }
 
 export function Copy({ text }: { text: string }) {
-  return <button className="text-xs text-brand2 hover:underline" onClick={() => { void navigator.clipboard.writeText(text); toast.ok("복사했습니다."); }}>복사</button>;
+  return <button className="text-xs text-brand2 hover:underline" onClick={() => { void navigator.clipboard.writeText(text); toast.ok("복사했어요."); }}>복사</button>;
 }

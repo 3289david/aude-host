@@ -56,7 +56,7 @@ function Search({ s, word, modpack }: { s: TabProps["s"]; word: string; modpack?
         <Button>검색</Button>
       </form>
       {modpack && <p className="mt-2 text-xs text-warn">설치하면 서버를 끄고 모드 · 설정을 바꿔요. 먼저 백업해 두세요.</p>}
-      {!res.data ? <Loading error={res.error} /> : res.data.hits.length === 0 ? <div className="mt-4"><Empty>찾는 {word}이(가) 없어요.</Empty></div> : (
+      {!res.data ? <Loading error={res.error} /> : res.data.hits.length === 0 ? <div className="mt-4"><Empty>{query ? `"${query}" 와 맞는 ${word === "모드" ? "모드가" : "플러그인이"} 없어요.` : `${word === "모드" ? "모드" : "플러그인"}를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.`}</Empty></div> : (
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {res.data.hits.map((h) => (
             <button key={h.project_id} onClick={() => setProj(h)} className="flex gap-3 rounded-2xl border border-line p-3 text-left transition hover:border-white/30 hover:bg-white/[0.03]">
@@ -119,7 +119,7 @@ function Installed({ s, mod, word }: { s: TabProps["s"]; mod: boolean; word: str
   const dir = mod || MOD_LOADERS.includes(d.data.loader) ? "/mods" : "/plugins";
   return (
     <Card title={`설치된 ${word}`}>
-      {d.data.installed.length === 0 ? <Empty>아직 설치한 {word}이(가) 없어요.</Empty> : d.data.installed.map((p) => (
+      {d.data.installed.length === 0 ? <Empty>아직 설치한 {word === "모드" ? "모드가" : "플러그인이"} 없어요.</Empty> : d.data.installed.map((p) => (
         <div key={p.name} className="flex items-center justify-between gap-3 border-b border-line py-2.5 text-sm last:border-0">
           <span className="min-w-0 truncate">{p.name.replace(/\.jar$/i, "")} <span className="text-xs text-muted">{bytes(p.size)}</span></span>
           <button className="shrink-0 text-xs text-muted hover:text-bad" onClick={async () => { if (await ask.confirm(`${p.name} 을(를) 지울까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/files/action`, { body: { action: "delete", root: dir, files: [p.name] } }); await d.reload(); }); }}>지우기</button>

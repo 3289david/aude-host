@@ -1,5 +1,6 @@
 // 마인크래프트 전용: Modrinth 플러그인, PaperMC jar, 로더 감지, 플레이어 관리
 import { ops, type ServerRow } from "./serverOps";
+import { db, t, eq } from "@aude/db";
 
 const MODRINTH = "https://api.modrinth.com/v2";
 const UA = { "User-Agent": "aude-host/1.0 (https://aude.kr)" };
@@ -91,6 +92,12 @@ export async function detectLoader(server: ServerRow): Promise<string> {
   else if (names.has("bukkit.yml")) loader = "bukkit";
   else if (names.has("velocity.toml")) loader = "velocity";
   else if (names.has("config.yml") && jars.some((j) => j.includes("bungee") || j.includes("waterfall"))) loader = "bungeecord";
+  // 파일을 못 읽었거나(처음 켜기 전 · 패널 연결 안 됨) 아무 표시가 없으면: 만들 때 고른 서버 종류를 믿는다
+  if (loader === "vanilla" && server.eggId) {
+    const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, server.eggId) }).catch(() => null);
+    const v = egg?.variant?.toLowerCase() ?? "";
+    if (["paper", "purpur", "spigot", "folia", "fabric", "forge", "neoforge", "quilt"].includes(v)) loader = v;
+  }
   return loader;
 }
 

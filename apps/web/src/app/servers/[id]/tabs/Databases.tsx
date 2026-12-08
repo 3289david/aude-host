@@ -13,7 +13,8 @@ export function Databases({ s }: TabProps) {
   const [name, setName] = useState("");
   const [show, setShow] = useState<Record<string, boolean>>({});
   if (!d.data) return <Loading error={d.error} />;
-  if (!d.data.supported) return <Card title="데이터베이스"><p className="text-sm text-muted">이 서버에서는 데이터베이스를 따로 만들 수 없어요.</p></Card>;
+  if (!d.data.supported) return <Card title="데이터베이스"><p className="text-sm text-muted">이 서버(VPS)에서는 직접 설치해서 쓰세요. 따로 쓰는 DB 가 필요하면 주문에서 데이터베이스 요금제를 고르면 돼요.</p></Card>;
+  if ((d.data as { preparing?: boolean }).preparing) return <Card title="데이터베이스"><p className="text-sm text-muted">서버를 준비하는 중이에요. 준비가 끝나면 여기서 바로 만들 수 있어요.</p></Card>;
   const post = (body: Record<string, unknown>) => api(`/api/servers/${s.id}/databases`, { body });
   return (
     <div className="space-y-5">

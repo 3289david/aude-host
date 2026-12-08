@@ -170,7 +170,7 @@ export default function Home() {
               <li className="flex gap-3"><span className="text-accent">●</span>“마크 서버 만들어줘” 한 마디로 생성부터 설치까지</li>
               <li className="flex gap-3"><span className="text-accent">●</span>만든 코드를 알려주면 서버에 알아서 올려줘요</li>
               <li className="flex gap-3"><span className="text-accent">●</span>문제가 생기면 원인과 해결 방법을 쉽게 알려줘요</li>
-              <li className="flex gap-3"><span className="text-accent">●</span>삭제처럼 위험한 작업은 반드시 승인을 받고 실행</li>
+              <li className="flex gap-3"><span className="text-accent">●</span>위험한 작업은 먼저 물어보고 해요 (자동 모드로 바로 하게도 가능)</li>
             </ul>
           </div>
           <div className="reveal rounded-3xl border border-white/10 bg-white/[0.03] shadow-[0_30px_80px_-30px_rgba(111,180,255,.3)]">
@@ -274,7 +274,7 @@ export default function Home() {
           <div className="reveal mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-10 py-4 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
           </div>
-          <div className="mt-10 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40">{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© 2026 Aude Host</span></div>
+          <div className="mt-10 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40"><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a><a href="/support">고객지원</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© {new Date().getFullYear()} Aude Host</span></div>
           <p className="mt-3 text-xs text-white/40">{COMPANY_LINE}</p>
         </div>
       </section>

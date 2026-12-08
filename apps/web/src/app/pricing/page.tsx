@@ -47,6 +47,7 @@ export default function Pricing() {
             <div key={q} className="px-6 py-5"><div className="font-semibold">{q}</div><p className="mt-1 text-sm text-muted">{a}</p></div>
           ))}
         </div>
+        <a href="/faq" className="mt-4 inline-block text-sm font-semibold text-accent">질문 더 보기 →</a>
       </div>
     </Shell>
   );

@@ -12,7 +12,7 @@ export function AdBanner() {
   if (!client || !slot) return null;
   return (
     <div className="rounded-xl border border-line bg-panel p-3">
-      <div className="mb-1 text-[10px] text-muted">광고 · 유료 플랜에서는 표시되지 않습니다</div>
+      <div className="mb-1 text-[10px] text-muted">광고 · 유료 플랜에서는 표시되지 않아요</div>
       <ins className="adsbygoogle block" data-ad-client={client} data-ad-slot={slot} data-ad-format="auto" data-full-width-responsive="true" />
     </div>
   );

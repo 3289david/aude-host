@@ -5,7 +5,7 @@ export const KO: Record<string, string> = {
   // 백엔드
   PTERODACTYL: "Pterodactyl", LXC: "LXC (VPS)",
   // 주문 종류
-  NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧", POINT_CHARGE: "포인트 충전", POOL: "사양 구매", POOL_RENEWAL: "사양 연장", POOL_UPGRADE: "사양 늘리기",
+  NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧", POINT_CHARGE: "포인트 충전", POOL: "서버 구매", POOL_RENEWAL: "서버 연장", POOL_UPGRADE: "서버 업그레이드",
   // 결제 방법
   BANK_TRANSFER: "계좌이체", GROBLE: "카드", CRYPTO: "코인", POINTS: "포인트", FREE: "무료",
   // 지급 종류

@@ -79,10 +79,11 @@ export function StatusPage(p: TabProps) {
         {s.statusPublic && s.statusSlug && (
           <div className="mt-5 space-y-3 text-sm">
             <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3"><a className="min-w-0 flex-1 truncate font-mono text-accent hover:underline" href={`/status/${s.statusSlug}`} target="_blank">{url}</a><Copy text={url} /></div>
-            <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3">
+            {/* GitHub README 용 배지는 개발자 서버(봇 · 앱 · 사이트)에서만 */}
+            {s.category !== "MINECRAFT" && <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img loading="lazy" decoding="async" src={`/api/badge/${s.statusSlug}`} alt="상태 배지" /><span className="flex-1 text-muted">README 배지</span><Copy text={`![status](${origin}/api/badge/${s.statusSlug})`} />
-            </div>
+              <img loading="lazy" decoding="async" src={`/api/badge/${s.statusSlug}`} alt="상태 배지" /><span className="flex-1 text-muted">GitHub README 상태 배지</span><Copy text={`![status](${origin}/api/badge/${s.statusSlug})`} />
+            </div>}
           </div>
         )}
       </Card>

@@ -6,6 +6,7 @@ import type { TabProps } from "../types";
 
 type D = { members: { id: string; role: string; userId: string; name: string; email: string }[]; invites: { id: string; email: string; role: string; expiresAt: string }[] };
 const ROLES = ["ADMIN", "MODERATOR", "DEVELOPER", "VIEWER"];
+const ROLE_KO: Record<string, string> = { OWNER: "주인", ADMIN: "관리자", MODERATOR: "운영자", DEVELOPER: "개발자", VIEWER: "보기만" };
 const DESC: Record<string, string> = { OWNER: "모든 권한", ADMIN: "결제/삭제 외 모든 관리", MODERATOR: "콘솔, 전원, 플레이어 관리", DEVELOPER: "파일, 배포, 시작 설정, 플러그인", VIEWER: "보기, 콘솔 읽기" };
 
 export function Team({ s }: TabProps) {
@@ -17,14 +18,14 @@ export function Team({ s }: TabProps) {
   if (!d.data) return <Loading error={d.error} />;
   return (
     <div className="space-y-5">
-      {can && <Card title="멤버 초대"><div className="flex flex-wrap gap-2"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" className="max-w-xs" /><Select value={role} onChange={(e) => setRole(e.target.value)} className="max-w-40">{ROLES.map((r) => <option key={r}>{r}</option>)}</Select><Button disabled={!email} loading={busy === "inv"} onClick={() => run("inv", async () => { await api(`/api/servers/${s.id}/members`, { body: { email, role } }); setEmail(""); await d.reload(); }, "초대 메일을 보냈습니다.")}>초대</Button></div><p className="mt-2 text-xs text-muted">{DESC[role]}</p></Card>}
+      {can && <Card title="멤버 초대"><div className="flex flex-wrap gap-2"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" className="max-w-xs" /><Select value={role} onChange={(e) => setRole(e.target.value)} className="max-w-40">{ROLES.map((r) => <option key={r} value={r}>{ROLE_KO[r]}</option>)}</Select><Button disabled={!email} loading={busy === "inv"} onClick={() => run("inv", async () => { await api(`/api/servers/${s.id}/members`, { body: { email, role } }); setEmail(""); await d.reload(); }, "초대 메일을 보냈어요.")}>초대</Button></div><p className="mt-2 text-xs text-muted">{DESC[role]}</p></Card>}
       <Card title="멤버">
         <Table head={["이름", "이메일", "역할", ""]} rows={d.data.members.map((m) => [m.name, m.email,
-          can && m.role !== "OWNER" ? <Select key="r" value={m.role} className="!py-1 text-xs" onChange={(e) => run("role", async () => { await api(`/api/servers/${s.id}/members/${m.id}`, { method: "PATCH", body: { role: e.target.value } }); await d.reload(); }, "역할을 바꿨습니다.")}>{ROLES.map((r) => <option key={r}>{r}</option>)}</Select> : <Badge key="r" tone={m.role === "OWNER" ? "brand" : "muted"}>{m.role}</Badge>,
+          can && m.role !== "OWNER" ? <Select key="r" value={m.role} className="!py-1 text-xs" onChange={(e) => run("role", async () => { await api(`/api/servers/${s.id}/members/${m.id}`, { method: "PATCH", body: { role: e.target.value } }); await d.reload(); }, "역할을 바꿨어요.")}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_KO[r]}</option>)}</Select> : <Badge key="r" tone={m.role === "OWNER" ? "brand" : "muted"}>{ROLE_KO[m.role] ?? m.role}</Badge>,
           can && m.role !== "OWNER" ? <button key="x" className="text-xs text-bad" onClick={async () => { if (await ask.confirm(`${m.name} 님을 제거할까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/members/${m.id}`, { method: "DELETE" }); await d.reload(); }); }}>제거</button> : "",
         ])} />
       </Card>
-      {d.data.invites.length > 0 && <Card title="대기 중인 초대"><Table head={["이메일", "역할", "만료", ""]} rows={d.data.invites.map((i) => [i.email, i.role, dt(i.expiresAt), can ? <button key="x" className="text-xs text-bad" onClick={() => run("c", async () => { await api(`/api/servers/${s.id}/members/${i.id}`, { method: "DELETE" }); await d.reload(); })}>취소</button> : ""])} /></Card>}
+      {d.data.invites.length > 0 && <Card title="대기 중인 초대"><Table head={["이메일", "역할", "만료", ""]} rows={d.data.invites.map((i) => [i.email, ROLE_KO[i.role] ?? i.role, dt(i.expiresAt), can ? <button key="x" className="text-xs text-bad" onClick={() => run("c", async () => { await api(`/api/servers/${s.id}/members/${i.id}`, { method: "DELETE" }); await d.reload(); })}>취소</button> : ""])} /></Card>}
     </div>
   );
 }
