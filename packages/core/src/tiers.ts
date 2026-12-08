@@ -75,6 +75,8 @@ export const tierFor = (category: string | null | undefined, memoryMb: number) =
 
 /** 메모리 크기에 맞는 요금제 이름 (그 종류의 표에서 딱 맞거나 바로 아래 단계) */
 export function tierName(memoryMb: number, category?: string | null) {
+  // 종류를 모르면 그 크기가 딱 있는 표로 (512MB 는 마크에 없으니 봇 표에서)
+  if (!category) category = ["MINECRAFT", "DISCORD_BOT", "DATABASE", "GENERAL"].find((c) => tiersFor(c).some((x) => x.memoryMb === memoryMb)) ?? null;
   const list = tiersFor(category);
   let name = list[0]?.name ?? "";
   for (const x of list) if (memoryMb >= x.memoryMb) name = x.name;

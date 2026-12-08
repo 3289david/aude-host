@@ -4,7 +4,7 @@ export { cx } from "@/components/ui";
 export type PoolSpec = { memoryMb: number; diskMb: number; cpuPercent: number };
 export type PoolServer = PoolSpec & { id: string; name: string; status: string; category: string; egg: string | null; ownerName: string; mine: boolean; canResize: boolean };
 export type PoolMember = { id: string; name: string; email: string | null; me: boolean };
-export type Pool = PoolSpec & { id: string; expiresAt: string; renewKrw: number; used: PoolSpec; servers: PoolServer[]; isOwner: boolean; ownerName: string; members: PoolMember[]; storagePending: boolean; storageMaxed: boolean };
+export type Pool = PoolSpec & { category: string | null; id: string; expiresAt: string; renewKrw: number; used: PoolSpec; servers: PoolServer[]; isOwner: boolean; ownerName: string; members: PoolMember[]; storagePending: boolean; storageMaxed: boolean };
 
 /** 남은 자원 (except 서버 몫은 다시 돌려받은 것으로 계산) */
 export const freeOf = (p: Pool, except?: PoolSpec): PoolSpec => ({

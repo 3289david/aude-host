@@ -1,5 +1,5 @@
 import { db, t, eq, and, ne, desc, inArray, or } from "@aude/db";
-import { poolUsage, quotePool, storageState, STORAGE_MAX_MB } from "@aude/core/pools";
+import { poolUsage, poolCategory, quotePool, storageState, STORAGE_MAX_MB } from "@aude/core/pools";
 import { route, requireUser } from "@/lib/http";
 
 /** 내 사양 + 공유받은 사양 */
@@ -16,8 +16,11 @@ export const GET = route(async () => {
     const servers = await db.query.servers.findMany({ where: and(eq(t.servers.poolId, p.id), ne(t.servers.status, "DELETED")), with: { plan: true, egg: true, owner: true } });
     const members = await db.select({ id: t.users.id, name: t.users.name, email: t.users.email }).from(t.poolMembers).innerJoin(t.users, eq(t.users.id, t.poolMembers.userId)).where(eq(t.poolMembers.poolId, p.id));
     const owner = isOwner ? null : await db.query.users.findFirst({ where: eq(t.users.id, p.ownerId) });
+    // 종류: 안의 서버, 없으면 살 때 고른 종류 (이름 · 가격을 그 종류의 표에서)
+    const category = servers[0]?.category ?? await poolCategory(p.id);
     return {
-      id: p.id, memoryMb: p.memoryMb, diskMb: p.diskMb, cpuPercent: p.cpuPercent, expiresAt: p.expiresAt, renewKrw: quotePool(p, { renewal: true, category: servers[0]?.category }), storagePending: pending.has(p.id), storageMaxed: p.diskMb >= STORAGE_MAX_MB,
+      category,
+      id: p.id, memoryMb: p.memoryMb, diskMb: p.diskMb, cpuPercent: p.cpuPercent, expiresAt: p.expiresAt, renewKrw: quotePool(p, { renewal: true, category }), storagePending: pending.has(p.id), storageMaxed: p.diskMb >= STORAGE_MAX_MB,
       isOwner, ownerName: isOwner ? u.name : owner?.name ?? "",
       // 공유받은 사람에게는 다른 사람의 이메일을 보여주지 않는다
       members: members.map((m) => ({ id: m.id, name: m.name, email: isOwner ? m.email : null, me: m.id === u.id })),

@@ -135,7 +135,7 @@ export function ServersView() {
                 <img src={p.servers.length ? `/img/thumb/${kindOf(p.servers[0]!.category)?.img ?? "vps"}.webp` : "/img/servers/install.webp"} alt=""
                   className={cx("h-20 w-20 shrink-0", p.servers.length ? "rounded-2xl object-cover" : "object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]")} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? `유료 서버 · ${planName(p.memoryMb, p.servers[0]?.category)}` : `${p.ownerName} 님의 유료 서버`}</div>
+                  <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? `${(p.category && kindOf(p.category)?.name) || "유료 서버"} · ${planName(p.memoryMb, p.category)}` : `${p.ownerName} 님의 유료 서버`}</div>
                   <div className="mt-1 text-2xl font-extrabold">RAM {mb(p.memoryMb)} · {+(p.cpuPercent / 100).toFixed(2)} vCPU</div>
                   <div className={cx("mt-1 text-sm", expired ? "text-bad" : left <= 3 ? "text-warn" : "text-muted")}>{expired ? "만료됨 · 갱신하면 다시 켜져요" : `${day(p.expiresAt)}까지 · ${left}일 남음`}</div>
                 </div>

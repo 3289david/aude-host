@@ -63,10 +63,16 @@ export function monthlyKrw(memoryMb: number, cpuPercent: number, category?: stri
 /** CPU 는 RAM 과 같게: RAM 1GB 당 1 vCPU (100%). 이보다 작으면 올려 준다 */
 export const cpuForRam = (memoryMb: number) => Math.floor(memoryMb / 1024) * 100;
 
-/** 유료 서버의 종류 (안의 서버 기준. 아직 없으면 게임) */
+/** 유료 서버의 종류: 안의 서버 기준. 아직 서버가 없으면 구매할 때 고른 종류(주문의 템플릿)로 */
 export async function poolCategory(poolId: string) {
   const s = await db.query.servers.findFirst({ where: and(eq(t.servers.poolId, poolId), ne(t.servers.status, "DELETED")), columns: { category: true } });
-  return s?.category ?? null;
+  if (s) return s.category;
+  const [o] = await db.select({ payload: t.orders.payload }).from(t.orders)
+    .where(and(eq(t.orders.type, "POOL"), sql`${t.orders.payload}->>'poolId' = ${poolId}`)).limit(1);
+  const eggId = o?.payload.eggId;
+  if (!eggId) return null;
+  const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, eggId), columns: { category: true } });
+  return egg?.category ?? null;
 }
 
 export async function createPool(userId: string, input: Spec, category?: string | null) {
