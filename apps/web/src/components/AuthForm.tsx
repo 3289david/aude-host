@@ -1,4 +1,5 @@
 "use client";
+import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -33,7 +34,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         await api("/api/auth/register", { body: { email: f.email, password: f.password, name: f.name, fingerprint: fp, agree: f.agree } });
         toast.ok("가입했어요. 인증 메일도 보냈어요.");
       }
-      router.push(next.startsWith("/") ? next : "/dashboard");
+      navTo(router, next.startsWith("/") ? next : "/dashboard");
       router.refresh();
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };

@@ -1,4 +1,5 @@
 "use client";
+import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -135,7 +136,7 @@ export function OrderFlow() {
     window.scrollTo({ top: 0 });
   };
   const next = () => { const n = STEPS[at + 1]; if (n) goTo(n, cur === "size" ? { line, ram: String(spec.memoryMb / 1024) } : { line }); };
-  const back = () => { if (at > 0) router.back(); else router.push("/order"); };
+  const back = () => { if (at > 0) router.back(); else navTo(router, "/order"); };
   const lines = mode === "free" ? freeLines : paidLines;
   const lineName = (() => { const l = lines.find((x) => x.category === line); return l ? kindName(l) : "-"; })();
   const loaderTitle = line === "MINECRAFT" ? "서버 버전을 고르세요" : line === "APP" ? "어떤 언어로 만들었나요?" : "어떤 방식으로 할까요?";
@@ -150,17 +151,17 @@ export function OrderFlow() {
     try {
       if (mode === "free") {
         const r = await api<{ id: string }>("/api/servers", { body: { planId: freePlan!.id, name, eggId } });
-        router.push(`/servers/${r.id}`);
+        navTo(router, `/servers/${r.id}`);
       } else {
         // 새 유료 서버: 고른 크기 + 종류 · 이름. 결제가 끝나면 서버가 바로 만들어진다
         const payload = up ? { poolId: mine!.id, ...target(spec) } : { memoryMb: spec.memoryMb, diskMb: spec.diskMb, cpuPercent: spec.cpuPercent, serverName: name.trim(), eggId };
         const r = await api<{ id: string; status: string; serverId: string | null }>("/api/orders", { body: { type: up ? "POOL_UPGRADE" : "POOL", method, payload, depositorName: method === "BANK_TRANSFER" ? depositor : undefined } });
         if (r.status === "FULFILLED") { router.refresh(); if (up) toast.ok("업그레이드했어요."); }
-        router.push(r.serverId ? `/servers/${r.serverId}` : r.status === "FULFILLED" ? "/servers" : `/orders/${r.id}`);
+        navTo(router, r.serverId ? `/servers/${r.serverId}` : r.status === "FULFILLED" ? "/servers" : `/orders/${r.id}`);
       }
     } catch (e) {
       toast.err(e);
-      if ((e as { status?: number }).status === 401) router.push(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+      if ((e as { status?: number }).status === 401) navTo(router, `/login?next=${encodeURIComponent(location.pathname + location.search)}`);
     } finally { setBusy(false); }
   };
 

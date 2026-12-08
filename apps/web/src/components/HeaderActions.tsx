@@ -1,4 +1,5 @@
 "use client";
+import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
@@ -19,7 +20,7 @@ export function HeaderActions({ user, locale, labels }: { user: { name: string; 
         <>
           <Link href="/points" className="hidden text-xs text-muted sm:inline">{user.points.toLocaleString()} P</Link>
           <Link href="/account" className="flex items-center gap-2 hover:text-brand2"><Avatar name={user.name} src={user.avatar} size={28} /><span className="hidden sm:inline">{user.name}</span></Link>
-          <button className="whitespace-nowrap text-muted hover:text-white" onClick={async () => { await api("/api/auth/logout", { method: "POST" }); router.push("/"); router.refresh(); }}>{labels.logout}</button>
+          <button className="whitespace-nowrap text-muted hover:text-white" onClick={async () => { await api("/api/auth/logout", { method: "POST" }); navTo(router, "/"); router.refresh(); }}>{labels.logout}</button>
         </>
       ) : (
         <>

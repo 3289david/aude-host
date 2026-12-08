@@ -1,4 +1,5 @@
 "use client";
+import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -64,7 +65,7 @@ export function NewServer({ poolId }: { poolId: string }) {
     setBusy(true);
     try {
       const r = await api<{ id: string }>(`/api/pools/${poolId}/servers`, { body: { name: name.trim(), category: kind, eggId, ...spec } });
-      router.push(`/servers/${r.id}`);
+      navTo(router, `/servers/${r.id}`);
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
   const canNext = step === 1 ? !!k : step === 2 ? !!egg : !!name.trim();

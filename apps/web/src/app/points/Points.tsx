@@ -1,4 +1,5 @@
 "use client";
+import { navTo } from "@/components/TopLoader";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, dt, krw } from "@/lib/api";
@@ -75,7 +76,7 @@ function Charge() {
     setBusy(true);
     try {
       const r = await api<{ id: string }>("/api/orders", { body: { type: "POINT_CHARGE", method, payload: { points: value }, couponCode: coupon || undefined, depositorName: method === "BANK_TRANSFER" ? depositor : undefined } });
-      router.push(`/orders/${r.id}`);
+      navTo(router, `/orders/${r.id}`);
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
 

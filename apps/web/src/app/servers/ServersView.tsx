@@ -1,4 +1,5 @@
 "use client";
+import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -148,7 +149,7 @@ export function ServersView() {
           if (!srv) return (
             <ServerCard key={p.id} img="/img/servers/install.webp" badge={["설치 전", "bg-warn"]}
               title={kind ? `새 ${kind.name}` : "새 유료 서버"} sub={plan} warn={!expired && left <= 3}
-              main={p.isOwner && !expired && <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))} className={primary}>설치하기</button>}
+              main={p.isOwner && !expired && <button onClick={() => (canFit(f) ? navTo(router, `/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))} className={primary}>설치하기</button>}
               extra={<>{upgrade}{renew}</>} foot={storage} />
           );
           return (
@@ -190,7 +191,7 @@ export function ServersView() {
             <Button className="w-full" loading={busy === "renew"} disabled={method === "BANK_TRANSFER" && !depositor.trim()} onClick={() => run("renew", async () => {
               const r = await api<{ id: string; status: string }>("/api/orders", { body: { type: "POOL_RENEWAL", method, payload: { poolId: renewing.id }, depositorName: method === "BANK_TRANSFER" ? depositor : undefined } });
               setRenewing(null);
-              if (r.status === "FULFILLED") { await reload(); router.refresh(); toast.ok("연장했어요."); } else router.push(`/orders/${r.id}`);
+              if (r.status === "FULFILLED") { await reload(); router.refresh(); toast.ok("연장했어요."); } else navTo(router, `/orders/${r.id}`);
             })}>연장하기</Button>
           </div>
         )}

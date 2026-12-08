@@ -1,4 +1,5 @@
 "use client";
+import { navTo } from "@/components/TopLoader";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, krw, mb, dt } from "@/lib/api";
@@ -19,11 +20,11 @@ export function Billing({ s, reload }: TabProps) {
     if (type === "UPGRADE") {
       const r = await api<{ orderId: string; status: string }>(`/api/servers/${s.id}/plan`, { body: { ...extra, method, depositorName: depositor || undefined, couponCode: coupon || undefined } });
       if (r.status === "FULFILLED") { await reload(); return; }
-      router.push(`/orders/${r.orderId}`);
+      navTo(router, `/orders/${r.orderId}`);
     } else {
       const r = await api<{ id: string; status: string }>("/api/orders", { body: { type, method, payload: { serverId: s.id }, depositorName: depositor || undefined, couponCode: coupon || undefined } });
       if (r.status === "FULFILLED") { await reload(); return; }
-      router.push(`/orders/${r.id}`);
+      navTo(router, `/orders/${r.id}`);
     }
   }, "처리했습니다.");
 
