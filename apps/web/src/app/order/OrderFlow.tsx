@@ -140,6 +140,7 @@ export function OrderFlow() {
   const lineName = (() => { const l = lines.find((x) => x.category === line); return l ? kindName(l) : "-"; })();
   const loaderTitle = line === "MINECRAFT" ? "서버 버전을 고르세요" : line === "APP" ? "어떤 언어로 만들었나요?" : "어떤 방식으로 할까요?";
   const TITLE: Record<Step, string> = { mode: "어떤 서버를 받을까요?", kind: "어떤 서버인가요?", verify: "먼저 인증해 주세요", size: up ? "더 큰 크기를 고르세요" : "크기를 고르세요", loader: loaderTitle, name: "이름을 지어 주세요", pay: "결제할게요" };
+  const PIC: Partial<Record<Step, string>> = { verify: "/img/order/verify.webp", size: "/img/order/size.webp", loader: "/img/order/version.webp", name: "/img/order/name.webp", pay: "/img/order/pay.webp" };
   const canNext = cur === "kind" ? lines.some((l) => l.category === line) : cur === "verify" ? verified : cur === "size" ? !smaller(spec) : cur === "loader" ? !!eggId : cur === "name" ? !!name.trim() && !!eggId : true;
   const last = at === STEPS.length - 1;
   const eggName = lineEggs.find((e) => e.id === eggId)?.name;
@@ -225,18 +226,25 @@ export function OrderFlow() {
       )}
       <div className={cx("grid gap-6", showAside && "lg:grid-cols-[1fr_340px]")}>
       <div key={cur} className="tab-in-r min-w-0 space-y-6">
-        <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">{TITLE[cur]}</h2>
+        <div className="flex items-center gap-4">
+          {/* 단계마다 그림 */}
+          {PIC[cur] && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={PIC[cur]!} alt="" className="h-16 w-16 shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)] md:h-20 md:w-20" />
+          )}
+          <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">{TITLE[cur]}</h2>
+        </div>
 
         {/* 무료 / 유료 */}
         {cur === "mode" && (
           <div className="grid gap-4 md:grid-cols-2">
             {([
-              ["free", "무료 서버", "0원", "마크 4GB · 봇 · 웹 · DB 1GB · 7일마다 무료 연장", "/img/thumb/minecraft.webp"],
-              ["pool", "유료 서버", `${krw(cheapest)}~`, "종류마다 알맞은 크기 · 여러 개 구매 가능", "/img/thumb/vps.webp"],
+              ["free", "무료 서버", "0원", "마크 4GB · 봇 · 웹 · DB 1GB · 7일마다 무료 연장", "/img/order/free.webp"],
+              ["pool", "유료 서버", `${krw(cheapest)}~`, "종류마다 알맞은 크기 · 여러 개 구매 가능", "/img/order/paid.webp"],
             ] as const).map(([m, t, p, d, img]) => (
               <button key={m} type="button" onClick={() => goTo("kind", { mode: m, ram: null, upgrade: null })} className={cx("group relative flex items-center gap-5 overflow-hidden p-6", card(mode === m))}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img} alt="" className="h-20 w-24 shrink-0 rounded-2xl object-cover" />
+                <img src={img} alt="" className="h-24 w-24 shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]" />
                 <span className="min-w-0">
                   <span className="block text-lg font-bold">{t}</span>
                   <span className="mt-0.5 block text-3xl font-extrabold">{p}</span>

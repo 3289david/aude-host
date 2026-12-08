@@ -86,8 +86,8 @@ export function Dashboard() {
       {fresh && (
         <div className="grid gap-3 md:grid-cols-3">
           {[
-            ["1", "서버 고르기", "무료로 먼저 시작해도 돼요.", "/order?mode=pool", "서버 고르기"],
-            ["2", "서버 만들기", "마크 · 봇 · DB 뭐든지.", "/servers", "내 서버 보기"],
+            ["1", "서버 받기", "무료 · 유료 중에 골라요.", "/order", "서버 받기"],
+            ["2", "관리하기", "웹에서 켜고 끄고 파일도 올려요.", "/servers", "내 서버 보기"],
             ["3", "접속하기", "주소로 접속하거나 웹에서 관리해요.", "/order?mode=free", "무료 서버 받기"],
           ].map(([n, t, d, href, cta]) => (
             <Link key={n} href={href!} className="group rounded-3xl border border-line bg-white/[0.02] p-6 transition hover:border-accent/50">
@@ -145,7 +145,7 @@ export function Dashboard() {
         <div className="mb-3 flex items-end justify-between"><h2 className="text-sm font-semibold tracking-widest text-muted">내 서버</h2>{list.length > 0 && <Link href="/servers" className="text-sm text-accent hover:underline">전체 →</Link>}</div>
         {!servers.data ? <Loading error={servers.error} /> : list.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center text-sm text-muted">
-            아직 없어요. <Link href={hasPool ? "/servers?new=MINECRAFT" : "/order?mode=free"} className="text-accent hover:underline">{hasPool ? "첫 서버 만들기" : "무료로 시작하기"} →</Link>
+            아직 없어요. <Link href="/order" className="text-accent hover:underline">서버 받기 →</Link>
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

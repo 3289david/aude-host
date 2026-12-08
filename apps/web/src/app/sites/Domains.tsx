@@ -80,7 +80,7 @@ export function Domains() {
         {d.servers.length === 0 ? (
           <div className="rounded-3xl border border-line bg-white/[0.03] p-10 text-center">
             <p className="text-lg font-bold">주소를 달 서버가 없어요</p>
-            <Link href="/servers" className="mt-5 inline-block rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-[#05060a]">서버 만들기</Link>
+            <Link href="/order" className="mt-5 inline-block rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-[#05060a]">서버 받기</Link>
           </div>
         ) : d.servers.map((s) => <ServerCard key={s.id} s={s} reload={q.reload} />)}
       </section>

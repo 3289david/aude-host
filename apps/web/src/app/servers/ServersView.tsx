@@ -106,12 +106,13 @@ export function ServersView() {
     <div className="space-y-12">
       {/* 맨 위: 할 일 두 가지 */}
       <div className="flex flex-wrap justify-center gap-3">
-        <Link href="/order?mode=pool" className="rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">+ 서버 구매</Link>
-        <Link href="/order?mode=free" className="rounded-full border border-white/20 px-7 py-3 font-bold transition hover:border-white/50">무료 서버 받기</Link>
+        <Link href="/order" className="rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">+ 서버 받기</Link>
       </div>
 
       {empty && (
         <div className="rounded-[2rem] border border-line bg-white/[0.03] p-10 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/img/servers/empty.webp" alt="" className="mx-auto mb-4 h-40 w-40 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]" />
           <p className="text-xl font-bold">아직 서버가 없어요</p>
           <p className="mt-2 text-muted">무료 서버로 시작하거나, 유료 서버를 구매해 보세요.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -130,12 +131,16 @@ export function ServersView() {
           <section key={p.id}>
             <div className="rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(139,107,255,.18),transparent)] p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.servers.length ? `/img/thumb/${kindOf(p.servers[0]!.category)?.img ?? "vps"}.webp` : "/img/servers/install.webp"} alt=""
+                  className={cx("h-20 w-20 shrink-0", p.servers.length ? "rounded-2xl object-cover" : "object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]")} />
+                <div className="min-w-0 flex-1">
                   <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? `유료 서버 · ${planName(p.memoryMb, p.servers[0]?.category)}` : `${p.ownerName} 님의 유료 서버`}</div>
                   <div className="mt-1 text-2xl font-extrabold">RAM {mb(p.memoryMb)} · {+(p.cpuPercent / 100).toFixed(2)} vCPU</div>
                   <div className={cx("mt-1 text-sm", expired ? "text-bad" : left <= 3 ? "text-warn" : "text-muted")}>{expired ? "만료됨 · 갱신하면 다시 켜져요" : `${day(p.expiresAt)}까지 · ${left}일 남음`}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 text-sm">
+                  {p.isOwner && !expired && p.servers.length === 0 && <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))} className="rounded-full bg-white px-4 py-2 font-bold text-[#05060a] transition hover:-translate-y-px">설치하기</button>}
                   {p.isOwner && !expired && <Link href={`/order?mode=pool&upgrade=${p.id}`} className="rounded-full border border-line px-4 py-2 font-semibold transition hover:border-white/40">업그레이드</Link>}
                   <button onClick={() => setRenewing(p)} className={cx("rounded-full px-4 py-2 font-semibold transition", expired || left <= 3 ? "bg-accent text-white" : "border border-line hover:border-white/40")}>30일 연장</button>
                 </div>
@@ -161,12 +166,7 @@ export function ServersView() {
                 <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category} address={addrOf(s.id)} owner={s.mine ? undefined : s.ownerName}
                   sub={`RAM ${mb(s.memoryMb)} · CPU ${s.cpuPercent}%`} />
               ))}
-              {!expired && p.isOwner && p.servers.length === 0 && (
-                <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))}
-                  className="grid min-h-[16rem] place-items-center rounded-3xl border-2 border-dashed border-line text-muted transition hover:border-accent hover:text-white">
-                  <span className="text-center"><span className="block text-4xl font-light">+</span><span className="mt-1 block font-semibold">서버 설치하기</span><span className="mt-1 block text-xs">RAM {mb(p.memoryMb)}</span></span>
-                </button>
-              )}
+
             </div>
           </section>
         );
