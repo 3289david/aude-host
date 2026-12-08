@@ -25,13 +25,14 @@ export function groupOf(category?: string | null): Group {
 const LADDER = ["미니", "스몰", "베이직", "라이트", "스탠다드", "플러스", "프로", "프로 플러스", "비즈니스", "울트라", "엔터프라이즈", "맥스", "메가", "기가"];
 
 /** 묶음마다: 고를 수 있는 크기(GB), 1GB 당 30일 가격, 누구에게 맞는지. 가장 싼 요금제는 500원 */
-const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, string][] }> = {
+/** 크기 [GB, 누구에게 맞는지, 따로 정한 30일 가격(없으면 1GB 당 가격으로 계산)] */
+const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, string, number?][] }> = {
   game: {
     perGbKrw: 1500, best: 4,
     sizes: [
       [1, "혼자 · 2명 정도"], [2, "친구 5명 정도"], [4, "친구 10명 정도"], [6, "친구 15명 정도"],
-      [8, "친구 20명 정도"], [12, "모드 서버 · 30명 정도"], [16, "모드 서버 · 40명 정도"], [20, "커뮤니티 · 50명 정도"],
-      [24, "커뮤니티 · 60명 정도"], [32, "커뮤니티 · 80명 정도"],
+      [8, "친구 20명 정도"], [12, "모드 서버 · 30명 정도"], [16, "모드 서버 · 40명 정도"], [20, "커뮤니티 · 50명 정도", 40000],
+      [24, "커뮤니티 · 60명 정도", 50000], [32, "커뮤니티 · 80명 정도", 70000],
     ],
   },
   light: {
@@ -57,14 +58,15 @@ const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, str
 /** 이 서버 종류로 고를 수 있는 요금제 (작은 것부터) */
 export function tiersFor(category?: string | null): Tier[] {
   const g = TABLE[groupOf(category)];
-  return g.sizes.map(([gb, fit], i) => {
+  return g.sizes.map(([gb, fit, fixed], i) => {
     const memoryMb = gb * 1024;
     return {
       id: `${groupOf(category)}-${memoryMb}`, name: LADDER[i] ?? `${gb}GB`, fit, memoryMb,
       // 저장공간은 모든 요금제 20GB (신청하면 100GB 까지 무료로 늘어난다)
       diskMb: 20480,
       cpuPercent: Math.max(25, Math.round(gb * 100)),
-      priceKrw: Math.round((gb * g.perGbKrw) / 10) * 10,
+      // 큰 마크 서버(20GB 부터)는 따로 정한 가격으로 크게 올린다
+      priceKrw: fixed ?? Math.round((gb * g.perGbKrw) / 10) * 10,
       best: gb === g.best,
     };
   });
