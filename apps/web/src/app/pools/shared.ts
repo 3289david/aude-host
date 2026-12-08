@@ -25,5 +25,10 @@ export const KINDS: { id: string; name: string; img: string; desc: string }[] = 
   { id: "LAVALINK", name: "음악 봇 노드", img: "lavalink", desc: "디스코드 음악 봇용 Lavalink" },
   { id: "VOICE", name: "TeamSpeak", img: "teamspeak", desc: "음성 채팅 서버" },
 ];
+/** 버전 · 언어마다 그림 (public/img/variant/<variant>.webp). 없으면 종류 그림 */
+const VARIANT_IMG = ["paper", "purpur", "spigot", "vanilla", "forge", "fabric", "neoforge", "bedrock", "modpack", "nodejs", "python", "java", "bun", "mysql", "postgresql", "redis"];
+export const eggImg = (variant: string | null | undefined, category: string) =>
+  variant && VARIANT_IMG.includes(variant.toLowerCase()) ? `/img/variant/${variant.toLowerCase()}.webp` : `/img/thumb/${KINDS.find((k) => k.id === category)?.img ?? "vps"}.webp`;
+
 /** 새로 만들 때 보여 줄 종류 (음악 봇 노드 · TeamSpeak 는 숨김, 이미 있는 서버 표시는 KINDS 그대로) */
 export const MAKEABLE = KINDS.filter((k) => ["MINECRAFT", "DISCORD_BOT", "APP", "DATABASE"].includes(k.id));

@@ -5,9 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { Loading, useApi, toast } from "@/components/ui";
 import type { Spec } from "../../alloc";
-import { KINDS, MAKEABLE, freeOf, mb, cx, type Pool } from "../../shared";
+import { KINDS, MAKEABLE, freeOf, mb, cx, eggImg, type Pool } from "../../shared";
 
-type Egg = { id: string; name: string; category: string };
+type Egg = { id: string; name: string; category: string; variant: string | null };
 const STEPS = ["종류", "템플릿", "이름"] as const;
 const TITLE = ["어떤 서버를 만들까요?", "어떤 템플릿으로 할까요?", "이름을 지어 주세요"];
 
@@ -118,7 +118,7 @@ export function NewServer({ poolId }: { poolId: string }) {
               <button key={e.id} type="button" onClick={() => go(3, { egg: e.id })}
                 className={cx("flex items-center gap-4 rounded-3xl border p-4 text-left transition hover:-translate-y-0.5", eggId === e.id ? "border-accent bg-accent/10 ring-2 ring-accent/50" : "border-line bg-white/[0.03] hover:border-accent/60")}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="h-14 w-16 shrink-0 rounded-2xl object-cover" />}
+                <img src={eggImg(e.variant, kind)} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />
                 <span className="min-w-0 flex-1 text-lg font-bold">{e.name}</span>
                 <span className="text-muted">→</span>
               </button>

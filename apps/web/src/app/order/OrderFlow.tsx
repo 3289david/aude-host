@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { api, krw, mb } from "@/lib/api";
 import { Input, Loading, useApi, cx, toast } from "@/components/ui";
 import { tiersFor, tierFor, planName, type Tier } from "@/lib/plans";
-import { KINDS } from "../pools/shared";
+import { KINDS, eggImg } from "../pools/shared";
 import { VerifyGate } from "@/components/VerifyGate";
 import { TierTable } from "@/components/TierTable";
 
@@ -290,11 +290,17 @@ export function OrderFlow() {
 
         {/* 버전 · 언어 */}
         {cur === "loader" && (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             {lineEggs.map((e) => (
-              <button key={e.id} type="button" onClick={() => setEggId(e.id)} className={cx("flex items-center gap-4 p-5", card(eggId === e.id))}>
-                <span className={cx("h-4 w-4 shrink-0 rounded-full border-2", eggId === e.id ? "border-accent bg-accent shadow-[inset_0_0_0_3px_#0b0d14]" : "border-white/30")} />
-                <span className="text-lg font-bold">{e.name}</span>
+              <button key={e.id} type="button" onClick={() => setEggId(e.id)} className={cx("group overflow-hidden", card(eggId === e.id))}>
+                <div className="overflow-hidden bg-[#0b0d14]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={eggImg(e.variant, line)} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
+                </div>
+                <div className="flex items-center gap-2 px-4 py-3">
+                  <span className={cx("h-4 w-4 shrink-0 rounded-full border-2", eggId === e.id ? "border-accent bg-accent shadow-[inset_0_0_0_3px_#0b0d14]" : "border-white/30")} />
+                  <span className="min-w-0 break-words text-sm font-bold sm:text-base md:text-lg">{e.name}</span>
+                </div>
               </button>
             ))}
           </div>
