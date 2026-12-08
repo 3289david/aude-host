@@ -21,39 +21,34 @@ const STATUS: Record<string, [string, string]> = {
   EXPIRED: ["만료됨", "bg-bad"], INSTALL_FAILED: ["설치 실패", "bg-bad"],
 };
 
-/** 얇은 사용량 막대 */
-function Bar({ label, used, total, fmt }: { label: string; used: number; total: number; fmt: (n: number) => string }) {
-  const pct = total ? Math.min(100, (used / total) * 100) : 0;
-  return (
-    <div>
-      <div className="flex items-baseline justify-between text-xs"><span className="text-muted">{label}</span><span className="tabular-nums"><b>{fmt(used)}</b><span className="text-muted"> / {fmt(total)}</span></span></div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={cx("h-full rounded-full", pct > 90 ? "bg-warn" : "bg-gradient-to-r from-accent to-[#c4b2ff]")} style={{ width: `${pct}%` }} /></div>
+/** 서버 카드 하나 (무료 · 유료 · 설치 전 모두 같은 모양) */
+function ServerCard({ href, img, contain, badge, title, sub, warn, quick, main, extra, foot }: {
+  href?: string; img: string; contain?: boolean; badge?: [string, string]; title: string; sub: string; warn?: boolean;
+  quick?: { id: string; status: string; address?: string | null }; main?: React.ReactNode; extra?: React.ReactNode; foot?: React.ReactNode;
+}) {
+  const pic = (
+    <div className="relative overflow-hidden bg-[#0b0d14]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={img} alt="" className={cx("aspect-[16/8] w-full transition duration-500 group-hover:scale-105", contain ? "object-contain p-3 [mask-image:radial-gradient(closest-side,#000_75%,transparent)]" : "object-cover")} />
+      {badge && <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold backdrop-blur"><i className={cx("h-2 w-2 rounded-full", badge[1])} />{badge[0]}</span>}
     </div>
   );
-}
-
-/** 서버 카드 하나 */
-function ServerCard({ id, name, status, category, sub, owner, actions, address }: { id: string; name: string; status: string; category: string; sub: string; owner?: string; actions?: React.ReactNode; address?: string | null }) {
-  const k = kindOf(category);
-  const [label, dot] = STATUS[status] ?? [status, "bg-muted"];
+  const head = (
+    <div className="px-5 pt-4">
+      <div className="truncate text-lg font-bold group-hover:text-accent">{title}</div>
+      <div className={cx("mt-0.5 text-sm", warn ? "text-warn" : "text-muted")}>{sub}</div>
+    </div>
+  );
   return (
-    <div className="group overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60">
-      <Link href={`/servers/${id}`} className="block">
-        <div className="relative overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {k && <img src={`/img/thumb/${k.img}.webp`} alt="" className="aspect-[16/8] w-full object-cover transition duration-500 group-hover:scale-105" />}
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold backdrop-blur"><i className={cx("h-2 w-2 rounded-full", dot, status === "ACTIVE" && "animate-pulse")} />{label}</span>
-          {owner && <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs backdrop-blur">{owner}</span>}
+    <div className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60">
+      {href ? <Link href={href} className="block">{pic}{head}</Link> : <>{pic}{head}</>}
+      <div className="mt-auto space-y-3 px-5 pb-5 pt-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {quick && <Quick id={quick.id} status={quick.status} address={quick.address} />}
+          <span className="ml-auto flex gap-2">{main}</span>
         </div>
-        <div className="px-5 pt-4">
-          <div className="truncate text-lg font-bold group-hover:text-accent">{name}</div>
-          <div className="mt-0.5 text-sm text-muted">{k?.name ?? category} · {sub}</div>
-        </div>
-      </Link>
-      <div className="flex items-center gap-2 px-5 pb-5 pt-4">
-        <Link href={`/servers/${id}`} className="flex-1 rounded-full bg-white py-2 text-center text-sm font-bold text-[#05060a] transition hover:-translate-y-px">관리하기</Link>
-        <Quick id={id} status={status} address={address} />
-        {actions}
+        {extra && <div className="flex flex-wrap gap-2 text-xs">{extra}</div>}
+        {foot}
       </div>
     </div>
   );
@@ -102,11 +97,16 @@ export function ServersView() {
   const empty = pools.data.length === 0 && solos.length === 0;
   const reload = async () => { await Promise.all([pools.reload(), all.reload()]); };
 
+  const small = "rounded-full border border-line px-3 py-1.5 font-semibold transition hover:border-white/40";
+  const primary = "rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a] transition hover:-translate-y-px";
+  const statusOf = (st: string, ok = true): [string, string] => STATUS[st] ? [STATUS[st]![0], cx(STATUS[st]![1], st === "ACTIVE" && ok && "animate-pulse")] : [st, "bg-muted"];
+
   return (
-    <div className="space-y-12">
-      {/* 맨 위: 할 일 두 가지 */}
-      <div className="flex flex-wrap justify-center gap-3">
-        <Link href="/order" className="rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">+ 서버 받기</Link>
+    <div className="space-y-8">
+      {/* 맨 위: 작은 제목 + 서버 받기 */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">내 서버</h1>
+        <Link href="/order" className={primary}>+ 서버 받기</Link>
       </div>
 
       {empty && (
@@ -122,75 +122,59 @@ export function ServersView() {
         </div>
       )}
 
-      {/* 유료 서버: 구매 1번 = 서버 1개 */}
-      {pools.data.map((p) => {
-        const f = freeOf(p);
-        const expired = new Date(p.expiresAt) < new Date();
-        const left = daysLeft(p.expiresAt);
-        return (
-          <section key={p.id}>
-            <div className="rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(139,107,255,.18),transparent)] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.servers.length ? `/img/thumb/${kindOf(p.servers[0]!.category)?.img ?? "vps"}.webp` : "/img/servers/install.webp"} alt=""
-                  className={cx("h-20 w-20 shrink-0", p.servers.length ? "rounded-2xl object-cover" : "object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]")} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold tracking-widest text-muted">{p.isOwner ? `${(p.category && kindOf(p.category)?.name) || "유료 서버"} · ${planName(p.memoryMb, p.category)}` : `${p.ownerName} 님의 유료 서버`}</div>
-                  <div className="mt-1 text-2xl font-extrabold">RAM {mb(p.memoryMb)} · {+(p.cpuPercent / 100).toFixed(2)} vCPU</div>
-                  <div className={cx("mt-1 text-sm", expired ? "text-bad" : left <= 3 ? "text-warn" : "text-muted")}>{expired ? "만료됨 · 갱신하면 다시 켜져요" : `${day(p.expiresAt)}까지 · ${left}일 남음`}</div>
-                </div>
-                <div className="flex flex-wrap gap-2 text-sm">
-                  {p.isOwner && !expired && p.servers.length === 0 && <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))} className="rounded-full bg-white px-4 py-2 font-bold text-[#05060a] transition hover:-translate-y-px">설치하기</button>}
-                  {p.isOwner && !expired && <Link href={`/order?mode=pool&upgrade=${p.id}`} className="rounded-full border border-line px-4 py-2 font-semibold transition hover:border-white/40">업그레이드</Link>}
-                  <button onClick={() => setRenewing(p)} className={cx("rounded-full px-4 py-2 font-semibold transition", expired || left <= 3 ? "bg-accent text-white" : "border border-line hover:border-white/40")}>30일 연장</button>
-                </div>
-              </div>
-              <div className="mt-6 max-w-sm">
-                <div>
-                  <Bar label="저장공간" used={p.used.diskMb} total={p.diskMb} fmt={mb} />
-                  <div className="mt-2 text-right text-xs">
-                    {p.storageMaxed ? <span className="text-muted">최대 100GB</span> : p.storagePending ? <span className="text-muted">늘리기 검토 중</span> : (
-                      <button disabled={busy === `st${p.id}`} onClick={() => run(`st${p.id}`, async () => {
-                        const r = await api<{ status: string; usagePct: number }>(`/api/pools/${p.id}/storage`, { method: "POST" });
-                        await pools.reload();
-                        toast.ok(r.status === "APPROVED" ? "저장공간이 20GB 늘었어요." : `신청했어요. (사용량 ${r.usagePct}%) 검토 후 늘려 드려요.`);
-                      })} className="font-semibold text-accent hover:underline">{busy === `st${p.id}` ? "신청 중…" : "+20GB 무료로 늘리기"}</button>
-                    )}
-                  </div>
-                </div>
-              </div>
+      {/* 모든 서버를 같은 카드로: 유료(설치 전 포함) → 무료 */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {pools.data.map((p) => {
+          const f = freeOf(p);
+          const expired = new Date(p.expiresAt) < new Date();
+          const left = daysLeft(p.expiresAt);
+          const srv = p.servers[0];
+          const kind = kindOf(srv?.category ?? p.category ?? "");
+          const plan = `${planName(p.memoryMb, p.category)} · ${mb(p.memoryMb)} · ${expired ? "만료됨" : `${left}일 남음`}`;
+          const renew = <button onClick={() => setRenewing(p)} className={cx(small, (expired || left <= 3) && "border-accent bg-accent text-white")}>30일 연장</button>;
+          const upgrade = p.isOwner && !expired && <Link href={`/order?mode=pool&upgrade=${p.id}`} className={small}>업그레이드</Link>;
+          const storage = (
+            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+              <span>저장공간 {mb(p.used.diskMb)} / {mb(p.diskMb)}</span>
+              {p.storageMaxed ? <span>최대 100GB</span> : p.storagePending ? <span>늘리기 검토 중</span> : (
+                <button disabled={busy === `st${p.id}`} onClick={() => run(`st${p.id}`, async () => {
+                  const r = await api<{ status: string; usagePct: number }>(`/api/pools/${p.id}/storage`, { method: "POST" });
+                  await pools.reload();
+                  toast.ok(r.status === "APPROVED" ? "저장공간이 20GB 늘었어요." : `신청했어요. (사용량 ${r.usagePct}%) 검토 후 늘려 드려요.`);
+                })} className="font-semibold text-accent hover:underline">{busy === `st${p.id}` ? "신청 중…" : "+20GB 무료로"}</button>
+              )}
             </div>
+          );
+          if (!srv) return (
+            <ServerCard key={p.id} img="/img/servers/install.webp" contain badge={["설치 전", "bg-warn"]}
+              title={kind ? `새 ${kind.name}` : "새 유료 서버"} sub={plan} warn={!expired && left <= 3}
+              main={p.isOwner && !expired && <button onClick={() => (canFit(f) ? router.push(`/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))} className={primary}>설치하기</button>}
+              extra={<>{upgrade}{renew}</>} foot={storage} />
+          );
+          return (
+            <ServerCard key={p.id} href={`/servers/${srv.id}`} img={`/img/thumb/${kind?.img ?? "vps"}.webp`} badge={statusOf(srv.status)}
+              title={srv.name} sub={`${kind?.name ?? "유료 서버"} · ${plan}${srv.mine ? "" : ` · ${srv.ownerName}`}`} warn={expired || left <= 3}
+              quick={{ id: srv.id, status: srv.status, address: addrOf(srv.id) }}
+              main={<Link href={`/servers/${srv.id}`} className={primary}>관리하기</Link>}
+              extra={<>{upgrade}{renew}</>} foot={storage} />
+          );
+        })}
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {p.servers.map((s) => (
-                <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category} address={addrOf(s.id)} owner={s.mine ? undefined : s.ownerName}
-                  sub={`RAM ${mb(s.memoryMb)} · CPU ${s.cpuPercent}%`} />
-              ))}
-
-            </div>
-          </section>
-        );
-      })}
-
-      {/* 사양 밖의 서버 (무료 서버 등) */}
-      {solos.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-sm font-semibold tracking-widest text-muted">내 서버</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {solos.map((s) => {
-              const left = daysLeft(s.expiresAt);
-              return (
-                <ServerCard key={s.id} id={s.id} name={s.name} status={s.status} category={s.category} address={addrOf(s.id)}
-                  sub={`RAM ${mb(s.plan.memoryMb)} · ${left > 0 ? `${left}일 남음` : "만료됨"}`}
-                  actions={s.plan.isFree && s.owner && left <= 2 && (
-                    <button disabled={busy === `f${s.id}`} onClick={() => run(`f${s.id}`, async () => { await api(`/api/servers/${s.id}/renew-free`, { method: "POST" }); await reload(); }, "7일 연장했어요.")}
-                      className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white">무료 연장</button>
-                  )} />
-              );
-            })}
-          </div>
-        </section>
-      )}
+        {solos.map((s) => {
+          const left = daysLeft(s.expiresAt);
+          const kind = kindOf(s.category);
+          return (
+            <ServerCard key={s.id} href={`/servers/${s.id}`} img={`/img/thumb/${kind?.img ?? "vps"}.webp`} badge={statusOf(s.status)}
+              title={s.name} sub={`${kind?.name ?? s.category} · ${s.plan.isFree ? "무료" : planName(s.plan.memoryMb, s.category)} · ${mb(s.plan.memoryMb)} · ${left > 0 ? `${left}일 남음` : "만료됨"}`} warn={left <= 2}
+              quick={{ id: s.id, status: s.status, address: s.address }}
+              main={<Link href={`/servers/${s.id}`} className={primary}>관리하기</Link>}
+              extra={s.plan.isFree && s.owner && left <= 2 && (
+                <button disabled={busy === `f${s.id}`} onClick={() => run(`f${s.id}`, async () => { await api(`/api/servers/${s.id}/renew-free`, { method: "POST" }); await reload(); }, "7일 연장했어요.")}
+                  className={cx(small, "border-accent bg-accent text-white")}>무료 연장</button>
+              )} />
+          );
+        })}
+      </div>
 
       <Modal open={!!renewing} onClose={() => setRenewing(null)} title="30일 연장">
         {renewing && (
