@@ -135,13 +135,13 @@ export function ServersView() {
           const upgrade = p.isOwner && !expired && <Link href={`/order?mode=pool&upgrade=${p.id}`} className={small}>업그레이드</Link>;
           const storage = (
             <div className="flex items-center justify-between gap-2 text-xs text-muted">
-              <span>저장공간 {mb(p.used.diskMb)} / {mb(p.diskMb)}</span>
-              {p.storageMaxed ? <span>최대 100GB</span> : p.storagePending ? <span>늘리기 검토 중</span> : (
+              <span>저장공간 {mb(p.diskUsedMb)} / {mb(p.diskMb)}</span>
+              {p.storageMaxed ? <span>최대 100GB</span> : p.diskUsedMb / p.diskMb < 0.8 ? null : (
                 <button disabled={busy === `st${p.id}`} onClick={() => run(`st${p.id}`, async () => {
                   const r = await api<{ status: string; usagePct: number }>(`/api/pools/${p.id}/storage`, { method: "POST" });
                   await pools.reload();
-                  toast.ok(r.status === "APPROVED" ? "저장공간이 20GB 늘었어요." : `신청했어요. (사용량 ${r.usagePct}%) 검토 후 늘려 드려요.`);
-                })} className="font-semibold text-accent hover:underline">{busy === `st${p.id}` ? "신청 중…" : "+20GB 무료로"}</button>
+                  toast.ok(r.status === "APPROVED" ? "저장공간이 20GB 늘었어요." : `사용량 ${r.usagePct}%`);
+                })} className="rounded-full bg-accent px-3 py-1 font-semibold text-white">{busy === `st${p.id}` ? "늘리는 중…" : "+20GB 무료로 늘리기"}</button>
               )}
             </div>
           );

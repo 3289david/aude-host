@@ -25,8 +25,8 @@ export function groupOf(category?: string | null): Group {
 const LADDER = ["미니", "스몰", "베이직", "라이트", "스탠다드", "플러스", "프로", "프로 플러스", "비즈니스", "울트라", "엔터프라이즈", "맥스", "메가", "기가"];
 
 /** 묶음마다: 고를 수 있는 크기(GB), 1GB 당 30일 가격, 누구에게 맞는지. 가장 싼 요금제는 500원 */
-/** 크기 [GB, 누구에게 맞는지, 따로 정한 30일 가격(없으면 1GB 당 가격으로 계산)] */
-const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, string, number?][] }> = {
+/** 크기 [램 GB, 누구에게 맞는지, 따로 정한 30일 가격(없으면 1GB 당 가격), 저장공간 GB(없으면 20)] */
+const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, string, number?, number?][] }> = {
   game: {
     perGbKrw: 1500, best: 4,
     sizes: [
@@ -39,14 +39,15 @@ const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, str
     perGbKrw: 1000, best: 1,
     sizes: [
       [0.5, "가벼운 봇 하나"], [0.75, "봇 하나 · 작은 웹사이트"], [1, "봇 · 작은 웹사이트"], [1.5, "봇 두세 개"], [2, "봇 여러 개 · 웹사이트"], [3, "음악 봇 · 쇼핑몰"],
-      [4, "큰 봇 · 앱"], [6, "큰 서비스"], [8, "아주 큰 서비스"], [12, "회사 서비스"], [16, "가장 큰 서비스"],
+      [4, "큰 봇 · 앱"], [6, "큰 서비스"], [8, "아주 큰 서비스"],
     ],
   },
+  // 관리형 DB: 저장공간이 중요해서 크기마다 저장공간을 크게, 가격은 저장공간 기준
   db: {
     perGbKrw: 1000, best: 1,
     sizes: [
-      [0.5, "작은 DB 하나"], [0.75, "봇 하나용 DB"], [1, "봇 · 웹사이트용 DB"], [1.5, "DB 두세 개"], [2, "DB 여러 개"], [3, "많이 쓰는 DB"],
-      [4, "큰 DB"], [6, "아주 큰 DB"], [8, "서비스용 DB"], [12, "회사용 DB"], [16, "가장 큰 DB"],
+      [0.5, "작은 봇 · 사이트 DB", 500, 10], [1, "봇 · 웹사이트 DB", 1200, 25], [2, "많이 쓰는 DB", 2500, 50],
+      [4, "큰 서비스 DB", 5000, 100], [8, "아주 큰 DB", 10000, 200],
     ],
   },
   vps: {
@@ -58,12 +59,12 @@ const TABLE: Record<Group, { perGbKrw: number; best: number; sizes: [number, str
 /** 이 서버 종류로 고를 수 있는 요금제 (작은 것부터) */
 export function tiersFor(category?: string | null): Tier[] {
   const g = TABLE[groupOf(category)];
-  return g.sizes.map(([gb, fit, fixed], i) => {
+  return g.sizes.map(([gb, fit, fixed, diskGb], i) => {
     const memoryMb = gb * 1024;
     return {
       id: `${groupOf(category)}-${memoryMb}`, name: LADDER[i] ?? `${gb}GB`, fit, memoryMb,
-      // 저장공간은 모든 요금제 20GB (신청하면 100GB 까지 무료로 늘어난다)
-      diskMb: 20480,
+      // 저장공간: 기본 20GB (80% 넘게 쓰면 바로 늘려 준다). 관리형 DB 는 요금제마다 크게
+      diskMb: (diskGb ?? 20) * 1024,
       cpuPercent: Math.max(25, Math.round(gb * 100)),
       // 큰 마크 서버(20GB 부터)는 따로 정한 가격으로 크게 올린다
       priceKrw: fixed ?? Math.round((gb * g.perGbKrw) / 10) * 10,

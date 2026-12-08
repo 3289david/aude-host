@@ -245,7 +245,7 @@ async function grantStorage(poolId: string) {
   await db.update(t.resourcePools).set({ diskMb: sql`least(${t.resourcePools.diskMb} + ${STORAGE_STEP_MB}, ${STORAGE_MAX_MB})` }).where(eq(t.resourcePools.id, poolId));
 }
 
-/** 저장공간 +20GB 신청: 실제 사용량이 80% 이상이면 바로 늘리고, 아니면 관리자 검토 */
+/** 저장공간 +20GB: 실제로 80% 넘게 쓰면 바로 늘려 준다 (그 전에는 버튼이 안 보인다) */
 export async function requestStorage(userId: string, poolId: string) {
   const { pool } = await poolAccess(userId, poolId);
   if (pool.diskMb >= STORAGE_MAX_MB) throw new Error("저장공간은 최대 100GB 까지예요.");
@@ -253,7 +253,8 @@ export async function requestStorage(userId: string, poolId: string) {
   if (pending) throw new Error("이미 검토 중인 신청이 있어요.");
   const used = await poolDiskUsedMb(poolId);
   const usagePct = Math.min(100, Math.round((used / pool.diskMb) * 100));
-  const auto = usagePct >= STORAGE_AUTO_PCT;
+  if (usagePct < STORAGE_AUTO_PCT) throw new Error(`지금 ${usagePct}% 쓰는 중이에요. 80% 넘게 쓰면 바로 늘려 드려요.`);
+  const auto = true;
   const [req] = await db.insert(t.storageRequests).values({ poolId, userId, amountMb: STORAGE_STEP_MB, usagePct, auto, status: auto ? "APPROVED" : "PENDING", decidedAt: auto ? new Date() : null }).returning();
   if (auto) await grantStorage(poolId);
   else await notify("admin", "저장공간 추가 신청", `사양 ${poolId} · 사용량 ${usagePct}% · 관리자 > 저장공간 신청에서 확인해 주세요.`).catch(() => undefined);

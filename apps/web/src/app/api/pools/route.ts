@@ -1,5 +1,5 @@
 import { db, t, eq, and, ne, desc, inArray, or } from "@aude/db";
-import { poolUsage, poolCategory, quotePool, storageState, STORAGE_MAX_MB } from "@aude/core/pools";
+import { poolUsage, poolCategory, poolDiskUsedMb, quotePool, storageState, STORAGE_MAX_MB } from "@aude/core/pools";
 import { route, requireUser } from "@/lib/http";
 
 /** 내 사양 + 공유받은 사양 */
@@ -20,6 +20,8 @@ export const GET = route(async () => {
     const category = servers[0]?.category ?? await poolCategory(p.id);
     return {
       category,
+      // 실제로 쓰는 저장공간 (80% 넘으면 늘리기 버튼)
+      diskUsedMb: await poolDiskUsedMb(p.id).catch(() => 0),
       id: p.id, memoryMb: p.memoryMb, diskMb: p.diskMb, cpuPercent: p.cpuPercent, expiresAt: p.expiresAt, renewKrw: quotePool(p, { renewal: true, category }), storagePending: pending.has(p.id), storageMaxed: p.diskMb >= STORAGE_MAX_MB,
       isOwner, ownerName: isOwner ? u.name : owner?.name ?? "",
       // 공유받은 사람에게는 다른 사람의 이메일을 보여주지 않는다

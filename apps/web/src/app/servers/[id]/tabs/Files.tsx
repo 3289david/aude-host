@@ -41,7 +41,7 @@ export function Files({ s }: TabProps) {
   return (
     <Card title={
       <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
-        <button onClick={() => setDir("/")} className="text-brand2">/home/container</button>
+        <button onClick={() => setDir("/")} className="text-brand2">홈</button>
         {crumbs.map((c, i) => <span key={i}>/<button className="text-brand2" onClick={() => setDir("/" + crumbs.slice(0, i + 1).join("/"))}>{c}</button></span>)}
       </div>
     } actions={w && <>

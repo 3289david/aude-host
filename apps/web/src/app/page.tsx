@@ -77,10 +77,10 @@ export default function Home() {
         <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버 사양</h2>
           <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.png" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
-          <div className="reveal mx-auto grid max-w-3xl grid-cols-2 gap-4 md:divide-x md:divide-white/10">
-            {([["램 (RAM)", 4096, "MB"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
+          <div className="reveal mx-auto grid max-w-3xl grid-cols-3 gap-3 md:gap-4 md:divide-x md:divide-white/10">
+            {([["램 (RAM)", 4096, "MB"], ["CPU", 4, "코어"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
               <div key={a}><div className="text-sm tracking-widest text-white/50">{a}</div>
-                <div className="mt-2 whitespace-nowrap text-[clamp(1.8rem,5vw,3.4rem)] font-extrabold leading-none"><CountUp to={b} /><span className="ml-1 text-[0.45em] font-bold text-white/60">{unit}</span></div>
+                <div className="mt-2 whitespace-nowrap text-[clamp(1.3rem,5vw,3.4rem)] font-extrabold leading-none"><CountUp to={b} /><span className="ml-1 text-[0.45em] font-bold text-white/60">{unit}</span></div>
               </div>
             ))}
           </div>
@@ -108,7 +108,6 @@ export default function Home() {
               </Link>
             ))}
           </div>
-          <p className="reveal mt-5 text-sm text-muted">30일 단위 · 자동 결제 없음 · 여러 개 구매 가능</p>
           <Link href="/pricing" className="reveal mt-6 inline-block rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">요금제 보기</Link>
         </div>
       </section>
@@ -175,7 +174,6 @@ export default function Home() {
             </ul>
           </div>
           <div className="reveal rounded-3xl border border-white/10 bg-white/[0.03] shadow-[0_30px_80px_-30px_rgba(111,180,255,.3)]">
-            <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3 text-xs text-white/50"><i className="h-2.5 w-2.5 rounded-full bg-[#6ee7a0]" />Aude AI 도우미 · 온라인</div>
             <AiChatDemo />
           </div>
         </div>
