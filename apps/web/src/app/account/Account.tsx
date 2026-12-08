@@ -96,7 +96,7 @@ function Profile({ u, reload, portoneCode }: { u: Me; reload: () => Promise<unkn
         <Row label={<div><div className="font-semibold">이메일</div><div className="text-sm text-muted">{u.email}</div></div>}>
           {u.emailVerified ? <Ok>인증됨</Ok> : <button className={ghost} onClick={() => run("rs", () => api("/api/auth/resend", { method: "POST" }), "인증 메일을 다시 보냈어요.")}>인증 메일 보내기</button>}
         </Row>
-        <Row label={<div><div className="font-semibold">휴대폰 본인인증</div><div className="text-sm text-muted">무료 서버 · 결제할 때 필요해요</div>{!u.phoneVerified && <div className="mt-3 max-w-md"><PhoneVerify onDone={() => void reload()} /></div>}</div>}>
+        <Row label={<div><div className="font-semibold">휴대폰 인증</div><div className="text-sm text-muted">무료 서버 · 결제할 때 필요해요</div>{!u.phoneVerified && <div className="mt-3 max-w-md"><PhoneVerify onDone={() => void reload()} /></div>}</div>}>
           {u.phoneVerified ? <Ok>완료</Ok> : null}
         </Row>
       </div>

@@ -30,15 +30,15 @@ export function TierTable({ tiers, selected, onPick, hrefOf, disabled, badge, pr
             <>
               {/* 고르는 표시 */}
               <span className={cx("hidden h-4 w-4 rounded-full border-2 md:block", on ? "border-accent bg-accent shadow-[inset_0_0_0_3px_#0b0d14]" : "border-white/30")} />
-              <span className="flex items-center gap-2">
+              <span className="col-start-1 row-start-1 flex items-center gap-2 md:col-auto md:row-auto">
                 <b className="text-base">{t.name}</b><span className="text-white/70 md:hidden">{size(t.memoryMb)}</span>
                 {b && <span className={cx("rounded-full px-2 py-0.5 text-[10px] font-bold", b === "지금" ? "bg-white/15" : "bg-accent text-white")}>{b}</span>}
               </span>
               <span className="hidden md:block">{size(t.memoryMb)}</span>
               <span className="hidden text-white/80 md:block">{core(t.cpuPercent)}</span>
               <span className="hidden text-white/80 md:block">{size(t.diskMb)}</span>
-              <span className="col-span-2 text-xs text-muted md:col-span-1 md:text-sm">{t.fit}<span className="md:hidden"> · {core(t.cpuPercent)} · 저장 {size(t.diskMb)}</span></span>
-              <span className="row-start-1 text-right font-extrabold md:row-auto">{off ? <span className="font-normal text-muted">-</span> : price ? price(t) : <>{t.priceKrw.toLocaleString()}원</>}</span>
+              <span className="col-span-2 row-start-2 text-xs text-muted md:col-span-1 md:row-auto md:text-sm">{t.fit}<span className="md:hidden"> · {core(t.cpuPercent)} · 저장 {size(t.diskMb)}</span></span>
+              <span className="col-start-2 row-start-1 text-right font-extrabold md:col-auto md:row-auto">{off ? <span className="font-normal text-muted">-</span> : price ? price(t) : <>{t.priceKrw.toLocaleString()}원</>}</span>
             </>
           );
           const cls = cx(

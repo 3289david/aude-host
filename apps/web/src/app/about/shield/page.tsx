@@ -43,7 +43,7 @@ const KINDS = [
 
 function Cta({ main = "무료로 시작" }: { main?: string }) {
   return (
-    <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+    <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:mt-10">
       <Link href="/register" className="rounded-full bg-white px-8 py-3.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-0.5 hover:bg-white/90">{main}</Link>
     </div>
   );
@@ -56,37 +56,37 @@ export default function ShieldLanding() {
         {/* 시작 */}
         <section className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(45%_50%_at_50%_55%,rgba(139,92,246,.22),transparent)]" />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 lg:grid-cols-[1.05fr_1fr]">
+          <div className="relative mx-auto grid max-w-7xl items-center gap-4 md:gap-10 px-5 py-4 md:py-12 lg:grid-cols-[1.05fr_1fr]">
             <div className="fade-up text-center lg:text-left">
               <h1 className="fp-h-xl font-extrabold tracking-tight">
                 <span className="text-grad block">공격은 막고</span>
                 <span className="text-grad-accent block">게임은 계속돼요.</span>
               </h1>
-              <p className="mt-7 whitespace-nowrap fp-lead text-muted">모든 공격을 알아서, 모든 서버에 기본으로.</p>
-              <div className="mt-9 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+              <p className="mt-4 whitespace-nowrap fp-lead text-muted md:mt-7">모든 공격을 알아서, 모든 서버에 기본으로.</p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:mt-9 lg:justify-start">
                 <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-[#05060a] transition hover:-translate-y-0.5 hover:bg-white/90">무료 서버로 써보기</Link>
               </div>
-              <div className="mt-12 grid max-w-lg grid-cols-4 gap-4 text-center lg:text-left">
+              <div className="mx-auto mt-6 grid max-w-lg grid-cols-4 gap-3 text-center md:mt-12 md:gap-4 lg:mx-0 lg:text-left">
                 {[["0원", "추가 요금"], ["24시간", "항상 켜짐"], ["자동", "공격 감지"], ["전부", "기본 포함"]].map(([a, b]) => (
                   <div key={b}><div className="text-xl font-extrabold sm:text-2xl">{a}</div><div className="mt-1 text-xs text-muted">{b}</div></div>
                 ))}
               </div>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/shield/hero.webp" alt="보호막에 둘러싸인 서버" className={`fade-up float-slow mx-auto w-full max-w-[520px] ${mask}`} />
+            <img src="/img/shield/hero.webp" alt="보호막에 둘러싸인 서버" className={`fade-up float-slow mx-auto h-[28svh] w-auto md:h-auto md:w-full md:max-w-[520px] ${mask}`} />
           </div>
         </section>
 
         {/* 봇 차단 · 나라 차단 */}
         {ROWS.map((r, i) => (
           <section key={r.img} className="relative overflow-hidden">
-            <div className={`relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-12 lg:grid-cols-2 ${i % 2 ? "lg:[&>*:first-child]:order-2" : ""}`}>
+            <div className={`relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:gap-12 md:py-12 lg:grid-cols-2 ${i % 2 ? "lg:[&>*:first-child]:order-2" : ""}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={r.img} alt="" className={`reveal mx-auto w-full max-w-[480px] ${mask}`} />
+              <img src={r.img} alt="" className={`reveal mx-auto h-[26svh] w-auto md:h-auto md:w-full md:max-w-[480px] ${mask}`} />
               <div className="reveal">
                 <h2 className="fp-h font-extrabold tracking-tight">{r.title}</h2>
-                <p className="mt-6 max-w-lg fp-lead text-muted">{r.body}</p>
-                <ul className="mt-8 space-y-4 text-lg text-white/80">
+                <p className="mt-3 max-w-lg fp-lead text-muted md:mt-6">{r.body}</p>
+                <ul className="mt-4 space-y-2 text-base text-white/80 md:mt-8 md:space-y-4 md:text-lg">
                   {r.points.map((p) => <li key={p} className="flex gap-3"><span style={{ color: GREEN }}>✓</span>{p}</li>)}
                 </ul>
               </div>
@@ -97,14 +97,14 @@ export default function ShieldLanding() {
         {/* 자동 방어 */}
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_0%,rgba(248,113,113,.10),transparent)]" />
-          <div className="relative mx-auto max-w-6xl px-5 py-12 text-center">
+          <div className="relative mx-auto max-w-6xl px-5 py-3 text-center md:py-12">
             <h2 className="reveal fp-h font-extrabold tracking-tight">공격이 오면<br /><span className="text-grad-accent">방어를 알아서 높여요.</span></h2>
-            <div className="reveal mx-auto mt-12 grid gap-4 text-left md:grid-cols-3">
+            <div className="reveal mx-auto mt-5 grid gap-2.5 text-left md:mt-12 md:grid-cols-3 md:gap-4">
               {STEPS.map((x, k) => (
-                <div key={x.n} className={`relative rounded-3xl border bg-white/[0.03] p-7 ${x.tone}`}>
+                <div key={x.n} className={`relative rounded-3xl border bg-white/[0.03] p-4 md:p-7 ${x.tone}`}>
                   <div className="flex items-center justify-between text-xs text-muted"><span>{x.n} · {x.when}</span>{k < 2 && <span className="hidden text-white/30 md:inline">→</span>}</div>
-                  <div className={`mt-3 text-2xl font-extrabold ${k === 1 ? "text-[#f87171]" : k === 2 ? "text-[#6ee7a0]" : ""}`}>{x.state}</div>
-                  <p className="mt-3 text-sm leading-relaxed text-muted">{x.text}</p>
+                  <div className={`mt-1 text-xl font-extrabold md:mt-3 md:text-2xl ${k === 1 ? "text-[#f87171]" : k === 2 ? "text-[#6ee7a0]" : ""}`}>{x.state}</div>
+                  <p className="mt-1 text-sm leading-relaxed text-muted md:mt-3">{x.text}</p>
                 </div>
               ))}
             </div>
@@ -115,15 +115,15 @@ export default function ShieldLanding() {
         {/* 모든 서버 */}
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_100%,rgba(139,92,246,.14),transparent)]" />
-          <div className="relative mx-auto max-w-7xl px-5 py-12 text-center">
+          <div className="relative mx-auto max-w-7xl px-5 py-3 text-center md:py-12">
             <h2 className="reveal fp-h font-extrabold tracking-tight">어떤 서버든<br /><span className="text-grad-accent">똑같이 지켜요.</span></h2>
-            <p className="reveal mx-auto mt-6 max-w-2xl fp-lead text-muted">설정도, 추가 요금도 없어요.</p>
-            <div className="mt-12 grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
+            <p className="reveal mx-auto mt-3 max-w-2xl fp-lead text-muted md:mt-6">설정도, 추가 요금도 없어요.</p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5 text-left md:mt-12 md:gap-4 lg:grid-cols-4">
               {KINDS.map((k) => (
-                <div key={k.name} className="reveal rounded-3xl border border-white/10 bg-white/[0.03] p-7 transition hover:-translate-y-1 hover:border-accent/50">
-                  <ShieldIcon className="h-7 w-7 text-accent" />
-                  <div className="mt-5 text-sm text-muted">{k.name}</div>
-                  <h3 className="mt-1 text-xl font-bold">{k.head}</h3>
+                <div key={k.name} className="reveal rounded-3xl border border-white/10 bg-white/[0.03] p-4 transition hover:-translate-y-1 hover:border-accent/50 md:p-7">
+                  <ShieldIcon className="h-6 w-6 text-accent md:h-7 md:w-7" />
+                  <div className="mt-2 text-sm text-muted md:mt-5">{k.name}</div>
+                  <h3 className="mt-1 text-base font-bold md:text-xl">{k.head}</h3>
                 </div>
               ))}
             </div>

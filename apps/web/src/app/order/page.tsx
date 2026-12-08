@@ -12,5 +12,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     for (const [k, v] of Object.entries(await searchParams)) if (typeof v === "string") q.set(k, v);
     redirect(`/register?next=${encodeURIComponent(`/order${q.size ? `?${q}` : ""}`)}`);
   }
-  return <Shell hero={{ title: "서버 고르고,", accent: "바로 시작." }}><Suspense><OrderFlow /></Suspense></Shell>;
+  // 큰 제목 없이 바로 단계로 (단계마다 제목이 있다)
+  return <Shell><Suspense><OrderFlow /></Suspense></Shell>;
 }

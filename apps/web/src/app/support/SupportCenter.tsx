@@ -10,7 +10,7 @@ type Msg = { id: string; role: Role; body: string; author: string; createdAt: st
 type Chat = { id: string | null; mode: "AI" | "HUMAN"; status: string; messages: Msg[] };
 type Ticket = { id: string; subject: string; status: string; updatedAt: string };
 
-const QUICK = ["무료 서버는 어떻게 만들어요?", "사양 가격이 궁금해요", "포인트 충전 방법", "서버가 안 켜져요"];
+const QUICK = ["무료 서버는 어떻게 만들어요?", "서버 가격이 궁금해요", "포인트 충전 방법", "서버가 안 켜져요"];
 
 export function SupportCenter({ loggedIn }: { loggedIn: boolean }) {
   return (
