@@ -16,7 +16,7 @@ type Mode = "free" | "pool";
 type Method = "GROBLE" | "POINTS" | "BANK_TRANSFER" | "CRYPTO";
 type Line = { category: string; title: string; tagline: string };
 type Plan = { id: string; category: string; memoryMb: number; diskMb: number; cpuPercent: number; isFree: boolean };
-type Egg = { id: string; name: string; category: string };
+type Egg = { id: string; name: string; category: string; variant: string | null };
 type Prices = { prices: { ramPerGbKrw: number; cpuPer100Krw: number } };
 type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 type MyPool = { id: string; memoryMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean; servers: { category: string }[] };
@@ -67,7 +67,8 @@ export function OrderFlow() {
   const freeLines = useMemo(() => (catalog.data ?? []).filter((l) => !HIDDEN.includes(l.category) && (plans.data ?? []).some((p) => p.category === l.category && p.isFree)), [catalog.data, plans.data]);
   // 유료 서버로 만들 수 있는 종류 (템플릿이 있는 것)
   const paidLines = useMemo(() => (catalog.data ?? []).filter((l) => !HIDDEN.includes(l.category) && (eggs.data ?? []).some((e) => e.category === l.category)), [catalog.data, eggs.data]);
-  const lineEggs = useMemo(() => (eggs.data ?? []).filter((e) => e.category === line), [eggs.data, line]);
+  // 앱은 Node.js · Python · Java 세 가지만 고른다
+  const lineEggs = useMemo(() => (eggs.data ?? []).filter((e) => e.category === line && (line !== "APP" || ["nodejs", "python", "java"].includes(e.variant ?? ""))), [eggs.data, line]);
   useEffect(() => { if (!lineEggs.some((e) => e.id === eggId)) setEggId(lineEggs[0]?.id ?? ""); }, [lineEggs, eggId]);
   // 고른 종류를 지금 만들 수 없으면 만들 수 있는 첫 종류로
   useEffect(() => {

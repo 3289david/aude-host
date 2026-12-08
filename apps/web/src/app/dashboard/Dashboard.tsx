@@ -29,10 +29,10 @@ const dayLabel = (d: string) => {
 };
 /** 새로 만들 수 있는 것 (복셀 이미지 카드) */
 const MAKE = [
-  { href: "/servers?new=MINECRAFT", img: "minecraft", label: "마크 서버" },
-  { href: "/servers?new=DISCORD_BOT", img: "discord-bot", label: "디스코드 봇" },
-  { href: "/servers?new=DATABASE", img: "database", label: "데이터베이스" },
-  { href: "/servers?new=APP", img: "apps", label: "Node.js · Python 앱" },
+  { href: "/order?mode=pool&line=MINECRAFT", img: "minecraft", label: "마크 서버" },
+  { href: "/order?mode=pool&line=DISCORD_BOT", img: "discord-bot", label: "디스코드 봇" },
+  { href: "/order?mode=pool&line=DATABASE", img: "database", label: "데이터베이스" },
+  { href: "/order?mode=pool&line=APP", img: "apps", label: "앱" },
   { href: "/sites", img: "sites", label: "주소 달기" },
 ];
 

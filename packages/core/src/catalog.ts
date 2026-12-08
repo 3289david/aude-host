@@ -39,12 +39,9 @@ export const PRODUCT_LINES: ProductLine[] = [
     ],
   },
   {
-    category: "APP", slug: "apps", title: "Application Hosting", tagline: "웹 서버, API, 워커",
-    features: ["Node.js", "Python", "Bun", "Java", "Go", "사용자 지정 Docker 이미지"],
-    variants: [
-      { id: "nodejs", label: "Node.js" }, { id: "python", label: "Python" }, { id: "bun", label: "Bun" },
-      { id: "java", label: "Java" }, { id: "go", label: "Go" }, { id: "docker", label: "사용자 지정 Docker" },
-    ],
+    category: "APP", slug: "apps", title: "앱", tagline: "Node.js · Python · Java",
+    features: ["Node.js", "Python", "Java", "24시간 실행", "자동 재시작"],
+    variants: [{ id: "nodejs", label: "Node.js" }, { id: "python", label: "Python" }, { id: "java", label: "Java" }],
   },
   {
     category: "DATABASE", slug: "database", title: "Database Hosting", tagline: "MySQL, PostgreSQL, Redis",

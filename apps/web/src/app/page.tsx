@@ -26,7 +26,7 @@ function photo(name: string) {
 const ROWS: { slug: string; href: string; title: string; preset: Preset; seed?: number }[] = [
   { slug: "minecraft", href: "/order?mode=free&line=MINECRAFT", title: "마인크래프트", preset: "island", seed: 3 },
   { slug: "discord-bot", href: "/order?mode=pool&line=DISCORD_BOT", title: "디스코드 봇", preset: "robot" },
-  { slug: "apps", href: "/order?mode=pool&line=APP", title: "웹사이트 · 앱", preset: "rack" },
+  { slug: "apps", href: "/order?mode=pool&line=APP", title: "앱 · 웹사이트", preset: "rack" },
   { slug: "database", href: "/order?mode=pool&line=DATABASE", title: "데이터베이스", preset: "rack" },
 ];
 
@@ -97,7 +97,7 @@ export default function Home() {
         <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">더 필요하면<br /><span className="text-grad-accent">월 500원부터.</span></h2>
           <div className="reveal mx-auto mt-6 grid max-w-3xl grid-cols-2 gap-3 md:mt-8 md:grid-cols-4">
-            {([["디스코드 봇", "DISCORD_BOT", "/img/thumb/discord-bot.webp"], ["웹사이트 · 앱", "APP", "/img/thumb/apps.webp"], ["데이터베이스", "DATABASE", "/img/thumb/database.webp"], ["마인크래프트", "MINECRAFT", "/img/thumb/minecraft.webp"]] as const).map(([t, c, img]) => (
+            {([["디스코드 봇", "DISCORD_BOT", "/img/thumb/discord-bot.webp"], ["앱 · 웹사이트", "APP", "/img/thumb/apps.webp"], ["데이터베이스", "DATABASE", "/img/thumb/database.webp"], ["마인크래프트", "MINECRAFT", "/img/thumb/minecraft.webp"]] as const).map(([t, c, img]) => (
               <Link key={c} href={`/order?mode=pool&line=${c}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] text-left transition hover:-translate-y-1 hover:border-white/25">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={img} alt="" className="aspect-[5/2] w-full object-cover md:aspect-[16/9]" />
