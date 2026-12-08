@@ -3,6 +3,7 @@ import { db, t, eq } from "@aude/db";
 import { ptero, pteroClient } from "@aude/core/pterodactyl";
 import { lxc } from "@aude/core/lxc";
 import { logActivity } from "@aude/core/activity";
+import { randomToken } from "@aude/core/security";
 import { route, requireServer, body, bad } from "@/lib/http";
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
@@ -30,11 +31,14 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
     await logActivity({ serverId: id, userId: a.user.id, action: "ssh.credentials_reset" });
     return r;
   }
-  const { password } = await body(req, z.object({ password: z.string().min(8).max(100) }));
+  // 비밀번호를 직접 정하거나(password), 새로 받는다(generate: 만들어서 한 번만 보여 준다)
+  const b = await body(req, z.object({ password: z.string().min(8).max(100).optional(), generate: z.boolean().optional() }));
+  const password = b.generate ? randomToken(18).replace(/[^A-Za-z0-9]/g, "").slice(0, 16) : b.password;
+  if (!password) throw bad("비밀번호를 넣어 주세요.");
   const owner = await db.query.users.findFirst({ where: eq(t.users.id, s.ownerId) });
   if (!owner?.pteroUserId) throw bad("패널 계정이 없습니다.");
   const pu = await ptero.getUser(owner.pteroUserId);
   await ptero.setUserPassword(owner.pteroUserId, pu, password);
-  await logActivity({ serverId: id, userId: a.user.id, action: "sftp.password_set" });
-  return { ok: true };
+  await logActivity({ serverId: id, userId: a.user.id, action: "sftp.password_set" }); // 비밀번호는 기록하지 않는다
+  return b.generate ? { ok: true, password } : { ok: true };
 });

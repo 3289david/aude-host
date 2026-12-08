@@ -198,3 +198,33 @@ every("cleanup", 6 * 3600_000, async () => {
 
 console.log("[worker] Aude Host 워커 시작");
 process.on("unhandledRejection", (e) => console.error("[worker] unhandled", e));
+
+// ── 예약 재시작 · 끄기 1분 전 디스코드 알림 ──
+// 예약 작업은 게임 패널이 실행해서, "1분 전 알림"(첫 작업이 say 1분 뒤…)이 켜진 예약만 여기서 디스코드로 알린다
+const warnedSchedules = new Set<string>();
+every("schedule-warning", 30_000, async () => {
+  const { pteroClient } = await import("@aude/core/pterodactyl");
+  const { dispatchServerWebhooks } = await import("@aude/core/activity");
+  const hooks = await db.select({ serverId: t.serverWebhooks.serverId, events: t.serverWebhooks.events }).from(t.serverWebhooks);
+  const ids = [...new Set(hooks.filter((h) => h.events.includes("*") || h.events.includes("power.warning")).map((h) => h.serverId))];
+  if (!ids.length) return;
+  const list = await db.select().from(t.servers).where(and(inArray(t.servers.id, ids), eq(t.servers.status, "ACTIVE"), eq(t.servers.backend, "PTERODACTYL")));
+  const now = Date.now();
+  for (const s of list) {
+    if (!s.pteroIdentifier) continue;
+    const schedules = await pteroClient.listSchedules(s.pteroIdentifier).catch(() => []);
+    for (const sc of schedules) {
+      if (!sc.is_active || !sc.next_run_at) continue;
+      const at = new Date(sc.next_run_at).getTime();
+      if (at <= now || at > now + 40_000) continue; // 곧 시작하는 것만 (시작 후 1분 뒤에 재시작 · 끄기)
+      const tasks = (sc.relationships?.tasks?.data ?? []).map((x) => x.attributes).sort((a, b) => a.sequence_id - b.sequence_id);
+      const power = tasks.find((x) => x.action === "power" && (x.payload === "restart" || x.payload === "stop"));
+      if (!power || !(tasks[0]?.action === "command" && tasks[0].payload.startsWith("say 1분 뒤"))) continue;
+      const key = `${s.id}:${sc.id}:${sc.next_run_at}`;
+      if (warnedSchedules.has(key)) continue;
+      warnedSchedules.add(key);
+      await dispatchServerWebhooks(s.id, "power.warning", { action: power.payload, inSeconds: 60, scheduled: true }).catch(() => undefined);
+    }
+  }
+  if (warnedSchedules.size > 5000) warnedSchedules.clear();
+});

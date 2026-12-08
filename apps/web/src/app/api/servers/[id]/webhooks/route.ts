@@ -3,7 +3,7 @@ import { db, t, eq } from "@aude/db";
 import { randomToken } from "@aude/core/security";
 import { route, requireServer, body } from "@/lib/http";
 
-const EVENTS = ["*", "power.start", "power.stop", "power.restart", "power.kill", "server.crashed", "server.auto_restarted", "health.down", "health.recovered", "backup.create", "deploy.success", "deploy.failed", "server.expired", "server.renewed"];
+const EVENTS = ["*", "power.start", "power.stop", "power.restart", "power.kill", "server.crashed", "server.auto_restarted", "power.warning", "health.down", "health.recovered", "backup.create", "deploy.success", "deploy.failed", "server.expired", "server.renewed"];
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   await requireServer(id, "settings");

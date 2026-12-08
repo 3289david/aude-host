@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast, ask, Modal } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { ServerInfo, TabProps } from "./types";
 import { Overview } from "./tabs/Overview";
@@ -73,25 +73,15 @@ export function Panel({ id }: { id: string }) {
       { id: "motd", label: "MOTD · 아이콘", show: p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
       { id: "join", label: "화이트리스트 링크", show: p.players, el: (x) => <JoinLink {...x} /> },
-      { id: "auto", label: "자동 세팅", show: p.plugins && ptero, el: (x) => <McAutoSetup {...x} /> },
     ] : [] },
     { id: "shield", label: "보안", subs: [{ id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> }] },
     { id: "settings", label: "설정", subs: [
-      // 일반 안에: 이름 · 유지보수 + 상태 페이지 + 디스코드 연동, 맨 아래 "고급"(외부 접속 · 삭제 · 재설치)
-      { id: "general", label: "일반", show: p.settings || p["files.read"] || p.danger, el: (x) => (
+      // 일반 안에: 이름 · 유지보수 + 상태 페이지 + 디스코드 연동
+      { id: "general", label: "일반", show: p.settings, el: (x) => (
         <div className="space-y-8">
           {p.settings && <General {...x} />}
           {p.settings && <Section title="상태 페이지"><StatusPage {...x} /></Section>}
           {ptero && <Section title="디스코드 연동"><Discord {...x} /></Section>}
-          {(p["files.read"] || p.danger) && (
-            <details className="group rounded-3xl border border-line bg-white/[0.02] p-5">
-              <summary className="cursor-pointer list-none text-sm font-bold text-muted group-open:text-white">고급 설정 <span className="font-normal">· 외부 프로그램 접속 · 삭제 · 재설치</span></summary>
-              <div className="mt-5 space-y-8">
-                {p["files.read"] && <Section title="외부 프로그램으로 파일 접속"><Access {...x} /></Section>}
-                {p.danger && <Section title="삭제 · 재설치"><Danger {...x} /></Section>}
-              </div>
-            </details>
-          )}
         </div>
       ) },
       { id: "startup", label: s.category === "MINECRAFT" ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
@@ -100,6 +90,13 @@ export function Panel({ id }: { id: string }) {
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => <Automation {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },
+      // 고급: 외부 프로그램 접속(SFTP · SSH) · 삭제 · 재설치
+      { id: "advanced", label: "고급", show: p["files.read"] || p.danger, el: (x) => (
+        <div className="space-y-8">
+          {p["files.read"] && <Section title="외부 프로그램 접속"><Access {...x} /></Section>}
+          {p.danger && <Section title="삭제 · 재설치"><Danger {...x} /></Section>}
+        </div>
+      ) },
     ] },
   ] as Main[]).map((m) => ({ ...m, subs: m.subs.filter((x) => x.show) })).filter((m) => m.subs.length > 0);
 
@@ -115,7 +112,9 @@ export function Panel({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
-      <AutoSetup s={s} onStarted={() => { setStartAi(true); setMain("console"); }} />
+      {s.category === "MINECRAFT" && s.backend === "PTERODACTYL"
+        ? <McSetupPopup s={s} reload={reload} />
+        : <AutoSetup s={s} onStarted={() => { setStartAi(true); setMain("console"); }} />}
       {/* 머리: 이름 · 상태 · 주소 · 전원 */}
       <header className="rounded-[2rem] border border-line bg-[radial-gradient(60%_140%_at_0%_0%,rgba(139,107,255,.2),transparent)] p-6 md:p-8">
         <Link href="/servers" className="text-sm text-muted transition hover:text-white">← 내 서버</Link>
@@ -196,12 +195,35 @@ function Power({ s, reload }: Props) {
   }, [more]);
   const off = s.status !== "ACTIVE";
   const power = (a: string, msg: string) => run(a, () => api(`/api/servers/${s.id}/power`, { body: { action: a } }), msg);
+  // 재시작 · 끄기: 바로 할지, 1분 뒤(알림 · 내보내기) 할지 고른다
+  const mc = s.category === "MINECRAFT";
+  const [ask1, setAsk1] = useState<"restart" | "stop" | null>(null);
+  const [o, setO] = useState({ ingame: true, discord: true, kick: true });
+  const later = (a: "restart" | "stop") => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a, warn: { ingame: mc && o.ingame, discord: o.discord, kick: mc && o.kick } } }); setAsk1(null); }, `1분 뒤 ${a === "restart" ? "다시 켜요" : "꺼요"}. 알림을 보냈어요.`);
   const btn = "rounded-full px-5 py-2.5 text-sm font-bold transition disabled:opacity-40";
   return (
     <div className="flex items-center gap-2">
       <button disabled={off || !!busy} onClick={() => power("start", "켜는 중이에요.")} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>켜기</button>
-      <button disabled={off || !!busy} onClick={() => power("restart", "다시 켜는 중이에요.")} className={cx(btn, "border border-white/20 hover:border-white/50")}>재시작</button>
-      <button disabled={off || !!busy} onClick={() => power("stop", "끄는 중이에요.")} className={cx(btn, "border border-white/20 hover:border-white/50")}>끄기</button>
+      <button disabled={off || !!busy} onClick={() => setAsk1("restart")} className={cx(btn, "border border-white/20 hover:border-white/50")}>재시작</button>
+      <button disabled={off || !!busy} onClick={() => setAsk1("stop")} className={cx(btn, "border border-white/20 hover:border-white/50")}>끄기</button>
+      <Modal open={!!ask1} onClose={() => setAsk1(null)} title={ask1 === "stop" ? "서버 끄기" : "서버 다시 켜기"}>
+        {ask1 && (
+          <div className="space-y-4">
+            <button disabled={!!busy} onClick={() => { const a = ask1; setAsk1(null); void power(a, a === "restart" ? "다시 켜는 중이에요." : "끄는 중이에요."); }} className="w-full rounded-2xl border border-line px-5 py-4 text-left transition hover:border-white/40">
+              <div className="font-bold">바로 {ask1 === "restart" ? "다시 켜기" : "끄기"}</div><div className="text-sm text-muted">지금 바로 해요.</div>
+            </button>
+            <div className="rounded-2xl border border-accent/50 bg-accent/10 p-5">
+              <div className="font-bold">1분 뒤에 {ask1 === "restart" ? "다시 켜기" : "끄기"}</div>
+              <div className="mt-3 space-y-2 text-sm">
+                {mc && <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#8b6bff]" checked={o.ingame} onChange={(e) => setO({ ...o, ingame: e.target.checked })} />게임 안에 알리기 (&quot;1분 뒤 서버를 …&quot;)</label>}
+                <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#8b6bff]" checked={o.discord} onChange={(e) => setO({ ...o, discord: e.target.checked })} />디스코드로 알리기 <span className="text-xs text-muted">(설정 › 자동화에서 연결한 채널)</span></label>
+                {mc && <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#8b6bff]" checked={o.kick} onChange={(e) => setO({ ...o, kick: e.target.checked })} />그때 접속한 사람 모두 내보내기 (저장한 뒤)</label>}
+              </div>
+              <button disabled={!!busy} onClick={() => void later(ask1)} className="mt-4 w-full rounded-full bg-white py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">1분 뒤에 {ask1 === "restart" ? "다시 켜기" : "끄기"}</button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <div ref={box} className="relative">
         <button onClick={() => setMore((v) => !v)} aria-label="더 보기" className="grid h-10 w-10 place-items-center rounded-full border border-white/20 text-lg hover:border-white/50">⋯</button>
         {more && (
@@ -281,4 +303,24 @@ function Bedrock({ s, addr, reload }: { s: TabProps["s"]; addr: { host: string; 
 /** 설정 › 일반 안의 작은 묶음 제목 */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return <section><h3 className="mb-3 text-sm font-semibold tracking-widest text-muted">{title}</h3>{children}</section>;
+}
+
+/** 마크 자동 세팅: 서버를 처음 만들었을 때(하루 안) 한 번 팝업으로. "aude:autosetup" 으로 다시 열 수 있다 */
+function McSetupPopup({ s, reload }: { s: ServerInfo; reload: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const key = `aude-mc-setup-seen-${s.id}`;
+  useEffect(() => {
+    const fresh = Date.now() - new Date(s.createdAt).getTime() < 86_400_000;
+    try { if (s.status === "ACTIVE" && s.permissions.plugins && fresh && !localStorage.getItem(key)) setOpen(true); } catch { /* 저장소를 못 쓰면 띄우지 않는다 */ }
+    const on = () => setOpen(true);
+    window.addEventListener("aude:autosetup", on);
+    return () => window.removeEventListener("aude:autosetup", on);
+  }, [s.id, s.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => { try { localStorage.setItem(key, "1"); } catch { /* 무시 */ } setOpen(false); };
+  return (
+    <Modal open={open} onClose={close} title="처음 설치했어요 · 자동 세팅">
+      <p className="mb-4 text-sm text-muted">버튼 한 번으로 모바일 접속 · 필수 플러그인 · 한국어를 맞춰 드려요. 나중에 &apos;처음이라면&apos; 에서도 열 수 있어요.</p>
+      <McAutoSetup s={s} reload={reload} />
+    </Modal>
+  );
 }

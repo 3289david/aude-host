@@ -60,6 +60,7 @@ export function Schedules({ s }: TabProps) {
   const [days, setDays] = useState<number[]>([1]);
   const [gap, setGap] = useState(6);
   const [warn, setWarn] = useState(true);
+  const [kick, setKick] = useState(true);
   const mc = s.category === "MINECRAFT";
 
   const whenText = when === "daily" ? `매일 ${timeLabel(hour, minute)}` : when === "weekly" ? `매주 ${[...days].sort().map((d) => DAYS[d]).join("·")} ${timeLabel(hour, minute)}` : when === "hourly" ? `매시간 ${minute}분` : `${gap}시간마다`;
@@ -77,7 +78,13 @@ export function Schedules({ s }: TabProps) {
     // 마크 재시작 · 끄기는 1분 전에 게임 안에 알려 준다
     const notice = mc && warn && (what === "restart" || what === "stop");
     const tasks = notice
-      ? [{ action: "command", payload: `say 1분 뒤 서버를 ${what === "restart" ? "다시 켜요" : "꺼요"}. 하던 일을 저장해 주세요!`, time_offset: 0 }, { action: "command", payload: "save-all", time_offset: 50 }, { ...task, time_offset: 10 }]
+      ? [
+        { action: "command", payload: `say 1분 뒤 서버를 ${what === "restart" ? "다시 켜요" : "꺼요"}. 하던 일을 저장해 주세요!`, time_offset: 0 },
+        { action: "command", payload: "save-all", time_offset: 50 },
+        // 접속한 사람 내보내기 (저장한 뒤)
+        ...(kick ? [{ action: "command", payload: `kick @a 서버를 ${what === "restart" ? "다시 켜요" : "꺼요"}. 잠시 뒤 다시 들어와 주세요!`, time_offset: 8 }] : []),
+        { ...task, time_offset: kick ? 2 : 10 },
+      ]
       : [{ ...task, time_offset: 0 }];
     await api(`/api/servers/${s.id}/schedules`, { body: { name: `${whenText} ${whatText}`, ...cron, is_active: true, only_when_online: what === "restart" || what === "command" || what === "stop", tasks } });
     setCmd("");
@@ -92,7 +99,10 @@ export function Schedules({ s }: TabProps) {
             <div className="mb-2 text-sm text-muted">무엇을</div>
             <div className="flex flex-wrap gap-2">{WHAT.map((w) => <button key={w.id} onClick={() => setWhat(w.id)} className={chip(what === w.id)}>{w.label}</button>)}</div>
             {mc && (what === "restart" || what === "stop") && (
-              <label className="mt-3 flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={warn} onChange={(e) => setWarn(e.target.checked)} className="accent-[#8b6bff]" />1분 전에 게임 안에 알리고 저장하기</label>
+              <div className="mt-3 space-y-1.5 text-sm text-muted">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={warn} onChange={(e) => setWarn(e.target.checked)} className="accent-[#8b6bff]" />1분 전에 게임 안 · 디스코드에 알리고 저장하기</label>
+                {warn && <label className="flex items-center gap-2"><input type="checkbox" checked={kick} onChange={(e) => setKick(e.target.checked)} className="accent-[#8b6bff]" />그때 접속한 사람 모두 내보내기</label>}
+              </div>
             )}
             {what === "command" && <Input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder={s.category === "MINECRAFT" ? "say 곧 재시작해요" : "실행할 명령어"} className="mt-3 font-mono" />}
           </div>

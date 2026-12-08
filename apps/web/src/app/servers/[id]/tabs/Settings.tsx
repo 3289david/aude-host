@@ -47,12 +47,10 @@ export function Automation(p: TabProps) {
   return (
     <div className="space-y-5">
       {canSet && <>
-      <Card title="꺼지면 다시 켜기">
-        <Toggle checked={s.autoRestartCrash} onChange={(v) => patch({ autoRestartCrash: v })} label="갑자기 꺼지면 다시 켜기" />
-      </Card>
-      <Card title="헬스체크" actions={s.healthcheck.lastAt ? <span className="text-xs text-muted">{dt(s.healthcheck.lastAt)} · {s.healthcheck.lastOk ? <Badge tone="ok">정상</Badge> : <Badge tone="bad">응답 없음</Badge>}</span> : undefined}>
-        <p className="mb-4 text-sm text-muted">1분마다 이 서버가 살아 있는지 확인해요.</p>
-        <Toggle checked={s.healthcheck.autoRestart} onChange={(v) => patch({ healthcheck: { autoRestart: v } })} label="3번 연속 응답이 없으면 다시 켜기" />
+      {/* 멈추면 다시 켜기: 갑자기 꺼짐 + 1분마다 응답 확인, 둘 다 한 스위치로 */}
+      <Card title="멈추면 자동으로 다시 켜기" actions={s.healthcheck.lastAt ? <span className="text-xs text-muted">마지막 확인 {dt(s.healthcheck.lastAt)} · {s.healthcheck.lastOk ? <Badge tone="ok">정상</Badge> : <Badge tone="bad">응답 없음</Badge>}</span> : undefined}>
+        <p className="mb-4 text-sm text-muted">갑자기 꺼지거나, 1분마다 확인할 때 3번 연속 응답이 없으면 다시 켜요.</p>
+        <Toggle checked={s.autoRestartCrash || s.healthcheck.autoRestart} onChange={(v) => patch({ autoRestartCrash: v, healthcheck: { autoRestart: v } }, v ? "멈추면 자동으로 다시 켜요." : "자동으로 다시 켜기를 껐어요.")} label="멈추면 자동으로 다시 켜기" />
       </Card>
       <Webhooks serverId={s.id} />
       </>}
@@ -97,7 +95,7 @@ export function StatusPage(p: TabProps) {
 
 const EV: Record<string, string> = {
   "*": "전부", "power.start": "켜짐", "power.stop": "꺼짐", "power.restart": "재시작", "power.kill": "강제 종료",
-  "server.crashed": "크래시", "health.down": "응답 없음", "health.recovered": "복구", "backup.create": "백업",
+  "server.crashed": "크래시", "server.auto_restarted": "자동 재시작", "power.warning": "재시작 · 끄기 1분 전", "health.down": "응답 없음", "health.recovered": "복구", "backup.create": "백업",
   "deploy.success": "배포 성공", "deploy.failed": "배포 실패", "server.expired": "기간 만료", "server.renewed": "연장",
 };
 
@@ -134,6 +132,7 @@ export function Access({ s }: TabProps) {
   const [pw, setPw] = useState("");
   const [creds, setCreds] = useState<{ user: string; password: string; port: number } | null>(null);
   const [code, setCode] = useState<{ command: string } | null>(null);
+  const [newPw, setNewPw] = useState<string | null>(null);
   return (
     <div className="space-y-5">
       <Card title={sftp.data?.kind === "ssh" ? "SSH 접속" : "SFTP 접속"}>
@@ -143,15 +142,24 @@ export function Access({ s }: TabProps) {
             <div className="flex items-center rounded-2xl bg-white/[0.04] px-4 py-3"><div className="flex-1"><div className="font-sans text-xs text-muted">사용자</div>{sftp.data.username ?? "-"}</div>{sftp.data.username && <Copy text={sftp.data.username} />}</div>
           </div>
         )}
-        {s.backend === "PTERODACTYL" ? (
-          <div className="mt-4 flex gap-2"><Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="새 비밀번호 (8자 이상)" /><Button disabled={pw.length < 8} loading={busy === "pw"} onClick={() => run("pw", async () => { await api(`/api/servers/${s.id}/sftp`, { body: { password: pw } }); setPw(""); }, "비밀번호를 정했어요.")}>정하기</Button></div>
-        ) : (
+        {s.backend === "PTERODACTYL" ? (<>
+          <div className="mt-4 space-y-3">
+            {/* 비밀번호 받기: 만들어서 바로 보여 준다 (다시 볼 수 없음) */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button loading={busy === "gen"} onClick={() => run("gen", async () => { const r = await api<{ password: string }>(`/api/servers/${s.id}/sftp`, { body: { generate: true } }); setNewPw(r.password); }, "새 비밀번호를 받았어요.")}>비밀번호 받기</Button>
+              <span className="text-xs text-muted">받을 때마다 바뀌어요 · 내 다른 서버의 SFTP 비밀번호도 같이 바뀌어요</span>
+            </div>
+            {newPw && <div className="flex items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 font-mono text-sm"><span className="flex-1"><span className="mr-2 font-sans text-xs text-muted">비밀번호</span>{newPw}</span><Copy text={newPw} /></div>}
+            {newPw && <p className="text-xs text-warn">지금만 보여요. 복사해 두세요.</p>}
+          </div>
+          <div className="mt-4 flex gap-2"><Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="직접 정하기 (8자 이상)" /><Button disabled={pw.length < 8} loading={busy === "pw"} onClick={() => run("pw", async () => { await api(`/api/servers/${s.id}/sftp`, { body: { password: pw } }); setPw(""); }, "비밀번호를 정했어요.")}>정하기</Button></div>
+        </>) : (
           <div className="mt-4"><Button loading={busy === "ssh"} onClick={() => run("ssh", async () => setCreds(await api(`/api/servers/${s.id}/sftp`, { body: {} })))}>비밀번호 새로 받기</Button>{creds && <div className="mt-2 rounded-2xl bg-white/[0.04] p-3 font-mono text-xs">user {creds.user} · password {creds.password} <Copy text={creds.password} /> · port {creds.port}<div className="font-sans text-warn">지금만 보여요.</div></div>}</div>
         )}
       </Card>
       {s.permissions["console.write"] && (
-        <Card title="터미널로 바로 접속">
-          <p className="text-sm text-muted">5분 동안 한 번 쓸 수 있어요.</p>
+        <Card title="SSH">
+          <p className="text-sm text-muted">터미널에 붙여 넣으면 바로 접속돼요. 5분 동안 한 번 쓸 수 있어요.</p>
           <Button className="mt-3" onClick={() => run("code", async () => setCode(await api(`/api/servers/${s.id}/ssh-code`, { method: "POST" })))}>명령어 받기</Button>
           {code && <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{code.command}</span><Copy text={code.command} /></div>}
         </Card>

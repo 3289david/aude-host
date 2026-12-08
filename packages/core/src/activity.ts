@@ -39,11 +39,15 @@ export async function sendWebhook(url: string, secret: string, payload: unknown)
   const ev = (payload as { event: string }).event;
   const KO: Record<string, [string, number]> = {
     "server.crashed": ["🔴 서버(봇)가 멈췄어요", 0xef4444], "server.auto_restarted": ["🟢 자동으로 다시 켰어요", 0x22c55e],
+    "power.warning": ["⏰ 1분 뒤 서버를 다시 켜거나 꺼요", 0xf59e0b],
     "power.start": ["▶️ 서버를 켰어요", 0x22c55e], "power.stop": ["⏹️ 서버를 껐어요", 0x9ca3af], "power.restart": ["🔄 서버를 다시 켰어요", 0x8b5cf6],
     "health.down": ["⚠️ 서버가 응답하지 않아요", 0xf59e0b], "health.recovered": ["✅ 서버가 다시 응답해요", 0x22c55e],
     "server.expired": ["⌛ 기간이 끝났어요. 연장해 주세요", 0xf59e0b], "server.renewed": ["📅 기간을 연장했어요", 0x22c55e],
   };
-  const ko = KO[ev];
+  const data = (payload as { data?: { action?: string } }).data;
+  const ko: [string, number] | undefined = ev === "power.warning"
+    ? [`⏰ 1분 뒤 서버를 ${data?.action === "stop" ? "꺼요" : "다시 켜요"}. 하던 일을 저장해 주세요!`, 0xf59e0b]
+    : KO[ev];
   const finalBody = isDiscord
     ? JSON.stringify({ content: null, embeds: [ko
       ? { title: ko[0], color: ko[1], footer: { text: "Aude Host" }, timestamp: new Date().toISOString() }
