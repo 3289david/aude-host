@@ -9,7 +9,7 @@ export type ServerInfo = {
   egg: { id: string; name: string; variant: string | null; allowCustomImage: boolean } | null;
   node: { name: string; location: string; publicIp: string | null } | null;
   line: string; maintenance: boolean; maintenanceMsg: string | null; statusSlug: string | null; statusPublic: boolean; discordInvite: string | null;
-  staticMode: boolean; autoRestartCrash: boolean;
+  staticMode: boolean; autoRestartCrash: boolean; aiAuto: boolean;
   healthcheck: { type: string | null; target: string | null; autoRestart: boolean; lastOk: boolean | null; lastAt: string | null };
   mcLoader: string | null; bedrock: string | null; botMode: string | null; lxcIp: string | null; sshUser: string | null;
   permissions: Perms;

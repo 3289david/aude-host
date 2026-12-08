@@ -231,6 +231,8 @@ export type ServerFeatures = {
   korean?: string;
   /** 새 마크 서버 자동 세팅: PENDING 설치 대기 → INSTALLED 첫 실행 대기 → DONE */
   auto?: { state: "PENDING" | "INSTALLED" | "DONE"; voicePort?: number; voiceAllocId?: number; installed?: string[]; at?: string };
+  /** AI 자동 모드: 켜면 위험한 작업도 묻지 않고 바로 한다 */
+  aiAuto?: boolean;
 };
 
 export const servers = pgTable("servers", {

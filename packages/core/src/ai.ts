@@ -2,7 +2,9 @@
 import { db, t, eq, and, sql, gte } from "@aude/db";
 import { chat as orChat, defaultModel, visionModel, type OrMessage, type OrTool } from "./llm";
 import { ops, type ServerRow } from "./serverOps";
-import { modrinth, installModrinthVersion, onlinePlayers, playerLists, playerActions, detectLoader } from "./minecraft";
+import { modrinth, installModrinthVersion, installModpack, onlinePlayers, playerLists, playerActions, detectLoader } from "./minecraft";
+import { pteroClient } from "./pterodactyl";
+import { updateSettings as shieldSettings } from "./shield";
 import { can, type MemberRole } from "./permissions";
 import { logActivity } from "./activity";
 
@@ -49,8 +51,36 @@ export const TOOLS: ToolDef[] = [
   { name: "power", description: "서버 전원을 제어한다.", input_schema: obj({ action: { type: "string", enum: ["start", "stop", "restart", "kill"] } }, ["action"]), risk: (i) => (i.action === "start" ? "LOW" : i.action === "restart" ? "MEDIUM" : "HIGH"), perm: "power", run: (s, i) => ops.power(s, i.action as "start") },
   { name: "create_backup", description: "백업을 만든다.", input_schema: obj({ name: str("백업 이름") }), risk: "LOW", perm: "backups", run: (s, i) => ops.backups.create(s, i.name ? String(i.name) : undefined) },
   { name: "restore_backup", description: "백업을 복원한다. 현재 데이터가 덮어써진다.", input_schema: obj({ backupId: str("백업 ID") }, ["backupId"]), risk: "HIGH", perm: "backups", run: (s, i) => ops.backups.restore(s, String(i.backupId)) },
+  // ── 더 많은 관리: 플러그인 · 버전 · 포트 · DB · 예약 · 백업 · 설정 · 보안 ──
+  { name: "list_installed_plugins", description: "설치된 플러그인/모드(jar) 목록을 본다.", input_schema: obj({}), risk: "LOW", perm: "plugins", run: async (s) => { const loader = s.mcLoader ?? (await detectLoader(s)); const dir = MOD_LOADERS.includes(loader) ? "/mods" : "/plugins"; return { dir, files: (await ops.files.list(s, dir).catch(() => [])).filter((f) => f.name.endsWith(".jar")).map((f) => f.name) }; } },
+  { name: "uninstall_plugin", description: "플러그인/모드 jar 파일을 지운다.", input_schema: obj({ file: str("jar 파일 이름") }, ["file"]), risk: "MEDIUM", perm: "plugins", run: async (s, i) => { const loader = s.mcLoader ?? (await detectLoader(s)); return ops.files.remove(s, MOD_LOADERS.includes(loader) ? "/mods" : "/plugins", [String(i.file)]); } },
+  { name: "list_plugin_versions", description: "Modrinth 프로젝트의 설치 가능한 버전 목록(마크 버전별)을 본다.", input_schema: obj({ projectId: str("Modrinth 프로젝트 ID"), gameVersion: str("마인크래프트 버전(선택)") }, ["projectId"]), risk: "LOW", perm: "plugins", run: async (s, i) => { const loader = s.mcLoader ?? (await detectLoader(s)); return (await modrinth.versions(String(i.projectId), loader, i.gameVersion ? String(i.gameVersion) : undefined)).slice(0, 15).map((v) => ({ id: v.id, version: v.version_number, games: v.game_versions.slice(-4) })); } },
+  { name: "install_plugin_version", description: "정한 버전(versionId)의 플러그인/모드를 설치한다.", input_schema: obj({ versionId: str("Modrinth 버전 ID") }, ["versionId"]), risk: "MEDIUM", perm: "plugins", run: (s, i) => installModrinthVersion(s, String(i.versionId)) },
+  { name: "install_modpack", description: "모드팩(Modrinth 버전 ID)을 설치한다. 서버를 끄고 모드 · 설정이 바뀐다.", input_schema: obj({ versionId: str("모드팩 버전 ID") }, ["versionId"]), risk: "HIGH", perm: "plugins", run: async (s, i) => { const logs: string[] = []; await installModpack(s, String(i.versionId), (m) => logs.push(m)); return { logs: logs.slice(-20) }; } },
+  { name: "get_startup", description: "시작 설정(버전 · 자바 · 시작 변수)을 본다.", input_schema: obj({}), risk: "LOW", perm: "startup", run: async (s) => { const r = await pteroClient.startup(need(s)); return { images: r.meta.docker_images, variables: r.variables.filter((v) => v.is_editable).map((v) => ({ key: v.env_variable, name: v.name, value: v.server_value, rules: v.rules })) }; } },
+  { name: "set_startup_variable", description: "시작 변수를 바꾼다 (예: 마크 버전 MINECRAFT_VERSION, 빌드 BUILD_NUMBER). 다시 켜면 적용.", input_schema: obj({ key: str("변수 이름"), value: str("값") }, ["key", "value"]), risk: "MEDIUM", perm: "startup", run: (s, i) => pteroClient.setVariable(need(s), String(i.key), String(i.value)) },
+  { name: "set_docker_image", description: "자바 버전 등 실행 이미지를 바꾼다 (get_startup 의 images 중 하나).", input_schema: obj({ image: str("이미지") }, ["image"]), risk: "MEDIUM", perm: "startup", run: (s, i) => pteroClient.setDockerImage(need(s), String(i.image)) },
+  { name: "list_ports", description: "서버에 열린 포트 목록을 본다.", input_schema: obj({}), risk: "LOW", perm: "network", run: async (s) => (await pteroClient.allocations(need(s))).map((a) => ({ id: a.id, ip: a.ip_alias ?? a.ip, port: a.port, primary: a.is_default, note: a.notes })) },
+  { name: "add_port", description: "포트를 하나 더 연다 (서버마다 최대 100개).", input_schema: obj({ note: str("메모(선택)") }), risk: "MEDIUM", perm: "network", run: async (s, i) => { const a = await pteroClient.assignAllocation(need(s)); if (i.note) await pteroClient.setAllocationNote(need(s), a.id, String(i.note)); return { port: a.port }; } },
+  { name: "list_databases", description: "서버 안 MySQL 데이터베이스와 접속 정보를 본다.", input_schema: obj({}), risk: "LOW", perm: "settings", run: async (s) => (await pteroClient.listDatabases(need(s))).map((d) => ({ name: d.name, user: d.username, host: `${d.host.address}:${d.host.port}` })) },
+  { name: "create_database", description: "MySQL 데이터베이스를 만든다 (개수 무제한).", input_schema: obj({ name: str("이름(영문 · 숫자 · _)") }, ["name"]), risk: "MEDIUM", perm: "settings", run: async (s, i) => { const d = await pteroClient.createDatabase(need(s), String(i.name).replace(/[^a-zA-Z0-9_]/g, "").slice(0, 32)); return { name: d.name, user: d.username, host: `${d.host.address}:${d.host.port}`, password: d.relationships?.password?.attributes.password }; } },
+  { name: "list_schedules", description: "예약 작업 목록을 본다.", input_schema: obj({}), risk: "LOW", perm: "schedules", run: async (s) => (await pteroClient.listSchedules(need(s))).map((x) => ({ id: x.id, name: x.name, cron: x.cron, active: x.is_active, next: x.next_run_at })) },
+  { name: "create_schedule", description: "예약 작업을 만든다. tasks: [{action: command|power|backup, payload, time_offset}]", input_schema: obj({ name: str("이름"), minute: str("분 (cron)"), hour: str("시 (cron)"), day_of_week: str("요일 (cron, 기본 *)"), tasks: { type: "array", items: { type: "object", properties: { action: { type: "string", enum: ["command", "power", "backup"] }, payload: { type: "string" }, time_offset: { type: "number" } } } } }, ["name", "minute", "hour", "tasks"]), risk: "MEDIUM", perm: "schedules", run: async (s, i) => { const id = need(s); const sc = await pteroClient.createSchedule(id, { name: String(i.name), minute: String(i.minute), hour: String(i.hour), day_of_month: "*", month: "*", day_of_week: String(i.day_of_week ?? "*"), is_active: true, only_when_online: false }); for (const t of (i.tasks as { action: "command"; payload: string; time_offset?: number }[]) ?? []) await pteroClient.createTask(id, sc.id, { action: t.action, payload: t.payload ?? "", time_offset: Number(t.time_offset ?? 0) }); return { id: sc.id }; } },
+  { name: "delete_schedule", description: "예약 작업을 지운다.", input_schema: obj({ id: { type: "number" } }, ["id"]), risk: "MEDIUM", perm: "schedules", run: (s, i) => pteroClient.deleteSchedule(need(s), Number(i.id)) },
+  { name: "list_backups", description: "백업 목록을 본다.", input_schema: obj({}), risk: "LOW", perm: "backups", run: (s) => ops.backups.list(s) },
+  { name: "delete_backup", description: "백업을 지운다.", input_schema: obj({ backupId: str("백업 ID") }, ["backupId"]), risk: "HIGH", perm: "backups", run: (s, i) => pteroClient.deleteBackup(need(s), String(i.backupId)) },
+  { name: "rename_server", description: "서버 이름을 바꾼다.", input_schema: obj({ name: str("새 이름") }, ["name"]), risk: "LOW", perm: "settings", run: async (s, i) => { await db.update(t.servers).set({ name: String(i.name).slice(0, 60) }).where(eq(t.servers.id, s.id)); return { ok: true }; } },
+  { name: "set_auto_restart", description: "멈추면 자동으로 다시 켜기를 켜거나 끈다.", input_schema: obj({ on: { type: "boolean" } }, ["on"]), risk: "LOW", perm: "settings", run: async (s, i) => { await db.update(t.servers).set({ autoRestartCrash: !!i.on, healthcheckAutoRestart: !!i.on }).where(eq(t.servers.id, s.id)); return { on: !!i.on }; } },
+  { name: "block_countries", description: "Audefend: 나라 코드(KR 제외)로 접속을 막거나 푼다.", input_schema: obj({ countries: { type: "array", items: { type: "string" } }, block: { type: "boolean" } }, ["countries", "block"]), risk: "MEDIUM", perm: "settings", run: async (s, i) => { const cc = (i.countries as string[]).map((c) => c.toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c) && c !== "KR"); const pol = await db.query.shieldPolicies.findFirst({ where: eq(t.shieldPolicies.serverId, s.id) }); const cur = pol?.settings.blockCountries ?? []; return shieldSettings(s.id, { blockCountries: i.block ? [...new Set([...cur, ...cc])] : cur.filter((c) => !cc.includes(c)) }); } },
   { name: "create_plugin", description: "자연어 설명으로 Paper 플러그인 생성 작업을 큐에 넣는다. 결과는 플러그인 메이커 화면에서 확인/적용한다.", input_schema: obj({ description: str("플러그인 기능 설명") }, ["description"]), risk: "MEDIUM", perm: "plugins", run: async (s, i) => ({ queued: true, note: "plugin_maker", description: i.description, serverId: s.id }) },
 ];
+
+const MOD_LOADERS = ["fabric", "forge", "neoforge", "quilt"];
+/** 게임 패널 서버만 되는 도구 */
+function need(s: ServerRow) {
+  if (s.backend !== "PTERODACTYL" || !s.pteroIdentifier) throw new Error("이 서버에서는 할 수 없어요.");
+  return s.pteroIdentifier;
+}
 
 function riskOf(tool: ToolDef, input: Record<string, unknown>): Risk {
   return typeof tool.risk === "function" ? tool.risk(input) : tool.risk;
@@ -144,13 +174,16 @@ export async function aiChatTurn(input: { serverId: string; userId: string; role
   }
   const messages: Msg[] = [...cleanHistory(chat.messages), { role: "user", content: input.message }];
   const tools = TOOLS.filter((x) => can(input.role, x.perm));
+  const autoMode = !!server.features?.aiAuto;
   const system = `당신은 Aude Host 의 서버 관리 어시스턴트입니다. 서버 이름: ${server.name}, 종류: ${server.category}, 백엔드: ${server.backend}${server.mcLoader ? `, 로더: ${server.mcLoader}` : ""}.
-사용자의 서버만 다룹니다. 도구 결과를 근거로 답하고, 모르는 것은 모른다고 말합니다. 위험한 작업(삭제, 복원, 정지, 밴)은 실행 전에 이유를 설명합니다. 한국어로 답합니다.`;
+사용자의 서버만 다룹니다. 플러그인 · 모드 설치와 삭제, 버전 · 자바 바꾸기, 포트 · 데이터베이스 · 예약 작업 · 백업 · 보안 설정까지 도구로 직접 해 줍니다.
+도구 결과를 근거로 답하고, 모르는 것은 모른다고 말합니다. 위험한 작업(삭제, 복원, 정지, 밴)은 실행 전에 이유를 설명합니다.
+${autoMode ? "자동 모드가 켜져 있어 사용자가 묻지 않고 끝까지 해 주기를 원합니다. 필요한 단계를 스스로 이어서 끝내세요." : "위험한 작업은 사용자 승인을 기다립니다."} 쉬운 한국어로 짧게 답합니다.`;
 
   const pending: ChatTurnResult["pending"] = [];
   let creditsUsed = 0;
   let reply = "";
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < 12; step++) {
     const r = await orChat({ model: AI_TIERS[input.tier].model(), messages: [{ role: "system", content: system }, ...messages], tools: asTools(tools), maxTokens: 4096 });
     creditsUsed += usageUnits(input.tier, r.usage);
     messages.push({ role: "assistant", content: r.text || null, ...(r.toolCalls.length ? { tool_calls: r.toolCalls } : {}) });
@@ -164,7 +197,8 @@ export async function aiChatTurn(input: { serverId: string; userId: string; role
       const result = (content: string) => messages.push({ role: "tool", tool_call_id: call.id, content });
       if (!tool) { result("권한이 없거나 존재하지 않는 도구입니다."); continue; }
       const risk = riskOf(tool, args);
-      if (RANK[risk] > RANK[AUTO_MAX]) {
+      // 자동 모드면 위험한 작업도 묻지 않고 바로 한다
+      if (!autoMode && RANK[risk] > RANK[AUTO_MAX]) {
         const [a] = await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: args, risk, status: "PENDING_APPROVAL" }).returning();
         pending.push({ id: a!.id, tool: tool.name, input: args, risk });
         result(`위험도 ${risk} 작업이라 사용자 승인 대기열에 등록했습니다(ID ${a!.id}). 승인 후 실행됩니다.`);

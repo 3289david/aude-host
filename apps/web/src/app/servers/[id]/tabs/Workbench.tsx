@@ -37,6 +37,7 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [sending, setSending] = useState(false);
   const { busy, run } = useAction();
+  const [aiAuto, setAiAuto] = useState(s.aiAuto);
   const scroller = useRef<HTMLDivElement>(null);
 
   // 이전 대화 목록 (첫 화면에서 골라 이어간다)
@@ -108,7 +109,18 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
                 className={cx("rounded-full px-4 py-1.5 transition", mode === m ? (m === "ai" ? "bg-accent text-white" : "bg-white text-[#05060a]") : "text-muted hover:text-white")}>{m === "cmd" ? "명령어" : "AI"}</button>
             ))}
           </div>
-          {ai && msgs.length > 0 && <button onClick={() => { setChatId(undefined); setMsgs([]); loadChats(); }} className="px-2 font-mono text-xs text-muted hover:text-white">/new</button>}
+          <span className="flex items-center gap-3">
+            {/* 자동 모드: 켜면 AI 가 위험한 작업도 묻지 않고 끝까지 한다 */}
+            {ai && s.permissions.settings && (
+              <button type="button" role="switch" aria-checked={aiAuto} title={aiAuto ? "AI 가 묻지 않고 끝까지 해요" : "위험한 작업은 먼저 물어봐요"}
+                onClick={() => void run("auto", async () => { await api(`/api/servers/${s.id}`, { method: "PATCH", body: { aiAuto: !aiAuto } }); setAiAuto(!aiAuto); }, !aiAuto ? "자동 모드를 켰어요. AI 가 묻지 않고 끝까지 해요." : "자동 모드를 껐어요. 위험한 작업은 먼저 물어봐요.")}
+                className={cx("flex items-center gap-2 rounded-full px-3 py-1 font-mono text-xs transition", aiAuto ? "bg-accent/20 text-accent" : "text-muted hover:text-white")}>
+                <i className={cx("relative h-4 w-7 rounded-full transition", aiAuto ? "bg-accent" : "bg-white/15")}><i className={cx("absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all", aiAuto ? "left-3.5" : "left-0.5")} /></i>
+                자동 모드 {aiAuto ? "ON" : "OFF"}
+              </button>
+            )}
+            {ai && msgs.length > 0 && <button onClick={() => { setChatId(undefined); setMsgs([]); loadChats(); }} className="px-2 font-mono text-xs text-muted hover:text-white">/new</button>}
+          </span>
         </div>
       )}
 
