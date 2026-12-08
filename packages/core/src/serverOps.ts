@@ -23,7 +23,7 @@ export type Resources = {
 export type UnifiedBackup = { id: string; name: string; bytes: number; createdAt: string; completed: boolean; successful: boolean; locked: boolean };
 
 function ident(s: ServerRow): string {
-  if (!s.pteroIdentifier) throw new Error("Pterodactyl 서버 식별자가 없습니다.");
+  if (!s.pteroIdentifier) throw new Error("아직 서버를 준비하는 중이에요. 잠시 뒤 다시 열어 주세요.");
   return s.pteroIdentifier;
 }
 

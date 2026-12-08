@@ -23,6 +23,17 @@ export function ok(data: unknown = { ok: true }, status = 200) {
 
 type Ctx<P> = { params: Promise<P> };
 
+/**
+ * 사용자에게 내부 오류 문구(패널 이름 · 환경변수 · 연결 오류 · 코드 오류)를 그대로 보이지 않는다.
+ * 일부러 만든 한국어 안내(예: "만료된 사양입니다")는 그대로 둔다. 원래 내용은 서버 로그에 남는다.
+ */
+export function friendly(msg: string): string {
+  if (/식별자가 없|Pterodactyl|pterodactyl|Wings|PTERO_/.test(msg)) return "아직 서버를 준비하는 중이에요. 잠시 뒤 다시 열어 주세요.";
+  if (/환경변수|env|ECONN|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|fetch failed|socket|timeout|aborted|LXC|lxc|agent/i.test(msg)) return "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  if (/Cannot read|undefined|null|is not a function|SyntaxError|TypeError|ReferenceError|JSON|Unexpected token|violates|duplicate key|relation /.test(msg)) return "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요. 계속되면 고객지원으로 알려 주세요.";
+  return msg;
+}
+
 /** 라우트 핸들러 래퍼: 오류를 JSON 으로 변환 */
 export function route<P = Record<string, string>>(fn: (req: NextRequest, params: P) => Promise<Response | unknown>) {
   return async (req: NextRequest, ctx: Ctx<P>) => {
@@ -32,11 +43,11 @@ export function route<P = Record<string, string>>(fn: (req: NextRequest, params:
       if (r instanceof Response) return r;
       return NextResponse.json(r ?? { ok: true });
     } catch (e) {
-      if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
+      if (e instanceof HttpError) return NextResponse.json({ error: friendly(e.message) }, { status: e.status });
       if (e instanceof ZodError) return NextResponse.json({ error: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ") }, { status: 400 });
       console.error("[api]", req.method, req.nextUrl.pathname, e);
       const msg = e instanceof Error ? e.message : "서버 오류";
-      return NextResponse.json({ error: msg }, { status: 500 });
+      return NextResponse.json({ error: friendly(msg) }, { status: 500 });
     }
   };
 }

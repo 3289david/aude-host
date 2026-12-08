@@ -80,7 +80,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
             term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "resize", cols, rows })); });
           }
         } catch (e) {
-          term.writeln(`\x1b[31m콘솔 연결 실패: ${e instanceof Error ? e.message : String(e)}\x1b[0m`);
+          term.writeln(`\x1b[31m콘솔에 연결하지 못했어요. ${e instanceof Error ? e.message : String(e)}\x1b[0m`);
           setStatus("실패");
           if (!disposed) retry = setTimeout(connect, 10000);
         }

@@ -43,6 +43,12 @@ export function Panel({ id }: { id: string }) {
   useEffect(() => { const t = new URLSearchParams(location.search).get("tab"); if (t) setMain(t); }, []);
   const [startAi, setStartAi] = useState(false);
   const [sub, setSub] = useState<Record<string, string>>({});
+  // 다른 화면(처음이라면 안내 등)에서 메뉴를 열 때: window 에 "aude:goto" { main, sub }
+  useEffect(() => {
+    const on = (e: Event) => { const d = (e as CustomEvent<{ main: string; sub?: string }>).detail; setMain(d.main); if (d.sub) setSub((x) => ({ ...x, [d.main]: d.sub! })); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    window.addEventListener("aude:goto", on);
+    return () => window.removeEventListener("aude:goto", on);
+  }, []);
   if (!s) return <Loading error={error} />;
   const p = s.permissions;
   const ptero = s.backend === "PTERODACTYL";
@@ -71,17 +77,29 @@ export function Panel({ id }: { id: string }) {
     ] : [] },
     { id: "shield", label: "보안", subs: [{ id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> }] },
     { id: "settings", label: "설정", subs: [
-      { id: "general", label: "일반", show: p.settings, el: (x) => <General {...x} /> },
-      { id: "startup", label: s.category === "MINECRAFT" ? "버전 · Java" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
+      // 일반 안에: 이름 · 유지보수 + 상태 페이지 + 디스코드 연동, 맨 아래 "고급"(외부 접속 · 삭제 · 재설치)
+      { id: "general", label: "일반", show: p.settings || p["files.read"] || p.danger, el: (x) => (
+        <div className="space-y-8">
+          {p.settings && <General {...x} />}
+          {p.settings && <Section title="상태 페이지"><StatusPage {...x} /></Section>}
+          {ptero && <Section title="디스코드 연동"><Discord {...x} /></Section>}
+          {(p["files.read"] || p.danger) && (
+            <details className="group rounded-3xl border border-line bg-white/[0.02] p-5">
+              <summary className="cursor-pointer list-none text-sm font-bold text-muted group-open:text-white">고급 설정 <span className="font-normal">· 외부 프로그램 접속 · 삭제 · 재설치</span></summary>
+              <div className="mt-5 space-y-8">
+                {p["files.read"] && <Section title="외부 프로그램으로 파일 접속"><Access {...x} /></Section>}
+                {p.danger && <Section title="삭제 · 재설치"><Danger {...x} /></Section>}
+              </div>
+            </details>
+          )}
+        </div>
+      ) },
+      { id: "startup", label: s.category === "MINECRAFT" ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => <Automation {...x} /> },
-      { id: "status", label: "상태 페이지", show: p.settings, el: (x) => <StatusPage {...x} /> },
-      { id: "discord", label: "디스코드", show: ptero, el: (x) => <Discord {...x} /> },
-      { id: "access", label: "SFTP · SSH", show: p["files.read"], el: (x) => <Access {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },
-      { id: "danger", label: "삭제 · 재설치", show: p.danger, el: (x) => <Danger {...x} /> },
     ] },
   ] as Main[]).map((m) => ({ ...m, subs: m.subs.filter((x) => x.show) })).filter((m) => m.subs.length > 0);
 
@@ -258,4 +276,9 @@ function Bedrock({ s, addr, reload }: { s: TabProps["s"]; addr: { host: string; 
       {busy ? "켜는 중…" : "+ Bedrock 서버 주소 만들기"}
     </button>
   );
+}
+
+/** 설정 › 일반 안의 작은 묶음 제목 */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section><h3 className="mb-3 text-sm font-semibold tracking-widest text-muted">{title}</h3>{children}</section>;
 }
