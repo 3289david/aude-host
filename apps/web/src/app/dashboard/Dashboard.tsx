@@ -5,6 +5,7 @@ import { StatusBadge, STATUS_KO, Loading, useApi, cx } from "@/components/ui";
 import { mb, krw } from "@/lib/api";
 import { AdBanner } from "@/components/AdBanner";
 import { ReviewBox } from "@/components/ReviewBox";
+import { InviteBanner } from "@/components/InviteBanner";
 import { KINDS } from "../pools/shared";
 import { Quick } from "../servers/ServersView";
 import { tiersFor } from "@/lib/plans";
@@ -123,6 +124,8 @@ export function Dashboard() {
           ))}
         </div>
       )}
+
+      <InviteBanner />
 
       <section>
         <div className="mb-3 flex items-end justify-between"><h2 className="text-sm font-semibold tracking-widest text-muted">내 서버</h2>{list.length > 0 && <Link href="/servers" className="text-sm text-accent hover:underline">전체 →</Link>}</div>
