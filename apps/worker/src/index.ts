@@ -1,7 +1,6 @@
 // Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import { mapStep, mcAutoStep } from "@aude/core/mcExtras";
-import { checkAllMonitors } from "@aude/core/freeTools";
 import { ensurePolicy, syncPorts, endAutoAttacks, gatewaysActive } from "@aude/core/shield";
 import { syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setProxyProtocol } from "@aude/core/shieldEdge";
 import { syncTunnel } from "@aude/core/cloudflareShield";
@@ -142,9 +141,6 @@ every("map", 60_000, async () => {
   const list = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), sql`${t.servers.features}->'map'->>'state' = 'INSTALLED'`, sql`coalesce(${t.servers.features}->'auto'->>'state', 'DONE') = 'DONE'`));
   for (const s of list) await mapStep(s).catch((e) => systemLog("warn", "map", String(e), { serverId: s.id }));
 });
-
-// ── 무료 가동 감시: 손님이 넣은 주소를 1분마다 확인 ──
-every("monitors", 60_000, checkAllMonitors);
 
 // ── Audefend: 모든 서비스에 보호 정책 · 포트 맞추기 · 게이트웨이 장애 시 옮기기 ──
 every("shield", 5 * 60_000, async () => {

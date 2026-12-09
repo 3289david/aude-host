@@ -211,6 +211,13 @@
       "when": 1796815000000,
       "tag": "0029_free_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796816000000,
+      "tag": "0030_drop_free_tools",
+      "breakpoints": true
     }
   ]
 }

@@ -38,13 +38,3 @@ export async function assertPublicHost(hostRaw: string): Promise<string[]> {
   if (ips.some(isPrivateIp)) throw new Error("내부 주소는 쓸 수 없어요.");
   return ips;
 }
-
-/** http · https 둘 다 허용하는 버전 (가동 감시 · 짧은 링크) */
-export async function assertPublicWebUrl(raw: string): Promise<URL> {
-  let u: URL;
-  try { u = new URL(raw.trim()); } catch { throw new Error("주소 형식이 올바르지 않아요. https:// 로 시작해 주세요."); }
-  if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("http · https 주소만 쓸 수 있어요.");
-  if (u.username || u.password) throw new Error("주소에 아이디 · 비밀번호를 넣을 수 없어요.");
-  await assertPublicHost(u.hostname);
-  return u;
-}

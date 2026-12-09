@@ -37,15 +37,20 @@ function plain(desc: unknown): string {
 }
 
 /** 마인크래프트 자바 서버 목록 핑 */
-export function mcPing(host: string, port: number, timeoutMs = 2500): Promise<McStatus> {
+/** host 로 연결하고, 핸드셰이크에는 serverName(원래 주소)을 적는다. 큰 서버는 IP 로 오면 끊는다 */
+export function mcPing(host: string, port: number, timeoutMs = 2500, serverName = host): Promise<McStatus> {
   return new Promise((resolve, reject) => {
     const sock = new Socket();
     let buf = Buffer.alloc(0);
-    const done = (e?: Error, v?: McStatus) => { sock.destroy(); if (e) reject(e); else resolve(v!); };
+    let finished = false;
+    // 데이터가 조금씩 오면서 오래 끄는 경우도 있어서, 전체 시간으로도 끊는다
+    const hard = setTimeout(() => done(new Error("timeout")), timeoutMs + 1500);
+    const done = (e?: Error, v?: McStatus) => { if (finished) return; finished = true; clearTimeout(hard); sock.destroy(); if (e) reject(e); else resolve(v!); };
     sock.setTimeout(timeoutMs, () => done(new Error("timeout")));
+    sock.once("close", () => done(new Error("closed")));
     sock.once("error", (e) => done(e));
     sock.connect(port, host, () => {
-      const hostBuf = Buffer.from(host, "utf8");
+      const hostBuf = Buffer.from(serverName, "utf8");
       const portBuf = Buffer.alloc(2); portBuf.writeUInt16BE(port);
       sock.write(packet(0x00, Buffer.concat([varint(767), varint(hostBuf.length), hostBuf, portBuf, varint(1)])));
       sock.write(packet(0x00, Buffer.alloc(0)));
