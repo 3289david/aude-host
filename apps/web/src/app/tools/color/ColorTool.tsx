@@ -39,12 +39,10 @@ function gradient(text: string, a: string, b: string, bold: boolean) {
 export function ColorTool() {
   const [src, setSrc] = useState("&d&l우리 서버&r &7| &f야생 · 경제");
   const [g, setG] = useState({ text: "AUDE SERVER", a: "#8B6CFF", b: "#A3E68C", bold: true });
-  const [mode, setMode] = useState<"&" | "§">("&");
   const [copied, setCopied] = useState(false);
   const segs = useMemo(() => parse(src), [src]);
-  const out = mode === "&" ? src : src.replace(/&(?=[0-9a-fk-or#])/gi, "§");
   const ins = (code: string) => setSrc((s) => s + code);
-  const copy = async () => { try { await navigator.clipboard.writeText(out); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* 무시 */ } };
+  const copy = async () => { try { await navigator.clipboard.writeText(src); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* 무시 */ } };
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="rounded-3xl border border-line bg-[#1d1d1d] p-6 font-mono text-lg leading-relaxed [text-shadow:2px_2px_0_rgba(0,0,0,.6)]">
@@ -63,14 +61,13 @@ export function ColorTool() {
           {FMT.map(([k, n]) => <button key={k} onClick={() => ins(`&${k}`)} className="rounded-full border border-line px-3 py-1 text-sm text-muted hover:text-white">&amp;{k} {n}</button>)}
         </div>
         <textarea value={src} onChange={(e) => setSrc(e.target.value)} rows={3} spellCheck={false} className="mt-3 w-full rounded-2xl border border-line bg-black/30 px-4 py-3 font-mono text-sm outline-none focus:border-accent" />
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <div className="flex rounded-full border border-line p-0.5 text-sm">{(["&", "§"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={cx("rounded-full px-3 py-1", mode === m && "bg-white text-[#05060a]")}>{m === "&" ? "& (플러그인 · 설정)" : "§ (server.properties)"}</button>)}</div>
-          <button onClick={() => void copy()} className="ml-auto rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a]">{copied ? "복사했어요" : "복사"}</button>
+        <div className="mt-3 flex justify-end">
+          <button onClick={() => void copy()} className=" rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a]">{copied ? "복사했어요" : "복사"}</button>
         </div>
       </div>
       <div className="rounded-3xl border border-line bg-white/[0.03] p-5">
         <h2 className="font-extrabold">그라데이션 글자</h2>
-        <p className="mt-1 text-sm text-muted">글자마다 색이 조금씩 바뀌어요. 1.16 이상 · HEX 색을 지원하는 플러그인(EssentialsX, TAB 등)에서 보여요.</p>
+        <p className="mt-1 text-sm text-muted">마크 1.16 이상에서 보여요.</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input value={g.text} onChange={(e) => setG({ ...g, text: e.target.value.slice(0, 60) })} className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.04] px-4 py-2 text-sm outline-none focus:border-accent" />
           <input type="color" value={g.a} onChange={(e) => setG({ ...g, a: e.target.value.toUpperCase() })} className="h-9 w-12 cursor-pointer rounded-lg bg-transparent" aria-label="시작 색" />
