@@ -85,3 +85,27 @@ export function PromoSettings() {
     </Card>
   );
 }
+
+type LinkRow = { id: string; slug: string; target: string; clicks: number; disabled: boolean; email: string; createdAt: string };
+
+/** 관리자: 손님이 만든 짧은 링크 (피싱 · 신고되면 막기) */
+export function ShortLinksAdmin() {
+  const d = useApi<LinkRow[]>("/api/admin/links");
+  const { busy, run } = useAction();
+  return (
+    <Card title="짧은 링크 (최근 200개)">
+      {!d.data ? <Loading error={d.error} /> : d.data.length === 0 ? <Empty>아직 없어요.</Empty> : (
+        <div className="divide-y divide-line text-sm">
+          {d.data.map((l) => (
+            <div key={l.id} className="flex flex-wrap items-center gap-3 py-2.5">
+              <b className="font-mono">/s/{l.slug}</b>
+              <span className="min-w-0 flex-1 truncate text-muted" title={l.target}>→ {l.target}</span>
+              <span className="text-xs text-muted">{l.email} · 클릭 {l.clicks} · {dt(l.createdAt)}</span>
+              <button disabled={busy === l.id} onClick={() => void run(l.id, async () => { await api(`/api/admin/links/${l.id}`, { method: "PATCH", body: { disabled: !l.disabled } }); await d.reload(); }, l.disabled ? "풀었어요." : "막았어요.")} className={l.disabled ? "text-accent" : "text-bad"}>{l.disabled ? "풀기" : "막기"}</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}

@@ -62,9 +62,12 @@ export function Panel({ id }: { id: string }) {
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
   const [main, setMain] = useState("console");
   // ?tab=shield 처럼 바로 열 탭
-  useEffect(() => { const t = new URLSearchParams(location.search).get("tab"); if (t) setMain(t); }, []);
   const [startAi, setStartAi] = useState(false);
   const [sub, setSub] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const q = new URLSearchParams(location.search), t = q.get("tab"), sb = q.get("sub");
+    if (t) { setMain(t); if (sb) setSub((x) => ({ ...x, [t]: sb })); }
+  }, []);
   // 다른 화면(처음이라면 안내 등)에서 메뉴를 열 때: window 에 "aude:goto" { main, sub }
   useEffect(() => {
     const on = (e: Event) => { const d = (e as CustomEvent<{ main: string; sub?: string }>).detail; setMain(d.main); if (d.sub) setSub((x) => ({ ...x, [d.main]: d.sub! })); window.scrollTo({ top: 0, behavior: "smooth" }); };

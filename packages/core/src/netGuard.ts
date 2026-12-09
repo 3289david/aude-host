@@ -28,3 +28,23 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
   if (ips.some(isPrivateIp)) throw new Error("내부 주소로는 보낼 수 없어요.");
   return u;
 }
+
+/** 호스트 이름이 공개 인터넷 주소인지 확인하고 IP 목록을 돌려준다 */
+export async function assertPublicHost(hostRaw: string): Promise<string[]> {
+  const host = hostRaw.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || /^(localhost|.*\.localhost|.*\.local|.*\.internal)$/i.test(host)) throw new Error("내부 주소는 쓸 수 없어요.");
+  const ips = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((r) => r.address);
+  if (!ips.length) throw new Error("주소를 찾을 수 없어요. 철자를 확인해 주세요.");
+  if (ips.some(isPrivateIp)) throw new Error("내부 주소는 쓸 수 없어요.");
+  return ips;
+}
+
+/** http · https 둘 다 허용하는 버전 (가동 감시 · 짧은 링크) */
+export async function assertPublicWebUrl(raw: string): Promise<URL> {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { throw new Error("주소 형식이 올바르지 않아요. https:// 로 시작해 주세요."); }
+  if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("http · https 주소만 쓸 수 있어요.");
+  if (u.username || u.password) throw new Error("주소에 아이디 · 비밀번호를 넣을 수 없어요.");
+  await assertPublicHost(u.hostname);
+  return u;
+}

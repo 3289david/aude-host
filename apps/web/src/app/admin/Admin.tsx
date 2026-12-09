@@ -5,7 +5,7 @@ import { Resource, type FieldDef } from "./Resource";
 import { AdminDashboard } from "./AdminDashboard";
 import { AdminShield } from "./AdminShield";
 import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests, TaxDocs, MailTest } from "./Sections";
-import { Reviews, PromoSettings } from "./Reviews";
+import { Reviews, PromoSettings, ShortLinksAdmin } from "./Reviews";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
 const F: Record<string, FieldDef[]> = {
@@ -79,7 +79,7 @@ export function Admin() {
         {sec === "tickets" && <Tickets />}
         {sec === "storage" && <StorageRequests />}
         {sec === "taxDocs" && <TaxDocs />}
-        {sec === "reviews" && <><PromoSettings /><Reviews /></>}
+        {sec === "reviews" && <><PromoSettings /><Reviews /><ShortLinksAdmin /></>}
         {sec === "nodes" && <><NodesStatus /><Resource res="nodes" title="노드" fields={F.nodes!} columns={["name", "location", "backend", "pteroNodeId", "publicIp", "memoryMb", "maintenance"]} /></>}
         {sec === "eggs" && <><EggImport /><Resource res="eggs" title="서버 템플릿" fields={F.eggs!} columns={["name", "category", "variant", "pteroEggId", "lxcImage", "allowCustomImage", "enabled"]} /></>}
         {sec === "logs" && <Logs />}

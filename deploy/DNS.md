@@ -97,3 +97,13 @@ sudo MAIL=1 bash deploy/shield/origin-setup.sh 1 203.0.113.10 <게이트웨이 1
 2. 휴대폰 데이터로 `play.krl.kr` 접속 → 게임 안 `/ban-ip` 목록 · 콘솔 로그에 **내 진짜 IP** 가 보여야 해요 (게이트웨이 IP 가 아니라).
 3. 게이트웨이 하나를 `systemctl stop aude-shield` → 1~2분 뒤 같은 주소로 다시 접속돼야 해요. 확인 후 다시 켜요.
 4. `dig +short aude.kr dash.aude.kr join.aude.kr mail.aude.kr` 결과에 집 IP 가 없어야 해요.
+
+## 무료 이메일 주소 (이름@krl.kr · 이름@mine.pub)
+
+손님 메일을 내 메일로 넘겨 주는 기능은 Cloudflare 이메일 라우팅을 쓴다.
+
+1. Cloudflare 대시보드 → 각 도메인(krl.kr, mine.pub) → **Email → Email Routing → 켜기**. MX · TXT 레코드는 Cloudflare 가 자동으로 넣는다.
+2. API 토큰(CF_API_TOKEN)에 권한 추가: **Account · Email Routing Addresses: Edit**, **Zone · Email Routing Rules: Edit**.
+3. `.env` 에 `CF_ACCOUNT_ID` 가 있어야 한다.
+
+손님이 주소를 만들면 Cloudflare 가 받는 메일로 확인 메일을 보내고, 손님이 확인하면 규칙이 만들어진다.
