@@ -1,4 +1,5 @@
 import { db, t, eq } from "@aude/db";
+import { assertPublicUrl } from "./netGuard";
 import { hmacSha256Hex } from "./security";
 
 export async function logActivity(input: { serverId?: string | null; userId?: string | null; action: string; meta?: unknown; ip?: string | null }) {
@@ -54,8 +55,10 @@ export async function sendWebhook(url: string, secret: string, payload: unknown)
       : { title: `Aude Host: ${ev}`, description: "```json\n" + body.slice(0, 3900) + "\n```" }] })
     : body;
   try {
+    await assertPublicUrl(url);
     const res = await fetch(url, {
       method: "POST",
+      redirect: "manual",
       headers: { "Content-Type": "application/json", "X-Aude-Signature": hmacSha256Hex(secret, finalBody) },
       body: finalBody,
       signal: AbortSignal.timeout(8000),

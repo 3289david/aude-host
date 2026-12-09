@@ -35,6 +35,8 @@ export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const lan = DEV && isIp(host);
   if (!host || (!ownHosts().has(host) && !lan)) return site(req, host);
+  // 손님 웹사이트 파일을 우리 도메인(aude.kr) 이름으로 보여주지 않는다 (/serve 는 손님 도메인에서만)
+  if (path.startsWith("/serve/") || path === "/serve") return new NextResponse("Not found", { status: 404 });
 
   const mkUrl = process.env.MARKETING_URL, appUrl = process.env.APP_URL;
   const mk = hostPortOf(mkUrl);

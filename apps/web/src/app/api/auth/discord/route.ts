@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { env, appUrl } from "@aude/core/env";
 import { randomToken } from "@aude/core/security";
+import { safeNext } from "@aude/core/safeNext";
 import { route } from "@/lib/http";
 
 export const GET = route(async (req) => {
@@ -9,7 +10,7 @@ export const GET = route(async (req) => {
   const jar = await cookies();
   jar.set("aude_oauth_state", state, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 600, path: "/" });
   const next = req.nextUrl.searchParams.get("next") ?? "/dashboard";
-  jar.set("aude_oauth_next", next.startsWith("/") ? next : "/dashboard", { httpOnly: true, sameSite: "lax", maxAge: 600, path: "/" });
+  jar.set("aude_oauth_next", safeNext(next), { httpOnly: true, sameSite: "lax", maxAge: 600, path: "/" });
   const p = new URLSearchParams({
     client_id: env("DISCORD_CLIENT_ID"),
     redirect_uri: appUrl("/api/auth/discord/callback"),

@@ -17,6 +17,11 @@ import type { ServerRow } from "./serverOps";
 
 const cfReady = () => !!process.env.CF_API_TOKEN;
 export const edgeHost = () => (process.env.SHIELD_EDGE_HOST || process.env.DEFAULT_CONNECT_HOST || "join.aude.kr").trim().toLowerCase();
+/** 엣지 이름의 상위 도메인 (join.aude.kr → aude.kr) */
+const edgeBase = () => edgeHost().split(".").slice(1).join(".") || edgeHost();
+/** 손님에게 보여주는 접속 주소: 용도마다 따로 (모두 엣지를 가리키는 CNAME) */
+export const sshHost = () => (process.env.SSH_PUBLIC_HOST || `ssh.${edgeBase()}`).trim().toLowerCase();
+export const sftpHost = () => (process.env.SFTP_PUBLIC_HOST || `sftp.${edgeBase()}`).trim().toLowerCase();
 export const tunnelTarget = () => (process.env.CF_TUNNEL_ID ? `${process.env.CF_TUNNEL_ID}.cfargotunnel.com` : null);
 
 // ───────── 엣지 호스트 DNS ─────────
@@ -58,6 +63,17 @@ export async function syncEdgeDns(): Promise<{ host: string; ips: string[]; chan
   for (const ip of ips) {
     if (cur.some((r) => r.type === "A" && r.content === ip)) continue;
     await cf("POST", `/zones/${z}/dns_records`, { type: "A", name: host, content: ip, proxied: false, ttl: 60, comment: "Audefend 게이트웨이 (자동)" });
+    changed++;
+  }
+  // ssh.aude.kr · sftp.aude.kr → 엣지 (CNAME, 프록시 끔)
+  for (const name of new Set([sshHost(), sftpHost()])) {
+    if (name === host) continue;
+    const nz = await zoneOfName(name).catch(() => null);
+    if (!nz) continue;
+    const have = await cf<Rec[]>("GET", `/zones/${nz}/dns_records?name=${encodeURIComponent(name)}&per_page=100`);
+    if (have.length === 1 && have[0]!.type === "CNAME" && have[0]!.content.toLowerCase() === host && !have[0]!.proxied) continue;
+    for (const r of have) await cf("DELETE", `/zones/${nz}/dns_records/${r.id}`);
+    await cf("POST", `/zones/${nz}/dns_records`, { type: "CNAME", name, content: host, proxied: false, ttl: 300, comment: "Audefend 접속 주소 (자동)" });
     changed++;
   }
   if (changed) await systemLog("info", "shield", `엣지 DNS 를 맞췄어요: ${host} → ${ips.join(", ")}`);

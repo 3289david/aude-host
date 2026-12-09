@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db, t, eq, and, ne, isNull, count } from "@aude/db";
 import { hashPassword, verifyPassword } from "@aude/core/security";
-import { route, requireUser, body, bad } from "@/lib/http";
+import { route, requireUser, body, bad, rateLimit } from "@/lib/http";
 import { currentSessionHash } from "@/lib/session";
 
 export const GET = route(async () => {
@@ -42,6 +42,7 @@ export const PATCH = route(async (req) => {
     set.avatar = b.avatar;
   }
   if (b.newPassword) {
+    await rateLimit(`pw-change:${u.id}`, 5, 900);
     if (u.passwordHash && !verifyPassword(b.currentPassword ?? "", u.passwordHash)) throw bad("현재 비밀번호가 올바르지 않아요.");
     set.passwordHash = hashPassword(b.newPassword);
   }

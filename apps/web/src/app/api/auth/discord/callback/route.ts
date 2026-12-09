@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { db, t, eq } from "@aude/db";
 import { env, appUrl } from "@aude/core/env";
 import { safeEqual } from "@aude/core/security";
+import { safeNext } from "@aude/core/safeNext";
 import { route } from "@/lib/http";
 import { getUser, createSession } from "@/lib/session";
 import { recordLogin } from "@/lib/auth";
@@ -15,7 +16,7 @@ export const GET = route(async (req) => {
   const state = req.nextUrl.searchParams.get("state") ?? "";
   const code = req.nextUrl.searchParams.get("code") ?? "";
   const expected = jar.get("aude_oauth_state")?.value ?? "";
-  const next = jar.get("aude_oauth_next")?.value ?? "/dashboard";
+  const next = safeNext(jar.get("aude_oauth_next")?.value);
   jar.delete("aude_oauth_state");
   if (!code || !expected || !safeEqual(state, expected)) return NextResponse.redirect(appUrl("/login?error=oauth_state"));
 

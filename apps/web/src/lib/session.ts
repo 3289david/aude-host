@@ -10,7 +10,10 @@ export type SessionUser = typeof t.users.$inferSelect;
 
 export async function clientIp(): Promise<string> {
   const h = await headers();
-  return h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "0.0.0.0";
+  // cf-connecting-ip 는 Cloudflare 가 덮어써서 믿을 수 있다. x-forwarded-for 의 앞쪽 값은 손님이 마음대로 넣을 수 있으니
+  // 우리 프록시가 맨 끝에 붙인 값을 쓴다 (레이트리밋 우회 방지)
+  const xff = h.get("x-forwarded-for")?.split(",").map((x) => x.trim()).filter(Boolean);
+  return h.get("cf-connecting-ip") ?? h.get("x-real-ip") ?? xff?.[xff.length - 1] ?? "0.0.0.0";
 }
 
 /** aude.kr 와 dash.aude.kr 가 같은 로그인을 보도록 쿠키를 상위 도메인에 둔다 (로컬은 포트만 달라서 필요 없음) */

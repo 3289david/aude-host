@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { db, t, eq, and, ne } from "@aude/db";
 import { appUrl } from "@aude/core/env";
 import { randomToken, safeEqual } from "@aude/core/security";
+import { safeNext } from "@aude/core/safeNext";
 import { createSession, getUser } from "./session";
 import { recordLogin } from "./auth";
 
@@ -13,7 +14,7 @@ export async function startOAuth(provider: string, next: string | null, buildUrl
   const jar = await cookies();
   const opt = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", maxAge: 600, path: "/" };
   jar.set(`aude_${provider}_state`, state, opt);
-  jar.set(`aude_${provider}_next`, next?.startsWith("/") ? next : "/dashboard", opt);
+  jar.set(`aude_${provider}_next`, safeNext(next), opt);
   return NextResponse.redirect(buildUrl(state));
 }
 
@@ -21,7 +22,7 @@ export async function startOAuth(provider: string, next: string | null, buildUrl
 export async function checkOAuthState(provider: string, state: string): Promise<string | null> {
   const jar = await cookies();
   const expected = jar.get(`aude_${provider}_state`)?.value ?? "";
-  const next = jar.get(`aude_${provider}_next`)?.value ?? "/dashboard";
+  const next = safeNext(jar.get(`aude_${provider}_next`)?.value);
   jar.delete(`aude_${provider}_state`);
   if (!expected || !state || !safeEqual(state, expected)) return null;
   return next;

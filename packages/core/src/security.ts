@@ -119,3 +119,5 @@ export function verifyTotp(secretB32: string, token: string, window = 1): boolea
 export function totpUri(secretB32: string, account: string, issuer = "Aude Host"): string {
   return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secretB32}&issuer=${encodeURIComponent(issuer)}&digits=6&period=30`;
 }
+
+export { safeNext } from "./safeNext";

@@ -43,7 +43,8 @@ Cloudflare › Zero Trust › 네트워크 › 터널 › 터널 만들기 (Clou
 | `proxy` (고객 도메인용) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 직접 (`CF_TUNNEL_EXTRA=proxy.aude.kr=http://localhost:3000`) |
 | `join` | A | `203.0.113.10` | 끔 (회색) · TTL 60 | **자동** (worker 가 1분마다, 살아 있는 게이트웨이만) |
 | `join` | A | `198.51.100.20` | 끔 · TTL 60 | **자동** |
-| `ssh` | CNAME | `join.aude.kr` | 끔 | 직접 (예전 안내 주소를 쓰는 사람용) |
+| `ssh` | CNAME | `join.aude.kr` | 끔 | **자동** (SSH 접속 주소: `ssh -p 2200 코드@ssh.aude.kr`) |
+| `sftp` | CNAME | `join.aude.kr` | 끔 | **자동** (SFTP 접속 주소: `sftp.aude.kr:2022`) |
 | `mail` | A | 메일 게이트웨이 IP (예: `203.0.113.10`) | 끔 | 직접 |
 | `aude.kr` | TXT | `v=spf1 ip4:203.0.113.10 -all` | | 직접 |
 | `aude._domainkey` | TXT | `docker compose exec mail sh -c 'cat /etc/opendkim/keys/*.txt'` 의 `p=…` | | 직접 |
