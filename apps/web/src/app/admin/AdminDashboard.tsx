@@ -14,7 +14,7 @@ type Stat = {
   queues: Record<string, number>;
 };
 
-const QUEUE: Record<string, [string, string]> = { pendingOrders: ["결제 대기", "orders"], cryptoReview: ["코인 검수", "crypto"], preorders: ["선주문", "preorders"], grants: ["지급 승인", "grants"], openTickets: ["답변 대기 문의", "tickets"], storage: ["저장공간 신청", "storage"], taxDocs: ["세금 증빙 발행", "taxDocs"] };
+const QUEUE: Record<string, [string, string]> = { pendingOrders: ["결제 대기", "orders"], cryptoReview: ["코인 검수", "crypto"], preorders: ["선주문", "preorders"], grants: ["지급 승인", "grants"], openTickets: ["답변 대기 문의", "tickets"], storage: ["저장공간 신청", "storage"], taxDocs: ["세금 증빙 발행", "taxDocs"], reviews: ["후기 확인", "reviews"] };
 
 /** 최근 30일 날짜 (서울 기준), 빈 날은 0 으로 채운다 */
 function last30() {

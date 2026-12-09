@@ -15,6 +15,7 @@ import { subdomainBases } from "@aude/core/cloudflare";
 import { COMPANY_LINE } from "@/lib/company";
 import { LEGAL_DOCS } from "@/lib/legal";
 import type { Preset } from "@/lib/voxels";
+import { publicReviews, reviewStats } from "@aude/core/reviews";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,10 @@ const PAGES = ["시작", "무료 사양", "저렴한 가격", "서버 고르기"
 
 export default async function Home() {
   const user = await getUser().catch(() => null);
+  // 고객 사례 (관리자가 고른 것) 를 먼저, 없으면 최근 공개 후기
+  const featured = await publicReviews({ featured: true, limit: 3 }).catch(() => []);
+  const cases = featured.length ? featured : await publicReviews({ limit: 3 }).catch(() => []);
+  const reviewCount = (await reviewStats().catch(() => ({ count: 0 }))).count;
   const free = "/order?mode=free&line=MINECRAFT";
   const bases = subdomainBases();
   const DOMAINS = (bases.length ? bases : ["krl.kr", "mine.pub"]).slice(0, 2);
@@ -254,6 +259,18 @@ export default async function Home() {
             <img loading="lazy" decoding="async" src="/img/review-user.png" alt="" className="h-11 w-11 rounded-full" />
             <span className="text-base text-muted">무료 서버 이용자</span>
           </div>
+          {cases.length > 0 && (
+            <div className="reveal mx-auto mt-10 grid max-w-4xl gap-4 text-left md:grid-cols-3">
+              {cases.map((r, i) => (
+                <a key={r.id} href="/reviews" className={`${i > 0 ? "hidden md:block " : ""}rounded-3xl border border-white/10 bg-white/[0.03] p-5 transition hover:-translate-y-0.5 hover:border-accent/60`}>
+                  <div className="text-sm text-[#ffd166]">{"★".repeat(r.rating)}</div>
+                  <p className="mt-2 line-clamp-4 text-[15px] leading-relaxed text-white/85">{r.body}</p>
+                  <div className="mt-3 text-xs text-muted">{r.name}{r.uses[0] ? ` · ${r.uses[0]}` : ""}</div>
+                </a>
+              ))}
+            </div>
+          )}
+          <a href="/reviews" className="reveal mt-8 inline-block text-base font-semibold text-white/70 hover:text-white">{reviewCount > 0 ? `후기 ${reviewCount}개 모두 보기` : "이용 후기 보기"} →</a>
         </div>
       </section>
 

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { StatusBadge, STATUS_KO, Loading, useApi, cx } from "@/components/ui";
 import { mb, krw } from "@/lib/api";
 import { AdBanner } from "@/components/AdBanner";
+import { ReviewBox } from "@/components/ReviewBox";
 import { KINDS } from "../pools/shared";
 import { Quick } from "../servers/ServersView";
 import { tiersFor } from "@/lib/plans";
@@ -164,6 +165,7 @@ export function Dashboard() {
 
       {onlyFree && <AdBanner />}
 
+      <ReviewBox />
 
       <section>
         <h2 className="mb-3 text-sm font-semibold tracking-widest text-muted">서버 받기</h2>

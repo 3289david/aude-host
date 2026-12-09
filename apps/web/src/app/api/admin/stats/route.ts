@@ -1,5 +1,6 @@
 import { db, t, sql, eq, and, gte, lt, count, sum, inArray, desc } from "@aude/db";
 import { route, requireAdmin } from "@/lib/http";
+import { pendingReviewCount } from "@aude/core/reviews";
 
 export const GET = route(async () => {
   await requireAdmin();
@@ -28,6 +29,6 @@ export const GET = route(async () => {
   return {
     users: users?.n ?? 0, newUsers30d: newUsers?.n ?? 0, serversByStatus: byStatus, activeByCategory: byCat,
     revenue30d: Number(rev30?.s ?? 0), revenuePrev30d: Number(revPrev?.s ?? 0), signups: signups as unknown as { day: string; n: number }[], recentOrders, recentUsers, revenue24h: Number(rev1?.s ?? 0), daily: daily as unknown as { day: string; krw: number; orders: number }[],
-    queues: { pendingOrders: pendingOrders?.n ?? 0, openTickets: openTickets?.n ?? 0, cryptoReview: cryptoReview?.n ?? 0, preorders: preorders?.n ?? 0, grants: grants?.n ?? 0, taxDocs: taxDocs?.n ?? 0, storage: storage?.n ?? 0 },
+    queues: { pendingOrders: pendingOrders?.n ?? 0, openTickets: openTickets?.n ?? 0, cryptoReview: cryptoReview?.n ?? 0, preorders: preorders?.n ?? 0, grants: grants?.n ?? 0, taxDocs: taxDocs?.n ?? 0, storage: storage?.n ?? 0, reviews: await pendingReviewCount() },
   };
 });

@@ -988,6 +988,12 @@ export const reviews = pgTable("reviews", {
   /** 무엇을 쓰는지 (마인크래프트 · 봇 · Link 등) */
   label: text("label"),
   hidden: boolean("hidden").notNull().default(false),
+  /** 관리자가 확인해야 공개된다 (고치면 다시 확인) */
+  approved: boolean("approved").notNull().default(false),
+  /** 고객 사례로 홈 · 후기 페이지 위쪽에 크게 */
+  featured: boolean("featured").notNull().default(false),
+  /** 고객 사례용 긴 이야기 (어떻게 쓰고 있는지) */
+  story: text("story"),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

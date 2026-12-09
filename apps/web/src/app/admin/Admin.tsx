@@ -5,6 +5,7 @@ import { Resource, type FieldDef } from "./Resource";
 import { AdminDashboard } from "./AdminDashboard";
 import { AdminShield } from "./AdminShield";
 import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests, TaxDocs, MailTest } from "./Sections";
+import { Reviews } from "./Reviews";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
 const F: Record<string, FieldDef[]> = {
@@ -30,13 +31,13 @@ const NAV: { group: string; items: { id: string; label: string }[] }[] = [
   { group: "인프라", items: [{ id: "shield", label: "Audefend" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }] },
   { group: "결제", items: [{ id: "taxDocs", label: "세금 증빙" }, { id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
-  { group: "콘텐츠", items: [{ id: "announcements", label: "공지 배너" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
+  { group: "콘텐츠", items: [{ id: "reviews", label: "후기 · 사례" }, { id: "announcements", label: "공지 배너" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
   { group: "설정", items: [{ id: "discordConfig", label: "디스코드 설정" }, { id: "linktreeLinks", label: "링크트리" }, { id: "siteSettings", label: "사이트 설정 · 약관" }, { id: "adminRoles", label: "관리자 권한" }, { id: "logs", label: "로그" }] },
 ];
 const LABEL = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.id, i.label])));
 
 /** 메뉴 옆에 띄울 처리 대기 수 */
-const QUEUE: Record<string, string> = { orders: "pendingOrders", crypto: "cryptoReview", preorders: "preorders", grants: "grants", tickets: "openTickets", taxDocs: "taxDocs", storage: "storage" };
+const QUEUE: Record<string, string> = { orders: "pendingOrders", crypto: "cryptoReview", preorders: "preorders", grants: "grants", tickets: "openTickets", taxDocs: "taxDocs", storage: "storage", reviews: "reviews" };
 
 export function Admin() {
   const [sec, setSecState] = useState("stats");
@@ -78,6 +79,7 @@ export function Admin() {
         {sec === "tickets" && <Tickets />}
         {sec === "storage" && <StorageRequests />}
         {sec === "taxDocs" && <TaxDocs />}
+        {sec === "reviews" && <Reviews />}
         {sec === "nodes" && <><NodesStatus /><Resource res="nodes" title="노드" fields={F.nodes!} columns={["name", "location", "backend", "pteroNodeId", "publicIp", "memoryMb", "maintenance"]} /></>}
         {sec === "eggs" && <><EggImport /><Resource res="eggs" title="서버 템플릿" fields={F.eggs!} columns={["name", "category", "variant", "pteroEggId", "lxcImage", "allowCustomImage", "enabled"]} /></>}
         {sec === "logs" && <Logs />}
