@@ -97,8 +97,12 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
               </nav>
               <div className="ml-auto flex items-center gap-2 text-sm">
                 <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
-                <a href={`${where.app}/login`} className="whitespace-nowrap rounded-full px-3 py-2 font-semibold text-muted hover:text-white sm:px-4">{L("nav.login")}</a>
-                <a href={`${where.app}/register`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">무료로 시작</a>
+                {user ? (
+                  <a href={`${where.app}/dashboard`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">대시보드</a>
+                ) : (<>
+                  <a href={`${where.app}/login`} className="whitespace-nowrap rounded-full px-3 py-2 font-semibold text-muted hover:text-white sm:px-4">{L("nav.login")}</a>
+                  <a href={`${where.app}/register`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">무료로 시작</a>
+                </>)}
                 <MobileMenu items={[...pubNav, { href: DISCORD_URL, label: "디스코드" }]} />
               </div>
             </>

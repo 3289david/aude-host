@@ -13,6 +13,16 @@ export async function clientIp(): Promise<string> {
   return h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "0.0.0.0";
 }
 
+/** aude.kr 와 dash.aude.kr 가 같은 로그인을 보도록 쿠키를 상위 도메인에 둔다 (로컬은 포트만 달라서 필요 없음) */
+function cookieDomain(): string | undefined {
+  if (process.env.COOKIE_DOMAIN) return process.env.COOKIE_DOMAIN;
+  try {
+    const mk = new URL(process.env.MARKETING_URL ?? "").hostname, app = new URL(process.env.APP_URL ?? "").hostname;
+    if (mk && mk !== "localhost" && app.endsWith(`.${mk}`)) return mk;
+  } catch { /* 설정 없음 */ }
+  return undefined;
+}
+
 export async function createSession(userId: string) {
   const token = randomToken(32);
   const h = await headers();
@@ -29,6 +39,7 @@ export async function createSession(userId: string) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
+    domain: cookieDomain(),
     maxAge: SESSION_DAYS * 86400,
   });
 }
@@ -38,6 +49,8 @@ export async function destroySession() {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await db.delete(t.sessions).where(eq(t.sessions.tokenHash, sha256(token)));
   jar.delete(SESSION_COOKIE);
+  const domain = cookieDomain();
+  if (domain) jar.set(SESSION_COOKIE, "", { path: "/", domain, maxAge: 0 });
 }
 
 export async function getUser(): Promise<SessionUser | null> {
