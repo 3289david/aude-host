@@ -28,11 +28,11 @@ export const GET = route(async (req) => {
   const u = await requireUser();
   const expected = jar.get("aude_gh_state")?.value ?? "";
   jar.delete("aude_gh_state");
-  if (!code || !expected || !safeEqual(state, expected)) return NextResponse.redirect(appUrl("/account?error=github_state"));
+  if (!code || !expected || !safeEqual(state, expected)) return NextResponse.redirect(appUrl("/account?tab=links&error=github_state"));
   const conn = await githubExchange(code);
   const other = await db.query.users.findFirst({ where: and(eq(t.users.githubId, conn.id), ne(t.users.id, u.id)) });
-  if (other) return NextResponse.redirect(appUrl("/account?error=github_taken"));
+  if (other) return NextResponse.redirect(appUrl("/account?tab=links&error=github_taken"));
   await saveGithubConnection(u.id, conn);
   await rememberAvatar(u.id, "github", `https://avatars.githubusercontent.com/u/${conn.id}?s=256`);
-  return NextResponse.redirect(appUrl("/account?linked=github"));
+  return NextResponse.redirect(appUrl("/account?tab=links&linked=github"));
 });

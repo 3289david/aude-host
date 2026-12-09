@@ -13,7 +13,7 @@ type Me = { points: number; emailVerified: boolean; unreadMessages: number };
 type Order = { id: string; type: string; status: string; amountKrw: number; createdAt: string };
 type Msg = { id: string; title: string; body: string; readAt: string | null };
 type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
-type Pool = Spec & { id: string; expiresAt: string; used: Spec };
+type Pool = Spec & { id: string; expiresAt: string; used: Spec; servers?: unknown[] };
 type Overview = {
   uptime: Record<string, { ratio: number; lastOk: boolean }>;
 };
@@ -55,6 +55,8 @@ export function Dashboard() {
   const soonest = [...(pools.data ?? []).map((p) => p.expiresAt), ...list.filter((s) => !s.plan.isFree).map((s) => s.expiresAt)].map(daysLeft).sort((a, b) => a - b)[0];
   const expiring = list.filter((s) => daysLeft(s.expiresAt) <= 3);
   const hasPool = (pools.data?.length ?? 0) > 0;
+  // 샀지만 아직 설치 안 한 서버 (내 서버 화면의 '설치 전')
+  const waiting = (pools.data ?? []).filter((p) => !p.servers?.length && daysLeft(p.expiresAt) > 0).length;
   const fresh = servers.data && pools.data && list.length === 0 && !hasPool;
   const onlyFree = list.length > 0 && list.every((s) => s.plan.isFree);
 
@@ -64,6 +66,7 @@ export function Dashboard() {
 
   const todo: { href: string; label: string; n?: number }[] = [
     ...(pending.length ? [{ href: `/orders/${pending[0]!.id}`, label: "결제 대기", n: pending.length }] : []),
+    ...(waiting ? [{ href: "/servers", label: "설치를 기다리는 서버", n: waiting }] : []),
     ...(expiring.length ? [{ href: `/servers/${expiring[0]!.id}`, label: "곧 끝나는 서버", n: expiring.length }] : []),
     ...(me.data && !me.data.emailVerified ? [{ href: "/account", label: "이메일 인증하기" }] : []),
   ];
@@ -93,7 +96,7 @@ export function Dashboard() {
             <div className="text-xs font-semibold tracking-widest text-muted">보유 포인트</div>
             <div className="mt-1 text-3xl font-extrabold tracking-tight">{me.data?.points.toLocaleString() ?? "-"}<span className="text-lg text-muted"> P</span></div>
             <div className={cx("mt-1 text-sm", soonest !== undefined && soonest <= 3 ? "text-warn" : "text-muted")}>
-              서버 {list.length}개 · 켜짐 {on}개{soonest !== undefined && ` · ${soonest <= 0 ? "기간이 끝난 서버가 있어요" : `가장 빨리 끝나는 서버 ${soonest}일 뒤`}`}
+              서버 {list.length + waiting}개 · 켜짐 {on}개{soonest !== undefined && ` · ${soonest <= 0 ? "기간이 끝난 서버가 있어요" : `가장 빨리 끝나는 서버 ${soonest}일 뒤`}`}
             </div>
           </div>
           <div className="flex flex-wrap gap-2 text-sm">

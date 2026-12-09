@@ -2,6 +2,7 @@ import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Shell } from "@/components/Shell";
+import { getUser } from "@/lib/session";
 import { DISCORD_URL, DiscordIcon } from "@/components/Discord";
 import { ModelSpin } from "@/components/ModelSpin";
 import { VoxelStage } from "@/components/VoxelStage";
@@ -31,14 +32,14 @@ const ROWS: { slug: string; href: string; title: string; preset: Preset; seed?: 
 ];
 
 const FEATURES = [
-  ["1분 안에 시작", "주문 즉시 서버가 만들어지고 바로 켜집니다."],
+  ["1분 안에 시작", "주문 즉시 서버가 만들어지고 바로 켜져요."],
   ["웹 콘솔", "켜기, 끄기, 명령 입력을 한 화면에서."],
   ["파일 관리", "올리고, 고치고, 내려받기까지 브라우저에서."],
   ["자동 백업", "정해둔 시간에 저장하고 클릭 한 번에 복원."],
   ["자동 업데이트", "고친 내용이 서버에도 알아서 반영돼요."],
   ["내 주소", "krl.kr · mine.pub 무료 주소, 자물쇠 보안까지 자동."],
   ["공격 자동 차단", "모든 서버 기본 제공, 마인크래프트는 봇 접속까지 막아요."],
-  ["자동 복구", "서버가 멈추면 스스로 다시 켜고 알려줍니다."],
+  ["자동 복구", "서버가 멈추면 스스로 다시 켜고 알려줘요."],
   ["데이터베이스 무제한", "데이터 저장 공간은 개수 제한 없이 만들어요."],
   ["친구와 함께 관리", "초대하고 역할별로 권한을 나눠요."],
   ["AI 도우미", "모르는 건 물어보면 대신 해줘요."],
@@ -48,7 +49,8 @@ const WORDS = ["무료 마인크래프트 서버", "24시간 디스코드 봇", 
 
 const PAGES = ["시작", "무료 사양", "저렴한 가격", "서버 고르기", "장점", "AI", "주소", "공격 막기", "기능", "후기", "디스코드", "지금 시작"];
 
-export default function Home() {
+export default async function Home() {
+  const user = await getUser().catch(() => null);
   const free = "/order?mode=free&line=MINECRAFT";
   const bases = subdomainBases();
   const DOMAINS = (bases.length ? bases : ["krl.kr", "mine.pub"]).slice(0, 2);
@@ -66,7 +68,7 @@ export default function Home() {
           <p className="fade-up mx-auto mt-6 fp-lead text-white/75">{["무료 4GB 램", "20GB 저장공간", "24시간 작동", "AI 도우미"].map((x, i) => <span key={x}>{i ? " · " : ""}<span className="whitespace-nowrap">{x}</span></span>)}</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
-            <Link href="/dashboard" className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">대시보드</Link>
+            <Link href={user ? "/dashboard" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "대시보드" : "요금제 보기"}</Link>
           </div>
         </div>
       </section>

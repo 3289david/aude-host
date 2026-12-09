@@ -12,6 +12,7 @@ export const GET = route(async () => {
     emailVerified: !!u.emailVerifiedAt, phoneVerified: !!u.phoneVerifiedAt, totpEnabled: u.totpEnabled,
     discord: u.discordId ? { id: u.discordId, username: u.discordUsername } : null,
     github: u.githubLogin ? { login: u.githubLogin } : null,
+    google: !!u.googleId,
     points: u.points,
     avatar: u.avatar, oauthAvatars: u.oauthAvatars ?? {}, mcName: u.mcName,
     unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash,

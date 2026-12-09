@@ -291,7 +291,7 @@ export function OrderFlow() {
 
         {/* 버전 · 언어 */}
         {cur === "loader" && (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <div className="@container"><div className="grid grid-cols-2 gap-3 @xl:grid-cols-3">
             {lineEggs.map((e) => (
               <button key={e.id} type="button" onClick={() => setEggId(e.id)} className={cx("group overflow-hidden", card(eggId === e.id))}>
                 <div className="overflow-hidden bg-[#0b0d14]">
@@ -300,11 +300,11 @@ export function OrderFlow() {
                 </div>
                 <div className="flex items-center gap-2 px-4 py-3">
                   <span className={cx("h-4 w-4 shrink-0 rounded-full border-2", eggId === e.id ? "border-accent bg-accent shadow-[inset_0_0_0_3px_#0b0d14]" : "border-white/30")} />
-                  <span className="min-w-0 break-words text-sm font-bold sm:text-base md:text-lg">{e.name}</span>
+                  <span className="min-w-0 break-keep text-sm font-bold @xs:text-base">{e.name}</span>
                 </div>
               </button>
             ))}
-          </div>
+          </div></div>
         )}
 
         {/* 이름 */}

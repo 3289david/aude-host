@@ -17,7 +17,7 @@ const ROWS: { img: string; title: React.ReactNode; body: string; points: string[
   {
     img: "/img/shield/gate.webp",
     title: <>진짜 플레이어만<br />들어와요.</>,
-    body: "봇 수백 개가 한꺼번에 몰려와도 서버는 멀쩡해요. 사람은 평소처럼 바로 접속합니다.",
+    body: "봇 수백 개가 한꺼번에 몰려와도 서버는 멀쩡해요. 사람은 평소처럼 바로 접속해요.",
     points: ["가짜 접속 · 봇 폭주 자동 차단", "서버 목록을 마구 새로고침하는 공격 차단", "계속 공격하는 사람은 알아서 차단"],
   },
   {
@@ -137,7 +137,7 @@ export default function ShieldLanding() {
           <div className="relative mx-auto max-w-4xl px-5 py-16 text-center">
             <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">지금 바로 지키세요.</span></h2>
             <Link href="/register" className="reveal mt-10 inline-block rounded-full bg-white px-12 py-5 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
-            <div className="mt-16 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40">{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© 2026 Aude Host</span></div>
+            <div className="mt-16 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40"><Link href="/faq">자주 묻는 질문</Link><Link href="/docs">사용 가이드</Link><Link href="/support">고객지원</Link>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© {new Date().getFullYear()} Aude Host</span></div>
             <p className="mt-4 text-xs text-white/40">{COMPANY_LINE}</p>
           </div>
         </section>

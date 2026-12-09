@@ -6,7 +6,7 @@ import { api, dt } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, Select, ask } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "pay" | "links" | "dev";
@@ -48,7 +48,8 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
   }, []);
   if (!me.data) return <Loading error={me.error} />;
   const u = me.data;
-  const msg = sp.get("linked") ? `${sp.get("linked")} 계정을 연결했어요.` : sp.get("error") ? `연결하지 못했어요: ${sp.get("error")}` : null;
+  const linked = sp.get("linked"), err = sp.get("error");
+  const msg = linked ? `${PROVIDER[linked] ?? linked} 계정을 연결했어요.` : err ? (err.endsWith("_taken") ? `이 ${PROVIDER[err.replace("_taken", "")] ?? ""} 계정은 이미 다른 Aude 계정에 연결돼 있어요.` : "연결하지 못했어요. 다시 해 주세요.") : null;
 
   return (
     <div className="space-y-8">
@@ -235,7 +236,7 @@ function Sessions() {
   );
 }
 
-const ORDER_KO: Record<string, string> = { NEW_SERVER: "서버 구매", RENEWAL: "기간 연장", UPGRADE: "사양 변경", AI_CREDIT: "AI 사용량", POINT_CHARGE: "포인트 충전", POOL: "서버 구매", POOL_RENEWAL: "기간 연장", POOL_UPGRADE: "사양 변경" };
+const ORDER_KO: Record<string, string> = { NEW_SERVER: "서버 구매", RENEWAL: "기간 연장", UPGRADE: "업그레이드", AI_CREDIT: "AI 사용량", POINT_CHARGE: "포인트 충전", POOL: "서버 구매", POOL_RENEWAL: "기간 연장", POOL_UPGRADE: "업그레이드" };
 const METHOD_KO: Record<string, string> = { BANK_TRANSFER: "무통장", GROBLE: "카드", CRYPTO: "가상화폐", POINTS: "포인트", FREE: "무료" };
 
 /** 결제 내역 + 증빙 (거래명세서 · 현금영수증 · 세금계산서는 주문 화면에서) */
@@ -267,6 +268,7 @@ function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
         <div className="divide-y divide-line">
           <Row label={<div className="font-semibold">디스코드</div>}>{u.discord ? <Ok>{u.discord.username}</Ok> : <a href="/api/auth/discord?next=/account" className={ghost}>연결하기</a>}</Row>
           <Row label={<div className="font-semibold">GitHub</div>}>{u.github ? <Ok>{u.github.login}</Ok> : <a href="/api/auth/github" className={ghost}>연결하기</a>}</Row>
+          <Row label={<div className="font-semibold">Google</div>}>{u.google ? <Ok>연결됨</Ok> : <a href="/api/auth/google?next=/account" className={ghost}>연결하기</a>}</Row>
         </div>
       </Box>
       <Box title="마크 닉네임" sub="디스코드 역할로 OP 를 줄 때 · 채팅 연동에서 써요.">

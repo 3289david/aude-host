@@ -33,6 +33,27 @@ const STATUS: Record<string, [string, string]> = {
   ACTIVE: ["실행 중", "bg-ok"], PROVISIONING: ["만드는 중", "bg-warn"], SUSPENDED: ["정지됨", "bg-bad"],
   EXPIRED: ["만료됨", "bg-bad"], INSTALL_FAILED: ["설치 실패", "bg-bad"],
 };
+const LIVE: Record<string, [string, string]> = {
+  running: ["실행 중", "bg-ok"], starting: ["켜는 중", "bg-warn"], stopping: ["끄는 중", "bg-warn"], offline: ["꺼짐", "bg-white/40"],
+};
+
+/** 서버가 지금 켜져 있는지 (15초마다). 못 물어보면 "unknown" */
+function useLiveState(id: string, on: boolean) {
+  const [state, setState] = useState<string | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let stop = false;
+    const tick = async () => {
+      try { const r = await api<{ state: string }>(`/api/servers/${id}/resources`); if (!stop) setState(r.state); }
+      catch { if (!stop) setState("unknown"); }
+    };
+    void tick();
+    const t = setInterval(tick, 15_000);
+    return () => { stop = true; clearInterval(t); };
+  }, [id, on]);
+  return state;
+}
+
 const day = (d: string) => new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 type Net = { allocations: { ip: string; port: number; is_default: boolean }[]; domains: { hostname: string }[]; connectHost?: string; publicIp: string | null };
 
@@ -50,6 +71,7 @@ export function Panel({ id }: { id: string }) {
     window.addEventListener("aude:goto", on);
     return () => window.removeEventListener("aude:goto", on);
   }, []);
+  const live = useLiveState(id, s?.status === "ACTIVE");
   if (!s) return <Loading error={error} />;
   const p = s.permissions;
   const ptero = s.backend === "PTERODACTYL";
@@ -107,7 +129,8 @@ export function Panel({ id }: { id: string }) {
   const cur = mains.find((m) => m.id === main) ?? mains[0]!;
   const curSub = cur.subs.find((x) => x.id === sub[cur.id]) ?? cur.subs[0]!;
   const props = { s, reload };
-  const [label, dot] = STATUS[s.status] ?? [s.status, "bg-muted"];
+  // 설치가 끝난 서버는 실제로 켜져 있는지를 보여준다
+  const [label, dot] = s.status === "ACTIVE" ? (LIVE[live ?? ""] ?? (live ? ["연결 안 됨", "bg-bad"] : ["확인 중", "bg-white/30"])) : STATUS[s.status] ?? [s.status, "bg-muted"];
   const def = net.data?.allocations.find((a) => a.is_default);
   const addr = net.data?.domains[0]?.hostname ?? (def ? `${net.data?.connectHost ?? net.data?.publicIp ?? def.ip}:${def.port}` : s.lxcIp ?? null);
   const bedrockAddr = def ? { host: net.data?.connectHost ?? net.data?.publicIp ?? def.ip, port: def.port } : null;

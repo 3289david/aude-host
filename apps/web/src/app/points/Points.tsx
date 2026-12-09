@@ -89,7 +89,7 @@ function Charge() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {AMOUNTS.map((v) => (
               <button key={v} onClick={() => { setAmount(v); setCustom(""); }} className={pill(!custom && amount === v)}>
-                <div className="text-xl font-extrabold tabular-nums">{v.toLocaleString()} P</div>
+                <div className="whitespace-nowrap text-lg font-extrabold tabular-nums sm:text-xl">{v.toLocaleString()}<span className="ml-0.5 text-sm text-muted">P</span></div>
               </button>
             ))}
             <label className={cx(pill(!!custom), "cursor-text")}>

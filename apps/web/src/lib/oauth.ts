@@ -1,10 +1,10 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { db, t, eq } from "@aude/db";
+import { db, t, eq, and, ne } from "@aude/db";
 import { appUrl } from "@aude/core/env";
 import { randomToken, safeEqual } from "@aude/core/security";
-import { createSession } from "./session";
+import { createSession, getUser } from "./session";
 import { recordLogin } from "./auth";
 
 /** 소셜 로그인 시작: state/next 쿠키를 심고 제공자 로그인 화면으로 보낸다 */
@@ -42,6 +42,15 @@ export async function finishOAuthLogin(id: Ident, next: string) {
   const col = id.provider === "google" ? t.users.googleId : t.users.githubId;
   let user = await db.query.users.findFirst({ where: eq(col, id.providerId) });
   const link = id.provider === "google" ? { googleId: id.providerId } : { githubId: id.providerId };
+  // 이미 로그인한 상태(계정 → 연결)라면 지금 계정에 붙인다
+  const cur = await getUser().catch(() => null);
+  if (cur) {
+    const other = await db.query.users.findFirst({ where: and(eq(col, id.providerId), ne(t.users.id, cur.id)), columns: { id: true } });
+    if (other) return NextResponse.redirect(appUrl(`/account?tab=links&error=${id.provider}_taken`));
+    await db.update(t.users).set(link).where(eq(t.users.id, cur.id));
+    await rememberAvatar(cur.id, id.provider, id.avatar);
+    return NextResponse.redirect(appUrl(`/account?tab=links&linked=${id.provider}`));
+  }
   if (!user && id.email && id.emailVerified) {
     const byEmail = await db.query.users.findFirst({ where: eq(t.users.email, id.email.toLowerCase()) });
     if (byEmail) { await db.update(t.users).set(link).where(eq(t.users.id, byEmail.id)); user = byEmail; }

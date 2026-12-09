@@ -15,7 +15,7 @@ const EP: { m: string; p: string; scope: string; d: string; ex: string }[] = [
 export default function Page() {
   return (
     <Shell hero={{ title: "API", accent: "토큰 하나로 자동화." }}>
-      <p className="mx-auto max-w-3xl text-center text-muted">계정 설정 &gt; API 토큰에서 토큰을 발급하세요. 모든 요청에 <code className="font-mono">Authorization: Bearer aude_...</code> 헤더가 필요합니다. 토큰별로 분당 120회까지 호출할 수 있습니다.</p>
+      <p className="mx-auto max-w-3xl text-center text-muted">계정 설정 &gt; API 토큰에서 토큰을 만들어 주세요. 모든 요청에 <code className="font-mono">Authorization: Bearer aude_...</code> 헤더가 필요해요. 토큰마다 1분에 120번까지 부를 수 있어요.</p>
       <div className="mt-8 space-y-5">
         {EP.map((e) => (
           <section key={e.m + e.p} className="rounded-xl border border-line bg-panel p-5">
@@ -38,7 +38,7 @@ jobs:
           curl -fsS -X POST ${base}/api/v1/servers/\${{ vars.AUDE_SERVER_ID }}/deploy \\
             -H "Authorization: Bearer \${{ secrets.AUDE_TOKEN }}" \\
             -H "Content-Type: application/json" -d '{"sha":"\${{ github.sha }}"}'`}</pre>
-        <p className="mt-3 text-sm text-muted">오류 응답은 <code className="font-mono">{`{"error":"메시지"}`}</code> 형식이며 401(토큰), 403(권한), 404, 429(호출 한도) 상태 코드를 사용합니다.</p>
+        <p className="mt-3 text-sm text-muted">오류 응답은 <code className="font-mono">{`{"error":"메시지"}`}</code> 형식이며 401(토큰), 403(권한), 404, 429(호출 한도) 상태 코드를 써요.</p>
       </section>
     </Shell>
   );
