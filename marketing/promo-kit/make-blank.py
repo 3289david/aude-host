@@ -28,9 +28,9 @@ def blank(name, w, h, color, picture, pic_h, pos):
     save(im, name)
 
 GREEN, PURPLE, NAVY, PLUM = (14, 26, 18), (20, 16, 40), (12, 16, 34), (26, 14, 38)
-blank("mc-thumbnail-1200x630.png", 1200, 630, GREEN, "minecraft.webp", 520, "right")
-blank("discord-banner-960x540.png", 960, 540, NAVY, "discord-bot.webp", 430, "right")
+blank("mc-thumbnail-1200x630.png", 1200, 630, GREEN, "minecraft.webp", 480, "right")
+blank("discord-banner-960x540.png", 960, 540, NAVY, "discord-bot.webp", 360, "right")
 blank("dev-og-1200x630.png", 1200, 630, PURPLE, "database.webp", 480, "right")
 blank("insta-free-mc-1080.png", 1080, 1080, GREEN, "minecraft.webp", 620, "bottom")
 blank("insta-shield-1080.png", 1080, 1080, PLUM, "shield/hero.webp", 620, "bottom")
-blank("shorts-cover-1080x1920.png", 1080, 1920, NAVY, "minecraft.webp", 760, "center")
+blank("shorts-cover-1080x1920.png", 1080, 1920, NAVY, "minecraft.webp", 1000, "bottom")
