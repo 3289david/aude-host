@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aude Host 홍보 키트</title>
+<meta name="claude:search" content="Aude Host 서버 호스팅을 알리는 홍보 키트예요. 마인크래프트 커뮤니티, 디스코드 서버, 봇 개발자 커뮤니티, 개발자 커뮤니티, SNS, 쇼츠, 블로그마다 맞춘 글을 복사 버튼과 함께 보여 주고, 각 채널에 쓸 배너 · 썸네일 이미지도 함께 담았어요. 어두운 보라색 화면의 마케팅 자료집이에요.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 친근한 해요체, 운영자가 직접 쓰는 솔직한 톤. 자료집이라 차분하게
+   IDEA: 채널별 '보도자료 봉투' — 채널마다 한 칸, 글 · 이미지 · 올리는 요령이 한 묶음
+   PICTURE: 실제로 만든 배너 이미지들이 첫 화면의 그림 (가로로 넘겨 보는 필름 스트립)
+   COLOUR and TYPE: Aude 브랜드의 밤 보라 (#05060a 바탕, #8b6cff 보라, #a3e68c 잔디 초록 포인트), Pretendard
+   LAYOUT: 위 필름 스트립 → 채널 바로가기 → 채널마다 [글 | 이미지 · 요령] 두 칸 */
+:root{color-scheme:dark;--bg:#07070d;--panel:#11101c;--line:#26233d;--ink:#ecebf5;--mut:#a3a1b8;--brand:#8b6cff;--lav:#c4b5fd;--grass:#a3e68c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+header.band{padding-bottom:20px;background:radial-gradient(1200px 500px at 75% -10%,#2a1f63 0%,transparent 60%)}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 12px;text-wrap:balance;letter-spacing:-.02em}
+.lead{color:var(--mut);max-width:60ch;margin:0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:28px;color:var(--lav)}
+.brand i{width:12px;height:12px;border-radius:4px;background:var(--brand);box-shadow:0 0 18px var(--brand)}
+.strip{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px max(5vw,16px) 24px;scrollbar-width:thin}
+.strip figure{flex:none;margin:0;scroll-snap-align:start}
+.strip img{display:block;height:clamp(220px,34vw,360px);width:auto;border-radius:14px;border:1px solid var(--line)}
+.strip figcaption{font-size:13px;color:var(--mut);margin-top:8px}
+.stripnav{display:flex;gap:8px;justify-content:flex-end;padding:0 max(5vw,16px)}
+button{font:inherit;cursor:pointer}
+.nb{min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.nb:focus-visible,.copy:focus-visible,nav a:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+nav.scroll{display:flex;gap:8px;padding:14px max(5vw,16px);border-block:1px solid var(--line);background:#0b0a14}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+nav a{color:var(--ink);text-decoration:none;padding:9px 16px;border-radius:999px;border:1px solid var(--line);font-size:14px;white-space:nowrap}
+nav a:hover{border-color:var(--brand)}
+section.ch{border-bottom:1px solid var(--line)}
+.ch h2{font-size:32px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.where{color:var(--mut);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.post{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.post+.post{margin-top:18px}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--lav);font-weight:600}
+.copy{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:#fff;color:#07070d;font-weight:700;font-size:14px;white-space:nowrap}
+.copy.done{background:var(--grass)}
+.post pre{margin:0;padding:18px 18px 20px;white-space:pre-wrap;font:15px/1.7 Pretendard,"Malgun Gothic",sans-serif;color:var(--ink);max-height:520px;overflow:auto}
+.side img{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--line)}
+.side .cap{font-size:13px;color:var(--mut);margin:8px 0 20px}
+.tips{background:#0d0c17;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.tips h3{font-size:16px;margin:0 0 8px}
+.tips ul{margin:0;padding-left:18px;color:var(--mut);font-size:15px}
+.tips li+li{margin-top:6px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:28px}
+.fact{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fact b{display:block;font-size:22px;color:var(--grass);white-space:nowrap}
+.fact span{font-size:14px;color:var(--mut)}
+.plan{width:100%;border-collapse:collapse;font-size:15px}
+.plan th,.plan td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
+.plan th{color:var(--lav);font-weight:600}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+footer.band{color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--lav)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.copy{transition:background .2s}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="brand"><i></i>Aude Host 홍보 키트</div>
+  <h1>올릴 곳마다 다르게 쓴 글과 이미지</h1>
+  <p class="lead">마크 커뮤니티엔 친구처럼, 개발자 커뮤니티엔 기술 얘기로. 글은 복사 버튼으로 바로 가져가고, 이미지는 오른쪽 클릭(휴대폰은 길게 누르기)으로 저장하세요.</p>
+  <div class="facts" id="facts"></div>
+</div></header>
+
+<div class="stripnav"><button class="nb" id="prev" aria-label="이전 이미지">‹</button><button class="nb" id="next" aria-label="다음 이미지">›</button></div>
+<div class="strip" id="strip"></div>
+
+<nav class="scroll" id="nav"></nav>
+<main id="main"></main>
+
+<section class="band" id="price"><div class="wrap">
+  <h2 style="font-size:32px;margin:0 0 6px">글에 쓴 숫자 (2026년 12월 기준)</h2>
+  <p class="where">값이 바뀌면 글도 같이 고쳐 주세요. 모두 30일 기준, 자동 결제 없음.</p>
+  <table class="plan stack"><thead><tr><th>종류</th><th>무료</th><th>가장 싼 요금제</th><th>많이 고르는 크기</th></tr></thead><tbody id="plan"></tbody></table>
+</div></section>
+<footer class="band"><div class="wrap">이미지와 이 페이지 원본은 저장소의 <code>marketing/promo-kit/</code> 에 있어요. 다른 사람의 후기나 숫자를 지어내지 않았어요. 실제 후기가 생기면 그때 넣어 주세요.</div></footer>
+
+<script>
+{
+const IMGS=[
+ ["img/mc-thumbnail-1200x630.png","마크 커뮤니티 썸네일 · 1200×630"],
+ ["img/discord-banner-960x540.png","디스코드 홍보 배너 · 960×540"],
+ ["img/dev-og-1200x630.png","개발자 커뮤니티 · 1200×630"],
+ ["img/insta-free-mc-1080.png","인스타 · 무료 마크 1080×1080"],
+ ["img/insta-shield-1080.png","인스타 · 공격 차단 1080×1080"],
+ ["img/shorts-cover-1080x1920.png","쇼츠 · 릴스 커버 1080×1920"],
+ ["img/icon-512.png","프로필 아이콘 · 512×512"]];
+const FACTS=[["4GB 무료","마크 서버 램, 7일마다 버튼으로 연장"],["500원","봇 · 웹 · DB 한 달 최저가"],["1분","서버가 만들어지는 보통 시간"],["0원","디도스 · 봇 공격 차단 추가 요금"]];
+const PLAN=[["마인크래프트","램 4GB · CPU 4코어 · 20GB","1GB 1,500원","4GB 6,000원"],["디스코드 봇 · 웹사이트","램 1GB · CPU 1코어 (마크 말고 하나)","0.5GB 500원","1GB 1,000원"],["데이터베이스","위 무료 하나로 가능","0.5GB · 10GB 500원","1GB · 25GB 1,200원"]];
+
+const CH=[
+{id:"minecraft",name:"마크 커뮤니티",where:"네이버 마크 카페 서버 홍보 게시판, 디시 마크 갤러리, 마크 서버 홍보 디스코드",img:0,
+ posts:[
+ ["카페 · 긴 글 (해요체)",`[서버 호스팅] 램 4GB 마크 서버, 무료로 드려요 (운영자가 직접 올려요)
+
+안녕하세요! 한국 서버 호스팅 Aude Host 를 운영하고 있어요.
+친구들이랑 마크 하려고 서버 찾다 보면, 렉 걸리는 무료 서버 아니면 비싼 유료 서버밖에 없어서 직접 만들었어요.
+
+■ 무료로 드리는 것
+- 램 4GB · CPU 4코어 · 저장공간 20GB
+- 7일마다 버튼 한 번 누르면 계속 무료
+- 만드는 데 보통 1분
+
+■ 이런 게 돼요
+- Paper · Purpur · Fabric · Forge · NeoForge 중에 골라서 시작
+- 플러그인 · 모드 · 모드팩을 눌러서 설치
+- Geyser 를 켜면 휴대폰(베드락) · 콘솔 친구도 같은 서버에
+- 숫자 IP 말고 내이름.krl.kr 같은 무료 주소
+- 디도스 · 봇 접속 공격은 기본으로 막아요 (추가 요금 없음)
+- 모르는 건 서버 화면의 AI 에게 "렉 원인 찾아줘" 처럼 말로
+
+■ 더 크게 쓰고 싶으면
+1GB 한 달 1,500원부터, 4GB 6,000원. 자동 결제는 없어요.
+
+가입할 때 휴대폰 인증을 하는데, 무료 서버를 여러 계정으로 받아 가는 걸 막으려는 거예요. 번호는 확인에만 써요.
+
+👉 aude.kr
+궁금한 건 댓글로 남겨 주세요. 직접 답할게요!`],
+ ["디시 · 짧은 글 (편한 말투)",`마크 서버 공짜로 여는 곳 만들었음 (운영자임)
+
+램 4GB / CPU 4코어 / 20GB
+7일마다 버튼 누르면 계속 무료
+페이퍼 퍼퍼 패브릭 포지 다 되고 모드팩도 클릭 설치
+지오이저 켜면 폰 친구도 들어옴
+디도스 막는 거 기본
+
+aude.kr
+
+광고 맞음. 써 보고 별로면 욕해도 됨`]],
+ tips:["카페 · 갤러리마다 홍보 게시판과 말머리 규칙이 달라요. 올리기 전에 공지를 먼저 읽어요.","운영자라고 처음부터 밝혀요. 숨기면 홍보 글로 신고당하기 쉬워요.","같은 글을 여러 곳에 한꺼번에 올리지 말고, 하루 한두 곳씩.","댓글 질문에 빨리 답하는 게 글보다 효과가 커요."]},
+
+{id:"discord",name:"디스코드 서버 홍보",where:"서버 홍보 채널, 마크 · 게임 디스코드의 #홍보 채널, 내 디스코드 공지",img:1,
+ posts:[
+ ["홍보 채널 · 짧은 글",`**Aude Host · 무료 마크 서버 & 24시간 디스코드 봇**
+
+🟩 마크 서버 **램 4GB 무료** (7일마다 버튼 한 번으로 연장)
+🤖 디스코드 봇 **한 달 500원부터** · 무료 1GB 하나
+🛡️ 디도스 · 봇 접속 공격 차단 기본
+🧠 모르는 건 AI 에게 말로 부탁
+
+시작 ➜ https://aude.kr
+질문 ➜ https://discord.gg/MJXNtmpnAh`],
+ ["내 디스코드 공지 · 임베드 JSON (봇이나 웹훅으로 보내기)",`{
+  "embeds": [{
+    "title": "무료 마크 서버, 1분이면 열려요",
+    "url": "https://aude.kr",
+    "color": 9137407,
+    "description": "램 4GB · CPU 4코어 · 20GB 를 무료로 드려요.\\n7일마다 버튼 한 번으로 계속 쓸 수 있어요.",
+    "fields": [
+      {"name": "봇 · 웹 · DB", "value": "한 달 500원부터", "inline": true},
+      {"name": "공격 차단", "value": "모든 서버에 기본", "inline": true},
+      {"name": "결제", "value": "자동 결제 없음", "inline": true}
+    ],
+    "footer": {"text": "Aude Host · aude.kr"}
+  }]
+}`]],
+ tips:["홍보 채널은 글이 빨리 밀려요. 짧게, 링크는 맨 아래 두 개만.","배너 이미지(960×540)를 같이 올리면 눈에 훨씬 잘 띄어요.","임베드 JSON 은 우리 서버 공지 채널 웹훅에 그대로 보내면 돼요.","같은 서버에 하루 한 번 넘게 올리면 대부분 규칙 위반이에요."]},
+
+{id:"botdev",name:"봇 개발자 커뮤니티",where:"디스코드 봇 개발 디스코드 · 커뮤니티, 봇 리스트 사이트 커뮤니티",img:2,
+ posts:[
+ ["기술 위주 소개 글",`디스코드 봇 24시간 호스팅, 한 달 500원부터 (GitHub 푸시하면 자동 배포)
+
+봇 만들고 나서 "어디에 올려 두지?"가 제일 귀찮아서, 한국에서 쓰기 편한 호스팅을 만들었어요. Aude Host 예요.
+
+[런타임]
+Node.js · Bun · Python · Java 템플릿에서 골라 시작
+
+[배포]
+- GitHub 저장소 연결 → push 할 때마다 자동으로 새 코드로 교체
+- 실패하면 이전 배포로 되돌리기
+- 파일 관리자 · SFTP · 웹 콘솔도 있어요
+
+[운영]
+- 봇이 멈추면 자동으로 다시 켜고, 웹훅(디스코드 포함)으로 알림
+- 서버마다 포트 100개, 트래픽 무제한, 백업 10개
+- API 토큰으로 전원 · 배포를 코드에서 제어
+
+[DB]
+- 서버 안 MySQL 은 무제한
+- 따로 쓰는 MySQL · PostgreSQL · Redis 는 0.5GB · 10GB 에 한 달 500원부터
+
+[가격]
+0.5GB 500원 · 1GB 1,000원 · 2GB 2,000원 (30일, 자동 결제 없음)
+처음엔 1GB 하나 무료로 써 볼 수 있어요.
+
+음악 봇용 Lavalink 서버도 따로 만들 수 있어요.
+
+https://aude.kr
+써 보시고 불편한 점 말해 주시면 바로 고칠게요.`]],
+ tips:["개발자는 가격표와 기능 목록을 좋아해요. 감성 문구보다 사실을 앞에.","\"무엇이 안 되는지\"를 물어보면 솔직하게 답해요. 신뢰가 쌓여요.","코드 예시(웹훅으로 알림 받기, API 로 재시작)를 댓글로 이어 달면 반응이 좋아요."]},
+
+{id:"devcom",name:"개발자 커뮤니티",where:"긱뉴스(Show GN), OKKY, 커리어리, velog · 티스토리 기술 블로그",img:2,
+ posts:[
+ ["Show GN · 짧은 소개",`Show GN: Aude Host – 마크 서버 · 디스코드 봇 · DB 를 버튼으로 올리는 한국 호스팅
+
+- 마인크래프트 서버(램 4GB)와 봇 · 웹 · DB 하나를 무료로 제공해요. 7일마다 버튼으로 연장해요
+- 유료는 30일 단위 500원부터, 자동 결제 없이 필요한 만큼만
+- GitHub push 자동 배포, SFTP, 웹 콘솔, 서버마다 백업 10개
+- 디도스 차단(Audefend): 해외 게이트웨이에서 nftables 로 거르고 WireGuard 로 넘겨서 원본 IP 를 숨겨요. 마크는 접속 단계(핸드셰이크)까지 검사해 봇 접속을 막아요
+- 서버 화면의 AI 에게 말로 부탁하면 설정 · 플러그인 설치를 대신해요 (위험한 작업은 확인 후 실행)
+
+https://aude.kr
+피드백 부탁드려요. 특히 가격과 첫 화면이 이해하기 쉬운지 궁금해요.`],
+ ["기술 블로그 · 글 뼈대 (홍보보다 이야기로)",`제목: 집 서버 IP 를 숨기면서 마크 서버 디도스를 막은 방법
+
+1. 왜 필요했나
+   - 게임 서버는 IP 가 그대로 드러나서 공격받기 쉬움
+2. 구조
+   - 손님 → 해외 게이트웨이(nftables 로 1차 차단) → WireGuard → 집 서버
+   - 게이트웨이가 여러 대면 DNS 가 살아 있는 곳만 가리키게 (1분마다)
+   - 집 서버는 연결마다 들어온 터널로 답장 (진짜 손님 IP 유지)
+3. 마인크래프트 전용 필터
+   - 핸드셰이크 검사, 공격 중엔 포트별로만 강하게
+   - PROXY 프로토콜로 서버에 진짜 IP 전달
+4. 실수한 것들
+   - 시스템 포트(SSH)를 넘기다 게이트웨이 관리 접속이 막힐 뻔한 이야기
+5. 숫자로 본 결과 (실제 측정값이 생기면 채우기)
+
+마지막 줄: 이렇게 만든 걸 Aude Host 에서 모든 서버에 기본으로 넣었어요 → aude.kr`]],
+ tips:["긱뉴스 · OKKY 는 광고 냄새가 나면 바로 식어요. 만든 이유와 기술 선택을 앞에.","피드백을 구체적으로 부탁하면 댓글이 달려요 (가격 · 첫 화면 · 이름).","기술 글은 숫자가 생명이에요. 측정값이 없으면 지어내지 말고 빈칸으로 두고, 나중에 채워요."]},
+
+{id:"sns",name:"X · 스레드 · 인스타",where:"X(트위터), 스레드, 인스타그램 피드",img:3,
+ posts:[
+ ["X · 스레드 (3개 돌려 쓰기)",`① 친구들이랑 마크 서버 열고 싶은데 돈 쓰기 싫을 때
+램 4GB 무료, 1분이면 열려요
+aude.kr
+
+② 디스코드 봇 24시간 켜 두는 데 한 달 500원
+GitHub 에 push 하면 알아서 새 코드로 바뀌어요
+aude.kr
+
+③ 서버 설정 몰라도 돼요
+"렉 원인 찾아줘" "에센셜 깔아줘"
+말로 하면 AI 가 대신해요
+aude.kr`],
+ ["인스타 캡션 (무료 마크 이미지와 함께)",`친구들이랑 마크 하고 싶을 때, 서버는 공짜로 🟩
+
+램 4GB · CPU 4코어 · 20GB
+7일마다 버튼 한 번이면 계속 무료
+폰(베드락) 친구도 같이 들어와요
+
+프로필 링크 → aude.kr
+
+#마인크래프트 #마크서버 #마크서버무료 #마인크래프트서버 #마크 #디스코드봇 #서버호스팅`],
+ ["인스타 캡션 (공격 차단 이미지와 함께)",`서버가 자꾸 터진다면, 공격일 수도 있어요 🛡️
+
+Aude Host 의 모든 서버엔 Audefend 가 기본이에요
+디도스 · 봇 접속 공격을 추가 요금 없이 막아요
+
+aude.kr
+
+#마크서버 #디도스 #마인크래프트 #서버호스팅`]],
+ tips:["X · 스레드는 한 번에 하나의 장점만. 링크는 맨 끝.","인스타는 이미지가 전부예요. 1080×1080 두 장을 번갈아 써요.","해시태그는 5~8개면 충분해요."]},
+
+{id:"shorts",name:"쇼츠 · 릴스 · 틱톡",where:"유튜브 쇼츠, 인스타 릴스, 틱톡 (세로 30초)",img:5,
+ posts:[
+ ["30초 대본 (화면 · 자막 · 말)",`[0~3초] 화면: 커버 이미지 "마크 서버 1분 만에 공짜로"
+말: "마크 서버, 아직도 돈 내고 여세요?"
+
+[3~10초] 화면: aude.kr 첫 화면 → '무료 서버 받기' 누르기
+자막: 가입 → 버튼 하나
+말: "여기서 버튼 하나 누르면"
+
+[10~18초] 화면: 서버가 만들어지는 화면, 1분 타이머
+자막: 램 4GB · CPU 4코어 · 무료
+말: "램 4GB 서버가 1분 만에 생겨요"
+
+[18~25초] 화면: 서버 주소 복사 → 마크 '서버 추가'에 붙여 넣고 접속
+자막: 친구한테 주소만 보내면 끝
+말: "주소 복사해서 친구한테 보내면 끝"
+
+[25~30초] 화면: 로고 + aude.kr
+자막: 7일마다 버튼 한 번으로 계속 무료
+말: "링크는 프로필에!"`],
+ ["찍기 전 체크",`- 실제 화면을 녹화해요 (만들어진 화면 쓰지 않기)
+- 1분 타이머는 실제로 걸린 시간 그대로
+- 개인 정보(이메일 · 휴대폰 번호)가 화면에 안 나오게
+- 첫 3초 자막은 크게, 화면 위쪽 1/3 안에
+- 배경 음악은 저작권 없는 것만`]],
+ tips:["첫 3초가 전부예요. 질문으로 시작해요.","실제로 1분이 넘게 걸리면 \"1분\"이라고 말하지 말고 시간 그대로 보여 줘요.","같은 영상을 세 곳(쇼츠 · 릴스 · 틱톡)에 같이 올려요."]},
+
+{id:"blog",name:"블로그 (검색 유입)",where:"네이버 블로그, 티스토리 — 검색으로 오래 들어오는 글",img:0,
+ posts:[
+ ["검색용 글 · 제목과 뼈대",`제목: 마인크래프트 서버 무료로 여는 법 (램 4GB, 2026년)
+
+노릴 검색어: 마크 서버 무료, 마인크래프트 서버 만들기, 마크 서버 여는 법, 마크 서버 호스팅
+
+1. 마크 서버를 여는 세 가지 방법
+   - 내 컴퓨터로 열기 (공짜지만 컴퓨터를 계속 켜 둬야 함)
+   - 해외 무료 호스팅 (대기열 · 낮은 사양)
+   - 국내 호스팅 (빠르고 한국어)
+2. Aude Host 로 무료 서버 열기 (사진 5장)
+   가입 → 휴대폰 인증 → 무료 서버 받기 → 버전 고르기 → 주소 복사
+3. 친구 초대하기 (멀티플레이 → 서버 추가)
+4. 폰(베드락) 친구도 들어오게 하기 (Geyser 켜기)
+5. 플러그인 · 모드팩 설치하기
+6. 자주 묻는 것
+   - 정말 계속 무료인가요? → 7일마다 버튼 한 번
+   - 렉이 걸려요 → AI 에게 "렉 원인 찾아줘"
+
+마지막: aude.kr 링크 + 썸네일 이미지`]],
+ tips:["블로그 글은 홍보보다 \"방법\" 글로. 검색으로 몇 달 동안 계속 들어와요.","사진은 실제 화면을 찍어서 넣어요.","제목에 연도를 넣고, 내용이 바뀌면 고쳐 줘요."]}
+];
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("facts").innerHTML=FACTS.map(([b,s])=>`<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+document.getElementById("strip").innerHTML=IMGS.map(([src,cap])=>`<figure><img src="${src}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`).join("");
+document.getElementById("plan").innerHTML=PLAN.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+document.getElementById("nav").innerHTML=CH.map(c=>`<a href="#${c.id}">${esc(c.name)}</a>`).join("")+`<a href="#price">숫자 확인</a>`;
+let n=0;
+document.getElementById("main").innerHTML=CH.map(c=>`<section class="ch band" id="${c.id}"><div class="wrap">
+  <h2>${esc(c.name)}</h2><p class="where">${esc(c.where)}</p>
+  <div class="grid"><div>${c.posts.map(([t,body])=>{const i=n++;return `<div class="post"><div class="ph"><span>${esc(t)}</span><button class="copy" data-i="${i}">복사</button></div><pre id="p${i}">${esc(body)}</pre></div>`}).join("")}</div>
+  <div class="side"><img src="${IMGS[c.img][0]}" alt="${esc(IMGS[c.img][1])}" loading="lazy"><p class="cap">같이 올릴 이미지 · ${esc(IMGS[c.img][1])}</p>
+  <div class="tips"><h3>올릴 때 요령</h3><ul>${c.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div></div>
+</div></section>`).join("");
+
+document.getElementById("main").addEventListener("click",async e=>{
+  const b=e.target.closest(".copy");if(!b)return;
+  const pre=document.getElementById("p"+b.dataset.i);
+  try{await navigator.clipboard.writeText(pre.textContent);b.textContent="복사했어요";b.classList.add("done")}
+  catch{const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="선택됨 · Ctrl+C"}
+  setTimeout(()=>{b.textContent="복사";b.classList.remove("done")},1800);
+});
+const strip=document.getElementById("strip");
+const step=d=>{const f=strip.querySelector("figure");strip.scrollBy({left:d*((f?.offsetWidth||300)+16),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})};
+document.getElementById("prev").addEventListener("click",()=>step(-1));
+document.getElementById("next").addEventListener("click",()=>step(1));
+strip.tabIndex=0;strip.addEventListener("keydown",e=>{if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1)});
+}
+</script>
+</body>
+</html>
