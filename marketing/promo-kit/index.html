@@ -68,8 +68,8 @@ footer.band{color:var(--mut);font-size:14px}
 <body>
 <header class="band"><div class="wrap">
   <div class="brand"><i></i>Aude Host 홍보 키트</div>
-  <h1>올릴 곳마다 다르게 쓴 글과 이미지</h1>
-  <p class="lead">일반 사용자용과 개발자용을 나눠 썼습니다. 일반 사용자용 글에는 램 · CPU 같은 말을 쓰지 않았습니다. 글은 복사 버튼으로, 이미지는 오른쪽 클릭(휴대폰은 길게 누르기)으로 저장합니다.</p>
+  <h1>올릴 곳마다 글과 이미지를 따로 만들었습니다</h1>
+  <p class="lead">일반 사용자용 글에는 램 · CPU 같은 말을 쓰지 않았습니다. 이미지는 글자 없이 만들어 두었습니다.</p>
   <div class="facts" id="facts"></div>
 </div></header>
 
@@ -84,29 +84,17 @@ footer.band{color:var(--mut);font-size:14px}
   <p class="where">내부 확인용입니다. 값이 바뀌면 글도 같이 고칩니다. 모두 30일 기준, 자동 결제 없음.</p>
   <table class="plan stack"><thead><tr><th>종류</th><th>무료</th><th>가장 싼 요금제</th><th>많이 고르는 크기</th></tr></thead><tbody id="plan"></tbody></table>
 </div></section>
-<section class="band" id="blank"><div class="wrap">
-  <h2 style="font-size:32px;margin:0 0 6px">글자 없는 이미지</h2>
-  <p class="where">빛 효과 없이 단색 바탕 + 그림 + 로고 마크만 넣었습니다. 왼쪽(세로 이미지는 위쪽) 빈 곳에 글자를 직접 넣으면 됩니다. 오른쪽 클릭으로 저장.</p>
-  <div class="facts" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-    <figure style="margin:0"><img src="img-blank/mc-thumbnail-1200x630.png" alt="마크 썸네일 1200×630" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">마크 썸네일 1200×630</figcaption></figure>
-    <figure style="margin:0"><img src="img-blank/discord-banner-960x540.png" alt="디스코드 배너 960×540" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">디스코드 배너 960×540</figcaption></figure>
-    <figure style="margin:0"><img src="img-blank/dev-og-1200x630.png" alt="개발자 1200×630" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">개발자 1200×630</figcaption></figure>
-    <figure style="margin:0"><img src="img-blank/insta-free-mc-1080.png" alt="인스타 마크 1080×1080" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">인스타 마크 1080×1080</figcaption></figure>
-    <figure style="margin:0"><img src="img-blank/insta-shield-1080.png" alt="인스타 공격 차단 1080×1080" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">인스타 공격 차단 1080×1080</figcaption></figure>
-    <figure style="margin:0"><img src="img-blank/shorts-cover-1080x1920.png" alt="쇼츠 커버 1080×1920" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">쇼츠 커버 1080×1920</figcaption></figure>
-  </div>
-</div></section>
 <footer class="band"><div class="wrap">이미지와 이 페이지 원본은 저장소의 <code>marketing/promo-kit/</code> 에 있습니다. 후기나 숫자는 지어내지 않았습니다. 올릴 곳은 2026년 12월에 찾은 곳이라, 올리기 전에 각 곳의 홍보 규칙을 꼭 확인합니다. 디스호스트처럼 다른 호스팅이 운영하는 곳은 뺐습니다.</div></footer>
 
 <script>
 {
 const IMGS=[
- ["img/mc-thumbnail-1200x630.png","마크 커뮤니티 썸네일 · 1200×630"],
- ["img/discord-banner-960x540.png","디스코드 홍보 배너 · 960×540"],
- ["img/dev-og-1200x630.png","개발자 커뮤니티 · 1200×630"],
- ["img/insta-free-mc-1080.png","인스타 · 무료 마크 1080×1080"],
- ["img/insta-shield-1080.png","인스타 · 공격 차단 1080×1080"],
- ["img/shorts-cover-1080x1920.png","쇼츠 · 릴스 커버 1080×1920"],
+ ["img-blank/mc-thumbnail-1200x630.png","마크 커뮤니티 썸네일 · 1200×630"],
+ ["img-blank/discord-banner-960x540.png","디스코드 홍보 배너 · 960×540"],
+ ["img-blank/dev-og-1200x630.png","개발자 커뮤니티 · 1200×630"],
+ ["img-blank/insta-free-mc-1080.png","인스타 · 무료 마크 1080×1080"],
+ ["img-blank/insta-shield-1080.png","인스타 · 공격 차단 1080×1080"],
+ ["img-blank/shorts-cover-1080x1920.png","쇼츠 · 릴스 커버 1080×1920"],
  ["img/icon-512.png","프로필 아이콘 · 512×512"]];
 const FACTS=[["무료","마크 서버 (친구 10명 정도), 7일마다 버튼으로 연장"],["500원","봇 · 웹 · DB 한 달 최저가 (개발자용)"],["0원","서버 공격 차단 추가 요금"]];
 const PLAN=[["마인크래프트","램 4GB · CPU 4코어 · 20GB","1GB 1,500원","4GB 6,000원"],["디스코드 봇 · 웹사이트","램 1GB · CPU 1코어 (마크 말고 하나)","0.5GB 500원","1GB 1,000원"],["데이터베이스","위 무료 하나로 가능","0.5GB · 10GB 500원","1GB · 25GB 1,200원"]];
@@ -161,14 +149,14 @@ https://aude.kr
 문의 https://discord.gg/MJXNtmpnAh`],
  ["우리 디스코드 공지 · 임베드 JSON (웹훅으로 보내기)",`{
   "embeds": [{
-    "title": "마크 서버, 무료로 열 수 있습니다",
+    "title": "마크 서버를 무료로 열 수 있습니다",
     "url": "https://aude.kr",
     "color": 9137407,
     "description": "친구 10명 정도 같이 놀 수 있는 서버를 무료로 드립니다.\\n7일마다 버튼 한 번 누르면 계속 쓰실 수 있습니다.",
     "fields": [
-      {"name": "모드팩", "value": "눌러서 설치", "inline": true},
-      {"name": "공격 차단", "value": "모든 서버 기본", "inline": true},
-      {"name": "결제", "value": "자동 결제 없음", "inline": true}
+      {"name": "모드팩", "value": "눌러서 설치합니다", "inline": true},
+      {"name": "공격 차단", "value": "모든 서버에 기본으로 들어 있습니다", "inline": true},
+      {"name": "결제", "value": "자동 결제가 없습니다", "inline": true}
     ],
     "footer": {"text": "Aude Host · aude.kr"}
   }]
@@ -177,17 +165,17 @@ https://aude.kr
 
 {id:"sns",group:"gen",name:"X · 스레드 · 인스타",places:[["X (트위터)", "https://x.com", "글 3개를 며칠 간격으로"], ["스레드", "https://www.threads.net", "글 3개를 며칠 간격으로"], ["인스타그램 피드", "https://www.instagram.com", "이미지 2장 + 캡션"], ["인스타그램 스토리", "https://www.instagram.com", "피드 올린 날 공유"], ["카카오톡 오픈채팅 마크 방", "https://open.kakao.com", "홍보 허용된 방에서만, 짧은 글"]],img:3,
  posts:[
- ["X · 스레드 (3개 돌려 쓰기)",`① 친구들이랑 마크 할 서버, 돈 안 내고 열 수 있습니다.
+ ["X · 스레드 (3개 돌려 쓰기)",`① 친구들이랑 마크 할 서버를 돈 안 내고 열 수 있습니다.
 aude.kr
 
-② 모드팩 서버 여는 데 파일 만질 필요 없습니다.
+② 모드팩 서버를 열 때 파일을 만질 필요가 없습니다.
 목록에서 고르면 설치까지 알아서 됩니다.
 aude.kr
 
-③ 서버 설정 몰라도 괜찮습니다.
+③ 서버 설정을 몰라도 괜찮습니다.
 "렉 원인 찾아줘", "에센셜 깔아줘" 이렇게 적으면 AI가 대신 해 줍니다.
 aude.kr`],
- ["인스타 캡션 (무료 마크 이미지와 함께)",`친구들이랑 마크 할 서버, 무료로 열 수 있습니다.
+ ["인스타 캡션 (무료 마크 이미지와 함께)",`친구들이랑 마크 할 서버를 무료로 열 수 있습니다.
 
 7일마다 버튼 한 번 누르면 계속 무료이고,
 폰으로 하는 친구도 같은 서버에 들어올 수 있습니다.
@@ -207,29 +195,29 @@ Aude Host 서버는 이런 공격을 기본으로 막아 드리고, 따로 돈�
 {id:"shorts",group:"gen",name:"쇼츠 · 릴스 · 틱톡",places:[["유튜브 쇼츠", "https://www.youtube.com/shorts", "30초 대본"], ["인스타그램 릴스", "https://www.instagram.com/reels", "같은 영상"], ["틱톡", "https://www.tiktok.com", "같은 영상"], ["네이버 클립", "https://tv.naver.com", "같은 영상"], ["페이스북 릴스", "https://www.facebook.com/reel", "같은 영상"]],img:5,
  posts:[
  ["30초 대본 (화면 · 자막 · 말)",`[0~3초] 화면: 커버 이미지
-말: "마크 서버, 돈 안 내고 열 수 있습니다"
+말: "마크 서버를 돈 안 내고 열 수 있습니다"
 
 [3~10초] 화면: aude.kr 첫 화면 → '무료 서버 받기' 누르기
-자막: 가입하고 버튼 하나
-말: "여기서 버튼 하나만 누르면"
+자막: 가입하고 버튼 하나만 누릅니다
+말: "여기서 버튼 하나만 누르면 됩니다"
 
 [10~18초] 화면: 서버가 만들어지는 화면 (실제 걸린 시간 그대로)
-자막: 친구 10명 정도 같이
+자막: 친구 10명 정도가 같이 놀 수 있습니다
 말: "친구들이랑 놀 서버가 바로 생깁니다"
 
 [18~25초] 화면: 주소 복사 → 마크 '서버 추가'에 붙여 넣고 접속
-자막: 주소만 보내면 끝
-말: "주소 복사해서 친구한테 보내면 끝입니다"
+자막: 주소를 친구에게 보내면 됩니다
+말: "주소를 복사해서 친구한테 보내면 됩니다"
 
 [25~30초] 화면: 로고 + aude.kr
-자막: 7일마다 버튼 한 번이면 계속 무료
+자막: 7일마다 버튼을 한 번 누르면 계속 무료입니다
 말: "링크는 프로필에 있습니다"`],
  ["찍기 전 체크",`- 실제 화면을 녹화합니다
 - 만들어지는 시간은 실제로 걸린 그대로 보여 줍니다
 - 이메일 · 휴대폰 번호가 화면에 안 나오게 합니다
-- 첫 3초 자막은 크게, 화면 위쪽 1/3 안에 둡니다
+- 첫 3초 자막은 크게 써서 화면 위쪽 1/3 안에 둡니다
 - 배경 음악은 저작권 없는 것만 씁니다`]],
- tips:["첫 3초가 전부입니다.","실제로 1분이 넘게 걸리면 \"1분\"이라고 말하지 않습니다.","같은 영상을 쇼츠 · 릴스 · 틱톡에 같이 올립니다."]},
+ tips:["첫 3초에 볼지 말지가 정해집니다.","실제로 1분이 넘게 걸리면 \"1분\"이라고 말하지 않습니다.","같은 영상을 쇼츠 · 릴스 · 틱톡에 같이 올립니다."]},
 
 {id:"blog",group:"gen",name:"블로그 (검색 유입)",places:[["네이버 블로그", "https://section.blog.naver.com", "검색용 글 (네이버 검색)"], ["티스토리", "https://www.tistory.com", "검색용 글 (구글 · 다음 검색)"], ["네이버 지식iN 답변", "https://kin.naver.com", "마크 서버 질문에 실제로 답하면서 블로그 글 링크"], ["네이버 카페 정보 게시판", "https://section.cafe.naver.com", "블로그 글 요약 + 링크, 카페 규칙 확인"], ["유튜브 쇼츠 설명란", "https://www.youtube.com/shorts", "블로그 글 링크"]],img:0,
  posts:[
@@ -303,14 +291,14 @@ https://aude.kr
 5. 결과 (실제 측정값이 생기면 채우기)
 
 마지막 줄: 이 구조를 Aude Host 모든 서버에 기본으로 넣었습니다. aude.kr`]],
- tips:["광고 냄새가 나면 바로 식습니다. 만든 이유와 기술 선택을 앞에 둡니다.","피드백을 구체적으로 부탁하면 댓글이 달립니다.","측정값이 없으면 지어내지 말고 빈칸으로 둡니다."]}
+ tips:["광고처럼 보이면 반응이 바로 없어집니다. 만든 이유와 기술 선택을 앞에 둡니다.","피드백을 구체적으로 부탁하면 댓글이 달립니다.","측정값이 없으면 지어내지 말고 빈칸으로 둡니다."]}
 ];
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 document.getElementById("facts").innerHTML=FACTS.map(([b,s])=>`<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 document.getElementById("strip").innerHTML=IMGS.map(([src,cap])=>`<figure><img src="${src}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`).join("");
 document.getElementById("plan").innerHTML=PLAN.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
-document.getElementById("nav").innerHTML=CH.map((c,i)=>(i===0||CH[i-1].group!==c.group?`<a href="#g-${c.group}" style="border-color:var(--brand);color:var(--lav)">${esc(GROUPS[c.group][0])}</a>`:"")+`<a href="#${c.id}">${esc(c.name)}</a>`).join("")+`<a href="#blank">글자 없는 이미지</a><a href="#price">숫자 확인</a>`;
+document.getElementById("nav").innerHTML=CH.map((c,i)=>(i===0||CH[i-1].group!==c.group?`<a href="#g-${c.group}" style="border-color:var(--brand);color:var(--lav)">${esc(GROUPS[c.group][0])}</a>`:"")+`<a href="#${c.id}">${esc(c.name)}</a>`).join("")+`<a href="#price">숫자 확인</a>`;
 let n=0;
 document.getElementById("main").innerHTML=CH.map((c,ci)=>(ci===0||CH[ci-1].group!==c.group?`<section class="band" id="g-${c.group}" style="background:#0f0c22;border-bottom:1px solid var(--line)"><div class="wrap"><h2 style="font-size:clamp(30px,4vw,44px);margin:0 0 6px">${esc(GROUPS[c.group][0])}</h2><p class="where" style="margin:0">${esc(GROUPS[c.group][1])}</p></div></section>`:"")+`<section class="ch band" id="${c.id}"><div class="wrap">
   <h2>${esc(c.name)}</h2><ol class="places">${c.places.map(([nm,u,w])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(nm)}</a><span>${esc(w)}</span></li>`).join("")}</ol>
