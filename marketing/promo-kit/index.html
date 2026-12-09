@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aude Host 홍보 키트</title>
-<meta name="claude:search" content="Aude Host 서버 호스팅을 알리는 홍보 키트예요. 마인크래프트 커뮤니티, 디스코드 서버, 봇 개발자 커뮤니티, 개발자 커뮤니티, SNS, 쇼츠, 블로그마다 맞춘 글을 복사 버튼과 함께 보여 주고, 각 채널에 쓸 배너 · 썸네일 이미지도 함께 담았어요. 어두운 보라색 화면의 마케팅 자료집이에요.">
+<meta name="claude:search" content="Aude Host 서버 호스팅을 알리는 홍보 키트입니다. 일반 사용자용과 개발자용으로 나눠, 마인크래프트 커뮤니티, 디스코드 서버, 봇 개발자 커뮤니티, 개발자 커뮤니티, SNS, 쇼츠, 블로그마다 맞춘 입니다체 글을 복사 버튼과 함께 보여 주고, 각 채널에 쓸 배너 · 썸네일 이미지도 함께 담았습니다. 어두운 보라색 화면의 마케팅 자료집입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
-/* VOICE: 친근한 해요체, 운영자가 직접 쓰는 솔직한 톤. 자료집이라 차분하게
+/* VOICE: 글은 편한 입니다체. 일반 사용자용은 램 · CPU 같은 말 없이, 개발자용만 사양 그대로
    IDEA: 채널별 '보도자료 봉투' — 채널마다 한 칸, 글 · 이미지 · 올리는 요령이 한 묶음
    PICTURE: 실제로 만든 배너 이미지들이 첫 화면의 그림 (가로로 넘겨 보는 필름 스트립)
    COLOUR and TYPE: Aude 브랜드의 밤 보라 (#05060a 바탕, #8b6cff 보라, #a3e68c 잔디 초록 포인트), Pretendard
@@ -38,6 +38,7 @@ nav a:hover{border-color:var(--brand)}
 section.ch{border-bottom:1px solid var(--line)}
 .ch h2{font-size:32px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
 .where{color:var(--mut);margin:0 0 24px}
+.places{margin:0 0 24px;padding-left:22px;display:grid;gap:6px}.places a{color:var(--lav);font-weight:600}.places span{color:var(--mut);margin-left:10px;font-size:14px}
 .grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .post{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -68,7 +69,7 @@ footer.band{color:var(--mut);font-size:14px}
 <header class="band"><div class="wrap">
   <div class="brand"><i></i>Aude Host 홍보 키트</div>
   <h1>올릴 곳마다 다르게 쓴 글과 이미지</h1>
-  <p class="lead">마크 커뮤니티엔 친구처럼, 개발자 커뮤니티엔 기술 얘기로. 글은 복사 버튼으로 바로 가져가고, 이미지는 오른쪽 클릭(휴대폰은 길게 누르기)으로 저장하세요.</p>
+  <p class="lead">일반 사용자용과 개발자용을 나눠 썼습니다. 일반 사용자용 글에는 램 · CPU 같은 말을 쓰지 않았습니다. 글은 복사 버튼으로, 이미지는 오른쪽 클릭(휴대폰은 길게 누르기)으로 저장합니다.</p>
   <div class="facts" id="facts"></div>
 </div></header>
 
@@ -80,10 +81,10 @@ footer.band{color:var(--mut);font-size:14px}
 
 <section class="band" id="price"><div class="wrap">
   <h2 style="font-size:32px;margin:0 0 6px">글에 쓴 숫자 (2026년 12월 기준)</h2>
-  <p class="where">값이 바뀌면 글도 같이 고쳐 주세요. 모두 30일 기준, 자동 결제 없음.</p>
+  <p class="where">내부 확인용입니다. 값이 바뀌면 글도 같이 고칩니다. 모두 30일 기준, 자동 결제 없음.</p>
   <table class="plan stack"><thead><tr><th>종류</th><th>무료</th><th>가장 싼 요금제</th><th>많이 고르는 크기</th></tr></thead><tbody id="plan"></tbody></table>
 </div></section>
-<footer class="band"><div class="wrap">이미지와 이 페이지 원본은 저장소의 <code>marketing/promo-kit/</code> 에 있어요. 다른 사람의 후기나 숫자를 지어내지 않았어요. 실제 후기가 생기면 그때 넣어 주세요.</div></footer>
+<footer class="band"><div class="wrap">이미지와 이 페이지 원본은 저장소의 <code>marketing/promo-kit/</code> 에 있습니다. 후기나 숫자는 지어내지 않았습니다. 올릴 곳은 2026년 12월에 찾은 곳이라, 올리기 전에 각 곳의 홍보 규칙을 꼭 확인합니다. 디스호스트처럼 다른 호스팅이 운영하는 곳은 뺐습니다.</div></footer>
 
 <script>
 {
@@ -95,231 +96,212 @@ const IMGS=[
  ["img/insta-shield-1080.png","인스타 · 공격 차단 1080×1080"],
  ["img/shorts-cover-1080x1920.png","쇼츠 · 릴스 커버 1080×1920"],
  ["img/icon-512.png","프로필 아이콘 · 512×512"]];
-const FACTS=[["4GB 무료","마크 서버 램, 7일마다 버튼으로 연장"],["500원","봇 · 웹 · DB 한 달 최저가"],["1분","서버가 만들어지는 보통 시간"],["0원","디도스 · 봇 공격 차단 추가 요금"]];
+const FACTS=[["무료","마크 서버 (친구 10명 정도), 7일마다 버튼으로 연장"],["500원","봇 · 웹 · DB 한 달 최저가 (개발자용)"],["0원","서버 공격 차단 추가 요금"]];
 const PLAN=[["마인크래프트","램 4GB · CPU 4코어 · 20GB","1GB 1,500원","4GB 6,000원"],["디스코드 봇 · 웹사이트","램 1GB · CPU 1코어 (마크 말고 하나)","0.5GB 500원","1GB 1,000원"],["데이터베이스","위 무료 하나로 가능","0.5GB · 10GB 500원","1GB · 25GB 1,200원"]];
 
+const GROUPS={gen:["일반 사용자용","게임하는 사람들, 서버를 처음 열어 보는 사람들. 램 · CPU 같은 말 없이, 친구 몇 명이 같이 놀 수 있는지로 설명합니다."],dev:["개발자용","봇 · 웹을 직접 만드는 사람들. 사양 · 가격 · 배포 방식을 숫자로 그대로 적습니다."]};
 const CH=[
-{id:"minecraft",name:"마크 커뮤니티",where:"네이버 마크 카페 서버 홍보 게시판, 디시 마크 갤러리, 마크 서버 홍보 디스코드",img:0,
+{id:"minecraft",group:"gen",name:"마크 커뮤니티",places:[["디시 마인크래프트 마이너 갤러리", "https://gall.dcinside.com/m/steve", "디시 · 짧은 글"], ["아카라이브 마인크래프트 채널", "https://arca.live/b/minecraft", "디시 · 짧은 글, 홍보 말머리 확인"], ["클리앙 마인크래프트 소모임 '서버홍보'", "https://www.clien.net/service/board/cm_mine", "이메일 인증 필요, 서버 모집 위주라 규칙 먼저 확인"], ["MyIP 마인크래프트 서버 목록 · 게시판", "https://myip.co.kr/game_server_list.php", "카페 · 긴 글"], ["네이버 카페 (카페 검색: 마인크래프트 서버홍보)", "https://section.cafe.naver.com/ca-fe/home/search/articles?q=%EB%A7%88%EC%9D%B8%ED%81%AC%EB%9E%98%ED%94%84%ED%8A%B8%20%EC%84%9C%EB%B2%84%ED%99%8D%EB%B3%B4", "회원 많은 곳의 홍보 게시판에 카페 · 긴 글"]],img:0,
  posts:[
- ["카페 · 긴 글 (해요체)",`[서버 호스팅] 램 4GB 마크 서버, 무료로 드려요 (운영자가 직접 올려요)
+ ["카페 · 긴 글",`[서버 호스팅] 마크 서버 무료로 열 수 있는 사이트 소개합니다
 
-안녕하세요! 한국 서버 호스팅 Aude Host 를 운영하고 있어요.
-친구들이랑 마크 하려고 서버 찾다 보면, 렉 걸리는 무료 서버 아니면 비싼 유료 서버밖에 없어서 직접 만들었어요.
+안녕하세요. Aude Host라는 서버 호스팅 사이트를 만들고 운영하고 있습니다.
+친구들이랑 마크 하려고 서버를 알아보면 무료는 자꾸 끊기고, 유료는 생각보다 비싸서 직접 만들게 됐습니다.
 
-■ 무료로 드리는 것
-- 램 4GB · CPU 4코어 · 저장공간 20GB
-- 7일마다 버튼 한 번 누르면 계속 무료
-- 만드는 데 보통 1분
+무료 서버는 친구 10명 정도가 같이 놀기에 넉넉한 크기입니다.
+7일에 한 번 사이트에서 연장 버튼만 누르면 계속 무료로 쓰실 수 있습니다.
 
-■ 이런 게 돼요
-- Paper · Purpur · Fabric · Forge · NeoForge 중에 골라서 시작
-- 플러그인 · 모드 · 모드팩을 눌러서 설치
-- Geyser 를 켜면 휴대폰(베드락) · 콘솔 친구도 같은 서버에
-- 숫자 IP 말고 내이름.krl.kr 같은 무료 주소
-- 디도스 · 봇 접속 공격은 기본으로 막아요 (추가 요금 없음)
-- 모르는 건 서버 화면의 AI 에게 "렉 원인 찾아줘" 처럼 말로
+서버 만들 때 버전만 고르면 되고, 플러그인이나 모드팩도 목록에서 눌러서 설치합니다.
+폰으로 하는 친구도 설정 하나만 켜면 같은 서버에 들어올 수 있습니다.
+접속 주소도 숫자 대신 내이름.krl.kr 같은 이름으로 드립니다.
 
-■ 더 크게 쓰고 싶으면
-1GB 한 달 1,500원부터, 4GB 6,000원. 자동 결제는 없어요.
+서버를 일부러 터뜨리는 공격도 기본으로 막아 드리고, 이건 따로 돈 받지 않습니다.
+설정을 잘 모르셔도 서버 화면에 "렉 원인 찾아줘"처럼 적으면 AI가 대신 확인해 줍니다.
 
-가입할 때 휴대폰 인증을 하는데, 무료 서버를 여러 계정으로 받아 가는 걸 막으려는 거예요. 번호는 확인에만 써요.
+연장 버튼 누르는 게 귀찮으시면 유료로도 쓸 수 있습니다. 무료와 같은 크기가 한 달 6,000원이고, 자동 결제는 없습니다.
 
-👉 aude.kr
-궁금한 건 댓글로 남겨 주세요. 직접 답할게요!`],
- ["디시 · 짧은 글 (편한 말투)",`마크 서버 공짜로 여는 곳 만들었음 (운영자임)
-
-램 4GB / CPU 4코어 / 20GB
-7일마다 버튼 누르면 계속 무료
-페이퍼 퍼퍼 패브릭 포지 다 되고 모드팩도 클릭 설치
-지오이저 켜면 폰 친구도 들어옴
-디도스 막는 거 기본
+가입할 때 휴대폰 인증이 있는데, 무료 서버를 여러 계정으로 받아 가는 걸 막으려고 넣었습니다. 번호는 인증에만 씁니다.
 
 aude.kr
 
-광고 맞음. 써 보고 별로면 욕해도 됨`]],
- tips:["카페 · 갤러리마다 홍보 게시판과 말머리 규칙이 달라요. 올리기 전에 공지를 먼저 읽어요.","운영자라고 처음부터 밝혀요. 숨기면 홍보 글로 신고당하기 쉬워요.","같은 글을 여러 곳에 한꺼번에 올리지 말고, 하루 한두 곳씩.","댓글 질문에 빨리 답하는 게 글보다 효과가 커요."]},
+써 보시고 불편한 점 댓글로 남겨 주시면 고치겠습니다.`],
+ ["디시 · 짧은 글",`마크 서버 무료로 여는 사이트 소개드립니다
 
-{id:"discord",name:"디스코드 서버 홍보",where:"서버 홍보 채널, 마크 · 게임 디스코드의 #홍보 채널, 내 디스코드 공지",img:1,
+친구 10명 정도 같이 놀 수 있는 서버를 무료로 드립니다.
+7일마다 사이트에서 버튼 한 번 누르면 계속 무료입니다.
+모드팩이나 플러그인은 눌러서 설치하면 되고, 폰으로 하는 친구도 같이 들어올 수 있습니다.
+서버 터뜨리는 공격도 기본으로 막아 드립니다.
+
+aude.kr
+
+써 보시고 아쉬운 점 있으면 편하게 말씀해 주세요.`]],
+ tips:["카페 · 갤러리마다 홍보 게시판과 말머리 규칙이 다릅니다. 올리기 전에 공지부터 읽습니다.","같은 글을 여러 곳에 한꺼번에 올리지 말고, 하루 한두 곳씩 올립니다.","댓글 질문에 빨리 답하는 게 글보다 효과가 큽니다."]},
+
+{id:"discord",group:"gen",name:"디스코드 서버 홍보",places:[["한국 디스코드 리스트 (서버 등록)", "https://koreanbots.dev", "우리 디스코드 등록 + 짧은 글"], ["DISBOARD (서버 등록, 한국어 태그)", "https://disboard.org", "우리 디스코드 등록 + 짧은 글"], ["디코올 (서버 등록)", "https://dicoall.com", "우리 디스코드 등록 + 짧은 글"], ["한국 디스코드 리스트 공식 디스코드 #홍보", "https://discord.com/servers/hangug-diseukodeu-riseuteu-653083797763522580", "홍보 채널 규칙 확인 후 짧은 글"], ["우리 디스코드 공지", "https://discord.gg/MJXNtmpnAh", "임베드 JSON"]],img:3,
  posts:[
- ["홍보 채널 · 짧은 글",`**Aude Host · 무료 마크 서버 & 24시간 디스코드 봇**
+ ["홍보 채널 · 짧은 글",`**Aude Host · 마크 서버 무료 호스팅**
 
-🟩 마크 서버 **램 4GB 무료** (7일마다 버튼 한 번으로 연장)
-🤖 디스코드 봇 **한 달 500원부터** · 무료 1GB 하나
-🛡️ 디도스 · 봇 접속 공격 차단 기본
-🧠 모르는 건 AI 에게 말로 부탁
+친구들이랑 같이 놀 마크 서버를 무료로 열 수 있습니다.
+7일마다 버튼 한 번 누르면 계속 무료이고, 모드팩도 눌러서 설치됩니다.
+서버 터뜨리는 공격은 기본으로 막아 드립니다.
 
-시작 ➜ https://aude.kr
-질문 ➜ https://discord.gg/MJXNtmpnAh`],
- ["내 디스코드 공지 · 임베드 JSON (봇이나 웹훅으로 보내기)",`{
+https://aude.kr
+문의 https://discord.gg/MJXNtmpnAh`],
+ ["우리 디스코드 공지 · 임베드 JSON (웹훅으로 보내기)",`{
   "embeds": [{
-    "title": "무료 마크 서버, 1분이면 열려요",
+    "title": "마크 서버, 무료로 열 수 있습니다",
     "url": "https://aude.kr",
     "color": 9137407,
-    "description": "램 4GB · CPU 4코어 · 20GB 를 무료로 드려요.\\n7일마다 버튼 한 번으로 계속 쓸 수 있어요.",
+    "description": "친구 10명 정도 같이 놀 수 있는 서버를 무료로 드립니다.\\n7일마다 버튼 한 번 누르면 계속 쓰실 수 있습니다.",
     "fields": [
-      {"name": "봇 · 웹 · DB", "value": "한 달 500원부터", "inline": true},
-      {"name": "공격 차단", "value": "모든 서버에 기본", "inline": true},
+      {"name": "모드팩", "value": "눌러서 설치", "inline": true},
+      {"name": "공격 차단", "value": "모든 서버 기본", "inline": true},
       {"name": "결제", "value": "자동 결제 없음", "inline": true}
     ],
     "footer": {"text": "Aude Host · aude.kr"}
   }]
 }`]],
- tips:["홍보 채널은 글이 빨리 밀려요. 짧게, 링크는 맨 아래 두 개만.","배너 이미지(960×540)를 같이 올리면 눈에 훨씬 잘 띄어요.","임베드 JSON 은 우리 서버 공지 채널 웹훅에 그대로 보내면 돼요.","같은 서버에 하루 한 번 넘게 올리면 대부분 규칙 위반이에요."]},
+ tips:["홍보 채널은 글이 빨리 밀립니다. 짧게 쓰고 링크는 맨 아래 두 개만 둡니다.","이미지를 같이 올리면 훨씬 눈에 잘 띕니다.","같은 서버에 하루 한 번 넘게 올리면 대부분 규칙 위반입니다."]},
 
-{id:"botdev",name:"봇 개발자 커뮤니티",where:"디스코드 봇 개발 디스코드 · 커뮤니티, 봇 리스트 사이트 커뮤니티",img:2,
+{id:"sns",group:"gen",name:"X · 스레드 · 인스타",places:[["X (트위터)", "https://x.com", "글 3개를 며칠 간격으로"], ["스레드", "https://www.threads.net", "글 3개를 며칠 간격으로"], ["인스타그램 피드", "https://www.instagram.com", "이미지 2장 + 캡션"], ["인스타그램 스토리", "https://www.instagram.com", "피드 올린 날 공유"], ["카카오톡 오픈채팅 마크 방", "https://open.kakao.com", "홍보 허용된 방에서만, 짧은 글"]],img:3,
  posts:[
- ["기술 위주 소개 글",`디스코드 봇 24시간 호스팅, 한 달 500원부터 (GitHub 푸시하면 자동 배포)
-
-봇 만들고 나서 "어디에 올려 두지?"가 제일 귀찮아서, 한국에서 쓰기 편한 호스팅을 만들었어요. Aude Host 예요.
-
-[런타임]
-Node.js · Bun · Python · Java 템플릿에서 골라 시작
-
-[배포]
-- GitHub 저장소 연결 → push 할 때마다 자동으로 새 코드로 교체
-- 실패하면 이전 배포로 되돌리기
-- 파일 관리자 · SFTP · 웹 콘솔도 있어요
-
-[운영]
-- 봇이 멈추면 자동으로 다시 켜고, 웹훅(디스코드 포함)으로 알림
-- 서버마다 포트 100개, 트래픽 무제한, 백업 10개
-- API 토큰으로 전원 · 배포를 코드에서 제어
-
-[DB]
-- 서버 안 MySQL 은 무제한
-- 따로 쓰는 MySQL · PostgreSQL · Redis 는 0.5GB · 10GB 에 한 달 500원부터
-
-[가격]
-0.5GB 500원 · 1GB 1,000원 · 2GB 2,000원 (30일, 자동 결제 없음)
-처음엔 1GB 하나 무료로 써 볼 수 있어요.
-
-음악 봇용 Lavalink 서버도 따로 만들 수 있어요.
-
-https://aude.kr
-써 보시고 불편한 점 말해 주시면 바로 고칠게요.`]],
- tips:["개발자는 가격표와 기능 목록을 좋아해요. 감성 문구보다 사실을 앞에.","\"무엇이 안 되는지\"를 물어보면 솔직하게 답해요. 신뢰가 쌓여요.","코드 예시(웹훅으로 알림 받기, API 로 재시작)를 댓글로 이어 달면 반응이 좋아요."]},
-
-{id:"devcom",name:"개발자 커뮤니티",where:"긱뉴스(Show GN), OKKY, 커리어리, velog · 티스토리 기술 블로그",img:2,
- posts:[
- ["Show GN · 짧은 소개",`Show GN: Aude Host – 마크 서버 · 디스코드 봇 · DB 를 버튼으로 올리는 한국 호스팅
-
-- 마인크래프트 서버(램 4GB)와 봇 · 웹 · DB 하나를 무료로 제공해요. 7일마다 버튼으로 연장해요
-- 유료는 30일 단위 500원부터, 자동 결제 없이 필요한 만큼만
-- GitHub push 자동 배포, SFTP, 웹 콘솔, 서버마다 백업 10개
-- 디도스 차단(Audefend): 해외 게이트웨이에서 nftables 로 거르고 WireGuard 로 넘겨서 원본 IP 를 숨겨요. 마크는 접속 단계(핸드셰이크)까지 검사해 봇 접속을 막아요
-- 서버 화면의 AI 에게 말로 부탁하면 설정 · 플러그인 설치를 대신해요 (위험한 작업은 확인 후 실행)
-
-https://aude.kr
-피드백 부탁드려요. 특히 가격과 첫 화면이 이해하기 쉬운지 궁금해요.`],
- ["기술 블로그 · 글 뼈대 (홍보보다 이야기로)",`제목: 집 서버 IP 를 숨기면서 마크 서버 디도스를 막은 방법
-
-1. 왜 필요했나
-   - 게임 서버는 IP 가 그대로 드러나서 공격받기 쉬움
-2. 구조
-   - 손님 → 해외 게이트웨이(nftables 로 1차 차단) → WireGuard → 집 서버
-   - 게이트웨이가 여러 대면 DNS 가 살아 있는 곳만 가리키게 (1분마다)
-   - 집 서버는 연결마다 들어온 터널로 답장 (진짜 손님 IP 유지)
-3. 마인크래프트 전용 필터
-   - 핸드셰이크 검사, 공격 중엔 포트별로만 강하게
-   - PROXY 프로토콜로 서버에 진짜 IP 전달
-4. 실수한 것들
-   - 시스템 포트(SSH)를 넘기다 게이트웨이 관리 접속이 막힐 뻔한 이야기
-5. 숫자로 본 결과 (실제 측정값이 생기면 채우기)
-
-마지막 줄: 이렇게 만든 걸 Aude Host 에서 모든 서버에 기본으로 넣었어요 → aude.kr`]],
- tips:["긱뉴스 · OKKY 는 광고 냄새가 나면 바로 식어요. 만든 이유와 기술 선택을 앞에.","피드백을 구체적으로 부탁하면 댓글이 달려요 (가격 · 첫 화면 · 이름).","기술 글은 숫자가 생명이에요. 측정값이 없으면 지어내지 말고 빈칸으로 두고, 나중에 채워요."]},
-
-{id:"sns",name:"X · 스레드 · 인스타",where:"X(트위터), 스레드, 인스타그램 피드",img:3,
- posts:[
- ["X · 스레드 (3개 돌려 쓰기)",`① 친구들이랑 마크 서버 열고 싶은데 돈 쓰기 싫을 때
-램 4GB 무료, 1분이면 열려요
+ ["X · 스레드 (3개 돌려 쓰기)",`① 친구들이랑 마크 할 서버, 돈 안 내고 열 수 있습니다.
 aude.kr
 
-② 디스코드 봇 24시간 켜 두는 데 한 달 500원
-GitHub 에 push 하면 알아서 새 코드로 바뀌어요
+② 모드팩 서버 여는 데 파일 만질 필요 없습니다.
+목록에서 고르면 설치까지 알아서 됩니다.
 aude.kr
 
-③ 서버 설정 몰라도 돼요
-"렉 원인 찾아줘" "에센셜 깔아줘"
-말로 하면 AI 가 대신해요
+③ 서버 설정 몰라도 괜찮습니다.
+"렉 원인 찾아줘", "에센셜 깔아줘" 이렇게 적으면 AI가 대신 해 줍니다.
 aude.kr`],
- ["인스타 캡션 (무료 마크 이미지와 함께)",`친구들이랑 마크 하고 싶을 때, 서버는 공짜로 🟩
+ ["인스타 캡션 (무료 마크 이미지와 함께)",`친구들이랑 마크 할 서버, 무료로 열 수 있습니다.
 
-램 4GB · CPU 4코어 · 20GB
-7일마다 버튼 한 번이면 계속 무료
-폰(베드락) 친구도 같이 들어와요
+7일마다 버튼 한 번 누르면 계속 무료이고,
+폰으로 하는 친구도 같은 서버에 들어올 수 있습니다.
 
-프로필 링크 → aude.kr
+링크는 프로필에 있습니다.
 
-#마인크래프트 #마크서버 #마크서버무료 #마인크래프트서버 #마크 #디스코드봇 #서버호스팅`],
- ["인스타 캡션 (공격 차단 이미지와 함께)",`서버가 자꾸 터진다면, 공격일 수도 있어요 🛡️
+#마인크래프트 #마크서버 #마크서버무료 #마인크래프트서버 #마크`],
+ ["인스타 캡션 (공격 차단 이미지와 함께)",`서버가 자꾸 터진다면 누가 공격하고 있는 걸 수도 있습니다.
 
-Aude Host 의 모든 서버엔 Audefend 가 기본이에요
-디도스 · 봇 접속 공격을 추가 요금 없이 막아요
+Aude Host 서버는 이런 공격을 기본으로 막아 드리고, 따로 돈을 받지 않습니다.
 
-aude.kr
+링크는 프로필에 있습니다.
 
-#마크서버 #디도스 #마인크래프트 #서버호스팅`]],
- tips:["X · 스레드는 한 번에 하나의 장점만. 링크는 맨 끝.","인스타는 이미지가 전부예요. 1080×1080 두 장을 번갈아 써요.","해시태그는 5~8개면 충분해요."]},
+#마크서버 #마인크래프트 #서버터짐 #서버호스팅`]],
+ tips:["X · 스레드는 글 하나에 장점 하나만 씁니다.","인스타는 이미지 두 장을 번갈아 씁니다.","해시태그는 4~6개면 충분합니다."]},
 
-{id:"shorts",name:"쇼츠 · 릴스 · 틱톡",where:"유튜브 쇼츠, 인스타 릴스, 틱톡 (세로 30초)",img:5,
+{id:"shorts",group:"gen",name:"쇼츠 · 릴스 · 틱톡",places:[["유튜브 쇼츠", "https://www.youtube.com/shorts", "30초 대본"], ["인스타그램 릴스", "https://www.instagram.com/reels", "같은 영상"], ["틱톡", "https://www.tiktok.com", "같은 영상"], ["네이버 클립", "https://tv.naver.com", "같은 영상"], ["페이스북 릴스", "https://www.facebook.com/reel", "같은 영상"]],img:5,
  posts:[
- ["30초 대본 (화면 · 자막 · 말)",`[0~3초] 화면: 커버 이미지 "마크 서버 1분 만에 공짜로"
-말: "마크 서버, 아직도 돈 내고 여세요?"
+ ["30초 대본 (화면 · 자막 · 말)",`[0~3초] 화면: 커버 이미지
+말: "마크 서버, 돈 안 내고 열 수 있습니다"
 
 [3~10초] 화면: aude.kr 첫 화면 → '무료 서버 받기' 누르기
-자막: 가입 → 버튼 하나
-말: "여기서 버튼 하나 누르면"
+자막: 가입하고 버튼 하나
+말: "여기서 버튼 하나만 누르면"
 
-[10~18초] 화면: 서버가 만들어지는 화면, 1분 타이머
-자막: 램 4GB · CPU 4코어 · 무료
-말: "램 4GB 서버가 1분 만에 생겨요"
+[10~18초] 화면: 서버가 만들어지는 화면 (실제 걸린 시간 그대로)
+자막: 친구 10명 정도 같이
+말: "친구들이랑 놀 서버가 바로 생깁니다"
 
-[18~25초] 화면: 서버 주소 복사 → 마크 '서버 추가'에 붙여 넣고 접속
-자막: 친구한테 주소만 보내면 끝
-말: "주소 복사해서 친구한테 보내면 끝"
+[18~25초] 화면: 주소 복사 → 마크 '서버 추가'에 붙여 넣고 접속
+자막: 주소만 보내면 끝
+말: "주소 복사해서 친구한테 보내면 끝입니다"
 
 [25~30초] 화면: 로고 + aude.kr
-자막: 7일마다 버튼 한 번으로 계속 무료
-말: "링크는 프로필에!"`],
- ["찍기 전 체크",`- 실제 화면을 녹화해요 (만들어진 화면 쓰지 않기)
-- 1분 타이머는 실제로 걸린 시간 그대로
-- 개인 정보(이메일 · 휴대폰 번호)가 화면에 안 나오게
-- 첫 3초 자막은 크게, 화면 위쪽 1/3 안에
-- 배경 음악은 저작권 없는 것만`]],
- tips:["첫 3초가 전부예요. 질문으로 시작해요.","실제로 1분이 넘게 걸리면 \"1분\"이라고 말하지 말고 시간 그대로 보여 줘요.","같은 영상을 세 곳(쇼츠 · 릴스 · 틱톡)에 같이 올려요."]},
+자막: 7일마다 버튼 한 번이면 계속 무료
+말: "링크는 프로필에 있습니다"`],
+ ["찍기 전 체크",`- 실제 화면을 녹화합니다
+- 만들어지는 시간은 실제로 걸린 그대로 보여 줍니다
+- 이메일 · 휴대폰 번호가 화면에 안 나오게 합니다
+- 첫 3초 자막은 크게, 화면 위쪽 1/3 안에 둡니다
+- 배경 음악은 저작권 없는 것만 씁니다`]],
+ tips:["첫 3초가 전부입니다.","실제로 1분이 넘게 걸리면 \"1분\"이라고 말하지 않습니다.","같은 영상을 쇼츠 · 릴스 · 틱톡에 같이 올립니다."]},
 
-{id:"blog",name:"블로그 (검색 유입)",where:"네이버 블로그, 티스토리 — 검색으로 오래 들어오는 글",img:0,
+{id:"blog",group:"gen",name:"블로그 (검색 유입)",places:[["네이버 블로그", "https://section.blog.naver.com", "검색용 글 (네이버 검색)"], ["티스토리", "https://www.tistory.com", "검색용 글 (구글 · 다음 검색)"], ["네이버 지식iN 답변", "https://kin.naver.com", "마크 서버 질문에 실제로 답하면서 블로그 글 링크"], ["네이버 카페 정보 게시판", "https://section.cafe.naver.com", "블로그 글 요약 + 링크, 카페 규칙 확인"], ["유튜브 쇼츠 설명란", "https://www.youtube.com/shorts", "블로그 글 링크"]],img:0,
  posts:[
- ["검색용 글 · 제목과 뼈대",`제목: 마인크래프트 서버 무료로 여는 법 (램 4GB, 2026년)
+ ["검색용 글 · 제목과 뼈대",`제목: 마인크래프트 서버 무료로 여는 법 (2026년)
 
-노릴 검색어: 마크 서버 무료, 마인크래프트 서버 만들기, 마크 서버 여는 법, 마크 서버 호스팅
+노릴 검색어: 마크 서버 무료, 마인크래프트 서버 만들기, 마크 서버 여는 법
 
 1. 마크 서버를 여는 세 가지 방법
    - 내 컴퓨터로 열기 (공짜지만 컴퓨터를 계속 켜 둬야 함)
-   - 해외 무료 호스팅 (대기열 · 낮은 사양)
+   - 해외 무료 호스팅 (대기 시간이 길고 자주 끊김)
    - 국내 호스팅 (빠르고 한국어)
 2. Aude Host 로 무료 서버 열기 (사진 5장)
    가입 → 휴대폰 인증 → 무료 서버 받기 → 버전 고르기 → 주소 복사
 3. 친구 초대하기 (멀티플레이 → 서버 추가)
-4. 폰(베드락) 친구도 들어오게 하기 (Geyser 켜기)
+4. 폰으로 하는 친구도 들어오게 하기
 5. 플러그인 · 모드팩 설치하기
 6. 자주 묻는 것
-   - 정말 계속 무료인가요? → 7일마다 버튼 한 번
-   - 렉이 걸려요 → AI 에게 "렉 원인 찾아줘"
+   - 계속 무료인지 → 7일마다 버튼 한 번
+   - 몇 명까지 되는지 → 친구 10명 정도
+   - 렉이 걸릴 때 → 서버 화면에 "렉 원인 찾아줘"
 
 마지막: aude.kr 링크 + 썸네일 이미지`]],
- tips:["블로그 글은 홍보보다 \"방법\" 글로. 검색으로 몇 달 동안 계속 들어와요.","사진은 실제 화면을 찍어서 넣어요.","제목에 연도를 넣고, 내용이 바뀌면 고쳐 줘요."]}
+ tips:["홍보 글보다 \"방법\" 글로 씁니다. 검색으로 몇 달 동안 계속 들어옵니다.","사진은 실제 화면을 찍어서 넣습니다.","제목에 연도를 넣고, 내용이 바뀌면 고칩니다."]},
+
+{id:"botdev",group:"dev",name:"봇 개발자 커뮤니티",places:[["한국 디스코드 리스트 공식 디스코드", "https://discord.com/servers/hangug-diseukodeu-riseuteu-653083797763522580", "홍보 채널 규칙 확인 후 기술 소개 글"], ["DevCore 디스코드 개발자 커뮤니티", "https://discord.com/servers/devcore-diseukodeu-gaebalja-keomyuniti-1465585089101697068", "홍보 채널 규칙 확인 후 기술 소개 글"], ["디시 프로그래밍 갤러리", "https://gall.dcinside.com/board/lists/?id=programming", "기술 소개 글"], ["OKKY", "https://okky.kr", "홍보 허용 게시판에 기술 소개 글"], ["velog", "https://velog.io", "\"디스코드 봇 24시간 켜 두기\" 방법 글 끝에 소개"]],img:1,
+ posts:[
+ ["기술 위주 소개 글",`디스코드 봇 호스팅, 한 달 500원부터 (GitHub push 자동 배포)
+
+봇 다 만들고 나면 어디에 띄워 둘지가 늘 귀찮아서 만든 호스팅입니다. Aude Host라고 합니다.
+
+Node.js, Bun, Python, Java 템플릿 중에 골라서 시작합니다.
+GitHub 저장소를 연결해 두면 push 할 때마다 새 코드로 다시 배포되고, 배포가 깨지면 이전 버전으로 되돌릴 수 있습니다. SFTP와 웹 콘솔도 있습니다.
+
+봇이 죽으면 자동으로 다시 켜고 웹훅으로 알려 줍니다(디스코드 웹훅 포함).
+서버당 포트 100개, 트래픽 무제한, 백업 10개이고, API 토큰으로 전원 · 배포를 코드에서 제어할 수 있습니다.
+
+DB는 서버 안 MySQL은 개수 제한이 없고, 따로 띄우는 MySQL / PostgreSQL / Redis는 0.5GB(저장 10GB) 한 달 500원부터입니다.
+음악 봇용 Lavalink 서버도 따로 만들 수 있습니다.
+
+가격은 30일 기준 0.5GB 500원, 1GB 1,000원, 2GB 2,000원입니다. 자동 결제는 없고, 1GB 하나는 무료로 먼저 써 볼 수 있습니다.
+
+https://aude.kr
+안 되는 거나 불편한 거 말씀해 주시면 먼저 고치겠습니다.`]],
+ tips:["가격표와 기능을 앞에 둡니다.","\"이건 안 되냐\"는 질문엔 솔직하게 답합니다.","웹훅 알림 · API 재시작 코드 예시를 댓글로 달면 반응이 좋습니다."]},
+
+{id:"devcom",group:"dev",name:"개발자 커뮤니티",places:[["긱뉴스 Show GN", "https://news.hada.io/show", "Show GN 글"], ["디스콰이엇", "https://disquiet.io", "Show GN 글을 조금 길게"], ["OKKY", "https://okky.kr", "Show GN 글, 홍보 허용 게시판 확인"], ["velog", "https://velog.io", "기술 블로그 글"], ["티스토리", "https://www.tistory.com", "기술 블로그 글"]],img:2,
+ posts:[
+ ["Show GN · 짧은 소개",`Show GN: Aude Host - 마크 서버, 디스코드 봇, DB를 버튼으로 띄우는 국내 호스팅
+
+- 마인크래프트 서버(램 4GB · CPU 4코어 · 20GB)와 봇 · 웹 · DB 하나(1GB)를 무료로 제공합니다. 7일마다 버튼으로 연장합니다
+- 유료는 30일 단위 500원부터, 자동 결제 없습니다
+- GitHub push 자동 배포, SFTP, 웹 콘솔, 서버당 백업 10개
+- 디도스 방어(Audefend): 해외 게이트웨이에서 nftables로 거르고 WireGuard로 넘겨서 원본 IP를 숨깁니다. 마크는 핸드셰이크 단계까지 검사해서 봇 접속을 막습니다
+- 서버 화면에서 AI한테 말로 설정 · 플러그인 설치를 시킬 수 있습니다 (위험한 작업은 확인 받고 실행)
+
+https://aude.kr
+가격과 첫 화면이 처음 보는 사람한테 이해가 되는지 피드백 받고 싶습니다.`],
+ ["기술 블로그 · 글 뼈대",`제목: 집 서버 IP를 숨기면서 마크 서버 디도스를 막은 방법
+
+1. 왜 필요했나
+   - 게임 서버는 IP가 그대로 드러나서 공격받기 쉬움
+2. 구조
+   - 손님 → 해외 게이트웨이(nftables 1차 차단) → WireGuard → 집 서버
+   - 게이트웨이가 여러 대면 DNS가 살아 있는 곳만 가리키게
+   - 집 서버는 들어온 터널로 답장 (진짜 손님 IP 유지)
+3. 마인크래프트 전용 필터
+   - 핸드셰이크 검사, 공격 중엔 해당 포트만 강하게
+   - PROXY 프로토콜로 서버에 진짜 IP 전달
+4. 실수한 것
+   - SSH 포트를 넘기다 게이트웨이 관리 접속이 막힐 뻔한 이야기
+5. 결과 (실제 측정값이 생기면 채우기)
+
+마지막 줄: 이 구조를 Aude Host 모든 서버에 기본으로 넣었습니다. aude.kr`]],
+ tips:["광고 냄새가 나면 바로 식습니다. 만든 이유와 기술 선택을 앞에 둡니다.","피드백을 구체적으로 부탁하면 댓글이 달립니다.","측정값이 없으면 지어내지 말고 빈칸으로 둡니다."]}
 ];
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 document.getElementById("facts").innerHTML=FACTS.map(([b,s])=>`<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 document.getElementById("strip").innerHTML=IMGS.map(([src,cap])=>`<figure><img src="${src}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`).join("");
 document.getElementById("plan").innerHTML=PLAN.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
-document.getElementById("nav").innerHTML=CH.map(c=>`<a href="#${c.id}">${esc(c.name)}</a>`).join("")+`<a href="#price">숫자 확인</a>`;
+document.getElementById("nav").innerHTML=CH.map((c,i)=>(i===0||CH[i-1].group!==c.group?`<a href="#g-${c.group}" style="border-color:var(--brand);color:var(--lav)">${esc(GROUPS[c.group][0])}</a>`:"")+`<a href="#${c.id}">${esc(c.name)}</a>`).join("")+`<a href="#price">숫자 확인</a>`;
 let n=0;
-document.getElementById("main").innerHTML=CH.map(c=>`<section class="ch band" id="${c.id}"><div class="wrap">
-  <h2>${esc(c.name)}</h2><p class="where">${esc(c.where)}</p>
+document.getElementById("main").innerHTML=CH.map((c,ci)=>(ci===0||CH[ci-1].group!==c.group?`<section class="band" id="g-${c.group}" style="background:#0f0c22;border-bottom:1px solid var(--line)"><div class="wrap"><h2 style="font-size:clamp(30px,4vw,44px);margin:0 0 6px">${esc(GROUPS[c.group][0])}</h2><p class="where" style="margin:0">${esc(GROUPS[c.group][1])}</p></div></section>`:"")+`<section class="ch band" id="${c.id}"><div class="wrap">
+  <h2>${esc(c.name)}</h2><ol class="places">${c.places.map(([nm,u,w])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(nm)}</a><span>${esc(w)}</span></li>`).join("")}</ol>
   <div class="grid"><div>${c.posts.map(([t,body])=>{const i=n++;return `<div class="post"><div class="ph"><span>${esc(t)}</span><button class="copy" data-i="${i}">복사</button></div><pre id="p${i}">${esc(body)}</pre></div>`}).join("")}</div>
   <div class="side"><img src="${IMGS[c.img][0]}" alt="${esc(IMGS[c.img][1])}" loading="lazy"><p class="cap">같이 올릴 이미지 · ${esc(IMGS[c.img][1])}</p>
   <div class="tips"><h3>올릴 때 요령</h3><ul>${c.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div></div>
@@ -328,7 +310,7 @@ document.getElementById("main").innerHTML=CH.map(c=>`<section class="ch band" id
 document.getElementById("main").addEventListener("click",async e=>{
   const b=e.target.closest(".copy");if(!b)return;
   const pre=document.getElementById("p"+b.dataset.i);
-  try{await navigator.clipboard.writeText(pre.textContent);b.textContent="복사했어요";b.classList.add("done")}
+  try{await navigator.clipboard.writeText(pre.textContent);b.textContent="복사됨";b.classList.add("done")}
   catch{const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="선택됨 · Ctrl+C"}
   setTimeout(()=>{b.textContent="복사";b.classList.remove("done")},1800);
 });
