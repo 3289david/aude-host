@@ -4,6 +4,9 @@
 #   bash gateway-setup.sh <번호> <관리서버 URL> <에이전트 토큰> [집 서버 공개키]
 #   예) bash gateway-setup.sh 1 https://dash.aude.kr ags_xxx
 #
+# ⚠ 이 서버의 관리용 SSH 는 2222 번으로 옮겨요 (22 번은 손님 SSH 용). 다음부터 ssh -p 2222 로 접속하세요.
+#   옮기기 싫으면 ADMIN_SSH_PORT=22 bash gateway-setup.sh … (그러면 손님 SSH 는 이 게이트웨이를 거치지 않아요)
+#
 # 번호(N)는 게이트웨이마다 다르게 (1, 2, …). 터널 주소: 게이트웨이 10.66.N.2 ↔ 집 서버 10.66.N.1
 # 처음엔 집 서버 공개키 없이 실행 → 출력된 "게이트웨이 공개키"를 집 서버 origin-setup.sh 에 넣고,
 # 집 서버가 출력한 공개키를 넣어 이 스크립트를 한 번 더 실행하면 끝나요. (몇 번 다시 실행해도 괜찮아요)
@@ -88,6 +91,31 @@ EOF
   echo "   이 VPS 회사가 25번 포트를 막아 두었으면 풀어 달라고 요청하고, 역방향 DNS(PTR)를 mail 주소로 설정하세요."
 fi
 
+ADMIN_SSH_PORT="${ADMIN_SSH_PORT:-2222}"
+if [[ "$ADMIN_SSH_PORT" != "22" ]]; then
+  echo "== 이 게이트웨이의 관리용 SSH → $ADMIN_SSH_PORT 번 (22 번은 손님 SSH 가 써요)"
+  # 1) 22 와 새 포트를 둘 다 열어 확인한 뒤 2) 22 를 닫는다. 새 포트가 안 열리면 되돌린다
+  mkdir -p /etc/ssh/sshd_config.d
+  printf 'Port 22\nPort %s\n' "$ADMIN_SSH_PORT" >/etc/ssh/sshd_config.d/10-aude-port.conf
+  command -v ufw >/dev/null && ufw status | grep -q active && ufw allow "$ADMIN_SSH_PORT/tcp" >/dev/null || true
+  restart_ssh() { systemctl daemon-reload; systemctl restart ssh.socket 2>/dev/null || true; systemctl restart ssh 2>/dev/null || systemctl restart sshd; }
+  restart_ssh; sleep 1
+  if ss -ltnH "sport = :$ADMIN_SSH_PORT" | grep -q .; then
+    printf 'Port %s\n' "$ADMIN_SSH_PORT" >/etc/ssh/sshd_config.d/10-aude-port.conf
+    restart_ssh; sleep 1
+    if ss -ltnH "sport = :$ADMIN_SSH_PORT" | grep -q .; then
+      echo "   이제 이 게이트웨이 관리 접속은: ssh -p $ADMIN_SSH_PORT root@<이 서버 IP>"
+      echo "   VPS 회사 방화벽(보안 그룹)을 쓰면 $ADMIN_SSH_PORT/tcp 를 열어 두세요."
+    else
+      printf 'Port 22\n' >/etc/ssh/sshd_config.d/10-aude-port.conf; restart_ssh
+      echo "   ! $ADMIN_SSH_PORT 번으로 옮기지 못해서 22 번 그대로 둬요. 손님 SSH 는 이 게이트웨이를 거치지 않아요."
+    fi
+  else
+    rm -f /etc/ssh/sshd_config.d/10-aude-port.conf; restart_ssh
+    echo "   ! $ADMIN_SSH_PORT 번을 열지 못해서 22 번 그대로 둬요. 손님 SSH 는 이 게이트웨이를 거치지 않아요."
+  fi
+fi
+
 echo "== 에이전트"
 if [[ -d /opt/aude/.git ]]; then git -C /opt/aude pull -q; else git clone -q "$REPO" /opt/aude; fi
 (cd /opt/aude && npm ci --silent --workspace @aude/shield-agent --include-workspace-root >/dev/null 2>&1 || npm ci --silent >/dev/null)
@@ -124,3 +152,4 @@ echo "  게이트웨이 공개키 : $PUB"
 echo "  집 서버에서 실행  : bash origin-setup.sh $N $(curl -fsS4 https://api.ipify.org || echo '<이 서버 공인 IP>') $PUB"
 [[ -n "$ORIGIN_PUB" ]] || echo "  (집 서버 공개키를 받으면 이 스크립트를 4번째 값과 함께 다시 실행하세요)"
 echo "  상태 확인         : journalctl -u aude-shield -f   ·   wg show"
+echo "  관리 접속         : ssh -p ${ADMIN_SSH_PORT} root@<이 서버 IP>"

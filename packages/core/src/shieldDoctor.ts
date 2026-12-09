@@ -4,7 +4,7 @@ import { Resolver } from "node:dns/promises";
 import { db, t, eq, and } from "@aude/db";
 import { cf } from "./cloudflare";
 import { gateways, gatewayOnline, gatewaysActive } from "./shield";
-import { edgeHost, tunnelTarget, zoneOfName, migrateSubdomains, proxyCapable } from "./shieldEdge";
+import { edgeHost, publicHosts, tunnelTarget, zoneOfName, migrateSubdomains, proxyCapable } from "./shieldEdge";
 import { mainHosts, cloudflareStatus } from "./cloudflareShield";
 import { pteroClient } from "./pterodactyl";
 
@@ -74,7 +74,7 @@ export async function runDoctor(): Promise<Check[]> {
   checks.push(safe(async () => {
     const home = await homeIps();
     if (!home.length) return { id: "leak", title: "집 IP 숨김", status: "warn", detail: "집 서버 IP 를 몰라서 확인할 수 없어요.", fix: ".env 에 SHIELD_HOME_IP=집 공인 IP 를 넣어 주세요." };
-    const names = new Set<string>([...mainHosts().map((m) => m.hostname), edgeHost(), hostOf(process.env.PTERO_URL), process.env.SSH_GATEWAY_HOST ?? "", process.env.MAIL_HOSTNAME ?? ""].filter(Boolean));
+    const names = new Set<string>([...mainHosts().map((m) => m.hostname), edgeHost(), ...publicHosts(), hostOf(process.env.PTERO_URL), process.env.SSH_GATEWAY_HOST ?? "", process.env.MAIL_HOSTNAME ?? ""].filter(Boolean));
     const subs = await db.select({ h: t.domains.hostname }).from(t.domains).limit(40);
     for (const s of subs) names.add(s.h);
     const leaks: string[] = [];

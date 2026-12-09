@@ -22,6 +22,19 @@ const edgeBase = () => edgeHost().split(".").slice(1).join(".") || edgeHost();
 /** 손님에게 보여주는 접속 주소: 용도마다 따로 (모두 엣지를 가리키는 CNAME) */
 export const sshHost = () => (process.env.SSH_PUBLIC_HOST || `ssh.${edgeBase()}`).trim().toLowerCase();
 export const sftpHost = () => (process.env.SFTP_PUBLIC_HOST || `sftp.${edgeBase()}`).trim().toLowerCase();
+/** 서버 종류별 접속 주소 (게이트웨이가 있을 때). 모두 엣지를 가리키는 CNAME. 환경변수로 이름을 바꿀 수 있다 */
+const PURPOSE: Record<string, [string, string]> = {
+  MINECRAFT: ["PLAY_PUBLIC_HOST", "play"], GAME: ["GAME_PUBLIC_HOST", "game"], VOICE: ["VOICE_PUBLIC_HOST", "voice"],
+  DATABASE: ["DB_PUBLIC_HOST", "db"], LAVALINK: ["LAVALINK_PUBLIC_HOST", "lavalink"],
+  DISCORD_BOT: ["BOT_PUBLIC_HOST", "bot"], TELEGRAM_BOT: ["BOT_PUBLIC_HOST", "bot"], GENERAL: ["SRV_PUBLIC_HOST", "srv"],
+};
+export function purposeHost(category: string): string {
+  const p = PURPOSE[category];
+  if (!p) return edgeHost();
+  return (process.env[p[0]] || `${p[1]}.${edgeBase()}`).trim().toLowerCase();
+}
+/** 엣지를 가리키는 손님용 이름 전부 (ssh · sftp · play · db …) */
+export const publicHosts = () => [...new Set([sshHost(), sftpHost(), ...Object.keys(PURPOSE).map(purposeHost)])];
 export const tunnelTarget = () => (process.env.CF_TUNNEL_ID ? `${process.env.CF_TUNNEL_ID}.cfargotunnel.com` : null);
 
 // ───────── 엣지 호스트 DNS ─────────
@@ -65,8 +78,8 @@ export async function syncEdgeDns(): Promise<{ host: string; ips: string[]; chan
     await cf("POST", `/zones/${z}/dns_records`, { type: "A", name: host, content: ip, proxied: false, ttl: 60, comment: "Audefend 게이트웨이 (자동)" });
     changed++;
   }
-  // ssh.aude.kr · sftp.aude.kr → 엣지 (CNAME, 프록시 끔)
-  for (const name of new Set([sshHost(), sftpHost()])) {
+  // ssh · sftp · play · db … 손님용 이름 → 엣지 (CNAME, 프록시 끔)
+  for (const name of publicHosts()) {
     if (name === host) continue;
     const nz = await zoneOfName(name).catch(() => null);
     if (!nz) continue;

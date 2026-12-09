@@ -61,3 +61,18 @@ test("예전 방식(masquerade)도 켤 수 있다", () => {
   const out = buildRuleset({ emergency: false, services: [svc()], globalBlock: [] }, {}, { masquerade: true });
   assert.match(out, /ip daddr 10\.66\.0\.1 masquerade/);
 });
+
+test("시스템 SSH 22: 게이트웨이가 22 를 직접 쓰면 넘기지 않고, 옮겼으면 넘긴다", () => {
+  const sys = svc({ serverId: "", profile: "ssh", block: [], ports: [{ proto: "tcp", publicPort: 22, target: "10.66.0.1", targetPort: 22 }, { proto: "tcp", publicPort: 2022, target: "10.66.0.1", targetPort: 2022 }] });
+  const cfg = { emergency: false, services: [sys], globalBlock: [] };
+  const busy = buildRuleset(cfg, {}, { localTcp: [22] });
+  assert.doesNotMatch(busy, /tcp dport 22 dnat/);
+  assert.match(busy, /tcp dport 2022 dnat to 10\.66\.0\.1:2022/);
+  const moved = buildRuleset(cfg, {}, { localTcp: [2222] });
+  assert.match(moved, /tcp dport 22 dnat to 10\.66\.0\.1:22/);
+});
+
+test("손님 서버 포트는 게이트웨이 포트와 겹쳐도 그대로 넘긴다", () => {
+  const out = buildRuleset({ emergency: false, services: [svc({ ports: [{ proto: "tcp", publicPort: 22, target: "10.66.0.1", targetPort: 22 }] })], globalBlock: [] }, {}, { localTcp: [22] });
+  assert.match(out, /tcp dport 22 dnat/);
+});

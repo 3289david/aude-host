@@ -43,8 +43,10 @@ Cloudflare › Zero Trust › 네트워크 › 터널 › 터널 만들기 (Clou
 | `proxy` (고객 도메인용) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 직접 (`CF_TUNNEL_EXTRA=proxy.aude.kr=http://localhost:3000`) |
 | `join` | A | `203.0.113.10` | 끔 (회색) · TTL 60 | **자동** (worker 가 1분마다, 살아 있는 게이트웨이만) |
 | `join` | A | `198.51.100.20` | 끔 · TTL 60 | **자동** |
-| `ssh` | CNAME | `join.aude.kr` | 끔 | **자동** (SSH 접속 주소: `ssh -p 2200 코드@ssh.aude.kr`) |
-| `sftp` | CNAME | `join.aude.kr` | 끔 | **자동** (SFTP 접속 주소: `sftp.aude.kr:2022`) |
+| `ssh` | CNAME | `join.aude.kr` | 끔 | **자동** · SSH: `ssh 코드@ssh.aude.kr` (포트 22) |
+| `sftp` | CNAME | `join.aude.kr` | 끔 | **자동** · SFTP: `sftp.aude.kr:2022` |
+| `play` | CNAME | `join.aude.kr` | 끔 | **자동** · 마인크래프트 기본 주소 `play.aude.kr:포트` |
+| `game` · `voice` · `db` · `lavalink` · `bot` · `srv` | CNAME | `join.aude.kr` | 끔 | **자동** · 서버 종류별 기본 주소 (게임 · 음성 · DB · Lavalink · 봇 · 일반) |
 | `mail` | A | 메일 게이트웨이 IP (예: `203.0.113.10`) | 끔 | 직접 |
 | `aude.kr` | TXT | `v=spf1 ip4:203.0.113.10 -all` | | 직접 |
 | `aude._domainkey` | TXT | `docker compose exec mail sh -c 'cat /etc/opendkim/keys/*.txt'` 의 `p=…` | | 직접 |
@@ -86,7 +88,7 @@ sudo MAIL=1 bash deploy/shield/origin-setup.sh 1 203.0.113.10 <게이트웨이 1
 
 - **공유기 포트 포워딩을 모두 닫아요** (80 · 443 · 22 · 25565 · 2022 등). 집 서버는 밖으로 나가는 연결(WireGuard · Tunnel)만 쓰면 돼요. 이게 닫혀야 집 IP 가 알려져도 공격할 입구가 없어요.
 - Pterodactyl 할당(allocation) IP 는 `0.0.0.0`.
-- `.env`: `SHIELD_HOME_IP=<집 공인 IP>` (점검이 집 IP 가 드러난 주소를 찾을 때 씀), `SHIELD_SYSTEM_PORTS=2200:22/tcp,2022/tcp` (기본값: SSH 게이트웨이는 밖에서 2200, SFTP 2022).
+- `.env`: `SHIELD_HOME_IP=<집 공인 IP>` (점검이 집 IP 가 드러난 주소를 찾을 때 씀), `SHIELD_SYSTEM_PORTS=22/tcp,2022/tcp` (기본값: 손님 SSH 22, SFTP 2022. 게이트웨이 자신의 관리용 SSH 는 `gateway-setup.sh` 가 **2222** 로 옮겨요).
 - 관리자 › Audefend: **권장 설정 적용** → **Tunnel 동기화** → **점검**.
 
 ## 7. 끝난 뒤 확인

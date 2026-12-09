@@ -102,13 +102,41 @@ async function geoip(): Promise<Record<string, string[]>> {
   return out;
 }
 
+/** 이 게이트웨이에서 다른 프로그램(sshd 등)이 듣고 있는 TCP 포트. mc-shield 가 연 포트는 뺀다 */
+async function localTcpPorts(): Promise<number[]> {
+  const ports = new Set<number>();
+  for (const f of ["/proc/net/tcp", "/proc/net/tcp6"]) {
+    const text = await readFile(f, "utf8").catch(() => "");
+    for (const line of text.split("\n").slice(1)) {
+      const c = line.trim().split(/\s+/);
+      if (c[3] !== "0A") continue; // LISTEN
+      const port = parseInt(c[1]?.split(":").pop() ?? "", 16);
+      if (port && !mcListeners.has(port)) ports.add(port);
+    }
+  }
+  return [...ports].sort((a, b) => a - b);
+}
+
 let geoDay = 0;
+let localSig = "";
+const warned = new Set<number>();
 async function applyGateway(cfg: GatewayConfig & { version: string }) {
   syncMc(cfg);
+  const localTcp = await localTcpPorts();
+  // 시스템 포트(SSH 22 등)를 이 게이트웨이가 직접 쓰고 있으면 넘기지 않는다 (관리 접속이 끊기지 않게)
+  for (const s of cfg.services) for (const p of s.ports) {
+    if (s.profile === "ssh" && !s.serverId && localTcp.includes(p.publicPort) && !warned.has(p.publicPort)) {
+      warned.add(p.publicPort);
+      console.warn(`[shield] 이 게이트웨이가 ${p.publicPort} 번을 직접 쓰고 있어서 집 서버로 넘기지 않아요. 관리용 SSH 를 2222 로 옮기려면 gateway-setup.sh 를 다시 실행하세요.`);
+      pushEvent({ kind: "port_conflict", detail: { port: p.publicPort } });
+    }
+  }
   // 나라 목록이 새로 받아졌을 수 있으니 하루에 한 번은 다시 쓴다
   const day = Math.floor(Date.now() / GEO_MAX_AGE);
-  if (cfg.version === applied && day === geoDay) return;
-  const text = buildRuleset(cfg, await geoip(), OPTS);
+  const sig = localTcp.join(",");
+  if (cfg.version === applied && day === geoDay && sig === localSig) return;
+  localSig = sig;
+  const text = buildRuleset(cfg, await geoip(), { ...OPTS, localTcp });
   if (DRY) { console.log(text); applied = cfg.version; geoDay = day; return; }
   await writeFile(NFT_FILE, text);
   await exec("nft", ["-c", "-f", NFT_FILE]); // 먼저 검사

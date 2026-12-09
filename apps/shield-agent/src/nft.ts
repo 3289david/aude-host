@@ -29,6 +29,8 @@ export type BuildOptions = {
   mcLocal?: boolean;
   /** 예전 방식: 출발지를 게이트웨이로 바꾼다 (집 서버에 정책 라우팅을 못 할 때만) */
   masquerade?: boolean;
+  /** 이 게이트웨이가 직접 듣고 있는 TCP 포트 (예: 관리용 sshd 22). 시스템 포트를 여기로 넘기면 관리 접속이 끊기니 넘기지 않는다 */
+  localTcp?: number[];
 };
 
 const v4 = (x: string) => /^\d+\.\d+\.\d+\.\d+(\/\d+)?$/.test(x);
@@ -114,6 +116,7 @@ export function buildRuleset(cfg: GatewayConfig, geo: Record<string, string[]>, 
       if (seen.has(k) || !v4(target)) continue;
       seen.add(k);
       if (proto === "tcp" && isMcLocal(p, opts)) continue; // mc-shield 가 받는다
+      if (proto === "tcp" && s.profile === "ssh" && !s.serverId && opts.localTcp?.includes(p.publicPort)) continue; // 게이트웨이 자신의 SSH 를 지킨다
       targets.add(target);
       L.push(`    ${proto} dport ${p.publicPort} dnat to ${target}:${p.targetPort}`);
     }

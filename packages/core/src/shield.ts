@@ -126,15 +126,16 @@ async function activeRules(serverIds: string[]) {
 
 /**
  * 게이트웨이로 받을 우리 시스템 포트. "공개포트[:집포트]/프로토콜" 를 쉼표로.
- * 기본 "2200:22/tcp,2022/tcp" = SSH 게이트웨이(집 22 → 밖 2200, 게이트웨이 자신의 SSH 22 와 겹치지 않게) + SFTP 2022
+ * 기본 "22/tcp,2022/tcp" = SSH 게이트웨이(밖 22 → 집 22) + SFTP 2022.
+ * 게이트웨이 자신의 관리용 SSH 는 gateway-setup.sh 가 2222 로 옮긴다 (옮기지 않은 게이트웨이는 에이전트가 22 를 넘기지 않는다)
  */
 export function systemPorts(): { port: number; target: number; proto: "tcp" | "udp" | "both" }[] {
-  const raw = process.env.SHIELD_SYSTEM_PORTS ?? "2200:22/tcp,2022/tcp";
+  const raw = process.env.SHIELD_SYSTEM_PORTS ?? "22/tcp,2022/tcp";
   return raw.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
     const [ports, pr] = x.split("/");
     const [pub, tgt] = (ports ?? "").split(":");
     return { port: Number(pub), target: Number(tgt ?? pub), proto: (pr === "udp" || pr === "both" ? pr : "tcp") as "tcp" | "udp" | "both" };
-  }).filter((x) => [x.port, x.target].every((n) => Number.isInteger(n) && n > 0 && n < 65536) && x.port !== 22);
+  }).filter((x) => [x.port, x.target].every((n) => Number.isInteger(n) && n > 0 && n < 65536));
 }
 /** 집 포트 → 밖에서 쓰는 포트 (게이트웨이가 있을 때 안내용) */
 export const publicPortFor = (target: number) => systemPorts().find((x) => x.target === target)?.port ?? null;

@@ -14,7 +14,7 @@ import { pteroClient } from "./pterodactyl";
 import { logActivity } from "./activity";
 import type { ServerRow } from "./serverOps";
 import { gatewaysActive } from "./shield";
-import { edgeHost, tunnelTarget } from "./shieldEdge";
+import { edgeHost, purposeHost, tunnelTarget } from "./shieldEdge";
 
 /** 계정 하나가 만들 수 있는 서브도메인 수 */
 export const MAX_SUBDOMAINS = Number(process.env.MAX_SUBDOMAINS ?? 10);
@@ -48,7 +48,7 @@ export async function defaultAddress(server: ServerRow): Promise<string | null> 
   const ep = await serverEndpoint(server).catch(() => null);
   if (!ep) return null;
   const node = server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, server.nodeId) }) : null;
-  const host = server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? edgeHost() : defaultHost(node);
+  const host = server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? purposeHost(server.category) : defaultHost(node);
   return ep.port ? `${host}:${ep.port}` : host;
 }
 
