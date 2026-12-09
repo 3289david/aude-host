@@ -41,8 +41,8 @@ export const modrinth = {
 export async function installModrinthVersion(server: ServerRow, versionId: string) {
   const v = await modrinth.version(versionId);
   const file = v.files.find((f) => f.primary) ?? v.files[0];
-  if (!file) throw new Error("다운로드할 파일이 없습니다.");
-  if (!/^https:\/\/cdn\.modrinth\.com\//.test(file.url)) throw new Error("허용되지 않은 다운로드 주소입니다.");
+  if (!file) throw new Error("다운로드할 파일이 없어요.");
+  if (!/^https:\/\/cdn\.modrinth\.com\//.test(file.url)) throw new Error("허용되지 않은 다운로드 주소예요.");
   const loader = server.mcLoader ?? (await detectLoader(server));
   const dir = ["fabric", "forge", "neoforge", "quilt"].includes(loader) ? "/mods" : "/plugins";
   await ops.files.pull(server, file.url, dir, file.filename);
@@ -138,7 +138,7 @@ export async function playerLists(server: ServerRow) {
 
 const SAFE_NAME = /^[A-Za-z0-9_]{1,16}$/;
 export function assertPlayerName(name: string) {
-  if (!SAFE_NAME.test(name)) throw new Error("올바르지 않은 플레이어 이름입니다.");
+  if (!SAFE_NAME.test(name)) throw new Error("올바르지 않은 플레이어 이름이에요.");
 }
 /** IPv4 · IPv6 주소만 (마인크래프트 ban-ip 는 대역(/24)을 받지 않는다) */
 const SAFE_IP = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-fA-F:]{2,39})$/;
@@ -167,7 +167,7 @@ export const playerActions = {
 // pack_format 은 MC 버전별로 다르므로 사용자가 고른 값을 사용한다.
 export async function createDatapack(server: ServerRow, input: { world: string; name: string; description: string; packFormat: number; functions: Record<string, string>; loadFunction?: string; tickFunction?: string }) {
   const ns = input.name.toLowerCase().replace(/[^a-z0-9_]/g, "_");
-  if (!/^[A-Za-z0-9_\-]+$/.test(input.world)) throw new Error("월드 이름이 올바르지 않습니다.");
+  if (!/^[A-Za-z0-9_\-]+$/.test(input.world)) throw new Error("월드 이름이 올바르지 않아요.");
   const root = `/${input.world}/datapacks/${ns}`;
   await ops.files.mkdir(server, `/${input.world}`, "datapacks").catch(() => undefined);
   await ops.files.mkdir(server, `/${input.world}/datapacks`, ns).catch(() => undefined);
@@ -199,12 +199,12 @@ const ALLOWED_HOSTS = ["cdn.modrinth.com", "github.com", "raw.githubusercontent.
 export async function installModpack(server: ServerRow, versionId: string, log: (m: string) => void = () => undefined) {
   const v = await modrinth.version(versionId);
   const file = v.files.find((f) => f.primary && f.filename.endsWith(".mrpack")) ?? v.files.find((f) => f.filename.endsWith(".mrpack"));
-  if (!file) throw new Error("모드팩(.mrpack) 파일이 아닙니다.");
+  if (!file) throw new Error("모드팩(.mrpack) 파일이 아니에요.");
   log("모드팩 인덱스 읽기");
   const buf = new Uint8Array(await (await fetch(file.url, { headers: UA })).arrayBuffer());
   const zip = unzipSync(buf, { filter: (f) => f.name === "modrinth.index.json" });
   const idxRaw = zip["modrinth.index.json"];
-  if (!idxRaw) throw new Error("modrinth.index.json 이 없습니다.");
+  if (!idxRaw) throw new Error("modrinth.index.json 이 없어요.");
   const idx = JSON.parse(strFromU8(idxRaw)) as MrIndex;
   const mc = idx.dependencies.minecraft;
   const loader = idx.dependencies["fabric-loader"] ? "fabric" : idx.dependencies["quilt-loader"] ? "quilt" : idx.dependencies.neoforge ? "neoforge" : idx.dependencies.forge ? "forge" : "vanilla";
@@ -242,7 +242,7 @@ export async function installModpack(server: ServerRow, versionId: string, log: 
     log("Fabric 서버 런처 설치");
     const inst = (await (await fetch("https://meta.fabricmc.net/v2/versions/installer", { headers: UA })).json()) as { version: string; stable: boolean }[];
     const iv = inst.find((i) => i.stable)?.version;
-    if (!iv) throw new Error("Fabric 설치기 버전을 찾지 못했습니다.");
+    if (!iv) throw new Error("Fabric 설치기 버전을 찾지 못했어요.");
     await ops.files.pull(server, `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loaderVersion}/${iv}/server/jar`, "/", "server.jar");
   } else if ((loader === "forge" || loader === "neoforge") && server.backend === "PTERODACTYL") {
     // Forge/NeoForge 는 설치기를 실행해야 하므로 해당 에그의 버전 변수를 설정하고 재설치로 처리한다.

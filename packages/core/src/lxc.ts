@@ -17,7 +17,7 @@ export type LxcStats = {
 export type LxcFile = { name: string; is_file: boolean; size: number; modified_at: string; mode: string; mimetype: string; is_symlink: boolean; created_at: string };
 
 function base(node: LxcNodeRef) {
-  if (!node.agentUrl || !node.agentSecret) throw new Error("LXC 노드에 agentUrl/agentSecret 이 설정되지 않았습니다.");
+  if (!node.agentUrl || !node.agentSecret) throw new Error("LXC 노드에 agentUrl/agentSecret 이 설정되지 않았어요.");
   return { url: node.agentUrl.replace(/\/$/, ""), secret: node.agentSecret };
 }
 

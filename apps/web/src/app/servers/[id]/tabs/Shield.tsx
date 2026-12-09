@@ -56,8 +56,8 @@ export function Shield({ s }: TabProps) {
             <h2 className="text-xl font-extrabold">Audefend</h2>
             <p className="mt-0.5 text-sm text-muted">{x.label}</p>
           </div>
-          <div className="text-right">
-            <div className={cx("flex items-center justify-end gap-2 font-semibold", attack ? "text-bad" : x.protected ? "text-ok" : "text-warn")}>
+          <div className="w-full sm:w-auto sm:text-right">
+            <div className={cx("flex items-center gap-2 font-semibold sm:justify-end", attack ? "text-bad" : x.protected ? "text-ok" : "text-warn")}>
               <i className={cx("h-2.5 w-2.5 rounded-full", attack ? "animate-pulse bg-bad" : x.protected ? "bg-ok" : "animate-pulse bg-warn")} />
               {attack ? "공격 방어 중" : x.protected ? (x.mode === "AGENT" ? "공격받을 입구 없음" : "보호 중") : "방어막 준비 중"}
             </div>

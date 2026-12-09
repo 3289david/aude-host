@@ -26,7 +26,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
     case "compress": r = await ops.files.compress(s, b.root, b.files); break;
     case "decompress": r = await ops.files.decompress(s, b.root, b.file); break;
     case "pull":
-      if (!/^https:\/\//.test(b.url)) throw bad("https 주소만 허용됩니다.");
+      if (!/^https:\/\//.test(b.url)) throw bad("https 주소만 허용돼요.");
       r = await ops.files.pull(s, b.url, b.directory, b.filename); break;
   }
   await logActivity({ serverId: id, userId: a.user.id, action: `file.${b.action}`, meta: b });

@@ -92,6 +92,9 @@ export function ServersView() {
 
   // 유료 서버는 구매 1번 = 서버 1개: 종류 · 이름은 주문할 때 고른다. 예전 링크(?new=종류)는 주문 화면으로
   useEffect(() => { if (want) router.replace(`/order?mode=pool&line=${encodeURIComponent(want)}`); }, [want]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 서버 화면의 '30일 연장'에서 왔으면 (?renew=구매 ID) 연장 창을 바로 연다
+  const renewId = sp.get("renew");
+  useEffect(() => { if (renewId && pools.data) { const p = pools.data.find((x) => x.id === renewId); if (p) setRenewing(p); } }, [renewId, pools.data]);
 
   if (!pools.data || !all.data) return <Loading error={pools.error ?? all.error} />;
   const solos = all.data.filter((s) => !s.poolId);

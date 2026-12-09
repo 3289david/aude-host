@@ -33,13 +33,13 @@ export const POST = route<{ sid: string }>(async (req, { sid }) => {
     case "migrate": await migrateServer(sid, b.nodeId, u.id, (m) => logs.push(m)); break;
     case "setOwner": {
       const to = await db.query.users.findFirst({ where: eq(t.users.email, b.email.toLowerCase()) });
-      if (!to) throw bad("사용자를 찾을 수 없습니다.");
+      if (!to) throw bad("사용자를 찾을 수 없어요.");
       await transferOwnership(sid, to.id, u.id);
       break;
     }
     case "addMember": {
       const to = await db.query.users.findFirst({ where: eq(t.users.email, b.email.toLowerCase()) });
-      if (!to) throw bad("사용자를 찾을 수 없습니다.");
+      if (!to) throw bad("사용자를 찾을 수 없어요.");
       await db.insert(t.serverMembers).values({ serverId: sid, userId: to.id, role: b.role }).onConflictDoUpdate({ target: [t.serverMembers.serverId, t.serverMembers.userId], set: { role: b.role } });
       break;
     }

@@ -42,7 +42,7 @@ export const PATCH = route(async (req) => {
     set.avatar = b.avatar;
   }
   if (b.newPassword) {
-    if (u.passwordHash && !verifyPassword(b.currentPassword ?? "", u.passwordHash)) throw bad("현재 비밀번호가 올바르지 않습니다.");
+    if (u.passwordHash && !verifyPassword(b.currentPassword ?? "", u.passwordHash)) throw bad("현재 비밀번호가 올바르지 않아요.");
     set.passwordHash = hashPassword(b.newPassword);
   }
   if (Object.keys(set).length) await db.update(t.users).set(set).where(eq(t.users.id, u.id));

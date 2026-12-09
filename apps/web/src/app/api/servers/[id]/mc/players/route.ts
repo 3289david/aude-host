@@ -5,7 +5,7 @@ import { route, requireServer, body, bad } from "@/lib/http";
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "players");
-  if (a.server.category !== "MINECRAFT") throw bad("마인크래프트 서버가 아닙니다.");
+  if (a.server.category !== "MINECRAFT") throw bad("마인크래프트 서버가 아니에요.");
   const [online, lists] = await Promise.all([onlinePlayers(a.server).catch(() => ({ count: 0, max: 0, players: [] as string[] })), playerLists(a.server)]);
   return { online, ...lists };
 });

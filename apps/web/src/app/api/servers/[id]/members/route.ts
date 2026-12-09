@@ -17,7 +17,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "members");
   const b = await body(req, z.object({ email: z.string().email(), role: z.enum(["ADMIN", "MODERATOR", "DEVELOPER", "VIEWER"]) }));
-  if (b.role === "ADMIN" && a.role !== "OWNER") throw bad("관리자 역할은 소유자만 부여할 수 있습니다.");
+  if (b.role === "ADMIN" && a.role !== "OWNER") throw bad("관리자 역할은 소유자만 부여할 수 있어요.");
   const token = randomToken(24);
   await db.insert(t.serverInvites).values({ serverId: id, email: b.email.toLowerCase(), role: b.role, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 7 * 86400_000) });
   await sendMail(b.email, "서버 팀 초대", `${escapeHtml(a.user.name)} 님이 "${escapeHtml(a.server.name)}" 서버에 ${b.role} 역할로 초대했습니다.${button(appUrl(`/invite/${token}`), "초대 수락")}`);

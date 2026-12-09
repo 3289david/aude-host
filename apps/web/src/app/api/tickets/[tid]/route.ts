@@ -26,7 +26,7 @@ export const POST = route<{ tid: string }>(async (req, { tid }) => {
     return { ok: true };
   }
   if (!b.body) throw bad("내용을 입력하세요.");
-  if (tk.status === "CLOSED" && !isStaff) throw bad("닫힌 티켓입니다.");
+  if (tk.status === "CLOSED" && !isStaff) throw bad("닫힌 티켓이에요.");
   await db.insert(t.supportMessages).values({ ticketId: tid, authorId: u.id, body: b.body, isStaff });
   await db.update(t.supportTickets).set({ status: isStaff ? "ANSWERED" : "OPEN" }).where(eq(t.supportTickets.id, tid));
   if (isStaff) await db.insert(t.userMessages).values({ userId: tk.userId, title: "지원 티켓 답변", body: `"${tk.subject}" 에 답변이 등록되었습니다.` });

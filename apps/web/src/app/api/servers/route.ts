@@ -35,8 +35,8 @@ export const POST = route(async (req) => {
   const u = await requireVerifiedUser();
   const b = await body(req, z.object({ planId: z.string(), name: z.string().min(1).max(60), eggId: z.string().optional(), presetId: z.string().optional() }));
   const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, b.planId) });
-  if (!plan || !plan.active) throw bad("플랜을 찾을 수 없습니다.");
-  if (!plan.isFree) throw bad("유료 플랜은 주문으로 생성합니다.");
+  if (!plan || !plan.active) throw bad("플랜을 찾을 수 없어요.");
+  if (!plan.isFree) throw bad("유료 플랜은 주문으로 생성해요.");
   // 무료 서버는 이메일 + 휴대폰 인증을 모두 마쳐야 한다 (한 사람이 여러 계정으로 받는 것 방지)
   if (!u.phoneVerifiedAt) throw forbidden("무료 서버는 휴대폰 인증 후 만들 수 있어요.");
   const mine = await db.select({ category: t.servers.category }).from(t.servers).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
@@ -45,7 +45,7 @@ export const POST = route(async (req) => {
     throw bad(plan.category === "MINECRAFT" ? "무료 마크 서버는 1개까지 만들 수 있어요." : "무료 봇 · 앱 · 웹사이트 · DB 서버는 합쳐서 1개까지 만들 수 있어요.");
   if (b.eggId) {
     const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, b.eggId) });
-    if (!egg || !egg.enabled || egg.category !== plan.category) throw bad("이 플랜에서 쓸 수 없는 템플릿입니다.");
+    if (!egg || !egg.enabled || egg.category !== plan.category) throw bad("이 플랜에서 쓸 수 없는 템플릿이에요.");
   }
   const s = await provisionServer({ userId: u.id, planId: plan.id, name: b.name, eggId: b.eggId, presetId: b.presetId });
   if (b.presetId) await db.update(t.communityPresets).set({ uses: (await db.query.communityPresets.findFirst({ where: eq(t.communityPresets.id, b.presetId) }))!.uses + 1 }).where(eq(t.communityPresets.id, b.presetId));

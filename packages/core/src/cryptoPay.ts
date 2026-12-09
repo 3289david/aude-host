@@ -44,9 +44,9 @@ export async function getKrwRates(): Promise<Record<Asset, number>> {
 /** 주문에 대한 결제 요청 생성. 같은 주소의 대기 결제와 금액이 겹치지 않도록 끝자리를 조정한다. */
 export async function createCryptoPayment(orderId: string, asset: Asset) {
   const order = await db.query.orders.findFirst({ where: eq(t.orders.id, orderId) });
-  if (!order || order.status !== "PENDING" || order.method !== "CRYPTO") throw new Error("가상화폐 결제 대기 주문이 아닙니다.");
+  if (!order || order.status !== "PENDING" || order.method !== "CRYPTO") throw new Error("가상화폐 결제 대기 주문이 아니에요.");
   const wallet = await db.query.cryptoWallets.findFirst({ where: and(eq(t.cryptoWallets.asset, asset), eq(t.cryptoWallets.active, true)) });
-  if (!wallet) throw new Error("해당 코인은 현재 결제를 받지 않습니다.");
+  if (!wallet) throw new Error("해당 코인은 현재 결제를 받지 않아요.");
   const existing = await db.query.cryptoPayments.findFirst({ where: eq(t.cryptoPayments.orderId, orderId) });
   if (existing && existing.status === "AWAITING" && existing.asset === asset && existing.expiresAt > new Date()) return existing;
   if (existing) await db.delete(t.cryptoPayments).where(eq(t.cryptoPayments.id, existing.id));

@@ -9,9 +9,9 @@ import { route, requireServer, body, bad, forbidden } from "@/lib/http";
 export const PUT = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "startup");
   const egg = a.server.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, a.server.eggId) }) : null;
-  if (!egg?.allowCustomImage) throw forbidden("이 템플릿은 사용자 지정 이미지를 허용하지 않습니다.");
+  if (!egg?.allowCustomImage) throw forbidden("이 템플릿은 사용자 지정 이미지를 허용하지 않아요.");
   const { image } = await body(req, z.object({ image: z.string().max(255) }));
-  if (!DOCKER_IMAGE_RE.test(image)) throw bad("Docker 이미지 형식이 올바르지 않습니다.");
+  if (!DOCKER_IMAGE_RE.test(image)) throw bad("Docker 이미지 형식이 올바르지 않아요.");
   const cur = await ptero.getServer(a.server.pteroServerId!);
   await ptero.updateStartup(a.server.pteroServerId!, { startup: cur.container.startup_command, environment: cur.container.environment, egg: cur.egg, image, skip_scripts: true });
   await logActivity({ serverId: id, userId: a.user.id, action: "startup.custom_image", meta: { image } });

@@ -8,10 +8,10 @@ type P = { id: string; mid: string };
 export const PATCH = route<P>(async (req, { id, mid }) => {
   const a = await requireServer(id, "members");
   const { role } = await body(req, z.object({ role: z.enum(["ADMIN", "MODERATOR", "DEVELOPER", "VIEWER"]) }));
-  if (role === "ADMIN" && a.role !== "OWNER") throw bad("관리자 역할은 소유자만 부여할 수 있습니다.");
+  if (role === "ADMIN" && a.role !== "OWNER") throw bad("관리자 역할은 소유자만 부여할 수 있어요.");
   const m = await db.query.serverMembers.findFirst({ where: and(eq(t.serverMembers.id, mid), eq(t.serverMembers.serverId, id)) });
   if (!m) throw notFound();
-  if (m.role === "OWNER") throw bad("소유자 역할은 바꿀 수 없습니다.");
+  if (m.role === "OWNER") throw bad("소유자 역할은 바꿀 수 없어요.");
   await db.update(t.serverMembers).set({ role }).where(eq(t.serverMembers.id, mid));
   await logActivity({ serverId: id, userId: a.user.id, action: "member.role", meta: { member: m.userId, role } });
   return { ok: true };
@@ -22,8 +22,8 @@ export const DELETE = route<P>(async (_req, { id, mid }) => {
   const a = await requireServer(id, "members");
   const m = await db.query.serverMembers.findFirst({ where: and(eq(t.serverMembers.id, mid), eq(t.serverMembers.serverId, id)) });
   if (m) {
-    if (m.role === "OWNER") throw bad("소유자는 제거할 수 없습니다.");
-    if (m.role === "ADMIN" && a.role !== "OWNER") throw bad("관리자는 소유자만 제거할 수 있습니다.");
+    if (m.role === "OWNER") throw bad("소유자는 제거할 수 없어요.");
+    if (m.role === "ADMIN" && a.role !== "OWNER") throw bad("관리자는 소유자만 제거할 수 있어요.");
     await db.delete(t.serverMembers).where(eq(t.serverMembers.id, mid));
     await logActivity({ serverId: id, userId: a.user.id, action: "member.remove", meta: { member: m.userId } });
   } else {

@@ -17,6 +17,6 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
     const s = await createPoolServer({ userId: u.id, poolId: id, ...b });
     return { id: s.id };
   } catch (e) {
-    throw bad(e instanceof Error ? e.message : "서버를 만들지 못했습니다.");
+    throw bad(e instanceof Error ? e.message : "서버를 만들지 못했어요.");
   }
 });

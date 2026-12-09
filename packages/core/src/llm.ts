@@ -16,7 +16,7 @@ export const visionModel = () => process.env.OPENROUTER_VISION_MODEL || "google/
 export const llmReady = () => !!key();
 
 const headers = () => {
-  if (!key()) throw new Error("AI 키(OPENROUTER_API_KEY)가 설정되지 않았습니다.");
+  if (!key()) throw new Error("AI 키(OPENROUTER_API_KEY)가 설정되지 않았어요.");
   return {
     authorization: `Bearer ${key()}`,
     "content-type": "application/json",

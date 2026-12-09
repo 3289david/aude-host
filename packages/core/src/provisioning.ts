@@ -82,10 +82,10 @@ async function ensurePteroUser(user: UserRow): Promise<number> {
 export async function provisionServer(input: { userId: string; planId: string; name: string; eggId?: string; presetId?: string; nodeId?: string }): Promise<ServerRow> {
   const user = await db.query.users.findFirst({ where: eq(t.users.id, input.userId) });
   const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, input.planId) });
-  if (!user || !plan) throw new Error("사용자 또는 플랜이 없습니다.");
+  if (!user || !plan) throw new Error("사용자 또는 플랜이 없어요.");
   const eggId = input.eggId ?? plan.eggId;
   const egg = eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, eggId) }) : null;
-  if (!egg) throw new Error("서버 템플릿(에그)이 지정되지 않았습니다.");
+  if (!egg) throw new Error("서버 템플릿(에그)이 지정되지 않았어요.");
   const preset = input.presetId ? await db.query.communityPresets.findFirst({ where: eq(t.communityPresets.id, input.presetId) }) : null;
   const node = await pickNode(plan, input.nodeId);
   if (!node) throw new CapacityError();
@@ -111,7 +111,7 @@ export async function provisionServer(input: { userId: string; planId: string; n
   try {
     if (plan.backend === "PTERODACTYL") {
       // v2 는 nest 가 없어도 된다
-      if (!node.pteroNodeId || !egg.pteroEggId || (!egg.pteroNestId && !isPteroV2())) throw new Error("Pterodactyl 노드/에그 매핑이 없습니다.");
+      if (!node.pteroNodeId || !egg.pteroEggId || (!egg.pteroNestId && !isPteroV2())) throw new Error("Pterodactyl 노드/에그 매핑이 없어요.");
       const pteroUserId = await ensurePteroUser(user);
       // plan.allocations 는 "쓸 수 있는 최대 포트 수". 만들 때는 기본 포트만 잡고 나머지는 사용자가 네트워크 탭에서 추가한다.
       const allocs = await ptero.freeAllocations(node.pteroNodeId, Math.min(plan.allocations, Number(process.env.PORTS_AT_CREATE ?? 1)));
@@ -193,8 +193,8 @@ export async function applyLimits(server: ServerRow) {
 export async function changePlan(serverId: string, newPlanId: string, actorId: string) {
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, serverId) });
   const newPlan = await db.query.plans.findFirst({ where: eq(t.plans.id, newPlanId) });
-  if (!server || !newPlan) throw new Error("서버 또는 플랜이 없습니다.");
-  if (newPlan.backend !== server.backend || newPlan.category !== server.category) throw new Error("같은 종류의 플랜으로만 변경할 수 있습니다.");
+  if (!server || !newPlan) throw new Error("서버 또는 플랜이 없어요.");
+  if (newPlan.backend !== server.backend || newPlan.category !== server.category) throw new Error("같은 종류의 플랜으로만 변경할 수 있어요.");
   await db.update(t.servers).set({ planId: newPlanId }).where(eq(t.servers.id, serverId));
   await applyLimits({ ...server, planId: newPlanId });
   await logActivity({ serverId, userId: actorId, action: "server.plan_changed", meta: { from: server.planId, to: newPlanId } });
@@ -206,7 +206,7 @@ export async function extendServer(serverId: string, days: number, actorId: stri
   if (!server) throw new Error("서버 없음");
   const base = server.expiresAt > new Date() ? server.expiresAt.getTime() : Date.now();
   const expiresAt = new Date(base + days * DAY);
-  if (server.status === "DELETED") throw new Error("보관 기간이 지나 삭제된 서버는 복구할 수 없습니다.");
+  if (server.status === "DELETED") throw new Error("보관 기간이 지나 삭제된 서버는 복구할 수 없어요.");
   // 만료(EXPIRED)만 갱신으로 복구한다. 관리자 정지(SUSPENDED)는 갱신해도 풀리지 않는다.
   const restore = server.status === "EXPIRED";
   await db.update(t.servers).set({ expiresAt, status: restore ? "ACTIVE" : server.status }).where(eq(t.servers.id, serverId));
@@ -278,9 +278,9 @@ export async function deleteServer(serverId: string, actorId: string | null) {
 export async function migrateServer(serverId: string, targetNodeId: string, actorId: string, log: (m: string) => void = () => undefined) {
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, serverId) });
   const target = await db.query.nodes.findFirst({ where: eq(t.nodes.id, targetNodeId) });
-  if (!server || !target) throw new Error("서버 또는 대상 노드가 없습니다.");
+  if (!server || !target) throw new Error("서버 또는 대상 노드가 없어요.");
   if (server.backend !== "PTERODACTYL" || target.backend !== "PTERODACTYL" || !server.pteroServerId || !server.pteroIdentifier || !target.pteroNodeId)
-    throw new Error("Pterodactyl 서버만 이전할 수 있습니다.");
+    throw new Error("Pterodactyl 서버만 이전할 수 있어요.");
   const { pteroClient } = await import("./pterodactyl");
   const oldIdent = server.pteroIdentifier;
   log("서버 정지");
@@ -340,7 +340,7 @@ export async function migrateServer(serverId: string, targetNodeId: string, acto
 export async function transferOwnership(serverId: string, newOwnerId: string, actorId: string) {
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, serverId) });
   const newOwner = await db.query.users.findFirst({ where: eq(t.users.id, newOwnerId) });
-  if (!server || !newOwner) throw new Error("서버 또는 사용자가 없습니다.");
+  if (!server || !newOwner) throw new Error("서버 또는 사용자가 없어요.");
   await db.update(t.servers).set({ ownerId: newOwnerId }).where(eq(t.servers.id, serverId));
   await db.delete(t.serverMembers).where(and(eq(t.serverMembers.serverId, serverId), inArray(t.serverMembers.userId, [newOwnerId, server.ownerId])));
   await db.insert(t.serverMembers).values([

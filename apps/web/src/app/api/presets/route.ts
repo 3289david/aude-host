@@ -21,8 +21,8 @@ export const POST = route(async (req) => {
     environment: z.record(z.string().max(2000)).optional(), aiThumbnail: z.boolean().default(false),
   }));
   const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, b.eggId) });
-  if (!egg || egg.category !== b.category) throw bad("템플릿이 카테고리와 맞지 않습니다.");
-  if (b.dockerImage && (!egg.allowCustomImage || !DOCKER_IMAGE_RE.test(b.dockerImage))) throw bad("이 템플릿에서는 이미지를 바꿀 수 없습니다.");
+  if (!egg || egg.category !== b.category) throw bad("템플릿이 카테고리와 맞지 않아요.");
+  if (b.dockerImage && (!egg.allowCustomImage || !DOCKER_IMAGE_RE.test(b.dockerImage))) throw bad("이 템플릿에서는 이미지를 바꿀 수 없어요.");
   const thumbnail = b.aiThumbnail ? await generatePresetThumbnail(b.title, b.description, u.id).catch(() => null) : null;
   const [p] = await db.insert(t.communityPresets).values({ authorId: u.id, title: b.title, description: b.description, category: b.category, eggId: b.eggId, dockerImage: b.dockerImage ?? null, startup: b.startup ?? null, environment: b.environment ?? null, thumbnail }).returning();
   return { id: p!.id, note: "관리자 승인 후 공개됩니다." };

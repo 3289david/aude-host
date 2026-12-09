@@ -27,12 +27,12 @@ export type Target = { ip: string; port: number; cname?: string };
 /** 서버의 실제 접속 주소 (노드 IP + 기본 포트). mc-shield 도 이 함수로 목적지를 찾는다 */
 export async function serverEndpoint(server: ServerRow): Promise<{ ip: string; port: number }> {
   if (server.backend === "LXC") {
-    if (!server.lxcIp) throw new Error("컨테이너 IP 가 없습니다.");
+    if (!server.lxcIp) throw new Error("컨테이너 IP 가 없어요.");
     return { ip: server.lxcIp, port: 0 };
   }
   const allocs = await pteroClient.allocations(server.pteroIdentifier!);
   const def = allocs.find((a) => a.is_default) ?? allocs[0];
-  if (!def) throw new Error("할당된 포트가 없습니다.");
+  if (!def) throw new Error("할당된 포트가 없어요.");
   const node = server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, server.nodeId) }) : null;
   const ip = node?.publicIp ?? def.ip_alias ?? def.ip;
   return { ip, port: def.port };

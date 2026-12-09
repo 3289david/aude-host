@@ -28,15 +28,15 @@ function ident(s: ServerRow): string {
 }
 
 async function lxcNode(s: ServerRow): Promise<{ node: LxcNodeRef; name: string }> {
-  if (!s.nodeId || !s.lxcName) throw new Error("LXC 컨테이너 정보가 없습니다.");
+  if (!s.nodeId || !s.lxcName) throw new Error("LXC 컨테이너 정보가 없어요.");
   const node = await db.query.nodes.findFirst({ where: eq(t.nodes.id, s.nodeId) });
-  if (!node) throw new Error("노드를 찾을 수 없습니다.");
+  if (!node) throw new Error("노드를 찾을 수 없어요.");
   return { node, name: s.lxcName };
 }
 
 export async function effectiveLimits(s: ServerRow) {
   const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, s.planId) });
-  if (!plan) throw new Error("플랜을 찾을 수 없습니다.");
+  if (!plan) throw new Error("플랜을 찾을 수 없어요.");
   const extraActive = !s.extraExpiresAt || s.extraExpiresAt > new Date();
   return {
     memoryMb: plan.memoryMb + (extraActive ? s.extraMemoryMb : 0),
@@ -265,7 +265,7 @@ export const ops = {
     async create(s: ServerRow, name?: string) {
       const lim = await effectiveLimits(s);
       const existing = await ops.backups.list(s);
-      if (existing.length >= lim.plan.backups) throw new Error(`백업은 최대 ${lim.plan.backups}개까지 만들 수 있습니다.`);
+      if (existing.length >= lim.plan.backups) throw new Error(`백업은 최대 ${lim.plan.backups}개까지 만들 수 있어요.`);
       if (s.backend === "PTERODACTYL") return pteroClient.createBackup(ident(s), name);
       const { node, name: cname } = await lxcNode(s);
       const bname = `${new Date().toISOString().replace(/[:.]/g, "-")}`;
@@ -282,7 +282,7 @@ export const ops = {
     async toggleLock(s: ServerRow, id: string) {
       if (s.backend === "PTERODACTYL") return pteroClient.toggleBackupLock(ident(s), id);
       const row = await db.query.lxcBackups.findFirst({ where: eq(t.lxcBackups.id, id) });
-      if (!row || row.serverId !== s.id) throw new Error("백업을 찾을 수 없습니다.");
+      if (!row || row.serverId !== s.id) throw new Error("백업을 찾을 수 없어요.");
       await db.update(t.lxcBackups).set({ locked: !row.locked }).where(eq(t.lxcBackups.id, id));
     },
     async restore(s: ServerRow, id: string) {
@@ -293,8 +293,8 @@ export const ops = {
     async remove(s: ServerRow, id: string) {
       if (s.backend === "PTERODACTYL") return pteroClient.deleteBackup(ident(s), id);
       const row = await db.query.lxcBackups.findFirst({ where: eq(t.lxcBackups.id, id) });
-      if (!row || row.serverId !== s.id) throw new Error("백업을 찾을 수 없습니다.");
-      if (row.locked) throw new Error("잠긴 백업은 삭제할 수 없습니다.");
+      if (!row || row.serverId !== s.id) throw new Error("백업을 찾을 수 없어요.");
+      if (row.locked) throw new Error("잠긴 백업은 삭제할 수 없어요.");
       const { node, name } = await lxcNode(s);
       await lxc.deleteBackup(node, name, id);
       await db.delete(t.lxcBackups).where(eq(t.lxcBackups.id, id));

@@ -223,7 +223,7 @@ ${autoMode ? "자동 모드가 켜져 있어 사용자가 묻지 않고 끝까�
 
 export async function decideAiAction(actionId: string, approverId: string, approve: boolean) {
   const a = await db.query.aiActions.findFirst({ where: eq(t.aiActions.id, actionId) });
-  if (!a || a.status !== "PENDING_APPROVAL") throw new Error("대기 중인 작업이 아닙니다.");
+  if (!a || a.status !== "PENDING_APPROVAL") throw new Error("대기 중인 작업이 아니에요.");
   if (!approve) {
     await db.update(t.aiActions).set({ status: "REJECTED", decidedAt: new Date() }).where(eq(t.aiActions.id, actionId));
     return { status: "REJECTED" as const };

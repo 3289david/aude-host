@@ -30,8 +30,13 @@ export function Billing({ s, reload }: TabProps) {
 
   if (s.poolId) return (
     <div className="space-y-5">
-      <Card title="사양 서버">
-        <p className="text-sm">이 서버는 구매한 사양 안에서 운영돼요. 이용 기간은 사양과 함께 {dt(s.expiresAt)}까지이며, 갱신과 크기 조정은 <a href="/servers" className="underline">내 서버</a>에서 해요.</p>
+      <Card title="이용 기간">
+        <p className="text-sm">만료 <b>{dt(s.expiresAt)}</b> ({left > 0 ? `${left}일 남음` : "만료됨"}) · 자동 결제 없음</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={() => navTo(router, `/servers?renew=${s.poolId}`)}>30일 연장</Button>
+          <Button variant="ghost" onClick={() => navTo(router, `/order?mode=pool&upgrade=${s.poolId}`)}>더 큰 서버로 업그레이드</Button>
+        </div>
+        <p className="mt-3 text-xs text-muted">업그레이드하면 남은 기간만큼 차액만 내고, 파일은 그대로예요.</p>
       </Card>
     </div>
   );
@@ -53,7 +58,7 @@ export function Billing({ s, reload }: TabProps) {
           </div>
         )}
       </Card>
-      <p className="text-sm text-muted">더 큰 서버가 필요하면 <a href="/order?mode=pool" className="font-semibold text-accent underline-offset-4 hover:underline">유료 서버</a>를 구매하세요.</p>
+      <p className="text-sm text-muted">더 큰 서버가 필요하면 <a href="/order?mode=pool" className="font-semibold text-accent underline-offset-4 hover:underline">유료 서버</a>를 받아 보세요.</p>
     </div>
   );
 }

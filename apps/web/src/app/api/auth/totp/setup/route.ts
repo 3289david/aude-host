@@ -5,7 +5,7 @@ import { route, requireUser, bad } from "@/lib/http";
 
 export const POST = route(async () => {
   const u = await requireUser();
-  if (u.totpEnabled) throw bad("이미 2단계 인증이 켜져 있습니다.");
+  if (u.totpEnabled) throw bad("이미 2단계 인증이 켜져 있어요.");
   const secret = generateTotpSecret();
   await db.update(t.users).set({ totpSecret: encrypt(secret) }).where(eq(t.users.id, u.id));
   const uri = totpUri(secret, u.email);

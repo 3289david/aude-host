@@ -42,7 +42,7 @@ export function validatePoolSpec(s: Spec, category?: string | null) {
   const L = POOL_LIMITS.pool;
   for (const k of ["memoryMb", "diskMb", "cpuPercent"] as const) {
     const v = s[k], l = L[k];
-    if (!Number.isInteger(v) || v < l.min || v > l.max || v % l.step !== 0) throw new Error(`${k === "memoryMb" ? "RAM" : k === "diskMb" ? "디스크" : "CPU"} 값이 올바르지 않습니다.`);
+    if (!Number.isInteger(v) || v < l.min || v > l.max || v % l.step !== 0) throw new Error(`${k === "memoryMb" ? "RAM" : k === "diskMb" ? "디스크" : "CPU"} 값이 올바르지 않아요.`);
   }
 }
 
@@ -100,10 +100,10 @@ export const POOL_MAX_PEOPLE = Number(process.env.POOL_MAX_PEOPLE ?? 10);
 /** 사양을 쓸 수 있는지 (소유자 또는 공유받은 사람) */
 export async function poolAccess(userId: string, poolId: string) {
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
-  if (!pool) throw new Error("사양을 찾을 수 없습니다.");
+  if (!pool) throw new Error("사양을 찾을 수 없어요.");
   if (pool.ownerId === userId) return { pool, isOwner: true };
   const m = await db.query.poolMembers.findFirst({ where: and(eq(t.poolMembers.poolId, poolId), eq(t.poolMembers.userId, userId)) });
-  if (!m) throw new Error("사양을 찾을 수 없습니다.");
+  if (!m) throw new Error("사양을 찾을 수 없어요.");
   return { pool, isOwner: false };
 }
 
@@ -134,20 +134,20 @@ export async function removePoolMember(actorId: string, poolId: string, userId: 
 
 function checkFits(pool: Spec, used: Spec, want: Spec) {
   const m = POOL_LIMITS.server;
-  if (want.memoryMb < m.memoryMb || want.diskMb < m.diskMb || want.cpuPercent < m.cpuPercent) throw new Error(`서버 하나에 최소 RAM ${m.memoryMb}MB, 디스크 ${m.diskMb}MB, CPU ${m.cpuPercent}% 가 필요합니다.`);
-  if (used.memoryMb + want.memoryMb > pool.memoryMb) throw new Error(`RAM 이 부족합니다. (남은 ${pool.memoryMb - used.memoryMb}MB)`);
-  if (used.diskMb + want.diskMb > pool.diskMb) throw new Error(`디스크가 부족합니다. (남은 ${pool.diskMb - used.diskMb}MB)`);
-  if (used.cpuPercent + want.cpuPercent > pool.cpuPercent) throw new Error(`CPU 가 부족합니다. (남은 ${pool.cpuPercent - used.cpuPercent}%)`);
+  if (want.memoryMb < m.memoryMb || want.diskMb < m.diskMb || want.cpuPercent < m.cpuPercent) throw new Error(`서버 하나에 최소 RAM ${m.memoryMb}MB, 디스크 ${m.diskMb}MB, CPU ${m.cpuPercent}% 가 필요해요.`);
+  if (used.memoryMb + want.memoryMb > pool.memoryMb) throw new Error(`RAM 이 부족해요. (남은 ${pool.memoryMb - used.memoryMb}MB)`);
+  if (used.diskMb + want.diskMb > pool.diskMb) throw new Error(`디스크가 부족해요. (남은 ${pool.diskMb - used.diskMb}MB)`);
+  if (used.cpuPercent + want.cpuPercent > pool.cpuPercent) throw new Error(`CPU 가 부족해요. (남은 ${pool.cpuPercent - used.cpuPercent}%)`);
 }
 
 /** 풀 안에서 서버 생성. 서버마다 숨은 플랜(가격 0)을 만들어 기존 생성/제한 로직을 그대로 쓴다. */
 export async function createPoolServer(input: { userId: string; poolId: string; name: string; category: typeof t.servers.$inferSelect["category"]; eggId?: string; presetId?: string } & Spec) {
   const { pool } = await poolAccess(input.userId, input.poolId);
-  if (pool.expiresAt < new Date()) throw new Error("만료된 사양입니다. 먼저 갱신하세요.");
+  if (pool.expiresAt < new Date()) throw new Error("만료된 사양이에요. 먼저 갱신하세요.");
   const want: Spec = { memoryMb: input.memoryMb, diskMb: input.diskMb, cpuPercent: input.cpuPercent };
   checkFits(pool, await poolUsage(pool.id), want);
   const egg = input.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, input.eggId) }) : null;
-  if (!egg || !egg.enabled || egg.category !== input.category) throw new Error("선택할 수 없는 템플릿입니다.");
+  if (!egg || !egg.enabled || egg.category !== input.category) throw new Error("선택할 수 없는 템플릿이에요.");
 
   const backend = input.category === "GENERAL" ? "LXC" : "PTERODACTYL";
   const [plan] = await db.insert(t.plans).values({
@@ -166,14 +166,14 @@ export async function createPoolServer(input: { userId: string; poolId: string; 
 /** 풀 안에서 서버 크기 재배분 */
 export async function resizePoolServer(userId: string, serverId: string, want: Spec) {
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, serverId) });
-  if (!server || !server.poolId) throw new Error("사양 서버를 찾을 수 없습니다.");
-  if (server.status === "DELETED") throw new Error("삭제된 서버입니다.");
+  if (!server || !server.poolId) throw new Error("사양 서버를 찾을 수 없어요.");
+  if (server.status === "DELETED") throw new Error("삭제된 서버예요.");
   const { pool, isOwner } = await poolAccess(userId, server.poolId);
   // 서버를 만든 사람이나 사양 소유자만 크기를 바꿀 수 있다
   if (server.ownerId !== userId && !isOwner) throw new Error("이 서버의 크기를 바꿀 권한이 없어요.");
   checkFits(pool, await poolUsage(pool.id, server.id), want);
   const cur = await db.query.plans.findFirst({ where: eq(t.plans.id, server.planId) });
-  if (!cur) throw new Error("서버 구성을 찾을 수 없습니다.");
+  if (!cur) throw new Error("서버 구성을 찾을 수 없어요.");
   await db.update(t.plans).set({ ...want, name: `사양 서버 (${want.memoryMb}MB)` }).where(eq(t.plans.id, cur.id));
   await applyLimits(server);
   await logActivity({ serverId, userId, action: "server.pool_resized", meta: { from: { memoryMb: cur.memoryMb, diskMb: cur.diskMb, cpuPercent: cur.cpuPercent }, to: want } });
@@ -182,7 +182,7 @@ export async function resizePoolServer(userId: string, serverId: string, want: S
 /** 풀 갱신: 풀과 안의 모든 서버 기간을 함께 연장 */
 export async function extendPool(poolId: string, days: number, actorId: string | null, reason: string) {
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
-  if (!pool) throw new Error("사양을 찾을 수 없습니다.");
+  if (!pool) throw new Error("사양을 찾을 수 없어요.");
   const base = pool.expiresAt > new Date() ? pool.expiresAt.getTime() : Date.now();
   const expiresAt = new Date(base + days * DAY);
   await db.update(t.resourcePools).set({ expiresAt }).where(eq(t.resourcePools.id, poolId));
@@ -214,7 +214,7 @@ export async function quotePoolUpgrade(userId: string, poolId: string, want: { m
 
 export async function upgradePool(poolId: string, want: { memoryMb: number; cpuPercent: number }, actorId: string | null, reason: string) {
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
-  if (!pool) throw new Error("사양을 찾을 수 없습니다.");
+  if (!pool) throw new Error("사양을 찾을 수 없어요.");
   // 결제 사이에 다른 결제로 이미 더 커졌으면 큰 쪽을 남긴다
   const memoryMb = Math.max(pool.memoryMb, want.memoryMb), cpuPercent = Math.max(pool.cpuPercent, want.cpuPercent, cpuForRam(memoryMb));
   await db.update(t.resourcePools).set({ memoryMb, cpuPercent }).where(eq(t.resourcePools.id, poolId));

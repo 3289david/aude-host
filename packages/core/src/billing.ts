@@ -26,13 +26,13 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
   switch (type) {
     case "NEW_SERVER": {
       const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, payload.planId ?? "") });
-      if (!plan || !plan.active) throw new Error("플랜을 찾을 수 없습니다.");
-      if (plan.isFree) throw new Error("무료 플랜은 주문 없이 생성합니다.");
+      if (!plan || !plan.active) throw new Error("플랜을 찾을 수 없어요.");
+      if (plan.isFree) throw new Error("무료 플랜은 주문 없이 생성해요.");
       return plan.priceKrw;
     }
     case "RENEWAL": {
       const server = await db.query.servers.findFirst({ where: eq(t.servers.id, payload.serverId ?? "") });
-      if (!server || server.ownerId !== userId) throw new Error("서버를 찾을 수 없습니다.");
+      if (!server || server.ownerId !== userId) throw new Error("서버를 찾을 수 없어요.");
       const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, server.planId) });
       if (server.poolId) throw new Error("사양 서버는 사양 단위로 갱신하세요.");
       if (!plan || plan.isFree) throw new Error("무료 서버는 무료 갱신을 사용하세요.");
@@ -40,11 +40,11 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
     }
     case "UPGRADE": {
       const server = await db.query.servers.findFirst({ where: eq(t.servers.id, payload.serverId ?? "") });
-      if (!server || server.ownerId !== userId) throw new Error("서버를 찾을 수 없습니다.");
+      if (!server || server.ownerId !== userId) throw new Error("서버를 찾을 수 없어요.");
       if (server.poolId) throw new Error("사양 서버는 사양 안에서 크기를 조정하세요.");
       const cur = await db.query.plans.findFirst({ where: eq(t.plans.id, server.planId) });
       const next = await db.query.plans.findFirst({ where: eq(t.plans.id, payload.newPlanId ?? "") });
-      if (!cur || !next || !next.active) throw new Error("플랜을 찾을 수 없습니다.");
+      if (!cur || !next || !next.active) throw new Error("플랜을 찾을 수 없어요.");
       const remainingDays = Math.max(0, (server.expiresAt.getTime() - Date.now()) / DAY);
       const diff = next.priceKrw - cur.priceKrw;
       if (diff <= 0) return 0; // 다운그레이드는 무료 (잔여기간 환불 없음)
@@ -66,7 +66,7 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
       throw new Error("AI 는 무료예요. 따로 살 필요가 없어요.");
     case "POINT_CHARGE": {
       const points = Math.floor(payload.points ?? 0);
-      if (points < 1000) throw new Error("포인트는 1,000 이상 충전할 수 있습니다.");
+      if (points < 1000) throw new Error("포인트는 1,000 이상 충전할 수 있어요.");
       return points * pointPriceKrw();
     }
   }
@@ -74,14 +74,14 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
 
 export async function validateCoupon(userId: string, code: string, type: OrderType, amount: number) {
   const c = await db.query.coupons.findFirst({ where: eq(t.coupons.code, code.trim().toUpperCase()) });
-  if (!c) throw new Error("존재하지 않는 쿠폰입니다.");
-  if (c.ownerUserId && c.ownerUserId !== userId) throw new Error("본인 쿠폰만 사용할 수 있습니다.");
-  if (c.expiresAt && c.expiresAt < new Date()) throw new Error("만료된 쿠폰입니다.");
-  if (c.maxUses !== null && c.usedCount >= c.maxUses) throw new Error("사용 한도를 초과한 쿠폰입니다.");
-  if (c.appliesTo.length > 0 && !c.appliesTo.includes(type)) throw new Error("이 주문에는 사용할 수 없는 쿠폰입니다.");
-  if (amount < c.minAmount) throw new Error(`최소 주문 금액 ${c.minAmount.toLocaleString()}원 이상에서 사용 가능합니다.`);
+  if (!c) throw new Error("존재하지 않는 쿠폰이에요.");
+  if (c.ownerUserId && c.ownerUserId !== userId) throw new Error("본인 쿠폰만 사용할 수 있어요.");
+  if (c.expiresAt && c.expiresAt < new Date()) throw new Error("만료된 쿠폰이에요.");
+  if (c.maxUses !== null && c.usedCount >= c.maxUses) throw new Error("사용 한도를 초과한 쿠폰이에요.");
+  if (c.appliesTo.length > 0 && !c.appliesTo.includes(type)) throw new Error("이 주문에는 사용할 수 없는 쿠폰이에요.");
+  if (amount < c.minAmount) throw new Error(`최소 주문 금액 ${c.minAmount.toLocaleString()}원 이상에서 사용 가능해요.`);
   const [u] = await db.select({ n: count() }).from(t.couponUses).where(and(eq(t.couponUses.couponId, c.id), eq(t.couponUses.userId, userId)));
-  if ((u?.n ?? 0) >= c.perUser) throw new Error("이미 사용한 쿠폰입니다.");
+  if ((u?.n ?? 0) >= c.perUser) throw new Error("이미 사용한 쿠폰이에요.");
   const discount = Math.min(amount, c.percentOff ? Math.floor((amount * c.percentOff) / 100) : c.amountOff ?? 0);
   return { coupon: c, discount };
 }
@@ -89,8 +89,8 @@ export async function validateCoupon(userId: string, code: string, type: OrderTy
 export async function createOrder(input: { userId: string; type: OrderType; method: PaymentMethod; payload: OrderPayload; couponCode?: string; depositorName?: string }) {
   const user = await db.query.users.findFirst({ where: eq(t.users.id, input.userId) });
   if (!user) throw new Error("사용자 없음");
-  if (user.banned) throw new Error("이용이 제한된 계정입니다.");
-  if (input.method === "POINTS" && input.type === "POINT_CHARGE") throw new Error("포인트로 포인트를 충전할 수 없습니다.");
+  if (user.banned) throw new Error("이용이 제한된 계정이에요.");
+  if (input.method === "POINTS" && input.type === "POINT_CHARGE") throw new Error("포인트로 포인트를 충전할 수 없어요.");
   const amount = await quote(input.userId, input.type, input.payload);
   let discount = 0;
   let couponId: string | null = null;
@@ -221,7 +221,7 @@ export async function cancelOrder(orderId: string, userId: string) {
     .set({ status: "CANCELLED" })
     .where(and(eq(t.orders.id, orderId), eq(t.orders.userId, userId), eq(t.orders.status, "PENDING")))
     .returning();
-  if (!o) throw new Error("취소할 수 없는 주문입니다.");
+  if (!o) throw new Error("취소할 수 없는 주문이에요.");
   await db.update(t.preorders).set({ status: "CANCELLED" }).where(eq(t.preorders.orderId, orderId));
   return o;
 }

@@ -12,7 +12,7 @@ export const POST = route<{ pid: string }>(async (req, { pid }) => {
   if (!p) throw notFound();
   if (b.cancel) { await db.update(t.preorders).set({ status: "CANCELLED" }).where(eq(t.preorders.id, pid)); return { ok: true }; }
   const order = await db.query.orders.findFirst({ where: eq(t.orders.id, p.orderId) });
-  if (!order || order.status !== "PAID") throw notFound("결제 완료된 주문이 아닙니다.");
+  if (!order || order.status !== "PAID") throw notFound("결제 완료된 주문이 아니에요.");
   if (b.nodeId) {
     const s = await provisionServer({ userId: order.userId, planId: p.planId, name: order.payload.serverName ?? "My Server", eggId: order.payload.eggId, presetId: order.payload.presetId, nodeId: b.nodeId });
     await db.update(t.preorders).set({ status: "FULFILLED", fulfilledAt: new Date() }).where(eq(t.preorders.id, pid));

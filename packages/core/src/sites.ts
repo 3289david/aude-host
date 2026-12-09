@@ -22,7 +22,7 @@ export function siteDnsTarget() {
 
 async function owned(siteId: string, userId: string, isAdmin = false): Promise<SiteRow> {
   const s = await db.query.sites.findFirst({ where: eq(t.sites.id, siteId) });
-  if (!s || (s.userId !== userId && !isAdmin)) throw new Error("사이트를 찾을 수 없습니다.");
+  if (!s || (s.userId !== userId && !isAdmin)) throw new Error("사이트를 찾을 수 없어요.");
   return s;
 }
 
@@ -32,9 +32,9 @@ export async function listSites(userId: string) {
 
 export async function createSite(userId: string, isAdmin: boolean, name: string) {
   name = name.trim();
-  if (name.length < 2 || name.length > 40) throw new Error("이름은 2~40자입니다.");
+  if (name.length < 2 || name.length > 40) throw new Error("이름은 2~40자예요.");
   const [n] = await db.select({ n: count() }).from(t.sites).where(eq(t.sites.userId, userId));
-  if (!isAdmin && (n?.n ?? 0) >= siteLimits().maxSites) throw new Error(`사이트는 ${siteLimits().maxSites}개까지 만들 수 있습니다.`);
+  if (!isAdmin && (n?.n ?? 0) >= siteLimits().maxSites) throw new Error(`사이트는 ${siteLimits().maxSites}개까지 만들 수 있어요.`);
   const [s] = await db.insert(t.sites).values({ userId, name }).returning();
   await fs.mkdir(dirOf(s!.id), { recursive: true });
   return s!;
@@ -56,9 +56,9 @@ export async function deleteSite(siteId: string, userId: string, isAdmin: boolea
 export async function addSubdomain(siteId: string, userId: string, isAdmin: boolean, input: string, base?: string) {
   await owned(siteId, userId, isAdmin);
   const { sub, base: b } = splitSubdomain(input, base);
-  if (!SUB_RE.test(sub) || RESERVED_SUBS.has(sub)) throw new Error("사용할 수 없는 이름입니다.");
+  if (!SUB_RE.test(sub) || RESERVED_SUBS.has(sub)) throw new Error("사용할 수 없는 이름이에요.");
   const hostname = `${sub}.${b}`;
-  if (await hostTaken(hostname)) throw new Error("이미 사용 중인 이름입니다.");
+  if (await hostTaken(hostname)) throw new Error("이미 사용 중인 이름이에요.");
   const [d] = await db.insert(t.siteDomains).values({ siteId, type: "SUBDOMAIN", hostname, verified: true }).returning();
   return d!;
 }
@@ -66,9 +66,9 @@ export async function addSubdomain(siteId: string, userId: string, isAdmin: bool
 export async function addCustomDomain(siteId: string, userId: string, isAdmin: boolean, input: string) {
   await owned(siteId, userId, isAdmin);
   const hostname = input.toLowerCase().trim().replace(/\.$/, "");
-  if (!HOST_RE.test(hostname)) throw new Error("올바른 도메인이 아닙니다.");
+  if (!HOST_RE.test(hostname)) throw new Error("올바른 도메인이 아니에요.");
   if (subdomainBases().some((b) => hostname === b || hostname.endsWith(`.${b}`))) throw new Error("서브도메인으로 추가하세요.");
-  if (await hostTaken(hostname)) throw new Error("이미 등록된 도메인입니다.");
+  if (await hostTaken(hostname)) throw new Error("이미 등록된 도메인이에요.");
   const [d] = await db.insert(t.siteDomains).values({ siteId, type: "CUSTOM", hostname, verified: false }).returning();
   return d!;
 }
@@ -76,15 +76,15 @@ export async function addCustomDomain(siteId: string, userId: string, isAdmin: b
 /** 커스텀 도메인 DNS 확인: CNAME 이 SITES_CNAME_TARGET 이거나 A 레코드가 SITES_IP 에 있으면 통과 */
 export async function verifyDomain(domainId: string, userId: string, isAdmin: boolean) {
   const d = await db.query.siteDomains.findFirst({ where: eq(t.siteDomains.id, domainId) });
-  if (!d) throw new Error("도메인을 찾을 수 없습니다.");
+  if (!d) throw new Error("도메인을 찾을 수 없어요.");
   await owned(d.siteId, userId, isAdmin);
   if (d.type === "SUBDOMAIN") return d;
   const target = siteDnsTarget();
-  if (!target.cname && target.ip.length === 0) throw new Error("서버에 SITES_CNAME_TARGET 또는 SITES_IP 가 설정되지 않았습니다.");
+  if (!target.cname && target.ip.length === 0) throw new Error("서버에 SITES_CNAME_TARGET 또는 SITES_IP 가 설정되지 않았어요.");
   let ok = false;
   if (target.cname) ok = (await resolveCname(d.hostname).catch(() => [] as string[])).some((c) => c.replace(/\.$/, "").toLowerCase() === target.cname!.toLowerCase());
   if (!ok && target.ip.length) ok = (await resolve4(d.hostname).catch(() => [] as string[])).some((a) => target.ip.includes(a));
-  if (!ok) throw new Error("DNS 레코드가 아직 확인되지 않습니다.");
+  if (!ok) throw new Error("DNS 레코드가 아직 확인되지 않아요.");
   const [u] = await db.update(t.siteDomains).set({ verified: true }).where(eq(t.siteDomains.id, d.id)).returning();
   return u!;
 }
@@ -100,27 +100,27 @@ export async function removeDomain(domainId: string, userId: string, isAdmin: bo
 export async function deploySite(siteId: string, userId: string, isAdmin: boolean, zip: Uint8Array) {
   await owned(siteId, userId, isAdmin);
   const lim = siteLimits();
-  if (zip.byteLength > lim.maxZipMb * 1048576) throw new Error(`zip 은 ${lim.maxZipMb}MB 이하여야 합니다.`);
+  if (zip.byteLength > lim.maxZipMb * 1048576) throw new Error(`zip 은 ${lim.maxZipMb}MB 이하여야 해요.`);
   let total = 0, n = 0;
   const raw = unzipSync(zip, {
     filter: (f) => {
       if (f.name.endsWith("/")) return false;
       total += f.originalSize;
-      if (++n > lim.maxFiles) throw new Error(`파일은 ${lim.maxFiles}개 이하여야 합니다.`);
-      if (total > lim.maxUnzippedMb * 1048576) throw new Error(`압축을 풀면 ${lim.maxUnzippedMb}MB 이하여야 합니다.`);
+      if (++n > lim.maxFiles) throw new Error(`파일은 ${lim.maxFiles}개 이하여야 해요.`);
+      if (total > lim.maxUnzippedMb * 1048576) throw new Error(`압축을 풀면 ${lim.maxUnzippedMb}MB 이하여야 해요.`);
       return true;
     },
   });
   const files = Object.entries(raw)
     .map(([name, data]) => [name.replace(/\\/g, "/").replace(/^\/+/, ""), data] as const)
     .filter(([name]) => !name.startsWith("__MACOSX/") && !name.endsWith(".DS_Store"));
-  for (const [name] of files) if (name.split("/").some((p) => p === ".." || p === "")) throw new Error("zip 안에 잘못된 경로가 있습니다.");
-  if (files.length === 0) throw new Error("zip 이 비어 있습니다.");
+  for (const [name] of files) if (name.split("/").some((p) => p === ".." || p === "")) throw new Error("zip 안에 잘못된 경로가 있어요.");
+  if (files.length === 0) throw new Error("zip 이 비어 있어요.");
   // 폴더 하나에 전부 들어 있으면 그 폴더를 루트로
   const tops = new Set(files.map(([n]) => n.split("/")[0]));
   const strip = tops.size === 1 && files.every(([n]) => n.includes("/")) ? `${[...tops][0]}/` : "";
   const out = files.map(([n, d]) => [n.slice(strip.length), d] as const);
-  if (!out.some(([n]) => n === "index.html")) throw new Error("루트에 index.html 이 필요합니다.");
+  if (!out.some(([n]) => n === "index.html")) throw new Error("루트에 index.html 이 필요해요.");
 
   const dir = dirOf(siteId);
   const tmp = `${dir}.new-${Date.now()}`;
@@ -128,7 +128,7 @@ export async function deploySite(siteId: string, userId: string, isAdmin: boolea
   try {
     for (const [name, data] of out) {
       const dest = path.join(tmp, name);
-      if (!dest.startsWith(tmp + path.sep)) throw new Error("zip 안에 잘못된 경로가 있습니다.");
+      if (!dest.startsWith(tmp + path.sep)) throw new Error("zip 안에 잘못된 경로가 있어요.");
       await fs.mkdir(path.dirname(dest), { recursive: true });
       await fs.writeFile(dest, data);
     }

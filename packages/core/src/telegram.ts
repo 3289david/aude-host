@@ -20,7 +20,7 @@ async function tg<T>(token: string, method: string, params?: Record<string, unkn
 }
 
 export async function validateBotToken(token: string) {
-  if (!TOKEN_RE.test(token)) throw new Error("봇 토큰 형식이 올바르지 않습니다.");
+  if (!TOKEN_RE.test(token)) throw new Error("봇 토큰 형식이 올바르지 않아요.");
   return tg<{ id: number; username: string; first_name: string }>(token, "getMe");
 }
 
@@ -28,12 +28,12 @@ async function readToken(server: ServerRow): Promise<string> {
   if (server.backend === "PTERODACTYL") {
     const st = await pteroClient.startup(server.pteroIdentifier!);
     const v = st.variables.find((x) => x.env_variable === TOKEN_VAR);
-    if (!v?.server_value) throw new Error("봇 토큰이 설정되지 않았습니다.");
+    if (!v?.server_value) throw new Error("봇 토큰이 설정되지 않았어요.");
     return v.server_value;
   }
   const env = await ops.files.read(server, "/etc/aude-bot.env").catch(() => "");
   const m = env.match(new RegExp(`^${TOKEN_VAR}=(.+)$`, "m"));
-  if (!m) throw new Error("봇 토큰이 설정되지 않았습니다.");
+  if (!m) throw new Error("봇 토큰이 설정되지 않았어요.");
   return m[1]!.trim();
 }
 
@@ -67,7 +67,7 @@ export async function setBotMode(server: ServerRow, mode: "POLLING" | "WEBHOOK",
   const token = await readToken(server);
   if (mode === "WEBHOOK") {
     const dom = await db.query.domains.findFirst({ where: eq(t.domains.serverId, server.id) });
-    if (!dom || dom.sslStatus !== "active") throw new Error("Webhook 모드는 SSL 이 활성화된 도메인이 필요합니다. 네트워크 탭에서 먼저 도메인을 연결하세요.");
+    if (!dom || dom.sslStatus !== "active") throw new Error("Webhook 모드는 SSL 이 활성화된 도메인이 필요해요. 네트워크 탭에서 먼저 도메인을 연결하세요.");
     const secret = crypto.randomUUID().replace(/-/g, "");
     const url = `https://${dom.hostname}${path}`;
     await tg(token, "setWebhook", { url, secret_token: secret, drop_pending_updates: false });

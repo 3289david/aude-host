@@ -8,7 +8,7 @@ export const POST = route<{ id: string; aid: string }>(async (req, { id, aid }) 
   const a = await requireServer(id, "ai");
   const act = await db.query.aiActions.findFirst({ where: and(eq(t.aiActions.id, aid), eq(t.aiActions.serverId, id)) });
   if (!act) throw notFound();
-  if (!(a.role === "OWNER" || a.role === "ADMIN" || can(a.role, "danger"))) throw forbidden("승인은 소유자/관리자만 할 수 있습니다.");
+  if (!(a.role === "OWNER" || a.role === "ADMIN" || can(a.role, "danger"))) throw forbidden("승인은 소유자/관리자만 할 수 있어요.");
   const { approve } = await body(req, z.object({ approve: z.boolean() }));
   return decideAiAction(aid, a.user.id, approve);
 });

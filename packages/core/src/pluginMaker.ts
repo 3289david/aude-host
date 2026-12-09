@@ -46,7 +46,7 @@ Rules: plugin.yml must have name, version 1.0.0, main, api-version '1.21', and d
   await chargeAiCredits(userId, "balanced", r.usage);
   const raw = r.text.slice(r.text.indexOf("{"), r.text.lastIndexOf("}") + 1);
   const parsed = JSON.parse(raw) as GenResult;
-  if (!parsed.files || !parsed.mainClass || !/^[A-Za-z][\w]{1,40}$/.test(parsed.name)) throw new Error("AI 응답 형식이 올바르지 않습니다.");
+  if (!parsed.files || !parsed.mainClass || !/^[A-Za-z][\w]{1,40}$/.test(parsed.name)) throw new Error("AI 응답 형식이 올바르지 않아요.");
   for (const p of Object.keys(parsed.files)) {
     const n = normalize(p);
     if (n.startsWith("..") || n.startsWith("/") || !n.startsWith("src/main/")) throw new Error(`허용되지 않은 경로: ${p}`);
@@ -144,7 +144,7 @@ export async function uploadBinary(server: ServerRow, dir: string, filename: str
 
 export async function applyPluginJob(jobId: string, userId: string) {
   const job = await db.query.pluginBuildJobs.findFirst({ where: eq(t.pluginBuildJobs.id, jobId) });
-  if (!job || job.status !== "READY" || !job.jarPath) throw new Error("적용할 수 있는 상태가 아닙니다.");
+  if (!job || job.status !== "READY" || !job.jarPath) throw new Error("적용할 수 있는 상태가 아니에요.");
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, job.serverId) });
   if (!server) throw new Error("서버 없음");
   const name = /"name"\s*:\s*"([^"]+)"/.exec(JSON.stringify(job.source ?? {}))?.[1];

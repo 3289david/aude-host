@@ -17,7 +17,7 @@ export const POST = route(async (req) => {
   const b = await body(req, z.object({ name: z.string().min(1).max(50), scopes: z.array(z.enum(["*", ...SCOPES])).min(1), serverId: z.string().optional() }));
   if (b.serverId) {
     const s = await db.query.servers.findFirst({ where: eq(t.servers.id, b.serverId) });
-    if (!s || s.ownerId !== u.id) throw bad("본인 서버만 지정할 수 있습니다.");
+    if (!s || s.ownerId !== u.id) throw bad("본인 서버만 지정할 수 있어요.");
   }
   const token = `aude_${randomToken(30)}`;
   await db.insert(t.apiTokens).values({ name: b.name, prefix: token.slice(0, 10), tokenHash: sha256(token), userId: u.id, scopes: b.scopes, serverId: b.serverId ?? null });

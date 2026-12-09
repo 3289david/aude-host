@@ -10,14 +10,14 @@ const Schema = z.object({
   password: z.string().min(8, "비밀번호는 8자 이상").max(200),
   name: z.string().min(2).max(30),
   fingerprint: z.string().max(128).optional(),
-  agree: z.literal(true, { errorMap: () => ({ message: "약관에 동의해야 합니다." }) }),
+  agree: z.literal(true, { errorMap: () => ({ message: "약관에 동의해야 해요." }) }),
 });
 
 export const POST = route(async (req) => {
   await rateLimit(`register:${await clientIp()}`, 5, 3600);
   const b = await body(req, Schema);
   const email = b.email.toLowerCase().trim();
-  if (await db.query.users.findFirst({ where: eq(t.users.email, email) })) throw bad("이미 가입된 이메일입니다.");
+  if (await db.query.users.findFirst({ where: eq(t.users.email, email) })) throw bad("이미 가입된 이메일이에요.");
   const [user] = await db
     .insert(t.users)
     .values({ email, name: b.name.trim(), passwordHash: hashPassword(b.password) })

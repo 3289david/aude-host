@@ -28,14 +28,14 @@ export async function fetchCertification(impUid: string): Promise<CertResult> {
 /** 인증 결과를 사용자에 연결. 같은 CI 가 다른 계정에 있으면 알트로 간주하고 거부 */
 export async function completePhoneVerification(userId: string, impUid: string, purpose: string) {
   const prior = await db.query.phoneVerifications.findFirst({ where: eq(t.phoneVerifications.impUid, impUid) });
-  if (prior) throw new Error("이미 사용된 인증입니다.");
+  if (prior) throw new Error("이미 사용된 인증이에요.");
   const r = await fetchCertification(impUid);
-  if (!r.certified) throw new Error("본인인증이 완료되지 않았습니다.");
+  if (!r.certified) throw new Error("본인인증이 완료되지 않았어요.");
   const ciHash = sha256(`ci:${r.unique_key}`);
   const phoneHash = sha256(`phone:${r.phone.replace(/\D/g, "")}`);
   const other = await db.query.users.findFirst({ where: and(eq(t.users.ciHash, ciHash), ne(t.users.id, userId)) });
   await db.insert(t.phoneVerifications).values({ impUid, userId, purpose, ciHash, phoneHash, verifiedAt: new Date() });
-  if (other) throw new Error("이미 다른 계정에서 인증된 명의입니다. 고객센터에 문의하세요.");
+  if (other) throw new Error("이미 다른 계정에서 인증된 명의예요. 고객센터에 문의하세요.");
   await db.update(t.users).set({ ciHash, phoneHash, phoneVerifiedAt: new Date() }).where(eq(t.users.id, userId));
   return { ok: true };
 }
@@ -79,7 +79,7 @@ export async function finishPhoneVerification(userId: string, token: string) {
   if (r.status !== "consumed" || !r.phoneNumber) throw new Error("휴대폰 인증이 끝나지 않았어요.");
   const key = `octomo:${r.verificationId}`;
   const prior = await db.query.phoneVerifications.findFirst({ where: eq(t.phoneVerifications.impUid, key) });
-  if (prior && prior.userId !== userId) throw new Error("이미 사용된 인증입니다.");
+  if (prior && prior.userId !== userId) throw new Error("이미 사용된 인증이에요.");
   const phoneHash = sha256(`phone:${r.phoneNumber.replace(/\D/g, "")}`);
   const other = await db.query.users.findFirst({ where: and(eq(t.users.phoneHash, phoneHash), ne(t.users.id, userId)) });
   if (!prior) await db.insert(t.phoneVerifications).values({ impUid: key, userId, purpose: "octomo", phoneHash, verifiedAt: new Date() });

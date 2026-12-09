@@ -13,9 +13,9 @@ export class HttpError extends Error {
 }
 
 export const bad = (m: string) => new HttpError(400, m);
-export const unauthorized = () => new HttpError(401, "로그인이 필요합니다.");
-export const forbidden = (m = "권한이 없습니다.") => new HttpError(403, m);
-export const notFound = (m = "찾을 수 없습니다.") => new HttpError(404, m);
+export const unauthorized = () => new HttpError(401, "로그인이 필요해요.");
+export const forbidden = (m = "권한이 없어요.") => new HttpError(403, m);
+export const notFound = (m = "찾을 수 없어요.") => new HttpError(404, m);
 
 export function ok(data: unknown = { ok: true }, status = 200) {
   return NextResponse.json(data, { status });
@@ -66,7 +66,7 @@ export async function body<S extends ZodTypeAny>(req: NextRequest, schema: S): P
   try {
     raw = await req.json();
   } catch {
-    throw bad("JSON 본문이 필요합니다.");
+    throw bad("JSON 본문이 필요해요.");
   }
   return schema.parse(raw);
 }
@@ -79,7 +79,7 @@ export async function requireUser(): Promise<SessionUser> {
 
 export async function requireVerifiedUser(): Promise<SessionUser> {
   const u = await requireUser();
-  if (!u.emailVerifiedAt) throw forbidden("이메일 인증이 필요합니다.");
+  if (!u.emailVerifiedAt) throw forbidden("이메일 인증이 필요해요.");
   return u;
 }
 
@@ -92,10 +92,10 @@ export async function requireAdmin(): Promise<SessionUser> {
 export async function requireServer(serverId: string, perm: Permission, user?: SessionUser): Promise<ServerAccess & { user: SessionUser }> {
   const u = user ?? (await requireUser());
   const access = await getServerAccess(serverId, u);
-  if (!access) throw notFound("서버를 찾을 수 없습니다.");
+  if (!access) throw notFound("서버를 찾을 수 없어요.");
   if (!can(access.role, perm)) throw forbidden();
   if (!access.isStaff && (access.server.status === "SUSPENDED" || access.server.status === "EXPIRED") && !["view", "billing", "danger"].includes(perm)) {
-    throw forbidden("정지/만료된 서버입니다. 갱신 후 이용하세요.");
+    throw forbidden("정지/만료된 서버예요. 갱신 후 이용하세요.");
   }
   return { ...access, user: u };
 }
@@ -114,20 +114,20 @@ export async function rateLimit(key: string, limit: number, windowSec: number) {
       },
     })
     .returning({ count: t.rateLimitBuckets.count });
-  if ((rows[0]?.count ?? 0) > limit) throw new HttpError(429, "요청이 너무 많습니다. 잠시 후 다시 시도하세요.");
+  if ((rows[0]?.count ?? 0) > limit) throw new HttpError(429, "요청이 너무 많아요. 잠시 후 다시 시도하세요.");
 }
 
 /** 공개 API: Authorization: Bearer aude_xxx */
 export async function apiTokenUser(req: NextRequest, scope: string) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (!token.startsWith("aude_")) throw new HttpError(401, "API 토큰이 필요합니다.");
+  if (!token.startsWith("aude_")) throw new HttpError(401, "API 토큰이 필요해요.");
   const row = await db.query.apiTokens.findFirst({ where: eq(t.apiTokens.tokenHash, sha256(token)) });
-  if (!row) throw new HttpError(401, "유효하지 않은 토큰입니다.");
-  if (!row.scopes.includes("*") && !row.scopes.includes(scope)) throw forbidden(`토큰에 ${scope} 권한이 없습니다.`);
+  if (!row) throw new HttpError(401, "유효하지 않은 토큰이에요.");
+  if (!row.scopes.includes("*") && !row.scopes.includes(scope)) throw forbidden(`토큰에 ${scope} 권한이 없어요.`);
   await rateLimit(`api:${row.id}`, 120, 60);
   const user = await db.query.users.findFirst({ where: eq(t.users.id, row.userId) });
-  if (!user || user.banned) throw new HttpError(401, "비활성 계정입니다.");
+  if (!user || user.banned) throw new HttpError(401, "비활성 계정이에요.");
   void db.update(t.apiTokens).set({ lastUsedAt: new Date() }).where(eq(t.apiTokens.id, row.id)).catch(() => undefined);
   return { user, token: row };
 }
@@ -136,6 +136,6 @@ import { hasAdminArea, type AdminArea } from "@aude/core/permissions";
 
 export async function requireAdminArea(area: AdminArea): Promise<SessionUser> {
   const u = await requireAdmin();
-  if (!(await hasAdminArea(u, area))) throw forbidden(`'${area}' 관리 권한이 없습니다.`);
+  if (!(await hasAdminArea(u, area))) throw forbidden(`'${area}' 관리 권한이 없어요.`);
   return u;
 }

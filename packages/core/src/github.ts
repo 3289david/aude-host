@@ -38,7 +38,7 @@ async function gh<T>(token: string, path: string, init: RequestInit = {}): Promi
 
 export async function userGithubToken(userId: string): Promise<string> {
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId) });
-  if (!u?.githubToken) throw new Error("GitHub 계정이 연결되지 않았습니다.");
+  if (!u?.githubToken) throw new Error("GitHub 계정이 연결되지 않았어요.");
   return decrypt(u.githubToken);
 }
 
@@ -91,7 +91,7 @@ export async function runDeployment(deployId: string) {
     // GitHub tarball: 인증 요청 → 302 로 단기 서명된 codeload 주소를 받아 서버가 직접 내려받게 한다
     const res = await fetch(`${GH}/repos/${cfg.repo}/tarball/${d.commitSha}`, { headers: { Authorization: `Bearer ${token}` }, redirect: "manual" });
     const url = res.headers.get("location");
-    if (!url) throw new Error(`tarball 주소를 받지 못했습니다 (${res.status})`);
+    if (!url) throw new Error(`tarball 주소를 받지 못했어요 (${res.status})`);
 
     await log("서버 정지");
     await ops.power(server, "stop").catch(() => undefined);
@@ -108,7 +108,7 @@ export async function runDeployment(deployId: string) {
     await log("압축 해제");
     await ops.files.decompress(server, stageDir, "src.tar.gz");
     const inner = (await ops.files.list(server, stageDir)).find((f) => !f.is_file);
-    if (!inner) throw new Error("압축 해제 결과 폴더가 없습니다.");
+    if (!inner) throw new Error("압축 해제 결과 폴더가 없어요.");
     const items = await ops.files.list(server, `${stageDir}/${inner.name}`);
     await log(`${items.length}개 항목 반영`);
     const existing = new Set((await ops.files.list(server, base)).map((f) => f.name));
@@ -158,7 +158,7 @@ function shellQuote(s: string) {
 
 export async function rollbackDeployment(deployId: string, actorId: string) {
   const d = await db.query.deployments.findFirst({ where: eq(t.deployments.id, deployId) });
-  if (!d?.backupRef) throw new Error("이 배포에는 롤백용 백업이 없습니다.");
+  if (!d?.backupRef) throw new Error("이 배포에는 롤백용 백업이 없어요.");
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, d.serverId) });
   if (!server) throw new Error("서버 없음");
   await ops.power(server, "kill").catch(() => undefined);
@@ -170,7 +170,7 @@ export async function rollbackDeployment(deployId: string, actorId: string) {
 export async function queueDeployment(serverId: string, trigger: string, sha?: string, msg?: string) {
   const cfg = await db.query.gitConfigs.findFirst({ where: eq(t.gitConfigs.serverId, serverId) });
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, serverId) });
-  if (!cfg || !server) throw new Error("Git 배포가 설정되지 않았습니다.");
+  if (!cfg || !server) throw new Error("Git 배포가 설정되지 않았어요.");
   let commitSha = sha;
   let commitMsg = msg;
   if (!commitSha) {

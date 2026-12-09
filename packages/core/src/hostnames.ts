@@ -13,7 +13,7 @@ export function splitSubdomain(input: string, base?: string): { sub: string; bas
   const hit = bases.find((b) => v.endsWith(`.${b}`));
   const sub = hit ? v.slice(0, -(hit.length + 1)) : v;
   const chosen = hit ?? base?.toLowerCase() ?? bases[0];
-  if (!chosen || !bases.includes(chosen)) throw new Error("지원하지 않는 도메인입니다.");
+  if (!chosen || !bases.includes(chosen)) throw new Error("지원하지 않는 도메인이에요.");
   return { sub, base: chosen };
 }
 

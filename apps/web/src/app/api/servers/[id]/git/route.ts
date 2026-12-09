@@ -23,7 +23,7 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
 export const PUT = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "deploy");
   const b = await body(req, z.object({ repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), branch: z.string().min(1).max(200), buildCommand: z.string().max(500).nullable(), deployPath: z.string().regex(/^\/[\w\-./]*$/).default("/"), autoDeploy: z.boolean() }));
-  if (b.deployPath.includes("..")) throw bad("잘못된 경로입니다.");
+  if (b.deployPath.includes("..")) throw bad("잘못된 경로예요.");
   const existing = await db.query.gitConfigs.findFirst({ where: eq(t.gitConfigs.serverId, id) });
   const secret = existing?.webhookSecret ?? randomToken(24);
   await db.insert(t.gitConfigs).values({ serverId: id, ...b, webhookSecret: secret }).onConflictDoUpdate({ target: t.gitConfigs.serverId, set: b });

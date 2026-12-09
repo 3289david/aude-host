@@ -10,8 +10,8 @@ export const POST = route<{ gid: string }>(async (req, { gid }) => {
   const u = await requireAdminArea("users");
   const { approve } = await body(req, z.object({ approve: z.boolean() }));
   const g = await db.query.pendingGrants.findFirst({ where: and(eq(t.pendingGrants.id, gid), eq(t.pendingGrants.status, "PENDING")) });
-  if (!g) throw bad("대기 중인 요청이 아닙니다.");
-  if (approve && g.requestedBy === u.id && process.env.ALLOW_SELF_GRANT !== "true") throw bad("본인이 요청한 지급은 다른 관리자가 승인해야 합니다.");
+  if (!g) throw bad("대기 중인 요청이 아니에요.");
+  if (approve && g.requestedBy === u.id && process.env.ALLOW_SELF_GRANT !== "true") throw bad("본인이 요청한 지급은 다른 관리자가 승인해야 해요.");
   if (approve) {
     const p = g.payload as Record<string, number | string>;
     switch (g.kind) {

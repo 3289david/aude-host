@@ -27,7 +27,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "files.write");
   const s = a.server;
-  if (a.server.ownerId !== a.user.id && !a.isStaff) throw bad("소유자만 설정할 수 있습니다.");
+  if (a.server.ownerId !== a.user.id && !a.isStaff) throw bad("소유자만 설정할 수 있어요.");
   if (s.backend === "LXC") {
     const node = await db.query.nodes.findFirst({ where: eq(t.nodes.id, s.nodeId!) });
     const r = await lxc.setupSsh(node!, s.lxcName!, s.sshUser ?? "aude");
@@ -40,7 +40,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   const password = b.generate ? randomToken(18).replace(/[^A-Za-z0-9]/g, "").slice(0, 16) : b.password;
   if (!password) throw bad("비밀번호를 넣어 주세요.");
   const owner = await db.query.users.findFirst({ where: eq(t.users.id, s.ownerId) });
-  if (!owner?.pteroUserId) throw bad("패널 계정이 없습니다.");
+  if (!owner?.pteroUserId) throw bad("패널 계정이 없어요.");
   const pu = await ptero.getUser(owner.pteroUserId);
   await ptero.setUserPassword(owner.pteroUserId, pu, password);
   await logActivity({ serverId: id, userId: a.user.id, action: "sftp.password_set" }); // 비밀번호는 기록하지 않는다

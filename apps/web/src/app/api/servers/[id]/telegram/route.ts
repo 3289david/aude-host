@@ -4,7 +4,7 @@ import { route, requireServer, body, bad } from "@/lib/http";
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "settings");
-  if (a.server.category !== "TELEGRAM_BOT") throw bad("텔레그램 봇 서버가 아닙니다.");
+  if (a.server.category !== "TELEGRAM_BOT") throw bad("텔레그램 봇 서버가 아니에요.");
   try { return await botInfo(a.server); } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; }
 });
 

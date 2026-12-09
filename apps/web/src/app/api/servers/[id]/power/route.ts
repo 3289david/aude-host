@@ -12,7 +12,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
     warn: z.object({ ingame: z.boolean().optional(), discord: z.boolean().optional(), kick: z.boolean().optional() }).optional(),
   }));
   if (b.action === "cancel") { if (!cancelPending(id)) throw bad("기다리는 재시작 · 끄기가 없어요."); await logActivity({ serverId: id, userId: a.user.id, action: "power.cancelled" }); return { ok: true }; }
-  if (a.server.maintenance && b.action === "start" && a.role !== "OWNER" && a.role !== "ADMIN") throw forbidden("유지보수 모드입니다.");
+  if (a.server.maintenance && b.action === "start" && a.role !== "OWNER" && a.role !== "ADMIN") throw forbidden("유지보수 모드예요.");
   if (b.warn && (b.action === "restart" || b.action === "stop")) {
     try { await powerAfterWarning(a.server, b.action, b.warn, a.user.id); } catch (e) { throw bad(e instanceof Error ? e.message : "예약하지 못했어요."); }
     return { ok: true, scheduled: 60 };
