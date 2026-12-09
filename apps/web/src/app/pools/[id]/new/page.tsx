@@ -8,5 +8,5 @@ export const metadata = { title: "서버 만들기" };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!(await getUser())) redirect(`/login?next=/pools/${id}/new`);
-  return <Shell hero={{ title: "서버 만들기", accent: "몇 초면 끝." }}><Suspense><NewServer poolId={id} /></Suspense></Shell>;
+  return <Shell hero={{ title: "서버 만들기" }}><Suspense><NewServer poolId={id} /></Suspense></Shell>;
 }

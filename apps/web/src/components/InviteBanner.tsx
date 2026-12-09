@@ -18,8 +18,8 @@ export function InviteBanner() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/img/discord-bot.webp" alt="" className="pointer-events-none absolute -right-6 -top-4 hidden h-56 w-56 object-contain opacity-90 md:block" />
       <div className="relative md:pr-56">
-        <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white">🎁 친구 초대</div>
-        <h2 className="mt-3 text-[clamp(1.6rem,3.4vw,2.4rem)] font-extrabold leading-tight">친구 한 명 데려오면<br /><span className="text-[#a3e68c]">나도 친구도 {p}% 할인</span></h2>
+        <div className="text-sm font-bold text-accent">친구 초대</div>
+        <h2 className="mt-3 text-2xl font-extrabold">친구를 초대하면 둘 다 {p}% 할인 쿠폰을 받아요</h2>
         <p className="mt-2 text-white/75">친구가 이 링크로 가입하고 첫 서버를 만들면, 둘 다 유료 서버 {p}% 할인 쿠폰을 받아요.</p>
         <div className="mt-5 flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-black/35 px-4 py-3"><code className="min-w-0 flex-1 truncate text-[15px]">{d.link}</code></div>
         <ShareButtons url={d.link} text={`마크 서버 무료로 열 수 있는 곳이에요. 이 링크로 가입하면 ${p}% 할인 쿠폰도 받아요.`} className="mt-3" big />

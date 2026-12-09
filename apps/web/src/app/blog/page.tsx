@@ -10,7 +10,7 @@ export default async function Page() {
   const posts = await db.select({ slug: t.blogPosts.slug, title: t.blogPosts.title, excerpt: t.blogPosts.excerpt, publishedAt: t.blogPosts.publishedAt }).from(t.blogPosts).where(eq(t.blogPosts.published, true)).orderBy(desc(t.blogPosts.publishedAt));
   const [top, ...rest] = posts;
   return (
-    <Shell hero={{ title: "블로그", accent: "소식과 가이드." }}>
+    <Shell hero={{ title: "블로그" }}>
       {!top ? <p className="text-center text-muted">아직 글이 없어요.</p> : (
         <div className="mx-auto max-w-5xl space-y-6">
           {/* 가장 최근 글: 크게 */}

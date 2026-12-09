@@ -12,7 +12,7 @@ export const metadata = {
 export default async function Page() {
   const user = await getUser().catch(() => null);
   return (
-    <Shell wide hero={{ title: "무료 도구", accent: "가입 없이 바로 써요." }}>
+    <Shell wide hero={{ title: "무료 도구" }}>
       <div className="mx-auto grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {TOOLS.map((x) => (
           <Link key={x.href} href={x.href} className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-1 hover:border-accent/60">

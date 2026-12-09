@@ -5,7 +5,7 @@ export const metadata = { title: "사용 가이드", description: "Aude Host 서
 
 export default function Page() {
   return (
-    <Shell hero={{ title: "사용 가이드", accent: "하나씩 따라 하기." }}>
+    <Shell hero={{ title: "사용 가이드" }}>
       <DocsBrowser />
       <div className="mx-auto mt-14 flex max-w-5xl flex-wrap items-center justify-center gap-3 text-sm">
         <a href="/faq" className="rounded-full bg-white/[0.06] px-5 py-2.5 font-semibold text-muted transition hover:text-white">자주 묻는 질문</a>

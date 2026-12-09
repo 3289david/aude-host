@@ -21,7 +21,7 @@ export function InviteFriends() {
     <div className="mx-auto max-w-3xl space-y-6">
       <section className="relative overflow-hidden rounded-3xl border border-accent/30 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(139,92,246,.25),transparent)] p-7 md:p-9">
         <div className="text-sm font-bold text-accent">친구 초대</div>
-        <h1 className="mt-2 text-3xl font-extrabold leading-tight md:text-4xl">친구가 서버를 만들면<br />둘 다 <span className="text-[#a3e68c]">{p}% 할인 쿠폰</span></h1>
+        <h1 className="mt-2 text-3xl font-extrabold">친구를 초대하면 둘 다 {p}% 할인 쿠폰을 받아요</h1>
         <p className="mt-3 text-muted">친구가 이 링크로 가입하고 휴대폰 인증 후 첫 서버를 만들면, 나와 친구에게 유료 서버 {p}% 할인 쿠폰을 하나씩 드려요. 쿠폰은 {d.config.days}일 동안 쓸 수 있어요.</p>
         <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-black/30 p-2 pl-4">
           <code className="min-w-0 flex-1 truncate text-[15px]">{link}</code>

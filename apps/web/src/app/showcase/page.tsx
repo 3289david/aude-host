@@ -17,7 +17,7 @@ export default async function Page() {
   const online = list.filter((s) => s.status).length;
   const players = list.reduce((n, s) => n + (s.status?.online ?? 0), 0);
   return (
-    <Shell wide hero={{ title: "서버 둘러보기", accent: "같이 놀 서버를 찾아보세요." }}>
+    <Shell wide hero={{ title: "서버 둘러보기" }}>
       <div className="mx-auto max-w-6xl">
         {list.length > 0 && (
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">

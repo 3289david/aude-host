@@ -10,7 +10,7 @@ export default async function Page() {
   if (!u) redirect("/login?next=/dashboard");
   return (
     <Shell wide hero={{
-      title: `안녕하세요, ${u.name}님`, accent: "오늘도 잘 돌아가는 중.",
+      title: `안녕하세요, ${u.name}님`,
       actions: <>
         <Link href="/order" className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#05060a] transition hover:-translate-y-px">+ 서버 받기</Link>
       </>,

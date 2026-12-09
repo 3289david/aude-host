@@ -8,5 +8,5 @@ export const metadata = {
 };
 
 export default function Page() {
-  return <Shell wide hero={{ title: "디스코드 임베드 만들기", accent: "미리 보면서 바로 보내기." }}><EmbedTool /><MoreTools current="/tools/embed" /></Shell>;
+  return <Shell wide hero={{ title: "디스코드 임베드 만들기" }}><EmbedTool /><MoreTools current="/tools/embed" /></Shell>;
 }
