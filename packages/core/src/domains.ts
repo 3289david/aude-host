@@ -4,19 +4,25 @@
 //  - TeamSpeak: A + SRV(_ts3._udp) → 포트 없이 접속
 //  - 마인크래프트(베드락) · 게임 · 봇 · DB · VPS: A 레코드 → "주소:포트" 로 접속 (SRV 를 지원하지 않는 프로그램들)
 //  - 웹 앱: Cloudflare 프록시(HTTPS) 로 연결
-import { resolve4, resolveSrv } from "node:dns/promises";
+// Audefend 게이트웨이를 켜 두면(shieldEdge.ts) 게임 · 봇 · DB 주소는 A 대신 CNAME → 엣지 호스트(join.aude.kr),
+// 웹은 CNAME(프록시) → Cloudflare Tunnel. 어느 주소에도 집 서버 IP 가 나오지 않는다.
+import { resolve4, resolveSrv, resolveCname } from "node:dns/promises";
 import { db, t, eq, and, count } from "@aude/db";
 import { cloudflare, subdomainBases } from "./cloudflare";
 import { hostTaken, splitSubdomain, RESERVED_SUBS, SUB_RE, HOST_RE } from "./hostnames";
 import { pteroClient } from "./pterodactyl";
 import { logActivity } from "./activity";
 import type { ServerRow } from "./serverOps";
+import { gatewaysActive } from "./shield";
+import { edgeHost, tunnelTarget } from "./shieldEdge";
 
 /** 계정 하나가 만들 수 있는 서브도메인 수 */
 export const MAX_SUBDOMAINS = Number(process.env.MAX_SUBDOMAINS ?? 10);
 
 export type ConnectKind = "minecraft" | "bedrock" | "teamspeak" | "web" | "tcp";
 export type DnsRec = { type: "A" | "CNAME" | "SRV"; name: string; value: string; port?: number; target?: string };
+/** DNS 가 가리킬 곳: ip (A) 또는 cname (게이트웨이 엣지) */
+export type Target = { ip: string; port: number; cname?: string };
 
 /** 서버의 실제 접속 주소 (노드 IP + 기본 포트). mc-shield 도 이 함수로 목적지를 찾는다 */
 export async function serverEndpoint(server: ServerRow): Promise<{ ip: string; port: number }> {
@@ -37,12 +43,12 @@ export function defaultHost(node?: { publicHost: string | null } | null): string
   return node?.publicHost?.trim() || process.env.DEFAULT_CONNECT_HOST?.trim() || "join.aude.kr";
 }
 
-/** 기본 접속 주소: join.aude.kr:포트 (포트가 없는 VPS 는 호스트만) */
+/** 기본 접속 주소: join.aude.kr:포트 (포트가 없는 VPS 는 호스트만). 게이트웨이가 있으면 엣지 호스트 */
 export async function defaultAddress(server: ServerRow): Promise<string | null> {
   const ep = await serverEndpoint(server).catch(() => null);
   if (!ep) return null;
   const node = server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, server.nodeId) }) : null;
-  const host = defaultHost(node);
+  const host = server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? edgeHost() : defaultHost(node);
   return ep.port ? `${host}:${ep.port}` : host;
 }
 
@@ -63,21 +69,78 @@ export async function connectKind(server: ServerRow): Promise<ConnectKind> {
   return "tcp";
 }
 
-/** DNS 가 가리킬 곳 (마크 자바는 실드가 있으면 실드) */
-export async function connectTarget(server: ServerRow, kind: ConnectKind) {
+/**
+ * DNS 가 가리킬 곳
+ *  - 게이트웨이가 있으면 (웹 말고) 엣지 호스트로 CNAME. 포트는 서버 포트 그대로 (게이트웨이가 같은 번호로 받음)
+ *  - 없으면 예전처럼 노드 IP (마크 자바는 MC_SHIELD_IP 가 있으면 실드)
+ */
+export async function connectTarget(server: ServerRow, kind: ConnectKind): Promise<Target> {
   const ep = await serverEndpoint(server);
+  if (kind !== "web" && (await gatewaysActive().catch(() => false))) return { ...ep, cname: edgeHost() };
   const shield = kind === "minecraft" ? shieldEndpoint() : null;
   return shield ?? ep;
 }
 
 const SRV_SERVICE: Partial<Record<ConnectKind, string>> = { minecraft: "_minecraft._tcp", teamspeak: "_ts3._udp" };
 
-/** 이 주소에 필요한 DNS 레코드 */
-export function plannedRecords(kind: ConnectKind, host: string, ip: string, port: number): DnsRec[] {
-  const recs: DnsRec[] = [{ type: "A", name: host, value: ip }];
+/** 이 주소에 필요한 DNS 레코드 (cname 이 있으면 A 대신 CNAME, SRV 대상도 그 이름) */
+export function plannedRecords(kind: ConnectKind, host: string, ip: string, port: number, cname?: string): DnsRec[] {
+  const recs: DnsRec[] = [cname ? { type: "CNAME", name: host, value: cname } : { type: "A", name: host, value: ip }];
   const svc = SRV_SERVICE[kind];
-  if (svc && port) recs.push({ type: "SRV", name: `${svc}.${host}`, value: `0 5 ${port} ${host}`, port, target: host });
+  const target = cname ?? host;
+  if (svc && port) recs.push({ type: "SRV", name: `${svc}.${host}`, value: `0 5 ${port} ${target}`, port, target });
   return recs;
+}
+
+/** 서브도메인 레코드 만들기 (웹은 터널이 있으면 터널로) → 레코드 ID 들 */
+async function createRecords(server: ServerRow, hostname: string, base: string): Promise<string[]> {
+  const kind = await connectKind(server);
+  const ids: string[] = [];
+  try {
+    if (kind === "web") {
+      const tunnel = tunnelTarget();
+      if (tunnel) ids.push((await cloudflare.createRecord({ type: "CNAME", name: hostname, content: tunnel, proxied: true }, base)).id);
+      else ids.push(...(await cloudflare.createWebSubdomain(hostname.slice(0, -(base.length + 1)), (await serverEndpoint(server)).ip, base)));
+    } else {
+      const { ip, port, cname } = await connectTarget(server, kind);
+      for (const r of plannedRecords(kind, hostname, ip, port, cname)) {
+        const rec = r.type === "SRV"
+          ? await cloudflare.createRecord({ type: "SRV", name: r.name, data: { priority: 0, weight: 5, port: r.port, target: r.target } }, base)
+          : await cloudflare.createRecord({ type: r.type, name: r.name, content: r.value, proxied: false }, base);
+        ids.push(rec.id);
+      }
+    }
+  } catch (e) {
+    for (const id of ids) await cloudflare.deleteRecord(id).catch(() => undefined);
+    throw e;
+  }
+  return ids;
+}
+
+/** 서브도메인의 첫 레코드가 지금 어떠해야 하는지 (엣지 · 터널로 옮길 때 비교용) */
+export async function desiredFirstRecord(server: ServerRow): Promise<{ type: string; content: string; proxied: boolean }> {
+  const kind = await connectKind(server);
+  if (kind === "web") {
+    const tunnel = tunnelTarget();
+    return tunnel ? { type: "CNAME", content: tunnel, proxied: true } : { type: "A", content: (await serverEndpoint(server)).ip, proxied: true };
+  }
+  const { ip, cname } = await connectTarget(server, kind);
+  return cname ? { type: "CNAME", content: cname, proxied: false } : { type: "A", content: ip, proxied: false };
+}
+
+/** 서브도메인 레코드를 지금 설정대로 다시 만든다 (새 것을 먼저 만들고 옛 것을 지움 = 끊김 최소) */
+export async function reissueSubdomain(domainId: string) {
+  const d = await db.query.domains.findFirst({ where: eq(t.domains.id, domainId) });
+  if (!d || d.type !== "SUBDOMAIN") return;
+  const server = await db.query.servers.findFirst({ where: eq(t.servers.id, d.serverId) });
+  if (!server) return;
+  const base = subdomainBases().find((b) => d.hostname.endsWith(`.${b}`));
+  if (!base) return;
+  const old = d.cfRecordIds;
+  // 같은 이름에 A 와 CNAME 은 함께 있을 수 없어서, 첫 레코드(A/CNAME)는 지우고 만든다
+  for (const id of old) await cloudflare.deleteRecord(id).catch(() => undefined);
+  const ids = await createRecords(server, d.hostname, base);
+  await db.update(t.domains).set({ cfRecordIds: ids }).where(eq(t.domains.id, d.id));
 }
 
 /** 사용자가 게임/프로그램에 입력할 접속 주소 */
@@ -101,24 +164,7 @@ export async function createSubdomain(server: ServerRow, input: string, actorId:
   const hostname = `${sub}.${base}`;
   if (await hostTaken(hostname)) throw new Error("이미 쓰고 있는 주소예요.");
   const kind = await connectKind(server);
-  const { ip, port } = await connectTarget(server, kind);
-
-  const ids: string[] = [];
-  try {
-    if (kind === "web") {
-      ids.push(...(await cloudflare.createWebSubdomain(sub, ip, base)));
-    } else {
-      for (const r of plannedRecords(kind, hostname, ip, port)) {
-        const rec = r.type === "SRV"
-          ? await cloudflare.createRecord({ type: "SRV", name: r.name, data: { priority: 0, weight: 5, port: r.port, target: r.target } }, base)
-          : await cloudflare.createRecord({ type: "A", name: r.name, content: r.value, proxied: false }, base);
-        ids.push(rec.id);
-      }
-    }
-  } catch (e) {
-    for (const id of ids) await cloudflare.deleteRecord(id).catch(() => undefined);
-    throw e;
-  }
+  const ids = await createRecords(server, hostname, base);
   const [d] = await db.insert(t.domains).values({ serverId: server.id, type: "SUBDOMAIN", hostname, cfRecordIds: ids, verified: true, sslStatus: kind === "web" ? "active" : null }).returning();
   await logActivity({ serverId: server.id, userId: actorId, action: "domain.subdomain_created", meta: { hostname, kind } });
   return d!;
@@ -145,10 +191,10 @@ export async function addCustomDomain(server: ServerRow, hostname: string, actor
     return { domain: d!, records };
   }
 
-  const { ip, port } = await connectTarget(server, kind);
+  const { ip, port, cname } = await connectTarget(server, kind);
   const [d] = await db.insert(t.domains).values({ serverId: server.id, type: "CUSTOM", hostname, verified: false }).returning();
   await logActivity({ serverId: server.id, userId: actorId, action: "domain.custom_added", meta: { hostname, kind } });
-  return { domain: d!, records: plannedRecords(kind, hostname, ip, port) };
+  return { domain: d!, records: plannedRecords(kind, hostname, ip, port, cname) };
 }
 
 export type DnsCheck = { record: DnsRec; ok: boolean; found: string };
@@ -160,6 +206,12 @@ export async function verifyDnsRecords(records: DnsRec[]): Promise<DnsCheck[]> {
     if (r.type === "A") {
       const ips = await resolve4(r.name).catch(() => [] as string[]);
       out.push({ record: r, ok: ips.includes(r.value), found: ips.join(", ") || "없음" });
+    } else if (r.type === "CNAME") {
+      // CNAME 이 그대로 보이거나, 적어도 같은 IP 로 풀리면 통과
+      const names = await resolveCname(r.name).catch(() => [] as string[]);
+      const [mine, want] = await Promise.all([resolve4(r.name).catch(() => [] as string[]), resolve4(r.value).catch(() => [] as string[])]);
+      const ok = names.some((n) => n.replace(/\.$/, "").toLowerCase() === r.value) || (mine.length > 0 && mine.every((x) => want.includes(x)));
+      out.push({ record: r, ok, found: names.join(", ") || mine.join(", ") || "없음" });
     } else if (r.type === "SRV") {
       const srv = await resolveSrv(r.name).catch(() => []);
       const want = await resolve4(r.target!).catch(() => [] as string[]);
@@ -189,8 +241,8 @@ export async function refreshCustomDomain(domainId: string) {
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, d.serverId) });
   if (!server) throw new Error("서버를 찾을 수 없어요.");
   const kind = await connectKind(server);
-  const { ip, port } = await connectTarget(server, kind);
-  const checks = await verifyDnsRecords(plannedRecords(kind, d.hostname, ip, port));
+  const { ip, port, cname } = await connectTarget(server, kind);
+  const checks = await verifyDnsRecords(plannedRecords(kind, d.hostname, ip, port, cname));
   const verified = checks.length > 0 && checks.every((c) => c.ok);
   const [u] = await db.update(t.domains).set({ verified }).where(eq(t.domains.id, domainId)).returning();
   return { domain: u!, checks };

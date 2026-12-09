@@ -207,3 +207,56 @@ test("게임 서버가 꺼져 있으면 목록엔 '꺼져 있어요', 로그인�
   assert.match(textOf(lg.data), /꺼져 있거나/);
   await sh.close();
 });
+
+// ── 게이트웨이 방식: 서버마다 포트 하나, 공격 모드도 포트마다, 차단은 보고 ──
+async function gatewayShield(routes: Map<number, { host: string; port: number; proxy?: boolean }>, cfg: Partial<ShieldConfig> = {}) {
+  const evs: { kind: string; localPort: number; ip?: string }[] = [];
+  const sh = createShield({ perPortAttack: true, resolve: async (_h, { localPort }) => routes.get(localPort) ?? null, config: cfg, onEvent: (e) => evs.push(e) });
+  const listen = async () => { const s = net.createServer(sh.handle); await new Promise<void>((r) => s.listen(0, "127.0.0.1", r)); return s; };
+  const a = await listen(), b = await listen();
+  const pa = (a.address() as AddressInfo).port, pb = (b.address() as AddressInfo).port;
+  return { sh, evs, pa, pb, close: async () => { a.close(); b.close(); await sh.close(); } };
+}
+
+test("게이트웨이: 들어온 포트로 게임 서버를 고르고, 서버마다 PROXY 를 따로 붙인다", async () => {
+  const routes = new Map<number, { host: string; port: number; proxy?: boolean }>();
+  const g = await gatewayShield(routes);
+  routes.set(g.pa, { host: "127.0.0.1", port: fake.port, proxy: true });
+  routes.set(g.pb, { host: "127.0.0.1", port: fake.port, proxy: false });
+  let n = fake.logins.length;
+  await talk(g.pa, loginReq("Alex", "play.anything"));
+  assert.equal(fake.logins[n]![12], 0x21, "PROXY 헤더가 붙어야 함");
+  n = fake.logins.length;
+  const r = await talk(g.pb, loginReq("Steve", "join.aude.kr"));
+  assert.equal(r.data.toString(), "WELCOME");
+  assert.ok(fake.logins[n]!.equals(loginReq("Steve", "join.aude.kr")), "PROXY 없이 원본 그대로");
+  await g.close();
+});
+
+test("게이트웨이: 한 서버가 공격받아도 다른 서버의 손님은 바로 들어온다", async () => {
+  const routes = new Map<number, { host: string; port: number }>();
+  const g = await gatewayShield(routes, { attackCps: 5, connPerSec: 1000, connBurst: 1000, maxConnPerIp: 1000, loginBurst: 100, loginPerSec: 100, nameBurst: 100, namePerSec: 100 });
+  routes.set(g.pa, { host: "127.0.0.1", port: fake.port });
+  routes.set(g.pb, { host: "127.0.0.1", port: fake.port });
+  // a 포트에 연결 폭주 → a 만 공격 모드
+  await Promise.all(Array.from({ length: 12 }, () => talk(g.pa, Buffer.alloc(0), 150)));
+  assert.ok(g.evs.some((e) => e.kind === "attack_start" && e.localPort === g.pa), "a 포트 공격 알림");
+  const onA = await talk(g.pa, loginReq("NewOnA", "join.aude.kr"));
+  assert.match(textOf(onA.data), /보안 확인/, "a 는 처음 보는 IP 를 한 번 확인");
+  const onB = await talk(g.pb, loginReq("NewOnB", "join.aude.kr"));
+  assert.equal(onB.data.toString(), "WELCOME", "b 는 그대로 통과");
+  await g.close();
+});
+
+test("게이트웨이: 반복 위반으로 차단하면 보고한다", async () => {
+  const routes = new Map<number, { host: string; port: number }>();
+  const g = await gatewayShield(routes, { strikesToBan: 2 });
+  routes.set(g.pa, { host: "127.0.0.1", port: fake.port });
+  await talk(g.pa, Buffer.from([0x05, 0x07, 0xff, 0xff, 0xff, 0xff]));
+  await talk(g.pa, Buffer.from([0x05, 0x07, 0xff, 0xff, 0xff, 0xff]));
+  const ban = g.evs.find((e) => e.kind === "banned");
+  assert.ok(ban, "차단 알림");
+  assert.equal(ban!.ip, "127.0.0.1");
+  assert.equal(ban!.localPort, g.pa);
+  await g.close();
+});

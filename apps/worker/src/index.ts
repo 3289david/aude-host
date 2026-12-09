@@ -1,7 +1,8 @@
 // Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import { mapStep, mcAutoStep } from "@aude/core/mcExtras";
-import { ensurePolicy, syncPorts, pickGateway, gatewayOnline, endAutoAttacks } from "@aude/core/shield";
+import { ensurePolicy, syncPorts, endAutoAttacks, gatewaysActive } from "@aude/core/shield";
+import { syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setProxyProtocol } from "@aude/core/shieldEdge";
 import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
@@ -148,21 +149,6 @@ every("shield", 5 * 60_000, async () => {
     const p = await ensurePolicy(s).catch(() => null);
     if (p && p.mode !== "AGENT") await syncPorts(s).catch(() => undefined);
   }
-  // 게이트웨이가 꺼졌으면 다른 게이트웨이로
-  const gws = await db.select().from(t.shieldGateways).where(eq(t.shieldGateways.role, "gateway"));
-  const down = gws.filter((g) => !gatewayOnline(g)).map((g) => g.id);
-  if (down.length) {
-    const moved = await db.select().from(t.shieldPolicies).where(inArray(t.shieldPolicies.gatewayId, down));
-    for (const m of moved) {
-      const to = await pickGateway();
-      if (!to) break;
-      await db.update(t.shieldPolicies).set({ gatewayId: to.id }).where(eq(t.shieldPolicies.serverId, m.serverId));
-      await db.insert(t.shieldEvents).values({ serverId: m.serverId, gatewayId: to.id, kind: "failover", detail: { from: m.gatewayId, to: to.id } });
-    }
-  }
-  // 게이트웨이가 없던 서비스에 배정
-  const orphan = await db.select().from(t.shieldPolicies).where(and(eq(t.shieldPolicies.mode, "GATEWAY"), sql`${t.shieldPolicies.gatewayId} is null`));
-  for (const o of orphan) { const g = await pickGateway(); if (!g) break; await db.update(t.shieldPolicies).set({ gatewayId: g.id }).where(eq(t.shieldPolicies.serverId, o.serverId)); }
   // 정리
   await endAutoAttacks();
   await db.delete(t.shieldIpRules).where(lt(t.shieldIpRules.expiresAt, new Date()));
@@ -170,6 +156,21 @@ every("shield", 5 * 60_000, async () => {
 });
 every("shieldTunnel", 10 * 60_000, async () => {
   if (process.env.CF_API_TOKEN && process.env.CF_ACCOUNT_ID && process.env.CF_TUNNEL_ID) await syncTunnel();
+  // 예전 주소(집 IP 를 가리키는 A 레코드)를 엣지 · 터널로 옮기고, 웹 자동 차단을 Cloudflare 에도 건다
+  await migrateSubdomains().catch((e) => systemLog("warn", "shield", String(e)));
+  await syncCloudflareBans().catch((e) => systemLog("warn", "shield", String(e)));
+});
+// 엣지 DNS: 살아 있는 게이트웨이만 (게이트웨이가 죽으면 1~2분 안에 빠짐, TTL 60초)
+every("shieldEdge", 60_000, async () => { await syncEdgeDns(); });
+// 마크 PROXY protocol: 꺼져 있는 서버만 게이트웨이 유무에 맞춰 바꾼다 (켜진 서버는 다음 켜기 때 power 가 맞춤)
+every("shieldProxy", 5 * 60_000, async () => {
+  const want = await gatewaysActive();
+  const list = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), eq(t.servers.category, "MINECRAFT"), eq(t.servers.backend, "PTERODACTYL")));
+  for (const s of list) {
+    if ((s.features?.proxyProtocol === true) === want || !(await proxyCapable(s))) continue;
+    const state = await ops.resources(s).then((r) => r.state).catch(() => null);
+    if (state === "offline") await setProxyProtocol(s, want).catch(() => undefined);
+  }
 });
 
 // ── 작업 큐 ──

@@ -21,12 +21,12 @@ export function cachedResolver(lookup: Resolver, okMs = 60_000, missMs = 15_000)
   const cache = new Map<string, Cached>();
   const inflight = new Map<string, Promise<Backend | null>>();
   setInterval(() => { const now = Date.now(); for (const [k, v] of cache) if (v.until < now) cache.delete(k); }, 60_000).unref();
-  return async (host) => {
+  return async (host, ctx) => {
     const hit = cache.get(host);
     if (hit && hit.until > Date.now()) return hit.b;
     let p = inflight.get(host);
     if (!p) {
-      p = lookup(host).catch(() => null).finally(() => inflight.delete(host));
+      p = lookup(host, ctx).catch(() => null).finally(() => inflight.delete(host));
       inflight.set(host, p);
     }
     const b = await p;

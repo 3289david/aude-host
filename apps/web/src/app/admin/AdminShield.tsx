@@ -6,7 +6,7 @@ import { Loading, useApi, useAction, Copy, cx, ask } from "@/components/ui";
 type Gw = { id: string; name: string; region: string | null; publicIp: string; role: string; enabled: boolean; online: boolean; lastSeenAt: string | null; stats: { ppsIn: number; ppsOut: number; bpsIn: number; bpsOut: number; conns: number; cpu: number; memPct: number; bans: number; version?: string } | null };
 type Zone = { base: string; id: string; security: { securityLevel: string; underAttack: boolean; alwaysHttps: boolean; minTls: string; browserCheck: boolean; botFight: boolean | null } | null; error?: string };
 type D = {
-  gateways: Gw[]; cloudflare: { ready: boolean; tunnel: boolean; zones: Zone[] }; emergency: boolean; blocked24h: number;
+  gateways: Gw[]; edge: { host: string; ips: string[] }; cloudflare: { ready: boolean; tunnel: boolean; zones: Zone[] }; emergency: boolean; blocked24h: number;
   events: { id: number; serverId: string | null; gatewayId: string | null; kind: string; ip: string | null; count: number; createdAt: string }[];
   bans: { id: string; serverId: string | null; cidr: string; reason: string | null; source: string; expiresAt: string | null }[];
   modes: { mode: string; n: number }[];
@@ -51,7 +51,13 @@ export function AdminShield() {
 
       {/* 게이트웨이 */}
       <section className={box}>
-        <h2 className="text-lg font-bold">게이트웨이 · 웹 Shield</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold">게이트웨이 · 웹 Shield</h2>
+            <p className="mt-1 text-sm text-muted">손님 주소는 모두 <code className="font-mono">{x.edge.host}</code> 로 모이고, 그 DNS 는 살아 있는 게이트웨이만 가리켜요: <span className="font-mono">{x.edge.ips.join(", ") || "없음"}</span></p>
+          </div>
+          <button disabled={!x.cloudflare.ready || busy === "edge"} onClick={() => void act({ action: "edge" }, "엣지 DNS 를 맞추고 예전 주소를 옮겼어요.")} className={ghost}>엣지 DNS 맞추기</button>
+        </div>
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
           {x.gateways.map((g) => (
             <div key={g.id} className="rounded-2xl border border-line p-4">
@@ -70,7 +76,7 @@ export function AdminShield() {
               )}
               <div className="mt-3 flex gap-2 text-xs">
                 <button onClick={() => void act({ action: "toggleGateway", id: g.id, enabled: !g.enabled })} className={ghost}>{g.enabled ? "끄기" : "켜기"}</button>
-                <button onClick={async () => { if (await ask.confirm(`${g.name} 을(를) 지울까요? 연결된 서비스는 다른 게이트웨이로 옮겨요.`)) void act({ action: "deleteGateway", id: g.id }, "지웠어요."); }} className="rounded-full px-3 py-2 text-muted hover:text-bad">지우기</button>
+                <button onClick={async () => { if (await ask.confirm(`${g.name} 을(를) 지울까요? 엣지 DNS 에서도 빠져요.`)) void act({ action: "deleteGateway", id: g.id }, "지웠어요."); }} className="rounded-full px-3 py-2 text-muted hover:text-bad">지우기</button>
               </div>
             </div>
           ))}

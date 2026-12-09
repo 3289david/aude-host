@@ -25,7 +25,7 @@ export const GET = route(async () => {
         id: d.id, type: d.type, hostname: d.hostname, verified: d.verified,
         address: target ? connectAddress(kind, d.hostname, target.port) : d.hostname,
         // 내 도메인이 아직 연결 전이면 넣어야 할 레코드를 보여준다
-        records: d.type === "CUSTOM" && !d.verified && target && kind !== "web" ? plannedRecords(kind, d.hostname, target.ip, target.port) : [],
+        records: d.type === "CUSTOM" && !d.verified && target && kind !== "web" ? plannedRecords(kind, d.hostname, target.ip, target.port, target.cname) : [],
       })),
     };
   }));

@@ -48,6 +48,8 @@ export async function effectiveLimits(s: ServerRow) {
 
 export const ops = {
   async power(s: ServerRow, action: PowerAction) {
+    // 마크: 켜기 직전에 Audefend 게이트웨이와 PROXY protocol 설정을 맞춘다 (실패해도 켜기는 계속)
+    if ((action === "start" || action === "restart") && s.category === "MINECRAFT") await import("./shieldEdge").then((m) => m.prepareStart(s)).catch(() => undefined);
     if (s.backend === "PTERODACTYL") return pteroClient.power(ident(s), action);
     const { node, name } = await lxcNode(s);
     return lxc.power(node, name, action);

@@ -12,8 +12,12 @@ import {
 } from "./protocol";
 import { RateLimiter, ExpiringSet, Strikes, RateMeter } from "./limits";
 
-export type Backend = { host: string; port: number };
-export type Resolver = (hostname: string) => Promise<Backend | null>;
+/** proxy: 이 게임 서버에 PROXY v2 헤더를 붙일지 (없으면 설정값) */
+export type Backend = { host: string; port: number; proxy?: boolean };
+/** 접속 주소 → 게임 서버. ctx.localPort = 접속이 들어온 실드 포트 (게이트웨이에선 서버마다 포트가 따로) */
+export type Resolver = (hostname: string, ctx: { localPort: number; handshakePort: number }) => Promise<Backend | null>;
+/** 차단 · 공격 모드 알림 (게이트웨이 에이전트가 관리 서버로 보고) */
+export type ShieldEvent = { kind: "banned" | "attack_start" | "attack_end"; ip?: string; localPort: number; minutes?: number; reason?: string; cps?: number };
 
 export type ShieldConfig = {
   maxConnections: number;          // 실드 전체 동시 연결 상한
@@ -67,7 +71,7 @@ export type ShieldStats = {
 
 const normIp = (ip: string | undefined) => (ip ?? "0.0.0.0").replace(/^::ffff:/, "");
 
-export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldConfig>; log?: (msg: string) => void }) {
+export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldConfig>; log?: (msg: string) => void; onEvent?: (e: ShieldEvent) => void; perPortAttack?: boolean }) {
   const cfg: ShieldConfig = { ...DEFAULT_CONFIG, ...opts.config, messages: { ...DEFAULT_CONFIG.messages, ...opts.config?.messages } };
   const log = opts.log ?? (() => undefined);
 
@@ -78,12 +82,16 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
   const bans = new ExpiringSet();
   const verified = new ExpiringSet();
   const strikes = new Strikes(cfg.strikesToBan, cfg.strikeWindowMs);
-  const meter = new RateMeter();
+  // 공격 모드는 포트(=서버)마다 따로 (perPortAttack). 아니면 실드 전체가 하나
+  const meters = new Map<string, RateMeter>();
+  const attackUntil = new Map<string, number>();
+  const keyOf = (localPort: number) => (opts.perPortAttack ? String(localPort) : "all");
+  const meterOf = (k: string) => { let m = meters.get(k); if (!m) { m = new RateMeter(); meters.set(k, m); } return m; };
+  const emit = (e: ShieldEvent) => { try { opts.onEvent?.(e); } catch { /* 보고 실패는 무시 */ } };
   const pendingRejoin = new Map<string, number>();
   const perIp = new Map<string, number>();
   const statusCache = new Map<string, { json: string; at: number }>();
   const statusInflight = new Map<string, Promise<string | null>>();
-  let attackUntil = 0;
   let active = 0;
   const open = new Set<net.Socket>();
   const track = (x: net.Socket) => { open.add(x); x.once("close", () => open.delete(x)); };
@@ -94,12 +102,16 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
     banned: 0, attackMode: false, cps: 0,
   };
 
-  const attackMode = (now = Date.now()) => now < attackUntil;
+  const attackMode = (k: string, now = Date.now()) => now < (attackUntil.get(k) ?? 0);
+  const anyAttack = (now = Date.now()) => [...attackUntil.values()].some((u) => now < u);
 
   /** 위반 기록. 반복되면 차단 */
-  const strike = (ip: string, why: Reason) => {
+  const strike = (ip: string, why: Reason, localPort = 0) => {
     stats.blocked[why]++;
-    if (strikes.hit(ip)) { bans.add(ip, cfg.banMs); log(`[ban] ${ip} (${why})`); }
+    if (strikes.hit(ip)) {
+      bans.add(ip, cfg.banMs); log(`[ban] ${ip} (${why})`);
+      emit({ kind: "banned", ip, localPort, minutes: Math.round(cfg.banMs / 60_000), reason: `마인크래프트 접속 규칙 위반 (${why})` });
+    }
   };
 
   /** 게임 서버에서 서버 목록 응답(JSON)을 받아온다. 같은 서버 요청은 하나로 합친다 */
@@ -134,31 +146,34 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
     version: { name: "Audefend", protocol }, players: { max: 0, online: 0 }, description: { text },
   });
 
-  const getStatus = async (b: Backend | null, hs: Handshake): Promise<string> => {
+  const getStatus = async (b: Backend | null, hs: Handshake, k: string): Promise<string> => {
     if (!b) return offlineStatus(hs.protocol, cfg.messages.unknownHost);
     const key = `${b.host}:${b.port}`;
     const hit = statusCache.get(key);
     const now = Date.now();
     // 공격 중에는 오래된 캐시라도 쓴다 (게임 서버 보호)
-    if (hit && (now - hit.at < cfg.statusCacheMs || attackMode(now))) { stats.statusFromCache++; return hit.json; }
+    if (hit && (now - hit.at < cfg.statusCacheMs || attackMode(k, now))) { stats.statusFromCache++; return hit.json; }
     const json = await fetchStatus(b, hs);
     if (json) { statusCache.set(key, { json, at: Date.now() }); return json; }
     return hit?.json ?? offlineStatus(hs.protocol, cfg.messages.offlineMotd);
   };
 
-  const server = net.createServer((sock) => {
+  const handle = (sock: net.Socket) => {
     track(sock);
     const ip = normIp(sock.remoteAddress);
+    const localPort = sock.localPort ?? 0;
+    const k = keyOf(localPort);
     const now = Date.now();
     stats.connections++;
+    const meter = meterOf(k);
     meter.mark(now);
     const cps = meter.perSecond(now);
     if (cps > cfg.attackCps) {
-      if (!attackMode(now)) log(`[attack] 공격 모드 시작 (${cps} conn/s)`);
-      attackUntil = now + cfg.attackHoldMs;
+      if (!attackMode(k, now)) { log(`[attack] ${k} 공격 모드 시작 (${cps} conn/s)`); emit({ kind: "attack_start", localPort, cps }); }
+      attackUntil.set(k, now + cfg.attackHoldMs);
     }
 
-    const kill = (why: Reason, counts = true) => { if (counts) strike(ip, why); else stats.blocked[why]++; sock.destroy(); };
+    const kill = (why: Reason, counts = true) => { if (counts) strike(ip, why, localPort); else stats.blocked[why]++; sock.destroy(); };
     if (bans.has(ip)) { stats.blocked.banned++; sock.destroy(); return; }
     if (active >= cfg.maxConnections) { stats.blocked.full++; sock.destroy(); return; }
     if ((perIp.get(ip) ?? 0) >= cfg.maxConnPerIp) return kill("perIp");
@@ -185,7 +200,7 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
     let raw: Buffer[] = [];
 
     const sayBye = (text: string, why: Reason, counts = false) => {
-      if (counts) strike(ip, why); else stats.blocked[why]++;
+      if (counts) strike(ip, why, localPort); else stats.blocked[why]++;
       sock.end(loginDisconnect(text));
     };
 
@@ -199,7 +214,7 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
       up.on("error", () => { if (!sock.destroyed && stage === "busy") sayBye(cfg.messages.backendDown, "backendDown"); });
       up.on("connect", () => {
         up.setTimeout(0); sock.setTimeout(0);
-        if (cfg.proxyProtocol) up.write(proxyV2({ ip, port: sock.remotePort ?? 0 }, { ip: normIp(up.remoteAddress), port: b.port }));
+        if (b.proxy ?? cfg.proxyProtocol) up.write(proxyV2({ ip, port: sock.remotePort ?? 0 }, { ip: normIp(up.remoteAddress), port: b.port }));
         up.write(Buffer.concat([...raw, buf]));
         raw = []; buf = Buffer.alloc(0);
         stats.forwarded++;
@@ -217,7 +232,7 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
       if (!backend) return sayBye(cfg.messages.unknownHost, "unknownHost");
       // 공격 모드: 처음 보는 IP 는 한 번 끊고, 사람처럼 잠시 뒤 다시 들어오면 통과.
       // (이 확인으로 끊길 때는 로그인 횟수를 깎지 않는다 — 진짜 사용자가 재접속하다 막히지 않게)
-      if (attackMode(t) && !verified.has(ip, t)) {
+      if (attackMode(k, t) && !verified.has(ip, t)) {
         const first = pendingRejoin.get(ip);
         const ok = first !== undefined && t - first >= cfg.rejoinMinMs && t - first <= cfg.rejoinMaxMs;
         if (!ok) { pendingRejoin.set(ip, t); return sayBye(cfg.messages.verify, "verify"); }
@@ -245,7 +260,7 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
             hs = parseHandshake(f.id, f.body);
             raw.push(Buffer.from(f.raw));
             stage = "busy"; sock.pause();
-            backend = await opts.resolve(hs.host).catch(() => null);
+            backend = await opts.resolve(hs.host, { localPort, handshakePort: hs.port }).catch(() => null);
             if (sock.destroyed) return;
             sock.resume();
             if (hs.nextState === 1) {
@@ -257,7 +272,7 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
           } else if (stage === "status") {
             if (f.id !== 0x00 || f.body.length !== 0) return kill("protocol");
             stage = "busy";
-            const json = await getStatus(backend, hs!);
+            const json = await getStatus(backend, hs!, k);
             if (sock.destroyed) return;
             stats.statusServed++;
             sock.write(statusResponse(json));
@@ -286,8 +301,8 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
       if (buf.length > 1 << 16) return kill("protocol");
       void pump().catch(() => kill("protocol"));
     });
-  });
-
+  };
+  const server = net.createServer(handle);
   server.on("error", (e) => log(`[server] ${String(e)}`));
 
   const sweep = setInterval(() => {
@@ -296,13 +311,17 @@ export function createShield(opts: { resolve: Resolver; config?: Partial<ShieldC
     bans.sweep(now); verified.sweep(now); strikes.sweep(now);
     for (const [k, t] of pendingRejoin) if (now - t > cfg.rejoinMaxMs) pendingRejoin.delete(k);
     for (const [k, v] of statusCache) if (now - v.at > 10 * 60_000) statusCache.delete(k);
+    // 끝난 공격 모드 알리기 · 지우기
+    for (const [k, u] of attackUntil) if (u <= now) { attackUntil.delete(k); meters.delete(k); emit({ kind: "attack_end", localPort: Number(k) || 0 }); }
   }, 30_000);
   sweep.unref();
 
   return {
     server,
     config: cfg,
-    stats(): ShieldStats { return { ...stats, blocked: { ...stats.blocked }, banned: bans.size, attackMode: attackMode(), cps: meter.perSecond() }; },
+    /** 다른 포트에서 받은 연결도 같은 규칙으로 (게이트웨이: 서버마다 포트 하나씩) */
+    handle,
+    stats(): ShieldStats { return { ...stats, blocked: { ...stats.blocked }, banned: bans.size, attackMode: anyAttack(), cps: [...meters.values()].reduce((a, m) => a + m.perSecond(), 0) }; },
     ban(ip: string, ms = cfg.banMs) { bans.add(normIp(ip), ms); },
     unban(ip: string) { bans.delete(normIp(ip)); },
     close() { clearInterval(sweep); for (const x of open) x.destroy(); return new Promise<void>((r) => server.close(() => r())); },

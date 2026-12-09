@@ -2,12 +2,15 @@
 //   - 진짜 방문자 IP · 나라: CF-Connecting-IP · CF-IPCountry (Tunnel 로만 들어오므로 믿을 수 있다)
 //   - IP 차단/허용 · 나라 차단/허용 · IP 당 1분 요청 수 · 공격 모드
 //   - WebSocket 도 그대로 넘긴다
+//   - 1분 한도의 3배를 넘게 보내는 IP 는 30분 막고 관리 서버에 알린다 (Cloudflare 에서도 막히게 됨)
 import http from "node:http";
 import net from "node:net";
 
 export type Host = { host: string; serverId: string; target: string; rpm: number; blockCountries: string[]; allowCountries: string[]; underAttack: boolean; block: string[]; allow: string[] };
 export type WebConfig = { emergency: boolean; hosts: Host[] };
 type Ev = { serverId?: string; kind: string; ip?: string; count?: number; detail?: unknown };
+type Ban = { serverId?: string; ip: string; minutes: number; reason: string };
+const BAN_MIN = 30, BAN_FACTOR = 3;
 
 const ipToInt = (ip: string) => ip.split(".").reduce((a, o) => (a << 8) + (Number(o) & 255), 0) >>> 0;
 function inCidr(ip: string, cidr: string) {
@@ -22,7 +25,10 @@ function inCidr(ip: string, cidr: string) {
 const page = (status: number, title: string, msg: string) =>
   `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#05060a;color:#fff;font-family:system-ui,sans-serif;text-align:center"><div><div style="font-size:48px">🛡️</div><h1 style="margin:.4em 0">${title}</h1><p style="color:#9aa">${msg}</p><p style="color:#555;font-size:12px">Audefend · ${status}</p></div>`;
 
-export function startWebShield(port: number, push: (e: Ev) => void) {
+export function startWebShield(port: number, push: (e: Ev) => void, pushBan: (b: Ban) => void = () => undefined) {
+  // 자동 차단: "호스트|IP" → 풀리는 시각
+  const banned = new Map<string, number>();
+  setInterval(() => { const now = Date.now(); for (const [k, u] of banned) if (u <= now) banned.delete(k); }, 60_000).unref();
   let hosts = new Map<string, Host>();
   // IP+호스트 → 이번 1분 요청 수
   let win = Date.now();
@@ -46,8 +52,14 @@ export function startWebShield(port: number, push: (e: Ev) => void) {
     if (h.allowCountries.length && !h.allowCountries.includes(country)) { note(h, "blocked", ip); return [403, "이 나라에서는 볼 수 없어요", "사이트 관리자가 허용한 나라에서만 열려요."]; }
     if (h.blockCountries.includes(country)) { note(h, "blocked", ip); return [403, "이 나라에서는 볼 수 없어요", "사이트 관리자가 막은 나라예요."]; }
     const k = `${h.host}|${ip}`;
+    if ((banned.get(k) ?? 0) > Date.now()) { note(h, "blocked", ip); return [403, "잠시 막혔어요", "요청을 너무 많이 보내서 30분 동안 막았어요."]; }
     const n = (hits.get(k) ?? 0) + 1;
     hits.set(k, n);
+    if (n > h.rpm * BAN_FACTOR && !banned.has(k)) {
+      banned.set(k, Date.now() + BAN_MIN * 60_000);
+      pushBan({ serverId: h.serverId, ip, minutes: BAN_MIN, reason: "웹 요청 한도를 크게 넘었어요" });
+      push({ serverId: h.serverId, kind: "banned", ip, detail: { minutes: BAN_MIN, via: "web" } });
+    }
     if (n > h.rpm) { note(h, "rate_limited", ip); return [429, "요청이 너무 많아요", `잠시 뒤 다시 열어 주세요. (${Math.ceil((60_000 - (Date.now() - win)) / 1000)}초)`]; }
     return null;
   }

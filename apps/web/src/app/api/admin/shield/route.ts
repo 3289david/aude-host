@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db, t, eq, desc, gt, sql } from "@aude/db";
-import { createGateway, gatewayOnline, emergency } from "@aude/core/shield";
+import { createGateway, gatewayOnline, emergency, validCidr } from "@aude/core/shield";
+import { syncEdgeDns, migrateSubdomains, edgeHost } from "@aude/core/shieldEdge";
 import { cloudflareStatus, applyBaseline, setUnderAttack, syncTunnel, zones } from "@aude/core/cloudflareShield";
 import { logActivity } from "@aude/core/activity";
 import { route, requireAdmin, body, bad } from "@/lib/http";
@@ -17,6 +18,7 @@ export const GET = route(async () => {
   return {
     gateways: gws.map((g) => ({ id: g.id, name: g.name, region: g.region, publicIp: g.publicIp, role: g.role, enabled: g.enabled, online: gatewayOnline(g), lastSeenAt: g.lastSeenAt, stats: g.stats })),
     cloudflare: await cloudflareStatus(), emergency: await emergency(),
+    edge: { host: edgeHost(), ips: gws.filter((g) => g.role === "gateway" && gatewayOnline(g)).map((g) => g.publicIp) },
     blocked24h: blocked?.n ?? 0, events, bans, modes,
   };
 });
@@ -28,6 +30,7 @@ const A = z.discriminatedUnion("action", [
   z.object({ action: z.literal("emergency"), on: z.boolean() }),
   z.object({ action: z.literal("baseline") }),
   z.object({ action: z.literal("tunnel") }),
+  z.object({ action: z.literal("edge") }),
   z.object({ action: z.literal("unban"), ruleId: z.string() }),
   z.object({ action: z.literal("globalBlock"), cidr: z.string().max(64), minutes: z.number().int().min(1).max(525600).optional(), reason: z.string().max(200).optional() }),
 ]);
@@ -38,10 +41,11 @@ export const POST = route(async (req) => {
   await logActivity({ userId: u.id, action: `shield.admin.${b.action}` });
   switch (b.action) {
     case "createGateway": { const r = await createGateway(b); return { gateway: r.gateway, token: r.token }; }
-    case "toggleGateway": await db.update(t.shieldGateways).set({ enabled: b.enabled }).where(eq(t.shieldGateways.id, b.id)); return { ok: true };
+    case "toggleGateway": await db.update(t.shieldGateways).set({ enabled: b.enabled }).where(eq(t.shieldGateways.id, b.id)); await syncEdgeDns().catch(() => null); return { ok: true };
     case "deleteGateway":
       await db.update(t.shieldPolicies).set({ gatewayId: null }).where(eq(t.shieldPolicies.gatewayId, b.id));
       await db.delete(t.shieldGateways).where(eq(t.shieldGateways.id, b.id));
+      await syncEdgeDns().catch(() => null);
       return { ok: true };
     case "emergency": {
       // 모든 서비스 공격 모드 + Cloudflare Under Attack
@@ -58,8 +62,15 @@ export const POST = route(async (req) => {
       return { ok: errs.length === 0, errors: errs };
     }
     case "tunnel": try { return await syncTunnel(); } catch (e) { throw bad(e instanceof Error ? e.message : String(e)); }
+    case "edge": {
+      // 엣지 DNS 를 지금 맞추고, 예전 주소들을 엣지 · 터널로 옮긴다
+      if (!process.env.CF_API_TOKEN) throw bad("CF_API_TOKEN 이 없어요.");
+      try { const r = await syncEdgeDns(); const moved = await migrateSubdomains(200); return { edge: r, moved }; }
+      catch (e) { throw bad(e instanceof Error ? e.message : String(e)); }
+    }
     case "unban": await db.delete(t.shieldIpRules).where(eq(t.shieldIpRules.id, b.ruleId)); return { ok: true };
     case "globalBlock":
+      if (!validCidr(b.cidr.trim())) throw bad("IP 주소나 대역(예: 1.2.3.4, 1.2.3.0/24) 형식이 아니에요.");
       await db.insert(t.shieldIpRules).values({ serverId: null, cidr: b.cidr.trim(), action: "block", reason: b.reason ?? "관리자 차단", source: "manual", expiresAt: b.minutes ? new Date(Date.now() + b.minutes * 60_000) : null });
       return { ok: true };
   }

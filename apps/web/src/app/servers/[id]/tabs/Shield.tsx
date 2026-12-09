@@ -5,15 +5,15 @@ import { Loading, useApi, useAction, cx, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 import { REGIONS, COUNTRY_NAME } from "./countries";
 
-type Settings = { blockCountries: string[]; allowCountries: string[]; underAttack: boolean; autoAttack: boolean };
+type Settings = { blockCountries: string[]; allowCountries: string[] };
 type Rule = { id: string; cidr: string; action: string; reason: string | null; source: string; expiresAt: string | null };
 type Ev = { id: number; kind: string; ip: string | null; count: number; createdAt: string };
 type D = {
   mode: string; label: string; settings: Settings; autoAttackUntil: string | null;
-  protected: boolean; blocked24h: number; events: Ev[]; rules: Rule[]; emergency: boolean;
+  protected: boolean; blocked24h: number; events: Ev[]; rules: Rule[]; emergency: boolean; gateways: { total: number; online: number };
 };
 
-const KIND: Record<string, string> = { blocked: "막음", banned: "자동 차단", rate_limited: "속도 제한", flood: "폭주", attack_start: "공격 감지", attack_end: "공격 끝", scan: "포트 스캔", failover: "게이트웨이 전환" };
+const KIND: Record<string, string> = { blocked: "막음", banned: "자동 차단", rate_limited: "속도 제한", flood: "폭주", attack_start: "공격 감지", attack_end: "공격 끝", scan: "포트 스캔", failover: "게이트웨이 전환", link_saturated: "회선 포화" };
 const box = "rounded-3xl border border-line bg-white/[0.02] p-6";
 
 /** 서버 › 보안: 공격은 자동으로 막는다. 사용자가 고르는 건 나라 · IP 차단뿐 */
@@ -59,9 +59,9 @@ export function Shield({ s }: TabProps) {
           <div className="text-right">
             <div className={cx("flex items-center justify-end gap-2 font-semibold", attack ? "text-bad" : x.protected ? "text-ok" : "text-warn")}>
               <i className={cx("h-2.5 w-2.5 rounded-full", attack ? "animate-pulse bg-bad" : x.protected ? "bg-ok" : "animate-pulse bg-warn")} />
-              {attack ? "공격 방어 중" : x.protected ? "보호 중" : "연결 확인 중"}
+              {attack ? "공격 방어 중" : x.protected ? (x.mode === "AGENT" ? "공격받을 입구 없음" : "보호 중") : "방어막 준비 중"}
             </div>
-            <div className="text-xs text-muted">24시간 {x.blocked24h.toLocaleString()}번 막음</div>
+            <div className="text-xs text-muted">{x.gateways.total > 0 && `방어 서버 ${x.gateways.online}/${x.gateways.total} · `}24시간 {x.blocked24h.toLocaleString()}번 막음</div>
           </div>
         </div>
       </section>

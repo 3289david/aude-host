@@ -17,8 +17,6 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
   const b = await body(req, z.object({
     blockCountries: z.array(CC).max(250).optional(),
     allowCountries: z.array(CC).max(250).optional(),
-    underAttack: z.boolean().optional(),
-    autoAttack: z.boolean().optional(),
   }));
   const settings = await updateSettings(id, b);
   await logActivity({ serverId: id, userId: a.user.id, action: "shield.settings", meta: b });

@@ -1,26 +1,43 @@
 // 게이트웨이 정책 → nftables 규칙 한 덩어리 (nft -f 로 한 번에 바꾼다)
 //
 //   table inet aude_shield   (막기 · 한도)
-//     prerouting -300 (raw)    : 자동 차단(ban) · 전체 차단 · 서비스별 차단 · 나라 차단은 연결 추적 전에 버린다
+//     prerouting -300 (raw)    : 자동 차단(ban) · 전체 차단 · 서비스별 차단 · 나라 차단은 연결 추적 전에 버린다.
+//                                IPv6 는 서비스 포트로 받지 않는다 (AAAA 를 내지 않으므로 정상 접속은 없다)
 //     prerouting -150 (filter) : 서비스별 새 연결 속도 · 동시 연결 수 · UDP 패킷 수. 넘으면 *_over 에 적고 버린다
 //   table ip aude_nat        (집 서버로 넘기기)
-//     prerouting dnat → WireGuard 너머 원본, postrouting masquerade
+//     prerouting dnat → WireGuard 너머 원본.
+//     출발지 주소는 바꾸지 않는다(masquerade 없음): 집 서버가 진짜 접속자 IP 를 보고,
+//     답장은 집 서버의 정책 라우팅(deploy/shield/origin-setup.sh)이 들어온 터널로 돌려보낸다.
+//   마인크래프트(자바) TCP 포트는 넘기지 않고 이 게이트웨이의 mc-shield 가 직접 받는다 (opts.mcLocal)
 
+export type Port = { proto: "tcp" | "udp" | "both"; publicPort: number; target: string; targetPort: number; game?: string };
 export type Service = {
   serverId: string; profile: string; private: boolean;
-  ports: { proto: "tcp" | "udp" | "both"; publicPort: number; target: string; targetPort: number; game?: string }[];
+  ports: Port[];
   connPerIp: number; newConnPerSec: number; udpPps: number; underAttack: boolean;
   autoBan: boolean; autoBanMinutes: number;
   blockCountries: string[]; allowCountries: string[];
   allow: string[]; block: string[];
+  /** 마인크래프트: 게임 서버가 PROXY protocol 을 받게 설정돼 있으면 true */
+  mcProxy?: boolean;
 };
 export type GatewayConfig = { emergency: boolean; services: Service[]; globalBlock: string[] };
+export type BuildOptions = {
+  /** 이 게이트웨이의 터널 너머 집 서버 주소 (SHIELD_ORIGIN_IP). 주면 관리 서버가 준 목적지 대신 쓴다 */
+  origin?: string;
+  /** 자바 마인크래프트 TCP 는 DNAT 하지 않는다 (이 게이트웨이의 mc-shield 가 받음) */
+  mcLocal?: boolean;
+  /** 예전 방식: 출발지를 게이트웨이로 바꾼다 (집 서버에 정책 라우팅을 못 할 때만) */
+  masquerade?: boolean;
+};
 
 const v4 = (x: string) => /^\d+\.\d+\.\d+\.\d+(\/\d+)?$/.test(x);
 const elems = (list: string[]) => (list.filter(v4).length ? ` elements = { ${[...new Set(list.filter(v4))].join(", ")} }` : "");
 const portList = (ps: number[]) => `{ ${[...new Set(ps)].join(", ")} }`;
+/** 이 포트는 게이트웨이의 mc-shield 가 받는가 */
+export const isMcLocal = (p: Port, opts: BuildOptions) => !!opts.mcLocal && p.game === "java" && p.proto !== "udp";
 
-export function buildRuleset(cfg: GatewayConfig, geo: Record<string, string[]>): string {
+export function buildRuleset(cfg: GatewayConfig, geo: Record<string, string[]>, opts: BuildOptions = {}): string {
   const L: string[] = [];
   L.push("#!/usr/sbin/nft -f", "# Audefend 에이전트가 만든 파일 (직접 고치지 마세요)");
   L.push("table inet aude_shield", "delete table inet aude_shield", "table ip aude_nat", "delete table ip aude_nat");
@@ -42,8 +59,13 @@ export function buildRuleset(cfg: GatewayConfig, geo: Record<string, string[]>):
     L.push(`  set s${i}_udp { type ipv4_addr; flags dynamic, timeout; timeout 10s; size 65536; }`);
   });
 
+  const allTcp = [...new Set(cfg.services.flatMap((s) => s.ports.filter((p) => p.proto !== "udp").map((p) => p.publicPort)))];
+  const allUdp = [...new Set(cfg.services.flatMap((s) => s.ports.filter((p) => p.proto !== "tcp").map((p) => p.publicPort)))];
+
   // 1) 연결 추적 전: 버릴 것은 일찍 버린다
   L.push("  chain raw {", "    type filter hook prerouting priority -300; policy accept;");
+  if (allTcp.length) L.push(`    meta nfproto ipv6 tcp dport ${portList(allTcp)} counter drop`);
+  if (allUdp.length) L.push(`    meta nfproto ipv6 udp dport ${portList(allUdp)} counter drop`);
   L.push("    ip saddr @ban counter drop", "    ip saddr @gblock counter drop");
   cfg.services.forEach((s, i) => {
     const tcp = s.ports.filter((p) => p.proto !== "udp").map((p) => p.publicPort).filter((p) => !usedPorts.has(`t${p}`));
@@ -86,17 +108,22 @@ export function buildRuleset(cfg: GatewayConfig, geo: Record<string, string[]>):
   const seen = new Set<string>();
   const targets = new Set<string>();
   for (const s of cfg.services) for (const p of s.ports) {
+    const target = opts.origin && v4(opts.origin) ? opts.origin : p.target;
     for (const proto of p.proto === "both" ? ["tcp", "udp"] : [p.proto]) {
       const k = `${proto}${p.publicPort}`;
-      if (seen.has(k) || !v4(p.target)) continue;
-      seen.add(k); targets.add(p.target);
-      L.push(`    ${proto} dport ${p.publicPort} dnat to ${p.target}:${p.targetPort}`);
+      if (seen.has(k) || !v4(target)) continue;
+      seen.add(k);
+      if (proto === "tcp" && isMcLocal(p, opts)) continue; // mc-shield 가 받는다
+      targets.add(target);
+      L.push(`    ${proto} dport ${p.publicPort} dnat to ${target}:${p.targetPort}`);
     }
   }
   L.push("  }");
-  L.push("  chain post {", "    type nat hook postrouting priority 100; policy accept;");
-  for (const ip of targets) L.push(`    ip daddr ${ip} masquerade`);
-  L.push("  }");
+  if (opts.masquerade) {
+    L.push("  chain post {", "    type nat hook postrouting priority 100; policy accept;");
+    for (const ip of targets) L.push(`    ip daddr ${ip} masquerade`);
+    L.push("  }");
+  }
   L.push("}");
   return L.join("\n") + "\n";
 }
