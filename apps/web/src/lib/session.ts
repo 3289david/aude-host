@@ -17,7 +17,7 @@ export async function clientIp(): Promise<string> {
 }
 
 /** aude.kr 와 dash.aude.kr 가 같은 로그인을 보도록 쿠키를 상위 도메인에 둔다 (로컬은 포트만 달라서 필요 없음) */
-function cookieDomain(): string | undefined {
+export function cookieDomain(): string | undefined {
   if (process.env.COOKIE_DOMAIN) return process.env.COOKIE_DOMAIN;
   try {
     const mk = new URL(process.env.MARKETING_URL ?? "").hostname, app = new URL(process.env.APP_URL ?? "").hostname;

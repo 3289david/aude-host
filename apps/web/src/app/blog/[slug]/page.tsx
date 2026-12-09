@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ShareButtons } from "@/components/ShareButtons";
 import { notFound } from "next/navigation";
 import { db, t, eq, and, ne, desc } from "@aude/db";
 import { Shell } from "@/components/Shell";
@@ -42,6 +43,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 
         {/* 본문 */}
         <div className="mt-10"><Markdown text={p.content} size="lg" /></div>
+        <div className="mt-10 border-t border-line pt-6"><div className="mb-3 text-sm text-muted">도움이 됐다면 친구에게도 보내 주세요</div><ShareButtons url={`/blog/${slug}`} text={p.title} /></div>
 
         {/* 끝: 시작하기 */}
         <div className="relative mt-16 overflow-hidden rounded-[2rem] border border-accent/30 bg-[radial-gradient(70%_120%_at_0%_0%,rgba(139,107,255,.35),transparent)] p-8 md:p-10">

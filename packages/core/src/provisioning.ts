@@ -1,6 +1,7 @@
 // 서버 생성/리소스 변경/정지/삭제/노드 이전
 import { BEDROCK_VARIANTS } from "./minecraft";
 import { autoSetupFeatures } from "./mcExtras";
+import { settleReferral } from "./referral";
 import { db, t, eq, and, ne, sql, inArray } from "@aude/db";
 import { ptero, isPteroV2, type PteroServer } from "./pterodactyl";
 import { lxc } from "./lxc";
@@ -107,6 +108,8 @@ export async function provisionServer(input: { userId: string; planId: string; n
     .returning();
   if (!server) throw new Error("서버 레코드 생성 실패");
   await db.insert(t.serverMembers).values({ serverId: server.id, userId: user.id, role: "OWNER" });
+  // 친구 초대로 가입했다면 첫 서버에서 쿠폰 지급 (실패해도 서버 생성은 계속)
+  void settleReferral(user.id).catch((e) => console.error("[referral] settle 실패", e));
 
   try {
     if (plan.backend === "PTERODACTYL") {

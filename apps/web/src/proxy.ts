@@ -25,9 +25,9 @@ function ownHosts(): Set<string> {
 }
 
 // 로그인 없이 보는 페이지 (aude.kr 에서 보여준다)
-const PUBLIC = [/^\/$/, /^\/blog(\/|$)/, /^\/legal(\/|$)/, /^\/status(\/|$)/, /^\/about(\/|$)/, /^\/pricing$/, /^\/shield$/, /^\/faq$/, /^\/reviews$/, /^\/docs(\/|$)/];
+const PUBLIC = [/^\/$/, /^\/blog(\/|$)/, /^\/legal(\/|$)/, /^\/status(\/|$)/, /^\/about(\/|$)/, /^\/pricing$/, /^\/shield$/, /^\/faq$/, /^\/reviews$/, /^\/showcase$/, /^\/free$/, /^\/docs(\/|$)/];
 // 두 호스트 모두에서 쓰는 것 (API, 이미지, 아이콘 등)
-const SHARED = [/^\/api\//, /^\/img\//, /^\/video\//, /^\/models\//, /^\/download\//, /^\/serve\//, /^\/[^/]+\.(ico|svg|png|jpg|webp|txt|xml|webmanifest)$/];
+const SHARED = [/^\/api\//, /^\/r\//, /^\/og\//, /^\/img\//, /^\/video\//, /^\/models\//, /^\/download\//, /^\/serve\//, /^\/[^/]+\.(ico|svg|png|jpg|webp|txt|xml|webmanifest)$/];
 
 export function proxy(req: NextRequest) {
   const full = (req.headers.get("host") ?? "").toLowerCase();

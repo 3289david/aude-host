@@ -4,6 +4,7 @@ import { hashPassword } from "@aude/core/security";
 import { route, body, bad, rateLimit, ok } from "@/lib/http";
 import { createSession, clientIp } from "@/lib/session";
 import { sendVerifyEmail, recordLogin } from "@/lib/auth";
+import { attachReferralFromCookie } from "@/lib/referral";
 
 const Schema = z.object({
   email: z.string().email().max(200),
@@ -23,6 +24,7 @@ export const POST = route(async (req) => {
     .values({ email, name: b.name.trim(), passwordHash: hashPassword(b.password) })
     .returning();
   if (!user) throw new Error("가입 실패");
+  await attachReferralFromCookie(user.id);
   await sendVerifyEmail(user).catch((e) => console.error("[register] 인증메일 실패", e));
   await createSession(user.id);
   await recordLogin(user.id, b.fingerprint);

@@ -1,3 +1,4 @@
+import { attachReferralFromCookie } from "@/lib/referral";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db, t, eq } from "@aude/db";
@@ -70,6 +71,7 @@ export const GET = route(async (req) => {
       .values({ email: du.email.toLowerCase(), name: (du.global_name ?? du.username).slice(0, 30), discordId: du.id, discordUsername: du.username, emailVerifiedAt: new Date() })
       .returning();
     user = created!;
+    await attachReferralFromCookie(user.id);
   }
   await rememberAvatar(user.id, "discord", pic);
   if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));

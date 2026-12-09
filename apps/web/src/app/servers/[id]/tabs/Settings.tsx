@@ -4,6 +4,7 @@ import { api, dt } from "@/lib/api";
 import { Button, Card, Input, Toggle, useApi, useAction, Copy, Badge, cx } from "@/components/ui";
 import type { TabProps } from "../types";
 import { Schedules } from "./Schedules";
+import { ShowcaseCard } from "./ShowcaseCard";
 
 type Hook = { id: string; url: string; events: string[] };
 type Sftp = { kind: "sftp" | "ssh"; host: string | null; port: number | null; username: string | null; note: string };
@@ -74,6 +75,7 @@ export function StatusPage(p: TabProps) {
   const url = s.statusSlug ? `${origin}/status/${s.statusSlug}` : "";
   return (
     <div className="space-y-5">
+      {s.category === "MINECRAFT" && <ShowcaseCard serverId={s.id} />}
       <Card title="공개 상태 페이지">
         <Toggle checked={s.statusPublic} onChange={(v) => patch({ statusPublic: v }, v ? "상태 페이지를 공개했어요." : "상태 페이지를 닫았어요.")} label="누구나 볼 수 있게 공개" />
         {s.statusPublic && s.statusSlug && (

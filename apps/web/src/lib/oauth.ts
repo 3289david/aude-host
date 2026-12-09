@@ -1,3 +1,4 @@
+import { attachReferralFromCookie } from "@/lib/referral";
 import "server-only";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -60,6 +61,7 @@ export async function finishOAuthLogin(id: Ident, next: string) {
     if (!id.email || !id.emailVerified) return NextResponse.redirect(appUrl("/register?error=oauth_no_email"));
     const [created] = await db.insert(t.users).values({ email: id.email.toLowerCase(), name: id.name.slice(0, 30) || "사용자", emailVerifiedAt: new Date(), ...link }).returning();
     user = created!;
+    await attachReferralFromCookie(user.id);
   }
   await rememberAvatar(user.id, id.provider, id.avatar);
   if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));

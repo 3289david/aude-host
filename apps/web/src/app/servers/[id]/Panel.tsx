@@ -105,7 +105,7 @@ export function Panel({ id }: { id: string }) {
       { id: "general", label: "일반", show: p.settings, el: (x) => (
         <div className="space-y-8">
           {p.settings && <General {...x} />}
-          {p.settings && <Section title="상태 페이지"><StatusPage {...x} /></Section>}
+          {p.settings && <Section title="홍보 · 상태 페이지"><StatusPage {...x} /></Section>}
           {ptero && <Section title="디스코드 연동"><Discord {...x} /></Section>}
         </div>
       ) },

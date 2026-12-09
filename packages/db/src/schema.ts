@@ -57,6 +57,10 @@ export const users = pgTable("users", {
   avatar: text("avatar"), // 프로필 사진: 직접 올린 data URL 또는 소셜 계정 사진 주소
   oauthAvatars: jsonb("oauth_avatars").$type<Partial<Record<"discord" | "github" | "google", string>>>(),
   points: integer("points").notNull().default(0),
+  /** 친구 초대 코드 (aude.kr/r/코드) */
+  refCode: text("ref_code").unique(),
+  /** 나를 초대한 회원 */
+  referredBy: text("referred_by"),
   locale: text("locale").notNull().default("ko"),
   banned: boolean("banned").notNull().default(false),
   banReason: text("ban_reason"),
@@ -237,6 +241,8 @@ export type ServerFeatures = {
   aiAuto?: boolean;
   /** Audefend: 게임 서버(Paper)가 PROXY protocol 을 받게 설정됨 → 게이트웨이 mc-shield 가 진짜 접속자 IP 를 붙여 보낸다 */
   proxyProtocol?: boolean;
+  /** 서버 둘러보기(/showcase)에 올리기: 소개 · 태그 */
+  showcase?: { on: boolean; description: string; tags: string[]; at: string };
 };
 
 export const servers = pgTable("servers", {
@@ -997,3 +1003,16 @@ export const reviews = pgTable("reviews", {
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** 친구 초대: 초대받은 회원이 휴대폰 인증 후 첫 서버를 만들면 둘 다 할인 쿠폰 */
+export const referrals = pgTable("referrals", {
+  id: id(),
+  inviterId: text("inviter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  inviteeId: text("invitee_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  /** JOINED 가입만 함 → REWARDED 쿠폰 지급 → CAPPED 이번 달 한도라 지급 안 함 */
+  status: text("status").notNull().default("JOINED"),
+  inviterCoupon: text("inviter_coupon"),
+  inviteeCoupon: text("invitee_coupon"),
+  rewardedAt: ts("rewarded_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("referrals_inviter_idx").on(tb.inviterId)]);

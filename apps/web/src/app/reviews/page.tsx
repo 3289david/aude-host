@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
+import { ShareButtons } from "@/components/ShareButtons";
 import { publicReviews, reviewStats, type PublicReview } from "@aude/core/reviews";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "이용 후기 · 고객 사례", description: "Aude Host 로 마인크래프트 서버, 디스코드 봇, 웹사이트를 운영하는 실제 이용자들의 후기와 사례." };
+export const metadata = {
+  title: "이용 후기 · 고객 사례", description: "Aude Host 로 마인크래프트 서버, 디스코드 봇, 웹사이트를 운영하는 실제 이용자들의 후기와 사례.",
+  openGraph: { title: "Aude Host 이용 후기", description: "서버를 만든 회원만 쓰는 실제 후기", images: [{ url: "/og/reviews.png", width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", images: ["/og/reviews.png"] },
+};
 
 const ymd = (d: Date) => `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
 const Stars = ({ n }: { n: number }) => <span className="text-[#ffd166]" aria-label={`별 ${n}개`}>{"★".repeat(n)}<span className="text-white/15">{"★".repeat(5 - n)}</span></span>;
@@ -77,6 +82,7 @@ export default async function Page() {
           <Link href="/dashboard" className="rounded-full bg-white px-6 py-3 font-bold text-[#05060a]">후기 남기기</Link>
           <Link href="/register" className="rounded-full border border-line px-6 py-3 font-bold hover:border-accent">무료로 시작하기</Link>
         </div>
+        <ShareButtons url="/reviews" text="Aude Host 이용 후기" className="mt-6 justify-center" />
       </div>
     </Shell>
   );

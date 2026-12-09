@@ -48,3 +48,40 @@ export function Reviews() {
     </Card>
   );
 }
+
+type Promo = { liveStats: boolean; stats: { running: number; created: number; users: number }; referral: { percent: number; days: number; monthlyCap: number } };
+
+/** 관리자: 홈 실시간 숫자 · 친구 초대 쿠폰 설정 */
+export function PromoSettings() {
+  const d = useApi<Promo>("/api/admin/promo");
+  const { busy, run } = useAction();
+  const [ref, setRef] = useState<Promo["referral"] | null>(null);
+  const r = ref ?? d.data?.referral;
+  if (!d.data || !r) return <Card title="홍보 설정"><Loading error={d.error} /></Card>;
+  const save = (body: Record<string, unknown>, msg: string) => run("promo", async () => { await api("/api/admin/promo", { method: "PUT", body }); setRef(null); await d.reload(); }, msg);
+  const num = (k: keyof Promo["referral"], label: string, suffix: string) => (
+    <label className="flex items-center gap-2 text-sm"><span className="text-muted">{label}</span>
+      <input type="number" value={r[k]} onChange={(e) => setRef({ ...r, [k]: Number(e.target.value) })} className="w-20 rounded-xl border border-line bg-white/[0.03] px-3 py-1.5 outline-none focus:border-accent" />{suffix}</label>
+  );
+  return (
+    <Card title="홍보 설정">
+      <div className="space-y-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <b className="flex-1">홈에 실제 숫자 보여 주기</b>
+            <Button size="sm" variant={d.data.liveStats ? "subtle" : "primary"} loading={busy === "promo"} onClick={() => void save({ liveStats: !d.data!.liveStats }, d.data!.liveStats ? "숫자를 숨겼어요." : "홈에 숫자를 보여 줘요.")}>{d.data.liveStats ? "숨기기" : "보여 주기"}</Button>
+          </div>
+          <p className="mt-1 text-sm text-muted">지금 돌아가는 서버 {d.data.stats.running} · 지금까지 만든 서버 {d.data.stats.created} · 가입한 사람 {d.data.stats.users}. 숫자가 작을 땐 꺼 두는 게 나아요.</p>
+        </div>
+        <div className="border-t border-line pt-4">
+          <b>친구 초대 쿠폰</b>
+          <p className="mt-1 text-sm text-muted">초대받은 친구가 휴대폰 인증 후 첫 서버를 만들면 둘 다 받는 개인 할인 쿠폰이에요. 포인트는 결제로만 늘어나서 쿠폰으로 줘요.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            {num("percent", "할인", "%")}{num("days", "쓸 수 있는 기간", "일")}{num("monthlyCap", "한 사람 한 달 최대", "장")}
+            <Button size="sm" loading={busy === "promo"} disabled={!ref} onClick={() => void save({ referral: r }, "저장했어요.")}>저장</Button>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}

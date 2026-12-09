@@ -16,6 +16,7 @@ import { COMPANY_LINE } from "@/lib/company";
 import { LEGAL_DOCS } from "@/lib/legal";
 import type { Preset } from "@/lib/voxels";
 import { publicReviews, reviewStats } from "@aude/core/reviews";
+import { publicSiteStats } from "@aude/core/siteStats";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,7 @@ export default async function Home() {
   const featured = await publicReviews({ featured: true, limit: 3 }).catch(() => []);
   const cases = featured.length ? featured : await publicReviews({ limit: 3 }).catch(() => []);
   const reviewCount = (await reviewStats().catch(() => ({ count: 0 }))).count;
+  const live = await publicSiteStats().catch(() => null);
   const free = "/order?mode=free&line=MINECRAFT";
   const bases = subdomainBases();
   const DOMAINS = (bases.length ? bases : ["krl.kr", "mine.pub"]).slice(0, 2);
@@ -293,6 +295,14 @@ export default async function Home() {
           <div className="reveal mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-10 py-4 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
           </div>
+          {live && (
+            <div className="reveal mx-auto mt-10 grid max-w-2xl grid-cols-3 gap-3">
+              {([[live.running, "지금 돌아가는 서버"], [live.created, "지금까지 만든 서버"], [live.users, "가입한 사람"]] as const).map(([n, l]) => (
+                <div key={l} className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4"><div className="text-2xl font-extrabold md:text-3xl"><CountUp to={n} /></div><div className="mt-1 text-xs text-muted md:text-sm">{l}</div></div>
+              ))}
+            </div>
+          )}
+          <div className="reveal mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-white/60"><a href="/showcase" className="hover:text-white">서버 둘러보기 →</a><a href="/reviews" className="hover:text-white">이용 후기 →</a></div>
           <div className="mt-10 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40"><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a><a href="/support">고객지원</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© {new Date().getFullYear()} Aude Host</span></div>
           <p className="mt-3 text-xs text-white/40">{COMPANY_LINE}</p>
         </div>
