@@ -8,5 +8,5 @@ export const metadata = {
 };
 
 export default function Page() {
-  return <Shell hero={{ title: "서버 사양 계산기" }}><Calculator /><MoreTools current="/tools/calculator" /></Shell>;
+  return <Shell hero={{ title: "서버 사양 계산기", accent: "램이 얼마나 필요한지 계산해 드려요" }}><Calculator /><MoreTools current="/tools/calculator" /></Shell>;
 }

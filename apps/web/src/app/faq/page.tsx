@@ -9,7 +9,7 @@ const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: F
 
 export default function Page() {
   return (
-    <Shell hero={{ title: "자주 묻는 질문" }}>
+    <Shell hero={{ title: "자주 묻는 질문", accent: "궁금한 걸 찾아보세요" }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\u003c") }} />
       <FaqBrowser />
       <div className="mx-auto mt-14 grid max-w-3xl gap-3 sm:grid-cols-2">

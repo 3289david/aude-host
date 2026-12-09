@@ -15,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const server = inv ? await db.query.servers.findFirst({ where: eq(t.servers.id, inv.serverId), columns: { name: true } }) : null;
   const user = await getUser().catch(() => null);
   return (
-    <Shell hero={{ title: "서버 팀 초대" }}>
+    <Shell hero={{ title: "서버 팀 초대", accent: "함께 서버를 관리해요" }}>
       {!inv || !server ? (
         <div className="mx-auto max-w-md text-center">
           <p className="text-muted">링크가 끝났거나 잘못됐어요. 초대한 사람에게 다시 보내 달라고 해 주세요.</p>

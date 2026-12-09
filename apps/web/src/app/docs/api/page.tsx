@@ -14,7 +14,7 @@ const EP: { m: string; p: string; scope: string; d: string; ex: string }[] = [
 
 export default function Page() {
   return (
-    <Shell hero={{ title: "API" }}>
+    <Shell hero={{ title: "API", accent: "토큰 하나로 자동화할 수 있어요" }}>
       <p className="mx-auto max-w-3xl text-center text-muted">계정 설정 &gt; API 토큰에서 토큰을 만들어 주세요. 모든 요청에 <code className="font-mono">Authorization: Bearer aude_...</code> 헤더가 필요해요. 토큰마다 1분에 120번까지 부를 수 있어요.</p>
       <div className="mt-8 space-y-5">
         {EP.map((e) => (

@@ -9,5 +9,5 @@ export const metadata = {
 };
 
 export default function Page() {
-  return <Shell hero={{ title: "마크 서버 상태 확인" }}><McStatusTool /><MoreTools current="/tools/mc-status" /></Shell>;
+  return <Shell hero={{ title: "마크 서버 상태 확인", accent: "서버가 켜져 있는지 바로 확인해요" }}><McStatusTool /><MoreTools current="/tools/mc-status" /></Shell>;
 }

@@ -28,7 +28,7 @@ export default async function Page() {
   const cases = list.filter((r) => r.featured && r.story);
   const rest = list.filter((r) => !(r.featured && r.story));
   return (
-    <Shell hero={{ title: "이용 후기" }}>
+    <Shell hero={{ title: "이용 후기", accent: "직접 써 본 분들이 남긴 후기예요" }}>
       {stats.count > 0 && (
         <div className="mx-auto mb-12 flex max-w-3xl flex-wrap items-center justify-center gap-x-10 gap-y-3 text-center">
           <div><div className="text-4xl font-extrabold">{stats.average.toFixed(1)}</div><Stars n={Math.round(stats.average)} /></div>

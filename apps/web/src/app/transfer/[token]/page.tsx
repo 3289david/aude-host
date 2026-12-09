@@ -12,7 +12,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const server = tr ? await db.query.servers.findFirst({ where: eq(t.servers.id, tr.serverId), columns: { name: true } }) : null;
   const user = await getUser().catch(() => null);
   return (
-    <Shell hero={{ title: "서버 소유권 받기" }}>
+    <Shell hero={{ title: "서버 소유권 받기", accent: "받으면 이 서버의 주인이 돼요" }}>
       {!tr || !server ? (
         <div className="mx-auto max-w-md text-center">
           <p className="text-muted">링크가 끝났거나 이미 쓴 링크예요. 보낸 사람에게 다시 보내 달라고 해 주세요.</p>

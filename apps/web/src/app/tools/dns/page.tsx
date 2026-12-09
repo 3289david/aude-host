@@ -8,5 +8,5 @@ export const metadata = {
 };
 
 export default function Page() {
-  return <Shell hero={{ title: "도메인 · 포트 확인" }}><DnsTool /><MoreTools current="/tools/dns" /></Shell>;
+  return <Shell hero={{ title: "도메인 · 포트 확인", accent: "주소가 제대로 연결됐는지 확인해요" }}><DnsTool /><MoreTools current="/tools/dns" /></Shell>;
 }

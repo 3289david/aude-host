@@ -14,7 +14,7 @@ export function MoreTools({ current }: { current: string }) {
         ))}
       </div>
       <div className="mt-8 rounded-3xl border border-accent/30 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(139,92,246,.2),transparent)] p-6 text-center">
-        <div className="text-lg font-extrabold">서버가 필요하다면, 마크 서버는 무료예요.</div>
+        <div className="text-lg font-extrabold">마크 서버는 무료로 만들 수 있어요.</div>
         <Link href="/register" className="mt-4 inline-block rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a]">무료 서버 받기</Link>
       </div>
     </div>

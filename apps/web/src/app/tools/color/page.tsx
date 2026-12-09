@@ -8,5 +8,5 @@ export const metadata = {
 };
 
 export default function Page() {
-  return <Shell hero={{ title: "마크 색깔 글자 만들기" }}><ColorTool /><MoreTools current="/tools/color" /></Shell>;
+  return <Shell hero={{ title: "마크 색깔 글자 만들기", accent: "색 코드를 미리 보면서 만들 수 있어요" }}><ColorTool /><MoreTools current="/tools/color" /></Shell>;
 }
