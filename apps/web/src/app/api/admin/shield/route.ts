@@ -2,13 +2,16 @@ import { z } from "zod";
 import { db, t, eq, desc, gt, sql } from "@aude/db";
 import { createGateway, gatewayOnline, emergency, validCidr } from "@aude/core/shield";
 import { syncEdgeDns, migrateSubdomains, edgeHost } from "@aude/core/shieldEdge";
+import { runDoctor, moveWebToTunnel } from "@aude/core/shieldDoctor";
 import { cloudflareStatus, applyBaseline, setUnderAttack, syncTunnel, zones } from "@aude/core/cloudflareShield";
 import { logActivity } from "@aude/core/activity";
 import { route, requireAdmin, body, bad } from "@/lib/http";
 
 /** 관리자: 게이트웨이 · Cloudflare · 최근 공격 · 차단 목록 */
-export const GET = route(async () => {
+export const GET = route(async (req) => {
   await requireAdmin();
+  // ?doctor=1: 방어가 실제로 작동하는지 점검 (공개 DNS 조회 등으로 몇 초 걸림)
+  if (req.nextUrl.searchParams.get("doctor")) return { checks: await runDoctor() };
   const gws = await db.select().from(t.shieldGateways).orderBy(t.shieldGateways.createdAt);
   const since = new Date(Date.now() - 86_400_000);
   const events = await db.select().from(t.shieldEvents).orderBy(desc(t.shieldEvents.createdAt)).limit(100);
@@ -31,6 +34,8 @@ const A = z.discriminatedUnion("action", [
   z.object({ action: z.literal("baseline") }),
   z.object({ action: z.literal("tunnel") }),
   z.object({ action: z.literal("edge") }),
+  z.object({ action: z.literal("tunnelDns") }),
+  z.object({ action: z.literal("migrate") }),
   z.object({ action: z.literal("unban"), ruleId: z.string() }),
   z.object({ action: z.literal("globalBlock"), cidr: z.string().max(64), minutes: z.number().int().min(1).max(525600).optional(), reason: z.string().max(200).optional() }),
 ]);
@@ -68,6 +73,13 @@ export const POST = route(async (req) => {
       try { const r = await syncEdgeDns(); const moved = await migrateSubdomains(200); return { edge: r, moved }; }
       catch (e) { throw bad(e instanceof Error ? e.message : String(e)); }
     }
+    case "tunnelDns": {
+      // 우리 웹 주소를 Tunnel 로 (집 IP 숨김). 먼저 Tunnel 경로를 맞춰 끊김이 없게
+      try { await syncTunnel(); return { moved: await moveWebToTunnel() }; }
+      catch (e) { throw bad(e instanceof Error ? e.message : String(e)); }
+    }
+    case "migrate":
+      try { return { moved: await migrateSubdomains(500) }; } catch (e) { throw bad(e instanceof Error ? e.message : String(e)); }
     case "unban": await db.delete(t.shieldIpRules).where(eq(t.shieldIpRules.id, b.ruleId)); return { ok: true };
     case "globalBlock":
       if (!validCidr(b.cidr.trim())) throw bad("IP 주소나 대역(예: 1.2.3.4, 1.2.3.0/24) 형식이 아니에요.");

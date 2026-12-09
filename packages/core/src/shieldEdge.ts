@@ -65,8 +65,8 @@ export async function syncEdgeDns(): Promise<{ host: string; ips: string[]; chan
 }
 
 // ───────── 예전 레코드를 엣지 · 터널로 옮기기 ─────────
-/** 서브도메인의 첫 레코드가 지금 원하는 모양인지 보고, 아니면 다시 만든다 (한 번에 limit 개) */
-export async function migrateSubdomains(limit = 50): Promise<number> {
+/** 서브도메인의 첫 레코드가 지금 원하는 모양인지 보고, 아니면 다시 만든다 (한 번에 limit 개). dry 면 세기만 */
+export async function migrateSubdomains(limit = 50, dry = false): Promise<number> {
   if (!cfReady()) return 0;
   const { desiredFirstRecord, reissueSubdomain } = await import("./domains");
   const rows = await db.select({ d: t.domains, s: t.servers }).from(t.domains)
@@ -81,6 +81,7 @@ export async function migrateSubdomains(limit = 50): Promise<number> {
     const [z, rid] = first.includes("/") ? first.split("/") : [zoneFor(), first];
     const rec = await cf<Rec>("GET", `/zones/${z}/dns_records/${rid}`).catch(() => null);
     if (rec && rec.type === want.type && rec.content.toLowerCase() === want.content.toLowerCase() && !!rec.proxied === want.proxied) continue;
+    if (dry) { done++; continue; }
     try { await reissueSubdomain(d.id); done++; }
     catch (e) { await systemLog("warn", "shield", `${d.hostname} 주소를 옮기지 못했어요`, { error: String(e) }); }
   }

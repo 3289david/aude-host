@@ -60,15 +60,38 @@ export async function setRateLimit(zoneId: string, limit: number) {
 const webShield = () => process.env.SHIELD_WEB_PROXY || "http://localhost:8787";
 const siteOrigin = () => process.env.SHIELD_SITE_ORIGIN || "http://localhost:3000";
 
-/** 모든 웹 호스트를 Tunnel 경로에 넣는다: 앱 → 웹 Shield, 정적 사이트 → 웹사이트 서버 */
+const hostOf = (u?: string) => { try { return u ? new URL(u).hostname.toLowerCase() : ""; } catch { return ""; } };
+
+/**
+ * 우리 서비스의 웹 주소 (모두 Tunnel 로 받아 집 IP 를 숨긴다)
+ *  - 대시보드 · 사이트 (APP_URL · MARKETING_URL) → 앱 (SHIELD_SITE_ORIGIN)
+ *  - 게임 패널 (PTERO_URL) → SHIELD_PANEL_ORIGIN (예: http://localhost:8081). 비우면 넣지 않음
+ *  - 그 밖: CF_TUNNEL_EXTRA="node1.aude.kr=http://localhost:8080,..." (Wings 등)
+ */
+export function mainHosts(): { hostname: string; service: string }[] {
+  const out: { hostname: string; service: string }[] = [];
+  for (const h of [hostOf(process.env.APP_URL), hostOf(process.env.MARKETING_URL)]) if (h && h !== "localhost") out.push({ hostname: h, service: siteOrigin() });
+  const panel = hostOf(process.env.PTERO_URL);
+  if (panel && process.env.SHIELD_PANEL_ORIGIN) out.push({ hostname: panel, service: process.env.SHIELD_PANEL_ORIGIN });
+  for (const x of (process.env.CF_TUNNEL_EXTRA ?? "").split(",")) {
+    const i = x.indexOf("=");
+    if (i > 0) out.push({ hostname: x.slice(0, i).trim().toLowerCase(), service: x.slice(i + 1).trim() });
+  }
+  return [...new Map(out.map((o) => [o.hostname, o])).values()];
+}
+
+/** 모든 웹 호스트를 Tunnel 경로에 넣는다: 우리 사이트 · 패널 → 그대로, 고객 앱 → 웹 Shield, 정적 사이트 → 웹사이트 서버 */
 export async function syncTunnel(): Promise<{ hosts: number }> {
   const acc = process.env.CF_ACCOUNT_ID, tunnel = process.env.CF_TUNNEL_ID;
   if (!ready() || !acc || !tunnel) throw new Error("CF_ACCOUNT_ID · CF_TUNNEL_ID 를 먼저 넣어 주세요.");
   const apps = await db.select({ host: t.domains.hostname }).from(t.domains).innerJoin(t.shieldPolicies, eq(t.shieldPolicies.serverId, t.domains.serverId)).where(eq(t.shieldPolicies.mode, "CLOUDFLARE"));
   const sites = await db.select({ host: t.siteDomains.hostname }).from(t.siteDomains).catch(() => [] as { host: string }[]);
   const ingress = [
+    ...mainHosts(),
     ...apps.map((a) => ({ hostname: a.host, service: webShield(), originRequest: { httpHostHeader: a.host } })),
     ...sites.map((x) => ({ hostname: x.host, service: siteOrigin() })),
+    // 서브도메인 사이트(예: myshop.mine.pub)는 와일드카드로
+    ...subdomainBases().map((b) => ({ hostname: `*.${b}`, service: siteOrigin() })),
     { service: "http_status:404" },
   ];
   await cf("PUT", `/accounts/${acc}/cfd_tunnel/${tunnel}/configurations`, { config: { ingress } });

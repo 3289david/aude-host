@@ -37,6 +37,7 @@ export function AdminShield() {
 
   return (
     <div className="space-y-5">
+      <Doctor onFixed={() => void d.reload()} />
       {/* 긴급 방어 */}
       <section className={cx(box, x.emergency && "border-bad/50 bg-bad/[0.06]")}>
         <div className="flex flex-wrap items-center gap-4">
@@ -155,5 +156,44 @@ export function AdminShield() {
         </div>
       </section>
     </div>
+  );
+}
+
+type Check = { id: string; title: string; status: "ok" | "warn" | "fail" | "skip"; detail: string; fix?: string; action?: string };
+const DOT: Record<Check["status"], string> = { ok: "bg-ok", warn: "bg-warn", fail: "bg-bad", skip: "bg-white/25" };
+const FIX: Record<string, string> = { edge: "엣지 DNS 맞추기", tunnelDns: "웹 주소를 Tunnel 로", baseline: "권장 설정 적용", migrate: "예전 주소 옮기기" };
+
+/** 점검: 방어가 실제로 작동하는지 (공개 DNS · 게이트웨이 · 터널 · Tunnel) */
+function Doctor({ onFixed }: { onFixed: () => void }) {
+  const [checks, setChecks] = useState<Check[] | null>(null);
+  const { busy, run } = useAction();
+  const check = () => run("doctor", async () => { setChecks((await api<{ checks: Check[] }>("/api/admin/shield?doctor=1")).checks); });
+  const fix = (action: string) => run(action, async () => { await api("/api/admin/shield", { body: { action } }); onFixed(); await new Promise((r) => setTimeout(r, 1500)); setChecks((await api<{ checks: Check[] }>("/api/admin/shield?doctor=1")).checks); }, "고쳤어요. 다시 점검했어요.");
+  const bad = checks?.filter((c) => c.status === "fail").length ?? 0, warn = checks?.filter((c) => c.status === "warn").length ?? 0;
+  return (
+    <section className={cx(box, checks && (bad ? "border-bad/40" : warn ? "border-warn/40" : "border-ok/40"))}>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold">점검</h2>
+          <p className="mt-1 text-sm text-muted">{!checks ? "방어가 실제로 작동하는지 공개 DNS 와 게이트웨이 상태로 확인해요." : bad ? `고칠 곳 ${bad}개` + (warn ? ` · 확인할 곳 ${warn}개` : "") : warn ? `확인할 곳 ${warn}개` : "모두 정상이에요."}</p>
+        </div>
+        <button disabled={busy === "doctor"} onClick={() => void check()} className={white}>{busy === "doctor" ? "점검 중…" : checks ? "다시 점검" : "점검하기"}</button>
+      </div>
+      {checks && (
+        <div className="mt-4 divide-y divide-line">
+          {[...checks].sort((a, b) => "fail warn ok skip".indexOf(a.status) - "fail warn ok skip".indexOf(b.status)).map((c) => (
+            <div key={c.id} className="flex flex-wrap items-start gap-3 py-3">
+              <i className={cx("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", DOT[c.status])} />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold">{c.title}</div>
+                <div className="mt-0.5 break-words text-sm text-muted">{c.detail}</div>
+                {c.fix && c.status !== "ok" && <div className="mt-1 text-xs text-white/70">{c.fix}</div>}
+              </div>
+              {c.action && c.status !== "ok" && <button disabled={!!busy} onClick={() => void fix(c.action!)} className={ghost}>{busy === c.action ? "고치는 중…" : FIX[c.action] ?? "고치기"}</button>}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

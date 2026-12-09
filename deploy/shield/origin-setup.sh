@@ -56,12 +56,21 @@ systemctl enable -q "wg-quick@$IF"
 systemctl restart "wg-quick@$IF"
 
 echo "== 답장 경로 (nftables: aude_origin)"
+# MAIL=1 로 실행하면 이 터널로 나가는 메일(25 · 465 · 587)을 게이트웨이를 거쳐 보낸다 → 메일 헤더 · PTR 에 집 IP 가 안 나옴
+if [[ "${MAIL:-0}" == "1" ]]; then echo "$N" >/etc/aude-origin.mail; fi
+MAILN=$(cat /etc/aude-origin.mail 2>/dev/null || true)
 # 지금 있는 모든 wg-gw* 터널로 규칙을 다시 만든다
 RULES=""
 for f in /etc/wireguard/wg-gw*.conf; do
   i=$(basename "$f" .conf); n=${i#wg-gw}
   RULES+="    iifname \"$i\" ct state new ct mark set $n"$'\n'
 done
+MAILRULE=""; MAILOUT=""
+if [[ -n "$MAILN" && -f /etc/wireguard/wg-gw$MAILN.conf ]]; then
+  MAILRULE="    iifname != \"wg-gw*\" tcp dport { 25, 465, 587 } ct state new ct mark set $MAILN"$'\n'
+  MAILOUT="    tcp dport { 25, 465, 587 } ct state new ct mark set $MAILN"$'\n'
+  echo "   메일은 게이트웨이 $MAILN 을 거쳐 나가요 (그 게이트웨이도 MAIL=1 로 설치해야 해요)"
+fi
 cat >/etc/aude-origin.nft <<EOF
 #!/usr/sbin/nft -f
 # Audefend: 터널 N 으로 들어온 연결 → ct mark N → 답장은 표 100+N (기본 경로 = 터널 N)
@@ -70,12 +79,12 @@ delete table inet aude_origin
 table inet aude_origin {
   chain pre {
     type filter hook prerouting priority mangle; policy accept;
-$RULES    # 컨테이너(도커)에서 나가는 답장: 터널에서 온 패킷 자체는 표시하지 않는다 (안으로 들어가야 하니까)
+$RULES$MAILRULE    # 컨테이너(도커)에서 나가는 답장: 터널에서 온 패킷 자체는 표시하지 않는다 (안으로 들어가야 하니까)
     iifname != "wg-gw*" ct mark != 0 meta mark set ct mark
   }
   chain out {
     type route hook output priority mangle; policy accept;
-    # 이 서버가 직접 받은 연결(호스트 네트워크)의 답장
+$MAILOUT    # 이 서버가 직접 받은 연결(호스트 네트워크)의 답장
     ct mark != 0 meta mark set ct mark
   }
 }

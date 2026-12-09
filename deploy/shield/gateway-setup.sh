@@ -59,6 +59,35 @@ PRIV=$(cat /etc/wireguard/wg0.key); PUB=$(echo "$PRIV" | wg pubkey)
 systemctl enable -q wg-quick@wg0
 systemctl restart wg-quick@wg0
 
+if [[ "${MAIL:-0}" == "1" ]]; then
+  echo "== 메일 내보내기 (집 서버 메일 → 이 게이트웨이 IP 로)"
+  # 에이전트가 만드는 표와 따로 둔다 (에이전트가 규칙을 바꿔도 지워지지 않게)
+  cat >/etc/aude-mail.nft <<EOF
+table ip aude_mail
+delete table ip aude_mail
+table ip aude_mail {
+  chain post {
+    type nat hook postrouting priority 100; policy accept;
+    ip saddr $ORIGIN_IP tcp dport { 25, 465, 587 } oifname != "wg0" masquerade
+  }
+}
+EOF
+  nft -f /etc/aude-mail.nft
+  cat >/etc/systemd/system/aude-mail.service <<'EOF'
+[Unit]
+Description=Audefend mail egress
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/aude-mail.nft
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload; systemctl enable -q aude-mail
+  echo "   이 VPS 회사가 25번 포트를 막아 두었으면 풀어 달라고 요청하고, 역방향 DNS(PTR)를 mail 주소로 설정하세요."
+fi
+
 echo "== 에이전트"
 if [[ -d /opt/aude/.git ]]; then git -C /opt/aude pull -q; else git clone -q "$REPO" /opt/aude; fi
 (cd /opt/aude && npm ci --silent --workspace @aude/shield-agent --include-workspace-root >/dev/null 2>&1 || npm ci --silent >/dev/null)

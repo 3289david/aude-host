@@ -124,6 +124,21 @@ async function activeRules(serverIds: string[]) {
   ));
 }
 
+/**
+ * 게이트웨이로 받을 우리 시스템 포트. "공개포트[:집포트]/프로토콜" 를 쉼표로.
+ * 기본 "2200:22/tcp,2022/tcp" = SSH 게이트웨이(집 22 → 밖 2200, 게이트웨이 자신의 SSH 22 와 겹치지 않게) + SFTP 2022
+ */
+export function systemPorts(): { port: number; target: number; proto: "tcp" | "udp" | "both" }[] {
+  const raw = process.env.SHIELD_SYSTEM_PORTS ?? "2200:22/tcp,2022/tcp";
+  return raw.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [ports, pr] = x.split("/");
+    const [pub, tgt] = (ports ?? "").split(":");
+    return { port: Number(pub), target: Number(tgt ?? pub), proto: (pr === "udp" || pr === "both" ? pr : "tcp") as "tcp" | "udp" | "both" };
+  }).filter((x) => [x.port, x.target].every((n) => Number.isInteger(n) && n > 0 && n < 65536) && x.port !== 22);
+}
+/** 집 포트 → 밖에서 쓰는 포트 (게이트웨이가 있을 때 안내용) */
+export const publicPortFor = (target: number) => systemPorts().find((x) => x.target === target)?.port ?? null;
+
 /** 긴급 방어: 모든 서비스를 공격 모드로 */
 export async function emergency(): Promise<boolean> {
   const r = await db.query.discordConfig.findFirst({ where: eq(t.discordConfig.key, "shield.emergency") });
@@ -169,6 +184,17 @@ export async function agentConfig(gatewayId: string) {
       block: rules.filter((r) => r.action === "block" && r.serverId === p.serverId).map((r) => r.cidr),
     };
   });
+  // 우리 시스템 포트 (SFTP · SSH 게이트웨이 등): 집 IP 를 숨기려고 게이트웨이로 받는다
+  const sys = systemPorts();
+  if (sys.length) {
+    const lim = effectiveLimits({ ...DEFAULT_SETTINGS.ssh, connPerIp: 10, newConnPerSec: 3, underAttack: em });
+    services.push({
+      serverId: "", profile: "ssh", private: false, mcProxy: false,
+      ports: sys.map((x) => ({ proto: x.proto, publicPort: x.port, target: originIp(), targetPort: x.target })),
+      connPerIp: lim.connPerIp, newConnPerSec: lim.newConnPerSec, udpPps: lim.udpPps, underAttack: lim.underAttack,
+      autoBan: true, autoBanMinutes: 30, blockCountries: [], allowCountries: [], allow: [], block: [],
+    });
+  }
   const globalBlock = rules.filter((r) => r.action === "block" && !r.serverId).map((r) => r.cidr);
   const body = { services, globalBlock };
   return { role: "gateway" as const, emergency: em, ...body, version: hash(JSON.stringify(body)).slice(0, 12) };
@@ -177,20 +203,20 @@ export async function agentConfig(gatewayId: string) {
 /** 에이전트 보고: 상태 · 이벤트 · 자동 차단 */
 export type AgentReport = {
   version?: string;
-  stats: { ppsIn: number; ppsOut: number; bpsIn: number; bpsOut: number; conns: number; cpu: number; memPct: number; bans: number; linkMbps?: number };
+  stats: { ppsIn: number; ppsOut: number; bpsIn: number; bpsOut: number; conns: number; cpu: number; memPct: number; bans: number; linkMbps?: number; wgAgeSec?: number | null; mcPorts?: number; geoFail?: string[] };
   events?: { serverId?: string; kind: string; ip?: string; count?: number; detail?: unknown }[];
   bans?: { serverId?: string; ip: string; minutes: number; reason: string }[];
 };
 export async function recordReport(gatewayId: string, r: AgentReport) {
   await db.update(t.shieldGateways).set({ lastSeenAt: new Date(), stats: { ...r.stats, version: r.version } }).where(eq(t.shieldGateways.id, gatewayId));
   const evs = (r.events ?? []).slice(0, 200);
-  if (evs.length) await db.insert(t.shieldEvents).values(evs.map((e) => ({ gatewayId, serverId: e.serverId ?? null, kind: e.kind.slice(0, 40), ip: e.ip ?? null, count: Math.max(1, Math.floor(e.count ?? 1)), detail: (e.detail ?? null) as never })));
+  if (evs.length) await db.insert(t.shieldEvents).values(evs.map((e) => ({ gatewayId, serverId: e.serverId || null, kind: e.kind.slice(0, 40), ip: e.ip ?? null, count: Math.max(1, Math.floor(e.count ?? 1)), detail: (e.detail ?? null) as never })));
   // 회선이 거의 찼다: 이보다 큰 공격은 VPS 회사의 디도스 방어가 막아야 한다
   const sat = evs.find((e) => e.kind === "link_saturated");
   if (sat) await systemLog("warn", "shield", `게이트웨이 회선이 거의 찼어요 (${sat.count ?? "?"} Mbps)`, { gatewayId, detail: sat.detail });
   for (const b of (r.bans ?? []).slice(0, 200)) {
     if (!validCidr(b.ip)) continue;
-    await db.insert(t.shieldIpRules).values({ serverId: b.serverId ?? null, cidr: b.ip, action: "block", reason: b.reason.slice(0, 200), source: "auto", expiresAt: new Date(Date.now() + Math.min(1440, b.minutes) * 60_000) });
+    await db.insert(t.shieldIpRules).values({ serverId: b.serverId || null, cidr: b.ip, action: "block", reason: b.reason.slice(0, 200), source: "auto", expiresAt: new Date(Date.now() + Math.min(1440, b.minutes) * 60_000) });
   }
   await autoAttack(evs, r.bans ?? []);
 }

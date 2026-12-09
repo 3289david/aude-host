@@ -71,6 +71,7 @@ const GEO_URL = env.SHIELD_GEOIP_URL ?? "https://www.ipdeny.com/ipblocks/data/ag
 const GEO_MAX_AGE = 24 * 3600_000;
 const CIDR = /^\d+\.\d+\.\d+\.\d+(\/\d+)?$/;
 
+const geoFail = new Set<string>();
 async function refreshGeo(cc: string, file: string) {
   const fresh = await stat(file).then((s) => Date.now() - s.mtimeMs < GEO_MAX_AGE).catch(() => false);
   if (fresh) return;
@@ -81,7 +82,9 @@ async function refreshGeo(cc: string, file: string) {
     if (!list.length) throw new Error("빈 목록");
     await mkdir(GEO_DIR, { recursive: true });
     await writeFile(file, list.join("\n") + "\n");
+    geoFail.delete(cc);
   } catch (e) {
+    if (!existsSync(file)) geoFail.add(cc);
     console.error(`[shield] ${cc} IP 목록 받기 실패 (있던 파일을 씀):`, e instanceof Error ? e.message : e);
   }
 }
@@ -176,6 +179,15 @@ async function collectOffenders() {
   }
 }
 
+/** WireGuard 마지막 핸드셰이크가 몇 초 전인지 (집 서버와 터널이 살아 있나). 터널이 없으면 null */
+async function wgAge(): Promise<number | null> {
+  if (DRY) return null;
+  const out = await exec("wg", ["show", "all", "latest-handshakes"]).catch(() => null);
+  if (!out) return null;
+  const ts = out.stdout.split("\n").map((l) => Number(l.trim().split(/\s+/)[2] ?? 0)).filter((n) => n > 0);
+  return ts.length ? Math.max(0, Math.round(Date.now() / 1000 - Math.max(...ts))) : null;
+}
+
 async function banCount() {
   if (DRY) return 0;
   const out = await exec("nft", ["-j", "list", "set", "inet", "aude_shield", "ban"]).catch(() => null);
@@ -201,7 +213,11 @@ let lastSaturated = 0;
 async function report() {
   try {
     await collectOffenders();
-    const stats = { ...(await sampleStats(env.SHIELD_IFACE)), bans: await banCount(), linkMbps: LINK_MBPS || undefined };
+    const gw = current?.role === "gateway";
+    const stats = {
+      ...(await sampleStats(env.SHIELD_IFACE)), bans: await banCount(), linkMbps: LINK_MBPS || undefined,
+      ...(gw ? { wgAgeSec: await wgAge(), mcPorts: mcListeners.size, geoFail: [...geoFail] } : {}),
+    };
     // 회선이 80% 넘게 차면 알린다 (1분에 한 번). 이보다 큰 공격은 VPS 회사의 방어가 막아야 한다
     if (LINK_MBPS && stats.bpsIn > LINK_MBPS * 1e6 * 0.8 && Date.now() - lastSaturated > 60_000) {
       lastSaturated = Date.now();
