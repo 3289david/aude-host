@@ -7,7 +7,7 @@ import { Button, Card, Loading, StatusBadge, useApi, useAction, Copy, cx } from 
 import { OrderDocs, type Docs } from "./OrderDocs";
 
 type Crypto = { asset: string; address: string; amountCrypto: string; status: string; expiresAt: string; txHash: string | null };
-type Order = { id: string; type: string; status: string; method: string; amountKrw: number; discountKrw: number; depositorName: string | null; createdAt: string; expiresAt: string; payload: { serverId?: string }; banks: { bankName: string; accountNo: string; holder: string }[]; crypto: Crypto | null; preorder: { status: string } | null; grobleUrl: string | null; failReason: string | null; docs: Docs | null };
+type Order = { id: string; type: string; status: string; method: string; amountKrw: number; discountKrw: number; depositorName: string | null; createdAt: string; expiresAt: string; payload: { serverId?: string; discountLabel?: string }; banks: { bankName: string; accountNo: string; holder: string }[]; crypto: Crypto | null; preorder: { status: string } | null; grobleUrl: string | null; failReason: string | null; docs: Docs | null };
 type Rate = { asset: string; label: string; krw: number };
 
 const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
@@ -41,7 +41,7 @@ export function OrderView({ id }: { id: string }) {
           <i className={cx("h-2 w-2 rounded-full", STATUS[d.status]?.dot ?? "bg-muted", d.status === "PENDING" && "animate-pulse")} />{STATUS[d.status]?.label ?? d.status}
         </span>
         <div className="mt-5 text-5xl font-extrabold tracking-tight">{krw(d.amountKrw)}</div>
-        {d.discountKrw ? <div className="mt-1 text-sm text-ok">쿠폰 할인 -{krw(d.discountKrw)}</div> : null}
+        {d.discountKrw ? <div className="mt-1 text-sm text-ok">{d.payload?.discountLabel ?? "할인"} -{krw(d.discountKrw)}</div> : null}
         <div className="mt-3 text-sm text-muted">{d.status === "PENDING" ? `${dt(d.expiresAt)} 까지 결제해 주세요` : dt(d.createdAt)}</div>
       </div>
 

@@ -129,5 +129,7 @@ export async function setShowcase(server: ServerRow, input: ShowcaseInput) {
   const showcase = { ...c, at: c.on && !prev?.on ? new Date().toISOString() : prev?.at ?? new Date().toISOString() };
   await db.update(t.servers).set({ features: sql`coalesce(${t.servers.features}, '{}'::jsonb) || ${JSON.stringify({ showcase })}::jsonb` }).where(eq(t.servers.id, server.id));
   cache.delete(server.id);
+  // 서버 자랑하기 이벤트: 처음 올리면 서버 주인에게 쿠폰 (한 번만)
+  if (c.on) await import("./events").then((m) => m.grantReward(server.ownerId, "showcase")).catch(() => undefined);
   return showcase;
 }

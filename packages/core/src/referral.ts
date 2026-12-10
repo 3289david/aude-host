@@ -58,7 +58,7 @@ async function personalCoupon(userId: string, cfg: ReferralConfig) {
   const code = `INV-${randomCode(8).toUpperCase()}`;
   await db.insert(t.coupons).values({
     code, percentOff: cfg.percent, maxUses: 1, perUser: 1, ownerUserId: userId,
-    appliesTo: ["NEW_SERVER", "RENEWAL", "UPGRADE"], expiresAt: new Date(Date.now() + cfg.days * 86400_000),
+    appliesTo: ["NEW_SERVER", "RENEWAL", "UPGRADE", "POOL", "POOL_RENEWAL", "POOL_UPGRADE"], expiresAt: new Date(Date.now() + cfg.days * 86400_000),
   });
   return code;
 }

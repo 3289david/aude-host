@@ -184,7 +184,7 @@ export function ServersView() {
         {renewing && (
           <div className="space-y-4">
             <p className="text-sm text-muted">이 유료 서버를 30일 더 써요.</p>
-            <div className="text-3xl font-extrabold">{krw(renewing.renewKrw)}</div>
+            <RenewPrice poolId={renewing.id} krw0={renewing.renewKrw} />
             <div className="grid grid-cols-4 gap-2">
               {METHODS.map(([id, label]) => (
                 <button key={id} type="button" onClick={() => setMethod(id)} className={cx("rounded-xl border py-2.5 text-sm font-semibold transition", method === id ? "border-accent bg-accent/15 ring-2 ring-accent/40" : "border-line hover:bg-panel2")}>{label}</button>
@@ -203,3 +203,19 @@ export function ServersView() {
   );
 }
 
+/** 연장 금액: 이벤트 할인 · 내 쿠폰이 붙으면 원래 금액을 지우고 할인된 금액을 보여 준다 */
+function RenewPrice({ poolId, krw0 }: { poolId: string; krw0: number }) {
+  const [pv, setPv] = useState<{ amount: number; discount: number; label: string; total: number } | null>(null);
+  useEffect(() => {
+    let off = false;
+    api<{ amount: number; discount: number; label: string; total: number }>("/api/orders/preview", { body: { type: "POOL_RENEWAL", payload: { poolId } } }).then((r) => { if (!off) setPv(r); }).catch(() => undefined);
+    return () => { off = true; };
+  }, [poolId]);
+  if (!pv || pv.discount <= 0) return <div className="text-3xl font-extrabold">{krw(krw0)}</div>;
+  return (
+    <div>
+      <div className="text-sm text-muted"><span className="line-through">{krw(pv.amount)}</span> <span className="ml-1 text-[#a3e68c]">{pv.label} -{krw(pv.discount)}</span></div>
+      <div className="text-3xl font-extrabold">{krw(pv.total)}</div>
+    </div>
+  );
+}

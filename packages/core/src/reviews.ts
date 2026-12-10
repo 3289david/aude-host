@@ -116,4 +116,6 @@ export async function setReview(id: string, set: { approved?: boolean; hidden?: 
   if (set.approved) patch.hidden = false;
   if (set.hidden) patch.featured = false;
   await db.update(t.reviews).set(patch).where(eq(t.reviews.id, id));
+  // 후기 이벤트: 승인되면 쓴 사람에게 쿠폰 (한 번만)
+  if (patch.approved) await import("./events").then((m) => m.rewardReview(id)).catch(() => undefined);
 }

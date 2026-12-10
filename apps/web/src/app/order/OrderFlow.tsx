@@ -38,6 +38,19 @@ const Row = ({ k, v, sub }: { k: string; v: ReactNode; sub?: string }) => (
   <div className="flex items-baseline justify-between gap-3 py-2.5"><dt className="text-sm text-muted">{k}</dt><dd className="text-right text-sm font-bold">{v}{sub && <span className="block text-[11px] font-normal text-muted">{sub}</span>}</dd></div>
 );
 
+type Preview = { amount: number; discount: number; label: string; total: number };
+/** 결제 전 할인 미리 보기 (이벤트 할인 · 내 쿠폰 중 가장 큰 것). 화면에는 아무것도 그리지 않는다 */
+function PreviewFetcher({ type, payload, onResult }: { type: string; payload: Record<string, unknown>; onResult: (p: Preview | null) => void }) {
+  const key = JSON.stringify([type, payload]);
+  useEffect(() => {
+    let off = false;
+    api<Preview>("/api/orders/preview", { body: { type, payload } }).then((r) => { if (!off) onResult(r); }).catch(() => { if (!off) onResult(null); });
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return null;
+}
+
 export function OrderFlow() {
   const sp = useSearchParams();
   const router = useRouter();
@@ -46,6 +59,7 @@ export function OrderFlow() {
 
   // 유료 서버 구매 / 업그레이드
   const prices = useApi<Prices>("/api/pools/prices");
+  const [pv, setPv] = useState<Preview | null>(null);
   const me = useApi<{ points: number; emailVerified: boolean; phoneVerified: boolean }>("/api/me");
   const pools = useApi<MyPool[]>("/api/pools");
   /** 고른 크기 (메모리 MB). 종류를 바꾸면 그 종류에 없는 크기는 추천 크기로 */
@@ -106,7 +120,11 @@ export function OrderFlow() {
 
   const spec = PRESETS.find((p) => p.memoryMb === pickMb) ?? PRESETS.find((p) => p.best) ?? PRESETS[0]!;
   const amount = costOf(spec);
-  const lack = method === "POINTS" && (me.data?.points ?? 0) < amount;
+  // 할인이 붙으면 낼 돈 (미리 보기 금액이 지금 고른 금액과 같을 때만 믿는다)
+  const disc = pv && pv.amount === amount && pv.discount > 0 ? pv : null;
+  const total = disc ? disc.total : amount;
+  const previewPayload: Record<string, unknown> | null = mode !== "pool" ? null : up ? { poolId: mine!.id, ...target(spec) } : eggId ? { memoryMb: spec.memoryMb, diskMb: spec.diskMb, cpuPercent: spec.cpuPercent, eggId } : null;
+  const lack = method === "POINTS" && (me.data?.points ?? 0) < total;
   const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (!!name.trim() && !!eggId));
   const canFree = verified && !!name.trim() && !!freePlan && !!eggId;
   // 가장 싼 유료 서버 (모든 종류 중)
@@ -212,7 +230,14 @@ export function OrderFlow() {
             </>
           )}
         </dl>
-        <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "업그레이드 금액" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{mode === "free" ? "무료" : krw(amount)}</span></div>
+        {mode !== "free" && disc && (
+          <div className="mt-4 space-y-1 border-t border-line pt-4 text-sm">
+            <div className="flex justify-between text-muted"><span>원래 금액</span><span className="line-through">{krw(amount)}</span></div>
+            <div className="flex justify-between text-[#a3e68c]"><span>{disc.label}</span><span>-{krw(disc.discount)}</span></div>
+          </div>
+        )}
+        <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{up ? "업그레이드 금액" : "결제 금액"}</span><span className="text-3xl font-extrabold text-accent">{mode === "free" ? "무료" : krw(total)}</span></div>
+        {previewPayload && <PreviewFetcher type={up ? "POOL_UPGRADE" : "POOL"} payload={previewPayload} onResult={setPv} />}
       </div>
     </aside>
   );
@@ -341,7 +366,7 @@ export function OrderFlow() {
             <span className="text-sm text-muted">{at + 1} / {STEPS.length}</span>
             {last ? (
               <button type="button" onClick={go} disabled={busy || (mode === "free" ? !canFree : !canPay)} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">
-                {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "업그레이드하기" : `${krw(amount)} 결제하기`}
+                {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "업그레이드하기" : `${krw(total)} 결제하기`}
               </button>
             ) : (
               <button type="button" onClick={next} disabled={!canNext} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">다음</button>

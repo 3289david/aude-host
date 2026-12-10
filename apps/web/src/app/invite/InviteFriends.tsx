@@ -1,5 +1,5 @@
 "use client";
-import { Loading, useApi, Badge, cx } from "@/components/ui";
+import { Loading, useApi, Badge } from "@/components/ui";
 import { ShareButtons } from "@/components/ShareButtons";
 import { dt } from "@/lib/api";
 
@@ -18,10 +18,10 @@ export function InviteFriends() {
   const link = d.link;
   const p = d.config.percent;
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-3">
       <section className="relative overflow-hidden rounded-3xl border border-accent/30 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(139,92,246,.25),transparent)] p-7 md:p-9">
         <div className="text-sm font-bold text-accent">친구 초대</div>
-        <h1 className="mt-2 text-3xl font-extrabold">친구를 초대하면 둘 다 {p}% 할인 쿠폰을 받아요</h1>
+        <h2 className="mt-2 text-2xl font-extrabold">친구를 초대하면 둘 다 {p}% 할인 쿠폰을 받아요</h2>
         <p className="mt-3 text-muted">친구가 이 링크로 가입하고 휴대폰 인증 후 첫 서버를 만들면, 나와 친구에게 유료 서버 {p}% 할인 쿠폰을 하나씩 드려요. 쿠폰은 {d.config.days}일 동안 쓸 수 있어요.</p>
         <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-black/30 p-2 pl-4">
           <code className="min-w-0 flex-1 truncate text-[15px]">{link}</code>
@@ -36,21 +36,6 @@ export function InviteFriends() {
             <div className="mt-3 font-bold">{a}</div><div className="mt-1 text-sm text-muted">{b}</div>
           </div>
         ))}
-      </section>
-
-      <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
-        <h2 className="text-lg font-bold">내 쿠폰</h2>
-        {d.coupons.length === 0 ? <p className="mt-2 text-sm text-muted">아직 받은 쿠폰이 없어요.</p> : (
-          <ul className="mt-3 space-y-2">
-            {d.coupons.map((c) => (
-              <li key={c.code} className={cx("flex flex-wrap items-center gap-3 rounded-2xl border border-line px-4 py-3", c.used && "opacity-50")}>
-                <code className="font-bold">{c.code}</code><span className="text-sm text-[#a3e68c]">{c.percentOff}% 할인</span>
-                <span className="ml-auto text-xs text-muted">{c.used ? "사용함" : c.expiresAt ? `${dt(c.expiresAt)}까지` : ""}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-3 text-xs text-muted">결제할 때 쿠폰 칸에 넣으면 돼요. 새 서버 · 연장 · 업그레이드에 쓸 수 있어요.</p>
       </section>
 
       <section className="rounded-3xl border border-line bg-white/[0.02] p-6">

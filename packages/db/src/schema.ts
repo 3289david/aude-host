@@ -487,6 +487,8 @@ export type OrderPayload = {
   memoryMb?: number;
   diskMb?: number;
   cpuPercent?: number;
+  /** 붙은 할인 이름 (크리스마스 특가 10% 등) */
+  discountLabel?: string;
 };
 
 export const orders = pgTable("orders", {
@@ -1016,3 +1018,13 @@ export const referrals = pgTable("referrals", {
   rewardedAt: ts("rewarded_at"),
   createdAt: createdAt(),
 }, (tb) => [index("referrals_inviter_idx").on(tb.inviterId)]);
+
+/** 이벤트 보상 (후기 · 서버 자랑 · 디스코드 참여): 사람마다 종류별로 한 번만 */
+export const eventRewards = pgTable("event_rewards", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** review | showcase | discord */
+  kind: text("kind").notNull(),
+  couponCode: text("coupon_code"),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("event_rewards_user_kind").on(tb.userId, tb.kind)]);

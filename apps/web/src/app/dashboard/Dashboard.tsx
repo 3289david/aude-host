@@ -168,7 +168,7 @@ export function Dashboard() {
 
       {onlyFree && <AdBanner />}
 
-      <ReviewBox />
+      <div id="review" className="scroll-mt-20"><ReviewBox /></div>
 
       <section>
         <h2 className="mb-3 text-sm font-semibold tracking-widest text-muted">서버 받기</h2>

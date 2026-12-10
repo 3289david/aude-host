@@ -6,6 +6,14 @@ import { changePoints } from "./points";
 import { quotePool, createPool, createPoolServer, extendPool, poolAccess, poolCategory, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
+import { bestDiscount } from "./events";
+
+/** 결제 전에 보여 줄 금액: 원래 가격 · 할인 · 낼 돈 */
+export async function previewOrder(userId: string, type: OrderType, payload: OrderPayload) {
+  const amount = await quote(userId, type, payload);
+  const d = await bestDiscount(userId, type, amount);
+  return { amount, discount: d.krw, label: d.label, total: amount - d.krw };
+}
 
 export type OrderType = "NEW_SERVER" | "RENEWAL" | "UPGRADE" | "AI_CREDIT" | "POINT_CHARGE" | "POOL" | "POOL_RENEWAL" | "POOL_UPGRADE";
 export type PaymentMethod = "BANK_TRANSFER" | "GROBLE" | "CRYPTO" | "POINTS" | "FREE";
@@ -92,13 +100,12 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
   if (user.banned) throw new Error("이용이 제한된 계정이에요.");
   if (input.method === "POINTS" && input.type === "POINT_CHARGE") throw new Error("포인트로 포인트를 충전할 수 없어요.");
   const amount = await quote(input.userId, input.type, input.payload);
-  let discount = 0;
-  let couponId: string | null = null;
-  if (input.couponCode) {
-    const v = await validateCoupon(input.userId, input.couponCode, input.type, amount);
-    discount = v.discount;
-    couponId = v.coupon.id;
-  }
+  // 입력한 쿠폰 · 내 쿠폰 · 이벤트 할인 중 가장 큰 것 하나 (겹치지 않는다)
+  const typed = input.couponCode ? await validateCoupon(input.userId, input.couponCode, input.type, amount) : null;
+  const best = await bestDiscount(input.userId, input.type, amount, typed ? { couponId: typed.coupon.id, krw: typed.discount } : null);
+  const discount = best.krw;
+  const couponId = best.couponId;
+  if (best.label) input.payload = { ...input.payload, discountLabel: best.label };
   const total = amount - discount;
   if (input.method === "BANK_TRANSFER" && !input.depositorName?.trim()) throw new Error("입금자명을 입력하세요.");
 
