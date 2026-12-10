@@ -7,8 +7,8 @@ import { ShowcaseGrid } from "./ShowcaseGrid";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "서버 둘러보기",
-  description: "Aude Host 에서 돌아가는 마인크래프트 서버들. 지금 접속자 수를 보고 바로 들어가 보세요.",
-  openGraph: { title: "서버 둘러보기 | Aude Host", description: "같이 놀 마크 서버를 찾아보세요. 지금 접속자 수까지 한눈에.", images: [{ url: "/og/showcase.png", width: 1200, height: 630 }] },
+  description: "Audest Hosting 에서 돌아가는 마인크래프트 서버들. 지금 접속자 수를 보고 바로 들어가 보세요.",
+  openGraph: { title: "서버 둘러보기 | Audest Hosting", description: "같이 놀 마크 서버를 찾아보세요. 지금 접속자 수까지 한눈에.", images: [{ url: "/og/showcase.png", width: 1200, height: 630 }] },
   twitter: { card: "summary_large_image", images: ["/og/showcase.png"] },
 };
 
@@ -25,7 +25,7 @@ export default async function Page() {
               <div><div className="text-3xl font-extrabold">{online}</div><div className="text-sm text-muted">켜져 있는 서버</div></div>
               <div><div className="text-3xl font-extrabold text-[#a3e68c]">{players}</div><div className="text-sm text-muted">지금 접속 중</div></div>
             </div>
-            <ShareButtons url="/showcase" text="Aude Host 마크 서버 둘러보기" />
+            <ShareButtons url="/showcase" text="Audest Hosting 마크 서버 둘러보기" />
           </div>
         )}
         {list.length > 0 ? <ShowcaseGrid list={list} /> : (

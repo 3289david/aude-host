@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ oid: string }
       <div className="mx-auto max-w-[720px] bg-white p-8 shadow-[0_10px_40px_-10px_rgba(0,0,0,.25)] sm:p-12 print:max-w-none print:p-0 print:shadow-none">
         <div className="flex items-end justify-between border-b-2 border-[#1c1c1a] pb-4">
           <h1 className="text-3xl font-extrabold tracking-[0.3em]">거래명세서</h1>
-          <span className="text-sm font-semibold">Aude Host</span>
+          <span className="text-sm font-semibold">Audest Hosting</span>
         </div>
         <div className="mt-6" dangerouslySetInnerHTML={{ __html: statementHtml(o, u) }} />
         <p className="mt-8 text-xs text-[#6b6b66]">위 금액을 정히 영수(청구)합니다. 이 문서는 거래 확인용이며 세금계산서 · 현금영수증을 대신하지 않아요.</p>

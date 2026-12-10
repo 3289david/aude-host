@@ -55,7 +55,7 @@ export async function statsPanel(client: Client) {
   const [a] = await db.select({ n: count() }).from(t.servers).where(eq(t.servers.status, "ACTIVE"));
   const users = u?.n ?? 0, servers = s?.n ?? 0;
   await upsertPanel(client, "statsChannelId", "statsMessageId", card({
-    title: "Aude Host 지금",
+    title: "Audest Hosting 지금",
     gallery: [voxel("minecraft"), voxel("discord-bot"), voxel("database")],
     body: `👥 회원 **${users.toLocaleString()}**명\n🧱 만든 서버 **${servers.toLocaleString()}**개\n🟢 돌아가는 서버 **${(a?.n ?? 0).toLocaleString()}**개`,
     buttons: [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("요금제", "/order")],
@@ -79,7 +79,7 @@ export async function linktreePanel(client: Client) {
   const links = await db.select().from(t.linktreeLinks).orderBy(asc(t.linktreeLinks.sortOrder));
   if (!links.length) return;
   await upsertPanel(client, "linktreeChannelId", "linktreeMessageId", card({
-    title: "Aude Host 링크",
+    title: "Audest Hosting 링크",
     thumb: voxel("sites"),
     items: links.slice(0, 10).map((l) => ({ text: `**${l.label}**`, button: linkBtn("열기", l.url) })),
   }));

@@ -8,8 +8,8 @@ import { referralConfig } from "@aude/core/referral";
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ invited?: string }> }) {
   if ((await searchParams).invited !== "1") return { title: "회원가입" };
   return {
-    title: "친구 초대", description: "친구가 Aude Host 에 초대했어요. 가입하고 첫 서버를 만들면 할인 쿠폰을 드려요.",
-    openGraph: { title: "친구가 Aude Host 에 초대했어요", description: "마크 서버 무료로 열고, 첫 서버를 만들면 할인 쿠폰까지.", images: [{ url: "/og/invite.png", width: 1200, height: 630 }] },
+    title: "친구 초대", description: "친구가 Audest Hosting 에 초대했어요. 가입하고 첫 서버를 만들면 할인 쿠폰을 드려요.",
+    openGraph: { title: "친구가 Audest Hosting 에 초대했어요", description: "마크 서버 무료로 열고, 첫 서버를 만들면 할인 쿠폰까지.", images: [{ url: "/og/invite.png", width: 1200, height: 630 }] },
     twitter: { card: "summary_large_image", images: ["/og/invite.png"] },
   };
 }

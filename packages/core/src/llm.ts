@@ -22,7 +22,7 @@ const headers = () => {
     "content-type": "application/json",
     // OpenRouter 가 앱을 구분하는 데 쓰는 헤더
     "HTTP-Referer": process.env.APP_URL || "https://aude.kr",
-    "X-Title": "Aude Host",
+    "X-Title": "Audest Hosting",
   };
 };
 

@@ -1,4 +1,4 @@
-// Aude Host 디스코드 봇 (모든 메시지는 Components V2)
+// Audest Hosting 디스코드 봇 (모든 메시지는 Components V2)
 import { Client, GatewayIntentBits, Partials, Events, REST, Routes, type TextChannel } from "discord.js";
 import { db, t, eq } from "@aude/db";
 import { env } from "@aude/core";
@@ -25,7 +25,7 @@ const loop = (name: string, ms: number, fn: () => Promise<unknown>) => { setTime
 client.once(Events.ClientReady, async (c) => {
   console.log(`[bot] ${c.user.tag} 로그인`);
   const rest = new REST().setToken(env("DISCORD_BOT_TOKEN"));
-  // 누구나 쓰는 명령은 모든 디스코드에 (초대한 서버에서도), 운영 명령은 Aude Host 디스코드에만
+  // 누구나 쓰는 명령은 모든 디스코드에 (초대한 서버에서도), 운영 명령은 Audest Hosting 디스코드에만
   await rest.put(Routes.applicationCommands(c.user.id), { body: GLOBAL_COMMANDS.map((x) => x.toJSON()) });
   await rest.put(Routes.applicationGuildCommands(c.user.id, env("DISCORD_GUILD_ID")), { body: HOME_COMMANDS.map((x) => x.toJSON()) });
   for (const g of c.guilds.cache.values()) await g.members.fetch().catch(() => undefined);
@@ -63,7 +63,7 @@ client.on(Events.GuildMemberAdd, (m) => void safe("welcome", async () => {
 }));
 
 client.on(Events.MessageCreate, (m) => void safe("message", async () => {
-  // 검수는 Aude Host 디스코드에서만. 초대한 디스코드는 채팅 연동만
+  // 검수는 Audest Hosting 디스코드에서만. 초대한 디스코드는 채팅 연동만
   if (isHome(m.guild) && (await moderate(m))) return;
   await chatToGame(m);
 }));

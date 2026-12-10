@@ -6,12 +6,12 @@ const day = (n: number) => new Date(Date.now() - n * 86_400_000);
 const POSTS = [
   {
     slug: "hello-aude-host",
-    title: "Aude Host 를 시작합니다",
+    title: "Audest Hosting 을 시작합니다",
     excerpt: "마인크래프트 서버부터 봇, 데이터베이스까지. 누구나 쉽게 서버를 열 수 있게 만들었어요.",
     publishedAt: day(2),
-    content: `안녕하세요, Aude Host 입니다.
+    content: `안녕하세요, Audest Hosting 입니다.
 
-서버를 열고 싶은데 어디서부터 해야 할지 막막했던 적 있으신가요? Aude Host 는 그 고민을 덜어 드리려고 만들었어요.
+서버를 열고 싶은데 어디서부터 해야 할지 막막했던 적 있으신가요? Audest Hosting 은 그 고민을 덜어 드리려고 만들었어요.
 
 ## 이런 걸 할 수 있어요
 

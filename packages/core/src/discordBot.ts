@@ -73,7 +73,7 @@ export async function discordBotInfo(s: ServerRow) {
 const STARTERS = {
   node: {
     "/package.json": JSON.stringify({ name: "my-discord-bot", version: "1.0.0", main: "index.js", scripts: { start: "node index.js" }, dependencies: { "discord.js": "^14.16.3", dotenv: "^16.4.5" } }, null, 2) + "\n",
-    "/index.js": `// Aude Host 디스코드 봇 시작 템플릿 (discord.js)
+    "/index.js": `// Audest Hosting 디스코드 봇 시작 템플릿 (discord.js)
 // 토큰은 .env 파일의 DISCORD_TOKEN 에서 읽어요. 대시보드 › 봇 관리에서 연결하면 자동으로 들어가요.
 require("dotenv").config();
 const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder, ActivityType } = require("discord.js");
@@ -88,7 +88,7 @@ const commands = [
 
 client.once("ready", async () => {
   console.log(\`\${client.user.tag} 로 로그인했어요\`);
-  client.user.setActivity("Aude Host 에서 24시간", { type: ActivityType.Playing });
+  client.user.setActivity("Audest Hosting 에서 24시간", { type: ActivityType.Playing });
   await new REST().setToken(process.env.DISCORD_TOKEN).put(Routes.applicationCommands(client.user.id), { body: commands });
   console.log("명령어를 등록했어요");
 });
@@ -104,7 +104,7 @@ client.login(process.env.DISCORD_TOKEN);
   },
   python: {
     "/requirements.txt": "discord.py>=2.4.0\npython-dotenv>=1.0.1\n",
-    "/app.py": `# Aude Host 디스코드 봇 시작 템플릿 (discord.py)
+    "/app.py": `# Audest Hosting 디스코드 봇 시작 템플릿 (discord.py)
 # 토큰은 .env 파일의 DISCORD_TOKEN 에서 읽어요. 대시보드 › 봇 관리에서 연결하면 자동으로 들어가요.
 import os
 import discord
@@ -129,7 +129,7 @@ async def ping(interaction: discord.Interaction):
 
 @client.event
 async def on_ready():
-    await client.change_presence(activity=discord.Game("Aude Host 에서 24시간"))
+    await client.change_presence(activity=discord.Game("Audest Hosting 에서 24시간"))
     await tree.sync()
     print(f"{client.user} 로 로그인했어요. 명령어를 등록했어요")
 

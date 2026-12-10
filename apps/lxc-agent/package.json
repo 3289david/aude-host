@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Aude Host LXC 노드 에이전트 (Incus/LXD CLI 래퍼). 노드 호스트에서 root 로 실행",
+  "description": "Audest Hosting LXC 노드 에이전트 (Incus/LXD CLI 래퍼). 노드 호스트에서 root 로 실행",
   "scripts": {
     "start": "tsx src/index.ts",
     "build": "tsc --noEmit",

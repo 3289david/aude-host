@@ -42,7 +42,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   return (
     <div className="mx-auto grid max-w-4xl items-center gap-14 md:grid-cols-2"><div>
-      <h1 className="text-3xl font-extrabold tracking-tight">{mode === "login" ? "다시 오셨네요" : "Aude Host 시작하기"}</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight">{mode === "login" ? "다시 오셨네요" : "Audest Hosting 시작하기"}</h1>
       <p className="mt-2 text-sm text-muted">{mode === "login" ? "로그인하고 서버를 관리하세요." : "1분이면 가입하고 무료 서버까지 만들 수 있어요."}</p>
       {err && <p className="mt-4 rounded-lg bg-bad/10 p-3 text-sm text-bad">{ERRORS[err] ?? err}</p>}
       <div className="mt-7 space-y-2.5">

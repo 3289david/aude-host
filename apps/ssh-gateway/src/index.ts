@@ -19,7 +19,7 @@ async function consume(code: string): Promise<Session | null> {
   return row ? { userId: row.userId, serverId: row.serverId } : null;
 }
 
-new Server({ hostKeys: [hostKey], banner: "Aude Host SSH Gateway\r\n" }, (client) => {
+new Server({ hostKeys: [hostKey], banner: "Audest Hosting SSH Gateway\r\n" }, (client) => {
   let sess: Session | null = null;
   client.on("authentication", async (ctx) => {
     // 사용자 이름 자리에 1회용 코드를 넣는다. 비밀번호/키보드 입력은 묻지 않는다.

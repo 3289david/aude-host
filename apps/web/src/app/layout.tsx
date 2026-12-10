@@ -5,11 +5,11 @@ import { TopLoader } from "@/components/TopLoader";
 import { getLocale } from "@/lib/locale";
 
 export const metadata: Metadata = {
-  title: { default: "Aude Host", template: "%s | Aude Host" },
-  description: "마인크래프트, 디스코드/텔레그램 봇, 게임 서버, 애플리케이션 호스팅 - Aude Host",
+  title: { default: "Audest Hosting", template: "%s | Audest Hosting" },
+  description: "마인크래프트, 디스코드/텔레그램 봇, 게임 서버, 애플리케이션 호스팅 - Audest Hosting",
   // 링크를 디스코드 · 카톡 등에 붙였을 때 뜨는 미리보기
   metadataBase: new URL(process.env.MARKETING_URL || process.env.APP_URL || "http://localhost:3000"),
-  openGraph: { siteName: "Aude Host", locale: "ko_KR", type: "website", images: [{ url: "/og/default.png", width: 1200, height: 630, alt: "Aude Host" }] },
+  openGraph: { siteName: "Audest Hosting", locale: "ko_KR", type: "website", images: [{ url: "/og/default.png", width: 1200, height: 630, alt: "Audest Hosting" }] },
   twitter: { card: "summary_large_image", images: ["/og/default.png"] },
 };
 

@@ -182,7 +182,7 @@ export default async function Home() {
             </div>
           )}
           <div className="reveal mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-white/60"><a href="/showcase" className="hover:text-white">서버 둘러보기 →</a><a href="/reviews" className="hover:text-white">이용 후기 →</a></div>
-          <div className="mt-10 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40"><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">디스코드</a><a href="/shield">Audefend</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a><a href="/support">고객지원</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© {new Date().getFullYear()} Aude Host</span></div>
+          <div className="mt-10 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40"><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">디스코드</a><a href="/shield">Audefend</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a><a href="/support">고객지원</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© {new Date().getFullYear()} Audest Hosting</span></div>
           <p className="mt-3 text-xs text-white/40">{COMPANY_LINE}</p>
         </div>
       </section>

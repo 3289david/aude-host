@@ -9,7 +9,7 @@ export function envOpt(name: string, fallback?: string): string | undefined {
   return process.env[name] ?? fallback;
 }
 
-export const APP_NAME = "Aude Host";
+export const APP_NAME = "Audest Hosting";
 
 export function appUrl(path = ""): string {
   const base = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");

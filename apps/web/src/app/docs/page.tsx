@@ -1,7 +1,7 @@
 import { Shell } from "@/components/Shell";
 import { DocsBrowser } from "@/components/HelpSearch";
 
-export const metadata = { title: "사용 가이드", description: "Aude Host 서버 만들기부터 플러그인, 백업, 봇, 데이터베이스까지 하나씩 따라 하는 가이드." };
+export const metadata = { title: "사용 가이드", description: "Audest Hosting 서버 만들기부터 플러그인, 백업, 봇, 데이터베이스까지 하나씩 따라 하는 가이드." };
 
 export default function Page() {
   return (

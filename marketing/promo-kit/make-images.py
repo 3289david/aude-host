@@ -69,7 +69,7 @@ def chips(d, x, y, items, f, gap=14):
 
 def brand(im, d, x, y, size=56):
     im.paste(logo(size), (x, y), logo(size))
-    text(d, (x + size + 16, y + size // 2), "Aude Host", font(int(size * 0.55)), anchor="lm")
+    text(d, (x + size + 16, y + size // 2), "Audest Hosting", font(int(size * 0.55)), anchor="lm")
 
 def save(im, name):
     im.save(os.path.join(OUT, name), optimize=True)

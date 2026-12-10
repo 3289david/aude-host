@@ -36,7 +36,7 @@ export function Discord({ s }: TabProps) {
             <li key={t} className="rounded-2xl bg-black/20 px-4 py-3"><div className="text-xs text-muted">{i + 1}</div><div className="font-mono font-bold">{t}</div><div className="mt-0.5 text-xs text-muted">{x}</div></li>
           ))}
         </ol>
-        <p className="mt-4 text-xs text-muted">Aude Host 공식 디스코드에서도 /서버상태 · /서버시작 으로 바로 관리할 수 있어요.</p>
+        <p className="mt-4 text-xs text-muted">Audest Hosting 공식 디스코드에서도 /서버상태 · /서버시작 으로 바로 관리할 수 있어요.</p>
       </section>
 
       <section className="rounded-3xl border border-line bg-white/[0.02] p-6">

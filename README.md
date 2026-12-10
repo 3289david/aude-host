@@ -1,4 +1,4 @@
-# Aude Host
+# Audest Hosting
 
 마인크래프트, 디스코드/텔레그램 봇, 게임 서버, 애플리케이션, 데이터베이스, Lavalink, TeamSpeak, LXC VPS 호스팅 플랫폼.
 

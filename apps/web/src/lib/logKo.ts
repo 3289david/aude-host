@@ -96,8 +96,8 @@ const LEVELS: Rule[] = [
   [/([\/\s\[])INFO\]/g, "$1정보]"],
   [/([\/\s\[])WARN(ING)?\]/g, "$1경고]"],
   [/([\/\s\[])ERROR\]/g, "$1오류]"],
-  [/\[Pterodactyl Daemon\]/g, "[Aude]"],
-  [/container@pterodactyl~/g, "Aude~"],
+  [/\[Pterodactyl Daemon\]/g, "[Audest]"],
+  [/container@pterodactyl~/g, "Audest~"],
 ];
 
 /** 한 줄을 한국어로. ANSI 색 코드는 그대로 둔다 */

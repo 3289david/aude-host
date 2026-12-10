@@ -3,7 +3,7 @@ import { tcpPing } from "@aude/core/health";
 import { Shell } from "@/components/Shell";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "서비스 상태", description: "Aude Host 서비스가 잘 돌아가고 있는지 확인하세요." };
+export const metadata = { title: "서비스 상태", description: "Audest Hosting 서비스가 잘 돌아가고 있는지 확인하세요." };
 
 type State = "ok" | "warn" | "bad";
 const LABEL: Record<State, string> = { ok: "정상", warn: "점검 중", bad: "문제 있음" };
@@ -11,7 +11,7 @@ const DOT: Record<State, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad"
 
 async function safe<T>(f: () => Promise<T>, d: T) { try { return await f(); } catch { return d; } }
 
-/** Aude Host 전체 상태 (로그인 없이 보는 페이지) */
+/** Audest Hosting 전체 상태 (로그인 없이 보는 페이지) */
 export default async function StatusPage() {
   const since = new Date(Date.now() - 90 * 86_400_000);
   const [nodes, gateways, days] = await Promise.all([

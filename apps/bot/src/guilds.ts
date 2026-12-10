@@ -194,7 +194,7 @@ async function hookFor(ch: TextChannel) {
   const hit = hooks.get(ch.id);
   if (hit) return hit;
   const list = await ch.fetchWebhooks().catch(() => null);
-  const h = list?.find((w) => w.name === "Aude 채팅" && w.token) ?? (await ch.createWebhook({ name: "Aude 채팅" }).catch(() => null));
+  const h = list?.find((w) => w.name === "Audest 채팅" && w.token) ?? (await ch.createWebhook({ name: "Audest 채팅" }).catch(() => null));
   if (h) hooks.set(ch.id, h);
   return h;
 }

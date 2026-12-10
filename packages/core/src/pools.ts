@@ -112,7 +112,7 @@ export async function addPoolMember(ownerId: string, poolId: string, email: stri
   const { pool, isOwner } = await poolAccess(ownerId, poolId);
   if (!isOwner) throw new Error("사양 소유자만 공유할 수 있어요.");
   const target = await db.query.users.findFirst({ where: eq(t.users.email, email.trim().toLowerCase()) });
-  if (!target) throw new Error("이 이메일로 가입한 사용자가 없어요. 먼저 Aude Host 에 가입해 달라고 해 주세요.");
+  if (!target) throw new Error("이 이메일로 가입한 사용자가 없어요. 먼저 Audest Hosting 에 가입해 달라고 해 주세요.");
   if (target.id === ownerId) throw new Error("본인은 추가할 수 없어요.");
   const members = await db.select({ id: t.poolMembers.id }).from(t.poolMembers).where(eq(t.poolMembers.poolId, poolId));
   if (members.length + 1 >= POOL_MAX_PEOPLE) throw new Error(`한 사양은 나를 포함해 최대 ${POOL_MAX_PEOPLE}명까지 함께 쓸 수 있어요.`);

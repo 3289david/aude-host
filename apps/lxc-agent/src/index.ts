@@ -1,4 +1,4 @@
-// Aude Host LXC 노드 에이전트
+// Audest Hosting LXC 노드 에이전트
 import http from "node:http";
 import { createHmac, timingSafeEqual, randomBytes } from "node:crypto";
 import { mkdir, stat, unlink, rename as fsRename } from "node:fs/promises";

@@ -51,8 +51,8 @@ export async function sendWebhook(url: string, secret: string, payload: unknown)
     : KO[ev];
   const finalBody = isDiscord
     ? JSON.stringify({ content: null, embeds: [ko
-      ? { title: ko[0], color: ko[1], footer: { text: "Aude Host" }, timestamp: new Date().toISOString() }
-      : { title: `Aude Host: ${ev}`, description: "```json\n" + body.slice(0, 3900) + "\n```" }] })
+      ? { title: ko[0], color: ko[1], footer: { text: "Audest Hosting" }, timestamp: new Date().toISOString() }
+      : { title: `Audest Hosting: ${ev}`, description: "```json\n" + body.slice(0, 3900) + "\n```" }] })
     : body;
   try {
     await assertPublicUrl(url);

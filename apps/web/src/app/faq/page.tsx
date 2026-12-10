@@ -2,7 +2,7 @@ import { Shell } from "@/components/Shell";
 import { FaqBrowser } from "@/components/HelpSearch";
 import { FAQ } from "@/lib/help";
 
-export const metadata = { title: "자주 묻는 질문", description: "Aude Host 무료 서버, 요금, 결제, 마인크래프트, 봇, 데이터베이스에 대해 자주 묻는 질문." };
+export const metadata = { title: "자주 묻는 질문", description: "Audest Hosting 무료 서버, 요금, 결제, 마인크래프트, 봇, 데이터베이스에 대해 자주 묻는 질문." };
 
 // 검색 엔진이 질문 · 답을 바로 보여주도록
 const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.flatMap((g) => g.items).map((i) => ({ "@type": "Question", name: i.q, acceptedAnswer: { "@type": "Answer", text: i.a } })) };

@@ -1,4 +1,4 @@
-// Aude Host - 전체 데이터 모델 (Drizzle ORM / PostgreSQL)
+// Audest Hosting - 전체 데이터 모델 (Drizzle ORM / PostgreSQL)
 import {
   pgTable, pgEnum, text, integer, boolean, timestamp, jsonb, bigserial, bigint,
   numeric, real, uniqueIndex, index, primaryKey,

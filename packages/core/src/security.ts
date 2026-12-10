@@ -116,7 +116,7 @@ export function verifyTotp(secretB32: string, token: string, window = 1): boolea
   return false;
 }
 
-export function totpUri(secretB32: string, account: string, issuer = "Aude Host"): string {
+export function totpUri(secretB32: string, account: string, issuer = "Audest Hosting"): string {
   return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secretB32}&issuer=${encodeURIComponent(issuer)}&digits=6&period=30`;
 }
 

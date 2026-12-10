@@ -1,4 +1,4 @@
-// Aude Host 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
+// Audest Hosting 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import { mapStep, mcAutoStep } from "@aude/core/mcExtras";
 import { ensurePolicy, syncPorts, endAutoAttacks, gatewaysActive } from "@aude/core/shield";
@@ -197,7 +197,7 @@ every("cleanup", 6 * 3600_000, async () => {
   await db.delete(t.discordRewardKeys).where(lt(t.discordRewardKeys.createdAt, new Date(Date.now() - 40 * DAY)));
 });
 
-console.log("[worker] Aude Host 워커 시작");
+console.log("[worker] Audest Hosting 워커 시작");
 process.on("unhandledRejection", (e) => console.error("[worker] unhandled", e));
 
 // ── 예약 재시작 · 끄기 1분 전 디스코드 알림 ──

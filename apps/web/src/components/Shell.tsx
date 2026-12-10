@@ -62,7 +62,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
         {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
         <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
           <div className="flex h-14 items-center gap-4 px-5">
-            <Link href="/dashboard" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={24} />Aude <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-muted">Dash</span></Link>
+            <Link href="/dashboard" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={24} />Audest <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-muted">Dash</span></Link>
             <div className="ml-auto flex items-center gap-3">
               <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
               {actions}
@@ -90,7 +90,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 md:gap-8">
           {/* 로그인 전 dash 화면에서는 로고가 aude.kr 로 */}
-          <a href={where.pub || user ? "/" : where.home} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Aude Host</a>
+          <a href={where.pub || user ? "/" : where.home} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Audest Hosting</a>
           {where.pub ? (
             // aude.kr: 소개 메뉴만. 관리는 dash 로
             <>
@@ -129,7 +129,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       <main className={`relative ${bare ? "flex-1" : `mx-auto w-full max-w-6xl flex-1 px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
       <footer className="relative border-t border-line py-8 text-sm text-muted">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
-          <span>© {new Date().getFullYear()} Aude Host</span>
+          <span>© {new Date().getFullYear()} Audest Hosting</span>
           <div className="flex flex-wrap gap-5">
             <Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/reviews">이용 후기</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
           </div>

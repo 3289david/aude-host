@@ -29,7 +29,7 @@ export const GLOBAL_COMMANDS = [
   serverOpt(new SlashCommandBuilder().setName("서버갱신").setDescription("무료 서버 연장 / 유료 연장 안내")),
   serverOpt(new SlashCommandBuilder().setName("서버관리").setDescription("웹 관리 페이지 열기")),
   serverOpt(new SlashCommandBuilder().setName("접속자").setDescription("지금 접속한 플레이어 (마크)")),
-  new SlashCommandBuilder().setName("링크트리").setDescription("Aude Host 링크"),
+  new SlashCommandBuilder().setName("링크트리").setDescription("Audest Hosting 링크"),
   new SlashCommandBuilder().setName("규칙").setDescription("서버 규칙"),
   new SlashCommandBuilder().setName("포인트").setDescription("내 포인트"),
   new SlashCommandBuilder().setName("내정보").setDescription("내 계정 정보"),
@@ -51,7 +51,7 @@ export const GLOBAL_COMMANDS = [
   serverOpt(new SlashCommandBuilder().setName("지도").setDescription("실시간 월드 지도 링크")),
 ];
 
-/** Aude Host 공식 디스코드에서만 */
+/** Audest Hosting 공식 디스코드에서만 */
 export const HOME_COMMANDS = [
   new SlashCommandBuilder().setName("패널").setDescription("관리자: 패널 게시").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption((o) => o.setName("종류").setDescription("패널 종류").setRequired(true).addChoices(
@@ -108,7 +108,7 @@ export const linkCard = () => card({
 });
 
 export const welcomeCard = () => card({
-  title: "Aude Host 에 오신 걸 환영해요",
+  title: "Audest Hosting 에 오신 걸 환영해요",
   body: "마크 · 봇 · DB 서버를 몇 초 만에 만들 수 있어요.\n무료 서버로 먼저 시작해 보세요.",
   gallery: [voxel("minecraft")],
   buttons: [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("계정 연동", LINK), linkBtn("요금제", "/order")],
@@ -147,7 +147,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
     case "링크트리": {
       const links = await db.select().from(t.linktreeLinks).orderBy(asc(t.linktreeLinks.sortOrder));
       if (!links.length) return i.reply(eph(note("등록된 링크가 없어요.")));
-      return i.reply(eph(card({ title: "Aude Host 링크", items: links.slice(0, 10).map((l) => ({ text: `**${l.label}**`, button: linkBtn("열기", l.url) })) })));
+      return i.reply(eph(card({ title: "Audest Hosting 링크", items: links.slice(0, 10).map((l) => ({ text: `**${l.label}**`, button: linkBtn("열기", l.url) })) })));
     }
     case "규칙": {
       const r = await db.query.discordConfig.findFirst({ where: eq(t.discordConfig.key, "rulesText") });
@@ -325,7 +325,7 @@ export async function refreshStatus(i: ButtonInteraction, serverId: string) {
 
 /** 채널 자동 프로비저닝 */
 async function provisionChannels(guild: Guild): Promise<V2> {
-  const cat = await guild.channels.create({ name: "Aude Host", type: ChannelType.GuildCategory });
+  const cat = await guild.channels.create({ name: "Audest Hosting", type: ChannelType.GuildCategory });
   const staffOnly = [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }];
   const make = (n: string, priv = false) => guild.channels.create({ name: n, type: ChannelType.GuildText, parent: cat.id, permissionOverwrites: priv ? staffOnly : undefined });
   const ticketCat = await guild.channels.create({ name: "문의", type: ChannelType.GuildCategory });

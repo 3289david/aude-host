@@ -57,7 +57,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
               const m = JSON.parse(ev.data as string) as { event: string; args?: string[] };
               if (m.event === "auth success") { setStatus("연결됨"); ws.send(JSON.stringify({ event: "send logs", args: [null] })); ws.send(JSON.stringify({ event: "send stats", args: [null] })); }
               else if (m.event === "console output" || m.event === "install output") term.writeln(tr(m.args?.[0] ?? ""));
-              else if (m.event === "daemon message") term.writeln(`\x1b[33m[Aude] ${tr(m.args?.[0] ?? "")}\x1b[0m`);
+              else if (m.event === "daemon message") term.writeln(`\x1b[33m[Audest] ${tr(m.args?.[0] ?? "")}\x1b[0m`);
               else if (m.event === "status") { setStatus(m.args?.[0] ?? ""); onStats?.({ state: m.args?.[0] }); }
               else if (m.event === "stats") {
                 const s = JSON.parse(m.args?.[0] ?? "{}") as { state: string; cpu_absolute: number; memory_bytes: number; disk_bytes: number; network: { rx_bytes: number; tx_bytes: number }; uptime: number };
