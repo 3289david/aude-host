@@ -1,10 +1,6 @@
 import { redirect } from "next/navigation";
-import { Shell } from "@/components/Shell";
-import { getUser } from "@/lib/session";
-import { Events } from "./Events";
 
-export const metadata = { title: "이벤트" };
-export default async function Page() {
-  if (!(await getUser())) redirect("/login?next=/invite");
-  return <Shell><Events /></Shell>;
+// 예전 주소: 이벤트 페이지는 /event 로 옮겼다 (/invite/<토큰> 은 서버 팀 초대라 그대로)
+export default function Page() {
+  redirect("/event");
 }

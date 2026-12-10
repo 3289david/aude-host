@@ -5,7 +5,7 @@ import { useApi } from "@/components/ui";
 
 type D = { link: string; config: { percent: number } };
 
-/** 대시보드: 친구 초대. 처음 온 사람도 헷갈리지 않게 버튼 하나만 (자세한 건 /invite) */
+/** 대시보드: 친구 초대. 처음 온 사람도 헷갈리지 않게 버튼 하나만 (자세한 건 /event) */
 export function InviteBanner() {
   const q = useApi<D>("/api/me/referrals");
   const [copied, setCopied] = useState(false);
@@ -24,7 +24,7 @@ export function InviteBanner() {
         <p className="mt-1.5 text-sm text-white/70 md:text-base">친구가 내 링크로 가입해서 서버를 만들면 쿠폰이 생겨요.</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button onClick={copy} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] transition hover:bg-white/90">{copied ? "복사했어요" : "초대 링크 복사"}</button>
-          <Link href="/invite" className="text-sm font-semibold text-white/75 hover:text-white">자세히 보기 →</Link>
+          <Link href="/event" className="text-sm font-semibold text-white/75 hover:text-white">자세히 보기 →</Link>
         </div>
       </div>
     </section>
