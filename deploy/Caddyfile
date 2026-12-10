@@ -9,6 +9,14 @@ audest.kr, dash.audest.kr {
 	reverse_proxy 127.0.0.1:3000
 }
 
+# 예전 도메인(aude.kr): 북마크 · 공유된 링크가 끊기지 않게 같은 경로로 새 도메인에 넘긴다 (DNS 는 이 서버로)
+aude.kr, www.aude.kr {
+	redir https://audest.kr{uri} permanent
+}
+dash.aude.kr {
+	redir https://dash.audest.kr{uri} permanent
+}
+
 # *.mine.pub 와 *.(SUBDOMAIN_BASES) 는 DNS 와일드카드(*) 를 이 서버로 향하게 한다
 https:// {
 	tls {

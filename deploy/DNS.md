@@ -97,3 +97,15 @@ sudo MAIL=1 bash deploy/shield/origin-setup.sh 1 203.0.113.10 <게이트웨이 1
 2. 휴대폰 데이터로 `play.krl.kr` 접속 → 게임 안 `/ban-ip` 목록 · 콘솔 로그에 **내 진짜 IP** 가 보여야 해요 (게이트웨이 IP 가 아니라).
 3. 게이트웨이 하나를 `systemctl stop aude-shield` → 1~2분 뒤 같은 주소로 다시 접속돼야 해요. 확인 후 다시 켜요.
 4. `dig +short audest.kr dash.audest.kr join.audest.kr mail.audest.kr` 결과에 집 IP 가 없어야 해요.
+
+## 예전 도메인 aude.kr 넘기기
+
+도메인을 audest.kr 로 바꿨어요. 예전 링크 · 북마크가 끊기지 않게 aude.kr 은 남겨 두고 새 주소로 넘겨요.
+
+1. Cloudflare › aude.kr › 규칙 › 리디렉션 규칙 › 만들기
+2. 조건: 호스트 이름이 `aude.kr` 또는 `www.aude.kr` → 대상 `https://audest.kr` + 경로 유지, 상태 301
+3. 하나 더: 호스트 이름이 `dash.aude.kr` → `https://dash.audest.kr` + 경로 유지, 301
+4. 리디렉션 규칙은 DNS 레코드가 프록시(주황 구름)일 때만 동작해요. `aude.kr`, `www`, `dash` 레코드를 주황 구름으로 두세요 (가리키는 곳은 아무 IP 여도 돼요)
+5. `join.aude.kr` 로 들어오던 마크 접속은 웹 리디렉션이 안 돼요. 당분간 `join.aude.kr` 도 `join.audest.kr` 와 같은 게이트웨이를 가리키게 두세요
+
+Cloudflare 를 거치지 않고 Caddy 로 바로 받는 경우는 `deploy/Caddyfile` 의 aude.kr 블록이 같은 일을 해요.
