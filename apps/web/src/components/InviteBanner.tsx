@@ -1,33 +1,30 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { useApi } from "@/components/ui";
-import { ShareButtons } from "@/components/ShareButtons";
 
-type D = { link: string; config: { percent: number }; friends: { status: string }[]; coupons: { used: boolean }[] };
+type D = { link: string; config: { percent: number } };
 
-/** 대시보드: 친구 초대를 크게 */
+/** 대시보드: 친구 초대. 처음 온 사람도 헷갈리지 않게 버튼 하나만 (자세한 건 /invite) */
 export function InviteBanner() {
   const q = useApi<D>("/api/me/referrals");
+  const [copied, setCopied] = useState(false);
   if (!q.data) return null;
   const d = q.data;
   const p = d.config.percent;
-  const rewarded = d.friends.filter((f) => f.status === "REWARDED").length;
-  const unused = d.coupons.filter((c) => !c.used).length;
+  async function copy() {
+    try { await navigator.clipboard.writeText(d.link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* 복사 막힘 */ }
+  }
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-accent/40 bg-[radial-gradient(90%_140%_at_0%_0%,rgba(139,92,246,.45),transparent_60%),radial-gradient(60%_120%_at_100%_100%,rgba(163,230,140,.18),transparent)] p-6 md:p-8">
+    <section className="relative overflow-hidden rounded-3xl border border-accent/40 bg-[radial-gradient(90%_140%_at_0%_0%,rgba(139,92,246,.45),transparent_60%),radial-gradient(60%_120%_at_100%_100%,rgba(163,230,140,.18),transparent)] p-5 md:p-7">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/img/discord-bot.webp" alt="" className="pointer-events-none absolute -right-6 -top-4 hidden h-56 w-56 object-contain opacity-90 md:block" />
-      <div className="relative md:pr-56">
-        <div className="text-sm font-bold text-accent">친구 초대</div>
-        <h2 className="mt-3 text-2xl font-extrabold">친구를 초대하면 둘 다 {p}% 할인 쿠폰을 받아요</h2>
-        <p className="mt-2 text-white/75">친구가 이 링크로 가입하고 첫 서버를 만들면, 둘 다 유료 서버 {p}% 할인 쿠폰을 받아요.</p>
-        <div className="mt-5 flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-black/35 px-4 py-3"><code className="min-w-0 flex-1 truncate text-[15px]">{d.link}</code></div>
-        <ShareButtons url={d.link} text={`마크 서버 무료로 열 수 있는 곳이에요. 이 링크로 가입하면 ${p}% 할인 쿠폰도 받아요.`} className="mt-3" big />
-        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <span>초대한 친구 <b className="text-lg">{d.friends.length}</b></span>
-          <span>쿠폰 받은 친구 <b className="text-lg text-[#a3e68c]">{rewarded}</b></span>
-          {unused > 0 && <span>쓸 수 있는 쿠폰 <b className="text-lg text-[#ffd166]">{unused}</b></span>}
-          <Link href="/invite" className="ml-auto font-semibold text-white/80 hover:text-white">자세히 →</Link>
+      <img src="/img/discord-bot.webp" alt="" className="pointer-events-none absolute -right-4 -top-6 hidden h-44 w-44 object-contain opacity-90 md:block" />
+      <div className="relative md:pr-44">
+        <h2 className="text-xl font-extrabold md:text-2xl">친구를 초대하면 둘 다 {p}% 할인 쿠폰을 받아요</h2>
+        <p className="mt-1.5 text-sm text-white/70 md:text-base">친구가 내 링크로 가입해서 서버를 만들면 쿠폰이 생겨요.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button onClick={copy} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] transition hover:bg-white/90">{copied ? "복사했어요" : "초대 링크 복사"}</button>
+          <Link href="/invite" className="text-sm font-semibold text-white/75 hover:text-white">자세히 보기 →</Link>
         </div>
       </div>
     </section>
