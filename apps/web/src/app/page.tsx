@@ -68,17 +68,19 @@ export default async function Home() {
       <section className="relative overflow-hidden border-t border-white/5">
         <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_45%,rgba(111,180,255,.12),transparent)]" />
         <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
-          <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버도<br className="md:hidden" /> 넉넉하게 드려요</h2>
+          <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버 사양</h2>
           <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.webp" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
           <div className="reveal mx-auto grid max-w-3xl grid-cols-3 gap-3 md:gap-4 md:divide-x md:divide-white/10">
-            {([["내는 돈", "0원"], ["켜져 있는 시간", "24시간"], ["같이 노는 친구", "10명쯤"]] as const).map(([a, b]) => (
-              <div key={a}><div className="text-sm text-white/50">{a}</div>
-                <div className="mt-2 whitespace-nowrap text-[clamp(1.5rem,5vw,3.4rem)] font-extrabold leading-none">{b}</div>
+            {([["램 (RAM)", 4096, "MB"], ["CPU", 4, "코어"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
+              <div key={a}><div className="text-sm tracking-widest text-white/50">{a}</div>
+                <div className="mt-2 whitespace-nowrap text-[clamp(1.3rem,5vw,3.4rem)] font-extrabold leading-none"><CountUp to={b} /><span className="ml-1 text-[0.45em] font-bold text-white/60">{unit}</span></div>
               </div>
             ))}
           </div>
-          <p className="reveal mt-4 text-xs text-white/40">램 4GB · CPU 4코어 · 저장공간 20GB</p>
-          <div className="reveal mt-6"><Link href={free} className="inline-block rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link></div>
+          <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
+            <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">유료 서버 보기 →</Link>
+          </div>
         </div>
       </section>
 
