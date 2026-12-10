@@ -3,6 +3,7 @@
 // - 첫 유료 서버 50%: 휴대폰 인증한 사람의 첫 유료 서버 구매 (같은 번호로는 한 번)
 // - 후기 쓰기(승인되면) 20% · 서버 자랑하기 10% · 디스코드 참여 10% 쿠폰: 사람마다 한 번
 // 할인은 겹치지 않고 가장 큰 것 하나만 쓴다 (이벤트 할인 · 내 쿠폰 · 입력한 쿠폰 중).
+// 쿠폰은 서버 하나에 한 번만 쓸 수 있다 (새로 살 때든 연장 · 업그레이드 때든 한 번).
 import { randomBytes } from "node:crypto";
 import { db, t, eq, and, inArray, isNull, gt, or, desc, ne, sql } from "@aude/db";
 import type { OrderType } from "./billing";
@@ -46,17 +47,30 @@ export async function firstServerEligible(userId: string): Promise<"ok" | "phone
 
 export type Discount = { krw: number; label: string; couponId: string | null };
 
+/** 쿠폰은 서버 하나에 한 번만: 이 서버(사양)에 쿠폰을 쓴 결제가 이미 있는지. 새 서버 주문은 아직 서버가 없으니 false */
+export async function couponUsedOn(payload: { serverId?: string; poolId?: string } | undefined): Promise<boolean> {
+  const id = payload?.poolId ?? payload?.serverId;
+  if (!id) return false;
+  const [row] = await db.select({ id: t.orders.id }).from(t.orders).where(and(
+    sql`${t.orders.couponId} is not null`, inArray(t.orders.status, ["PAID", "FULFILLED"]),
+    or(sql`${t.orders.payload}->>'poolId' = ${id}`, sql`${t.orders.payload}->>'serverId' = ${id}`),
+  )).limit(1);
+  return !!row;
+}
+
 /** 이 주문에 붙일 할인: 이벤트 할인과 쓸 수 있는 내 쿠폰 중 가장 큰 것 (입력한 쿠폰이 있으면 그것도 비교) */
-export async function bestDiscount(userId: string, type: OrderType, amount: number, typed?: { couponId: string; krw: number } | null): Promise<Discount> {
+export async function bestDiscount(userId: string, type: OrderType, amount: number, typed?: { couponId: string; krw: number } | null, payload?: { serverId?: string; poolId?: string }): Promise<Discount> {
   const options: Discount[] = [];
-  if (typed) options.push({ krw: typed.krw, label: "쿠폰", couponId: typed.couponId });
+  // 이 서버에 이미 쿠폰을 썼으면 쿠폰은 빼고 이벤트 할인만
+  const noCoupon = await couponUsedOn(payload);
+  if (typed && !noCoupon) options.push({ krw: typed.krw, label: "쿠폰", couponId: typed.couponId });
   if (amount > 0 && SERVER_ORDER_TYPES.includes(type)) {
     if (xmasUntil()) options.push({ krw: Math.floor((amount * XMAS_PERCENT) / 100), label: `크리스마스 특가 ${XMAS_PERCENT}%`, couponId: null });
     if (NEW_SERVER_TYPES.includes(type) && (await firstServerEligible(userId)) === "ok") {
       options.push({ krw: Math.floor((amount * FIRST_SERVER_PERCENT) / 100), label: `첫 유료 서버 ${FIRST_SERVER_PERCENT}%`, couponId: null });
     }
     // 내 쿠폰 (친구 초대 · 이벤트로 받은 것): 아직 안 쓰고 안 끝났고 이 주문에 쓸 수 있는 것
-    const mine = await db.select().from(t.coupons).where(and(
+    const mine = noCoupon ? [] : await db.select().from(t.coupons).where(and(
       eq(t.coupons.ownerUserId, userId),
       or(isNull(t.coupons.expiresAt), gt(t.coupons.expiresAt, new Date())),
       or(isNull(t.coupons.maxUses), sql`${t.coupons.usedCount} < ${t.coupons.maxUses}`),

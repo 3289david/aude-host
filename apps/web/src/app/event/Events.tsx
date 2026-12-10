@@ -91,7 +91,7 @@ export function Events() {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-muted">결제할 때 가장 큰 할인 하나가 자동으로 붙어요. 쿠폰과 이벤트 할인은 함께 쓸 수 없어요.</p>
+        <p className="mt-3 text-xs text-muted">결제할 때 가장 큰 할인 하나가 자동으로 붙어요. 쿠폰과 이벤트 할인은 함께 쓸 수 없고, 쿠폰은 서버 하나에 한 번만 쓸 수 있어요.</p>
       </section>
     </div>
   );

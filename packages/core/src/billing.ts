@@ -6,12 +6,12 @@ import { changePoints } from "./points";
 import { quotePool, createPool, createPoolServer, extendPool, poolAccess, poolCategory, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
-import { bestDiscount } from "./events";
+import { bestDiscount, couponUsedOn } from "./events";
 
 /** 결제 전에 보여 줄 금액: 원래 가격 · 할인 · 낼 돈 */
 export async function previewOrder(userId: string, type: OrderType, payload: OrderPayload) {
   const amount = await quote(userId, type, payload);
-  const d = await bestDiscount(userId, type, amount);
+  const d = await bestDiscount(userId, type, amount, null, payload);
   return { amount, discount: d.krw, label: d.label, total: amount - d.krw };
 }
 
@@ -102,7 +102,8 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
   const amount = await quote(input.userId, input.type, input.payload);
   // 입력한 쿠폰 · 내 쿠폰 · 이벤트 할인 중 가장 큰 것 하나 (겹치지 않는다)
   const typed = input.couponCode ? await validateCoupon(input.userId, input.couponCode, input.type, amount) : null;
-  const best = await bestDiscount(input.userId, input.type, amount, typed ? { couponId: typed.coupon.id, krw: typed.discount } : null);
+  if (typed && (await couponUsedOn(input.payload))) throw new Error("이 서버에는 이미 쿠폰을 썼어요. 쿠폰은 서버 하나에 한 번만 쓸 수 있어요.");
+  const best = await bestDiscount(input.userId, input.type, amount, typed ? { couponId: typed.coupon.id, krw: typed.discount } : null, input.payload);
   const discount = best.krw;
   const couponId = best.couponId;
   if (best.label) input.payload = { ...input.payload, discountLabel: best.label };
