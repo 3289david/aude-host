@@ -57,7 +57,7 @@ export const users = pgTable("users", {
   avatar: text("avatar"), // 프로필 사진: 직접 올린 data URL 또는 소셜 계정 사진 주소
   oauthAvatars: jsonb("oauth_avatars").$type<Partial<Record<"discord" | "github" | "google", string>>>(),
   points: integer("points").notNull().default(0),
-  /** 친구 초대 코드 (aude.kr/r/코드) */
+  /** 친구 초대 코드 (audest.kr/r/코드) */
   refCode: text("ref_code").unique(),
   /** 나를 초대한 회원 */
   referredBy: text("referred_by"),
@@ -140,7 +140,7 @@ export const nodes = pgTable("nodes", {
   agentUrl: text("agent_url"),
   agentSecret: text("agent_secret"),
   publicIp: text("public_ip"),
-  /** 기본 접속 주소의 호스트 (예: join.aude.kr). 이 노드 IP 를 가리키는 A 레코드가 있어야 한다 */
+  /** 기본 접속 주소의 호스트 (예: join.audest.kr). 이 노드 IP 를 가리키는 A 레코드가 있어야 한다 */
   publicHost: text("public_host"),
   memoryMb: integer("memory_mb").notNull(),
   diskMb: integer("disk_mb").notNull(),

@@ -21,7 +21,7 @@ const headers = () => {
     authorization: `Bearer ${key()}`,
     "content-type": "application/json",
     // OpenRouter 가 앱을 구분하는 데 쓰는 헤더
-    "HTTP-Referer": process.env.APP_URL || "https://aude.kr",
+    "HTTP-Referer": process.env.APP_URL || "https://audest.kr",
     "X-Title": "Audest Hosting",
   };
 };

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-/** aude.kr 휴대폰 화면: 메뉴 버튼을 누르면 소개 메뉴가 펼쳐진다 */
+/** audest.kr 휴대폰 화면: 메뉴 버튼을 누르면 소개 메뉴가 펼쳐진다 */
 export function MobileMenu({ items }: { items: { href: string; label: string }[] }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();

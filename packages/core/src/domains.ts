@@ -4,7 +4,7 @@
 //  - TeamSpeak: A + SRV(_ts3._udp) → 포트 없이 접속
 //  - 마인크래프트(베드락) · 게임 · 봇 · DB · VPS: A 레코드 → "주소:포트" 로 접속 (SRV 를 지원하지 않는 프로그램들)
 //  - 웹 앱: Cloudflare 프록시(HTTPS) 로 연결
-// Audefend 게이트웨이를 켜 두면(shieldEdge.ts) 게임 · 봇 · DB 주소는 A 대신 CNAME → 엣지 호스트(join.aude.kr),
+// Audefend 게이트웨이를 켜 두면(shieldEdge.ts) 게임 · 봇 · DB 주소는 A 대신 CNAME → 엣지 호스트(join.audest.kr),
 // 웹은 CNAME(프록시) → Cloudflare Tunnel. 어느 주소에도 집 서버 IP 가 나오지 않는다.
 import { resolve4, resolveSrv, resolveCname } from "node:dns/promises";
 import { db, t, eq, and, count } from "@aude/db";
@@ -38,12 +38,12 @@ export async function serverEndpoint(server: ServerRow): Promise<{ ip: string; p
   return { ip, port: def.port };
 }
 
-/** 모든 서버에 기본으로 주는 접속 호스트. 노드에 지정한 호스트 → DEFAULT_CONNECT_HOST → join.aude.kr */
+/** 모든 서버에 기본으로 주는 접속 호스트. 노드에 지정한 호스트 → DEFAULT_CONNECT_HOST → join.audest.kr */
 export function defaultHost(node?: { publicHost: string | null } | null): string {
-  return node?.publicHost?.trim() || process.env.DEFAULT_CONNECT_HOST?.trim() || "join.aude.kr";
+  return node?.publicHost?.trim() || process.env.DEFAULT_CONNECT_HOST?.trim() || "join.audest.kr";
 }
 
-/** 기본 접속 주소: join.aude.kr:포트 (포트가 없는 VPS 는 호스트만). 게이트웨이가 있으면 엣지 호스트 */
+/** 기본 접속 주소: join.audest.kr:포트 (포트가 없는 VPS 는 호스트만). 게이트웨이가 있으면 엣지 호스트 */
 export async function defaultAddress(server: ServerRow): Promise<string | null> {
   const ep = await serverEndpoint(server).catch(() => null);
   if (!ep) return null;

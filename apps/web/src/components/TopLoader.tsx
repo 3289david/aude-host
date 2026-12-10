@@ -58,7 +58,7 @@ export function TopLoader() {
     };
     const onPop = () => { start(); setTimeout(done, 400); };
     const onCustom = () => start();
-    // 다른 사이트(aude.kr ↔ dash)로 넘어갈 때 페이지가 다시 보이면(bfcache) 닫는다
+    // 다른 사이트(audest.kr ↔ dash)로 넘어갈 때 페이지가 다시 보이면(bfcache) 닫는다
     const onShow = () => done();
 
     document.addEventListener("click", onClick, true);

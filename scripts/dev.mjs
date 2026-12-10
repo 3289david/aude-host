@@ -43,15 +43,15 @@ if (!existsSync(envFile)) {
   writeFileSync(envFile, [
     `DATABASE_URL=${dbUrl}`, "APP_URL=http://localhost:3000", "MARKETING_URL=http://localhost:3001",
     `ENCRYPTION_KEY=${randomBytes(32).toString("hex")}`,
-    "SUBDOMAIN_BASES=krl.kr,mine.pub", `SITES_DIR=${sites}`, "SITES_CNAME_TARGET=sites.aude.kr",
+    "SUBDOMAIN_BASES=krl.kr,mine.pub", `SITES_DIR=${sites}`, "SITES_CNAME_TARGET=sites.audest.kr",
     "SMTP_HOST=127.0.0.1", `SMTP_PORT=${SMTP_PORT}`, "SMTP_SECURE=false", "SMTP_USER=dev", "SMTP_PASS=dev",
-    "MAIL_FROM=Audest Hosting <noreply@aude.kr>", "",
+    "MAIL_FROM=Audest Hosting <noreply@audest.kr>", "",
   ].join("\n"));
   console.log("[dev] wrote apps/web/.env.local");
 }
 
 await run("npm run db:migrate", { DATABASE_URL: dbUrl });
-console.log("[dev] open http://localhost:3000 (dash) · http://localhost:3001 (aude.kr)");
+console.log("[dev] open http://localhost:3000 (dash) · http://localhost:3001 (audest.kr)");
 const web = spawn("npm run dev:web", { cwd: root, shell: true, stdio: "inherit" });
 // 3001: 로그인 없이 보는 쪽 (MARKETING_URL=http://localhost:3001 일 때 나뉜다)
 const mk = spawn("node scripts/marketing-port.mjs", { cwd: root, shell: true, stdio: "inherit" });

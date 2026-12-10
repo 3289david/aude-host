@@ -10,12 +10,12 @@ Cloudflare 무료 플랜이 지키지 못하는 것(TCP · UDP · 게임 · VPS 
 ## 손님이 들어오는 길
 
 ```
-게임 · 봇 · DB:  play.krl.kr ─CNAME→ join.aude.kr ─A→ 살아 있는 게이트웨이들 ─WireGuard→ 집 서버
+게임 · 봇 · DB:  play.krl.kr ─CNAME→ join.audest.kr ─A→ 살아 있는 게이트웨이들 ─WireGuard→ 집 서버
 웹:             shop.krl.kr ─CNAME(프록시)→ Cloudflare ─Tunnel→ 웹 Shield → 앱
 ```
 
 - 모든 게이트웨이가 모든 서버의 규칙을 받아요. 어느 게이트웨이로 들어와도 똑같이 막고 넘겨요.
-- worker 가 1분마다 `join.aude.kr`(SHIELD_EDGE_HOST) 의 A 레코드를 **살아 있는 게이트웨이 IP** 로 맞춰요 (TTL 60초). 하나가 죽으면 1~2분 안에 빠져요.
+- worker 가 1분마다 `join.audest.kr`(SHIELD_EDGE_HOST) 의 A 레코드를 **살아 있는 게이트웨이 IP** 로 맞춰요 (TTL 60초). 하나가 죽으면 1~2분 안에 빠져요.
 - 게이트웨이는 출발지 주소를 바꾸지 않아요. 집 서버의 정책 라우팅이 답장을 들어온 터널로 돌려보내서, 게임 서버 · 봇 · DB 가 **진짜 접속자 IP** 를 봐요.
 - 마인크래프트(Paper · Purpur · Folia)는 mc-shield 가 PROXY protocol 로 진짜 IP 를 넘겨요. `paper-global.yml` 의 `proxy-protocol` 은 서버를 켜거나 다시 켤 때 자동으로 맞춰져요. Fabric · Forge 는 PROXY 를 몰라서 게이트웨이 IP 로 보여요.
 - 예전 주소(집 IP 를 가리키던 A 레코드)는 worker 가 10분마다 조금씩 엣지 · 터널로 옮겨요. 관리자 › Audefend › **엣지 DNS 맞추기** 로 바로 옮길 수도 있어요.
@@ -26,7 +26,7 @@ Cloudflare 무료 플랜이 지키지 못하는 것(TCP · UDP · 게임 · VPS 
 2. 게이트웨이 N 에서 (번호는 1, 2, …):
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/3289david/aude-host/main/deploy/shield/gateway-setup.sh
-   sudo SHIELD_LINK_MBPS=1000 bash gateway-setup.sh 1 https://dash.aude.kr ags_xxx
+   sudo SHIELD_LINK_MBPS=1000 bash gateway-setup.sh 1 https://dash.audest.kr ags_xxx
    ```
    마지막에 나오는 **게이트웨이 공개키** 를 적어 두세요.
 3. 집 서버에서 (게이트웨이마다 같은 번호로):

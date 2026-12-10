@@ -13,7 +13,7 @@ def og(name, title, accent, sub, picture, glow, accent_fill=(163, 230, 140)):
     text(d, (64, 200), title, font(64))
     text(d, (64, 282), accent, font(64), fill=accent_fill)
     text(d, (64, 384), sub, font(30, False), fill=MUTED)
-    pill(d, 64, 470, "aude.kr", font(32))
+    pill(d, 64, 470, "audest.kr", font(32))
     a = art(picture, 430); im.paste(a, (1200 - a.width + 30, 140), a)
     save(im, name)
 

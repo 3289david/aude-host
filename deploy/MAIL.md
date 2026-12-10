@@ -18,13 +18,13 @@
    SMTP_PORT=587
    SMTP_USER=
    SMTP_PASS=
-   MAIL_DOMAIN=aude.kr
-   MAIL_HOSTNAME=mail.aude.kr
-   MAIL_FROM=Audest Hosting <noreply@aude.kr>
+   MAIL_DOMAIN=audest.kr
+   MAIL_HOSTNAME=mail.audest.kr
+   MAIL_FROM=Audest Hosting <noreply@audest.kr>
    ```
 3. 켜기: `docker compose up -d mail web worker`
 
-## 2. DNS 레코드 (aude.kr)
+## 2. DNS 레코드 (audest.kr)
 
 `서버IP` 는 이 서버의 공인 IP 입니다.
 
@@ -33,7 +33,7 @@
 | A | `mail` | `서버IP` |
 | TXT | `@` | `v=spf1 ip4:서버IP -all` |
 | TXT | `aude._domainkey` | 아래 3번에서 나온 값 |
-| TXT | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:postmaster@aude.kr; adkim=s; aspf=s` |
+| TXT | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:postmaster@audest.kr; adkim=s; aspf=s` |
 
 - 이미 SPF(`v=spf1 …`)가 있다면 새로 만들지 말고 `ip4:서버IP` 만 끼워 넣으세요. SPF 레코드는 하나만 있어야 합니다.
 - Cloudflare 를 쓰면 `mail` A 레코드는 **DNS only(회색 구름)** 로 두세요.
@@ -48,7 +48,7 @@ docker compose exec mail sh -c 'cat /etc/opendkim/keys/*.txt'
 
 ## 4. 역방향 DNS (PTR)
 
-호스팅 업체 관리 화면 또는 문의로 `서버IP → mail.aude.kr` PTR 을 설정하세요. 없으면 Gmail · 네이버가 스팸으로 보내기 쉽습니다.
+호스팅 업체 관리 화면 또는 문의로 `서버IP → mail.audest.kr` PTR 을 설정하세요. 없으면 Gmail · 네이버가 스팸으로 보내기 쉽습니다.
 
 ## 5. 확인
 

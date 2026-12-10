@@ -66,7 +66,7 @@ const hostOf = (u?: string) => { try { return u ? new URL(u).hostname.toLowerCas
  * 우리 서비스의 웹 주소 (모두 Tunnel 로 받아 집 IP 를 숨긴다)
  *  - 대시보드 · 사이트 (APP_URL · MARKETING_URL) → 앱 (SHIELD_SITE_ORIGIN)
  *  - 게임 패널 (PTERO_URL) → SHIELD_PANEL_ORIGIN (예: http://localhost:8081). 비우면 넣지 않음
- *  - 그 밖: CF_TUNNEL_EXTRA="node1.aude.kr=http://localhost:8080,..." (Wings 등)
+ *  - 그 밖: CF_TUNNEL_EXTRA="node1.audest.kr=http://localhost:8080,..." (Wings 등)
  */
 export function mainHosts(): { hostname: string; service: string }[] {
   const out: { hostname: string; service: string }[] = [];

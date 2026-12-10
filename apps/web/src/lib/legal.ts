@@ -20,7 +20,7 @@ const BIZ = `상호 ${C.name} · 대표 ${C.ceo} · 사업자등록번호 ${C.bi
 export const LEGAL_DEFAULT: Record<string, string> = {
   terms: `
 ## 제1조 (목적)
-이 약관은 ${C.name}(이하 "회사")가 운영하는 Audest Hosting(aude.kr · dash.aude.kr, 이하 "서비스")를 이용하는 데 필요한 회사와 회원의 권리 · 의무 및 책임 사항을 정합니다.
+이 약관은 ${C.name}(이하 "회사")가 운영하는 Audest Hosting(audest.kr · dash.audest.kr, 이하 "서비스")를 이용하는 데 필요한 회사와 회원의 권리 · 의무 및 책임 사항을 정합니다.
 
 ## 제2조 (정의)
 1. "회원"은 이 약관에 동의하고 가입하여 서비스를 이용하는 사람을 말합니다.
@@ -224,7 +224,7 @@ ${BIZ}
 보상은 해당 서버(또는 사양)의 기간 연장으로 하며, 한 달 보상은 그 달 요금에 해당하는 기간을 넘지 않습니다.
 
 ## 4. 장애 알림
-현재 상태는 서비스 상태 페이지(aude.kr/status)에서 확인할 수 있습니다.
+현재 상태는 서비스 상태 페이지(audest.kr/status)에서 확인할 수 있습니다.
 
 이 문서는 ${LEGAL_EFFECTIVE}부터 시행합니다.
 `,

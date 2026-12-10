@@ -3,7 +3,7 @@
 // 보호 방식 (Cloudflare 무료 플랜 기준, Spectrum 없음)
 //   CLOUDFLARE  웹 · API: Cloudflare 프록시 + Tunnel(원본 IP 숨김) → 집 서버의 웹 Shield 프록시가 고객별 규칙 적용
 //   GATEWAY     마크 · 게임 · TCP/UDP · VPS: 모든 게이트웨이의 nftables + 게이트웨이 안의 mc-shield.
-//               접속 주소는 엣지 호스트(join.aude.kr) 하나로 모이고, 그 A 레코드 = 살아 있는 게이트웨이들 (shieldEdge.ts)
+//               접속 주소는 엣지 호스트(join.audest.kr) 하나로 모이고, 그 A 레코드 = 살아 있는 게이트웨이들 (shieldEdge.ts)
 //   AGENT       봇: 밖에서 들어오는 연결이 없어 공격받을 입구가 없다 (나가는 연결만 씀)
 //   PRIVATE     DB: 게이트웨이에서 허용 목록 IP 만 통과
 import { createHash } from "node:crypto";

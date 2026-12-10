@@ -2,7 +2,7 @@ import { Shell } from "@/components/Shell";
 
 export const metadata = { title: "API 문서" };
 
-const base = process.env.APP_URL ?? "https://aude.kr";
+const base = process.env.APP_URL ?? "https://audest.kr";
 const EP: { m: string; p: string; scope: string; d: string; ex: string }[] = [
   { m: "GET", p: "/api/v1/servers", scope: "servers:read", d: "내 서버 목록", ex: `curl ${base}/api/v1/servers -H "Authorization: Bearer $AUDE_TOKEN"` },
   { m: "GET", p: "/api/v1/servers/{id}", scope: "servers:read", d: "서버 정보와 현재 리소스", ex: `curl ${base}/api/v1/servers/SERVER_ID -H "Authorization: Bearer $AUDE_TOKEN"` },

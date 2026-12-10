@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * 호스트 나누기
- *  - aude.kr (MARKETING_URL): 로그인 없이 보는 곳. 랜딩, Audefend 소개, 블로그, 약관, 상태
- *  - dash.aude.kr (APP_URL): 로그인해서 관리하는 곳
+ *  - audest.kr (MARKETING_URL): 로그인 없이 보는 곳. 랜딩, Audefend 소개, 블로그, 약관, 상태
+ *  - dash.audest.kr (APP_URL): 로그인해서 관리하는 곳
  *  - 그 밖의 호스트: 사용자 웹사이트 (/serve)
  * MARKETING_URL 이 없으면 (로컬 개발) 한 호스트에서 전부 보여준다.
  */
@@ -24,7 +24,7 @@ function ownHosts(): Set<string> {
   return set;
 }
 
-// 로그인 없이 보는 페이지 (aude.kr 에서 보여준다)
+// 로그인 없이 보는 페이지 (audest.kr 에서 보여준다)
 const PUBLIC = [/^\/$/, /^\/blog(\/|$)/, /^\/legal(\/|$)/, /^\/status(\/|$)/, /^\/about(\/|$)/, /^\/pricing$/, /^\/shield$/, /^\/faq$/, /^\/reviews$/, /^\/showcase$/, /^\/docs(\/|$)/];
 // 두 호스트 모두에서 쓰는 것 (API, 이미지, 아이콘 등)
 const SHARED = [/^\/api\//, /^\/r\//, /^\/tools(\/|$)/, /^\/og\//, /^\/img\//, /^\/video\//, /^\/models\//, /^\/download\//, /^\/serve\//, /^\/[^/]+\.(ico|svg|png|jpg|webp|txt|xml|webmanifest)$/];
@@ -35,7 +35,7 @@ export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const lan = DEV && isIp(host);
   if (!host || (!ownHosts().has(host) && !lan)) return site(req, host);
-  // 손님 웹사이트 파일을 우리 도메인(aude.kr) 이름으로 보여주지 않는다 (/serve 는 손님 도메인에서만)
+  // 손님 웹사이트 파일을 우리 도메인(audest.kr) 이름으로 보여주지 않는다 (/serve 는 손님 도메인에서만)
   if (path.startsWith("/serve/") || path === "/serve") return new NextResponse("Not found", { status: 404 });
 
   const mkUrl = process.env.MARKETING_URL, appUrl = process.env.APP_URL;
@@ -46,12 +46,12 @@ export function proxy(req: NextRequest) {
   // IP 로 들어오면 주소도 그 IP 로 보낸다
   const to = (u: URL) => { if (lan) u.hostname = host; return u; };
   if (full === mk || host === mk || (lan && full.split(":")[1] === portOf(mkUrl))) {
-    // aude.kr/shield 는 Audefend 소개 페이지
+    // audest.kr/shield 는 Audefend 소개 페이지
     if (path === "/shield") { const u = req.nextUrl.clone(); u.pathname = `/about${path}`; return NextResponse.rewrite(u); }
     if (isPublic) return NextResponse.next();
     return go(to(new URL(path + req.nextUrl.search, appUrl)), 307);
   }
-  // dash: 첫 화면은 대시보드, 소개 페이지(Audefend 포함)는 aude.kr 로
+  // dash: 첫 화면은 대시보드, 소개 페이지(Audefend 포함)는 audest.kr 로
   if (path === "/") return go(to(new URL("/dashboard", appUrl)), 307);
   if (isPublic) return go(to(new URL(path + req.nextUrl.search, mkUrl)), 307);
   return NextResponse.next();

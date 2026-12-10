@@ -1,6 +1,6 @@
 // Audefend 엣지: 손님이 들어오는 길을 게이트웨이로 모으고, 게이트웨이가 죽으면 DNS 에서 뺀다.
 //
-//   엣지 호스트 (SHIELD_EDGE_HOST, 기본 DEFAULT_CONNECT_HOST = join.aude.kr)
+//   엣지 호스트 (SHIELD_EDGE_HOST, 기본 DEFAULT_CONNECT_HOST = join.audest.kr)
 //     A 레코드 = 지금 살아 있는 게이트웨이들의 공인 IP (TTL 60초). worker 가 1분마다 맞춘다.
 //   게임 · 봇 · DB 서브도메인 (play.krl.kr 등)
 //     CNAME → 엣지 호스트 (+ 마크는 SRV 의 대상도 엣지 호스트). 게이트웨이가 바뀌어도 고칠 것이 없다.
@@ -16,8 +16,8 @@ import { systemLog } from "./activity";
 import type { ServerRow } from "./serverOps";
 
 const cfReady = () => !!process.env.CF_API_TOKEN;
-export const edgeHost = () => (process.env.SHIELD_EDGE_HOST || process.env.DEFAULT_CONNECT_HOST || "join.aude.kr").trim().toLowerCase();
-/** 엣지 이름의 상위 도메인 (join.aude.kr → aude.kr) */
+export const edgeHost = () => (process.env.SHIELD_EDGE_HOST || process.env.DEFAULT_CONNECT_HOST || "join.audest.kr").trim().toLowerCase();
+/** 엣지 이름의 상위 도메인 (join.audest.kr → audest.kr) */
 const edgeBase = () => edgeHost().split(".").slice(1).join(".") || edgeHost();
 /** 손님에게 보여주는 접속 주소: 용도마다 따로 (모두 엣지를 가리키는 CNAME) */
 export const sshHost = () => (process.env.SSH_PUBLIC_HOST || `ssh.${edgeBase()}`).trim().toLowerCase();

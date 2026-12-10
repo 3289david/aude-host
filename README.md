@@ -9,7 +9,7 @@
 | `apps/web` | Next.js 16 웹 (랜딩, 대시보드, 서버 패널, 결제, 포인트, 관리자, 공개 API v1) |
 | `apps/worker` | 백그라운드 작업: 가상화폐 입금 감지, 만료/정지/삭제, 리소스 수집, 크래시 감지·자동 재시작, 헬스체크, 선주문 이행, 플러그인 빌드, 배포 복구 |
 | `apps/bot` | discord.js 봇: 서버 원격 제어, 티켓, 포인트 적립, AI 모더레이션/요약, 멘션 가드, 안티스팸, 임시 음성채널, 자동 갱신 패널(노드/통계/링크트리/규칙), 크래시 알림, 설문/투표 |
-| `apps/ssh-gateway` | `ssh <코드>@ssh.aude.kr` 1회용 코드 SSH 게이트웨이 |
+| `apps/ssh-gateway` | `ssh <코드>@ssh.audest.kr` 1회용 코드 SSH 게이트웨이 |
 | `apps/mc-shield` | 마인크래프트 접속 방어 프록시 (봇 접속·핑·로그인 폭주 차단, 서버 목록 캐시, 공격 모드 재접속 확인) |
 | `apps/lxc-agent` | LXC 노드 에이전트 (Incus CLI 래퍼). 각 VPS 노드 호스트에 따로 설치 |
 | `packages/db` | Drizzle ORM 스키마와 마이그레이션 (PostgreSQL) |
@@ -50,7 +50,7 @@ DATABASE_URL=... npm run make-admin -- you@example.com
 
 ### Pterodactyl
 - Application API 키(`PTERO_APP_KEY`)와 **루트 관리자 계정의** Client API 키(`PTERO_CLIENT_KEY`)가 필요합니다. 모든 서버 조작(콘솔/파일/백업/스케줄)은 Client API 로 합니다.
-- 브라우저가 Wings 웹소켓에 직접 붙으므로 각 노드의 `/etc/pterodactyl/config.yml` 에 `allowed_origins: ["https://dash.aude.kr"]` 를 추가하세요. 업로드도 브라우저에서 Wings 로 직접 갑니다.
+- 브라우저가 Wings 웹소켓에 직접 붙으므로 각 노드의 `/etc/pterodactyl/config.yml` 에 `allowed_origins: ["https://dash.audest.kr"]` 를 추가하세요. 업로드도 브라우저에서 Wings 로 직접 갑니다.
 - 노드 이전은 Pterodactyl 의 공개 API 에 전송 엔드포인트가 없어 "백업 → 새 노드에 생성 → 백업 파일 내려받아 압축 해제 → 기존 서버 삭제" 방식으로 구현했습니다. 백업 저장소(local/S3)가 정상이어야 합니다.
 - 텔레그램 봇 템플릿은 `BOT_TOKEN` (변경 시 `TELEGRAM_TOKEN_VAR`), 선택적으로 `WEBHOOK_URL`, `WEBHOOK_SECRET` 변수가 있는 egg 를 쓰세요.
 
@@ -63,7 +63,7 @@ DATABASE_URL=... npm run make-admin -- you@example.com
 ```bash
 ssh-keygen -t ed25519 -f /etc/aude/ssh_host_ed25519_key -N ""
 ```
-`ssh.aude.kr` DNS 를 게이트웨이 서버로 향하게 하고 22번 포트를 엽니다.
+`ssh.audest.kr` DNS 를 게이트웨이 서버로 향하게 하고 22번 포트를 엽니다.
 
 ### 결제
 - **무통장 입금**: 은행 입금 알림을 받아 `/api/webhooks/bank` 로 `{id, depositorName, amount, depositedAt}` 를 보내는 중계가 필요합니다. 헤더 `X-Aude-Signature` = `hex(HMAC-SHA256(BANK_WEBHOOK_SECRET, 본문))`. 하나은행 가상계좌 API 는 기업 계약이 필요해 이 중계 부분은 계약한 방식(가상계좌 PG, 입금 알림 서비스 등)에 맞춰 붙여야 합니다. 중계가 없으면 관리자 > 주문 · 입금에서 통장 입금을 수동 등록하면 입금자명+금액으로 자동 매칭됩니다.

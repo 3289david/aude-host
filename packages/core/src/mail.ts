@@ -26,7 +26,7 @@ export type MailAttachment = { filename: string; content: string | Buffer; conte
 
 export async function sendMail(to: string, subject: string, html: string, opts: { attachments?: MailAttachment[]; replyTo?: string } = {}): Promise<void> {
   await getTransport().sendMail({
-    from: envOpt("MAIL_FROM", `${APP_NAME} <noreply@aude.kr>`),
+    from: envOpt("MAIL_FROM", `${APP_NAME} <noreply@audest.kr>`),
     to,
     subject: `[${APP_NAME}] ${subject}`,
     html: layout(subject, html),

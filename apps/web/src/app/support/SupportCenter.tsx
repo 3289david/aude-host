@@ -155,7 +155,7 @@ function Bubble({ role, body, typing }: { role: Role; body: string; typing?: boo
 }
 
 /** 다른 연락 방법: 한 줄 */
-// 많이 묻는 것 · 많이 보는 가이드 (FAQ · 가이드는 aude.kr 에 있어서 a 로 연다)
+// 많이 묻는 것 · 많이 보는 가이드 (FAQ · 가이드는 audest.kr 에 있어서 a 로 연다)
 const TOP_FAQ = ["start", "price", "minecraft", "trouble", "included"].map((id) => FAQ.find((g) => g.id === id)!.items[0]!);
 const TOP_DOCS = ["free-server", "plugins", "discord-bot", "backups", "files", "ai"].map((s) => DOCS.find((d) => d.slug === s)!);
 

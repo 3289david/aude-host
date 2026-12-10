@@ -227,9 +227,9 @@ test("게이트웨이: 들어온 포트로 게임 서버를 고르고, 서버마
   await talk(g.pa, loginReq("Alex", "play.anything"));
   assert.equal(fake.logins[n]![12], 0x21, "PROXY 헤더가 붙어야 함");
   n = fake.logins.length;
-  const r = await talk(g.pb, loginReq("Steve", "join.aude.kr"));
+  const r = await talk(g.pb, loginReq("Steve", "join.audest.kr"));
   assert.equal(r.data.toString(), "WELCOME");
-  assert.ok(fake.logins[n]!.equals(loginReq("Steve", "join.aude.kr")), "PROXY 없이 원본 그대로");
+  assert.ok(fake.logins[n]!.equals(loginReq("Steve", "join.audest.kr")), "PROXY 없이 원본 그대로");
   await g.close();
 });
 
@@ -241,9 +241,9 @@ test("게이트웨이: 한 서버가 공격받아도 다른 서버의 손님은 
   // a 포트에 연결 폭주 → a 만 공격 모드
   await Promise.all(Array.from({ length: 12 }, () => talk(g.pa, Buffer.alloc(0), 150)));
   assert.ok(g.evs.some((e) => e.kind === "attack_start" && e.localPort === g.pa), "a 포트 공격 알림");
-  const onA = await talk(g.pa, loginReq("NewOnA", "join.aude.kr"));
+  const onA = await talk(g.pa, loginReq("NewOnA", "join.audest.kr"));
   assert.match(textOf(onA.data), /보안 확인/, "a 는 처음 보는 IP 를 한 번 확인");
-  const onB = await talk(g.pb, loginReq("NewOnB", "join.aude.kr"));
+  const onB = await talk(g.pb, loginReq("NewOnB", "join.audest.kr"));
   assert.equal(onB.data.toString(), "WELCOME", "b 는 그대로 통과");
   await g.close();
 });

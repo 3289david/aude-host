@@ -2,7 +2,7 @@
 # Audefend 게이트웨이 설치 (Ubuntu 24.04, root 로 실행)
 #
 #   bash gateway-setup.sh <번호> <관리서버 URL> <에이전트 토큰> [집 서버 공개키]
-#   예) bash gateway-setup.sh 1 https://dash.aude.kr ags_xxx
+#   예) bash gateway-setup.sh 1 https://dash.audest.kr ags_xxx
 #
 # ⚠ 이 서버의 관리용 SSH 는 2222 번으로 옮겨요 (22 번은 손님 SSH 용). 다음부터 ssh -p 2222 로 접속하세요.
 #   옮기기 싫으면 ADMIN_SSH_PORT=22 bash gateway-setup.sh … (그러면 손님 SSH 는 이 게이트웨이를 거치지 않아요)
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 N="${1:?번호(1, 2, …)를 넣어 주세요}"
-CONTROL="${2:?관리 서버 URL 을 넣어 주세요 (예: https://dash.aude.kr)}"
+CONTROL="${2:?관리 서버 URL 을 넣어 주세요 (예: https://dash.audest.kr)}"
 TOKEN="${3:?관리자 › Audefend 에서 받은 ags_ 토큰을 넣어 주세요}"
 ORIGIN_PUB="${4:-}"
 [[ "$N" =~ ^[0-9]+$ ]] && (( N >= 1 && N <= 250 )) || { echo "번호는 1~250"; exit 1; }

@@ -1,4 +1,4 @@
-// 로컬에서 aude.kr(로그인 없이 보는 곳)을 따로 보려고 3001 → 3000 으로 넘겨준다.
+// 로컬에서 audest.kr(로그인 없이 보는 곳)을 따로 보려고 3001 → 3000 으로 넘겨준다.
 // Host 헤더(localhost:3001)는 그대로 둬서, 앱이 "랜딩 쪽 요청" 으로 알아본다.
 import http from "node:http";
 import net from "node:net";
@@ -25,4 +25,4 @@ server.on("upgrade", (req, socket, head) => {
   });
   up.on("error", () => socket.destroy()); socket.on("error", () => up.destroy());
 });
-server.listen(FROM, () => console.log(`[dev] aude.kr (랜딩) http://localhost:${FROM}  ·  dash http://localhost:${TO}`));
+server.listen(FROM, () => console.log(`[dev] audest.kr (랜딩) http://localhost:${FROM}  ·  dash http://localhost:${TO}`));

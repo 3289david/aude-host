@@ -21,7 +21,7 @@ async function announcements() {
   } catch { return []; }
 }
 
-/** 지금 보는 곳이 aude.kr(로그인 없이 보는 곳)인지. MARKETING_URL 이 없으면 한 곳에서 전부 */
+/** 지금 보는 곳이 audest.kr(로그인 없이 보는 곳)인지. MARKETING_URL 이 없으면 한 곳에서 전부 */
 async function site() {
   const mk = process.env.MARKETING_URL, app = process.env.APP_URL ?? "";
   if (!mk) return { split: false, pub: false, app: "", home: "/" };
@@ -44,7 +44,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
   const pubNav = [{ href: "/shield", label: "Audefend" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: "/docs", label: "가이드" }, { href: "/reviews", label: "후기" }];
   const actions = <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
-  // dash.aude.kr: 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
+  // dash.audest.kr: 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
   if (where.split && !where.pub && user) {
     const items: SideItem[] = [
       { href: "/dashboard", label: L("nav.dashboard"), icon: "home" },
@@ -89,10 +89,10 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
       <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 md:gap-8">
-          {/* 로그인 전 dash 화면에서는 로고가 aude.kr 로 */}
+          {/* 로그인 전 dash 화면에서는 로고가 audest.kr 로 */}
           <a href={where.pub || user ? "/" : where.home} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Audest Hosting</a>
           {where.pub ? (
-            // aude.kr: 소개 메뉴만. 관리는 dash 로
+            // audest.kr: 소개 메뉴만. 관리는 dash 로
             <>
               <nav className="hidden min-w-0 flex-1 items-center gap-6 whitespace-nowrap text-sm text-muted md:flex">
                 {pubNav.map((i) => <Link key={i.href} href={i.href} className="hover:text-white">{i.label}</Link>)}

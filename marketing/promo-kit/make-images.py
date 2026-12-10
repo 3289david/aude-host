@@ -84,7 +84,7 @@ text(d, (64, 170), "마크 서버 무료로 열기", font(64))
 text(d, (64, 250), "친구들이랑 바로 같이", font(64), fill=(163, 230, 140))
 text(d, (64, 350), "7일마다 버튼 한 번이면 계속 무료입니다", font(30, False), fill=MUTED)
 chips(d, 64, 410, ["모드팩 눌러서 설치", "폰 친구도 같이", "서버 공격 기본 차단"], font(24))
-pill(d, 64, 500, "aude.kr 에서 무료로 받기", font(30))
+pill(d, 64, 500, "audest.kr 에서 무료로 받기", font(30))
 save(im, "mc-thumbnail-1200x630.png")
 
 # 2) 디스코드 서버 홍보 배너 960x540
@@ -96,7 +96,7 @@ text(d, (52, 150), "디스코드 봇", font(60))
 text(d, (52, 225), "24시간 켜 두기", font(60), fill=(165, 175, 255))
 text(d, (52, 315), "한 달 500원부터 · 무료 1GB 하나", font(28, False), fill=MUTED)
 chips(d, 52, 370, ["Node.js", "Python", "Bun", "Java"], font(22))
-pill(d, 52, 440, "aude.kr", font(28))
+pill(d, 52, 440, "audest.kr", font(28))
 save(im, "discord-banner-960x540.png")
 
 # 3) 개발자 커뮤니티 OG 1200x630
@@ -111,7 +111,7 @@ text(d, (92, 228), "→ 봇 서버가 새 코드로 자동 배포", font(28, Fal
 text(d, (92, 274), "→ 500원 / 30일 · 자동 결제 없음", font(28, False), fill=MUTED)
 text(d, (64, 380), "봇 · 웹 · DB 를 한 곳에서", font(52))
 text(d, (64, 455), "GitHub 자동 배포 · MySQL / PostgreSQL / Redis", font(26, False), fill=MUTED)
-pill(d, 64, 520, "aude.kr", font(28))
+pill(d, 64, 520, "audest.kr", font(28))
 save(im, "dev-og-1200x630.png")
 
 # 4) 인스타 정사각 1080x1080: 무료 마크
@@ -121,7 +121,7 @@ a = art("minecraft.webp", 640); im.paste(a, ((1080 - a.width) // 2, 400), a)
 brand(im, d, 72, 64, 60)
 text(d, (540, 200), "친구들이랑 마크 하고 싶을 때", font(44, False), fill=MUTED, anchor="mm")
 text(d, (540, 290), "서버, 공짜로 열 수 있습니다", font(76), anchor="mm")
-pill(d, 540 - 230, 960, "aude.kr · 무료 마크 서버", font(34))
+pill(d, 540 - 230, 960, "audest.kr · 무료 마크 서버", font(34))
 save(im, "insta-free-mc-1080.png")
 
 # 5) 인스타 정사각 1080x1080: 공격 차단
@@ -144,7 +144,7 @@ brand(im, d, 72, 110, 70)
 text(d, (540, 340), "마크 서버", font(120), anchor="mm")
 text(d, (540, 490), "1분 만에 공짜로", font(120), fill=(163, 230, 140), anchor="mm")
 text(d, (540, 1560), "24시간 켜짐 · 친구 10명 정도", font(46, False), fill=MUTED, anchor="mm")
-pill(d, 540 - 160, 1680, "aude.kr", font(56), pad=(60, 24))
+pill(d, 540 - 160, 1680, "audest.kr", font(56), pad=(60, 24))
 save(im, "shorts-cover-1080x1920.png")
 
 # 7) 디스코드 프로필 · 카페 대표 이미지용 아이콘 512

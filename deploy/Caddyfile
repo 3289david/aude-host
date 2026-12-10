@@ -5,7 +5,7 @@
 	}
 }
 
-aude.kr, dash.aude.kr {
+audest.kr, dash.audest.kr {
 	reverse_proxy 127.0.0.1:3000
 }
 
