@@ -40,8 +40,8 @@ async function site() {
 export async function Shell({ children, wide, bare, dark = true, stars = false, hero }: { children: React.ReactNode; wide?: boolean; bare?: boolean; dark?: boolean; stars?: boolean; hero?: Hero }) {
   const [user, locale, ann, where] = await Promise.all([getUser().catch(() => null), getLocale(), announcements(), site()]);
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
-  // 처음 온 사람이 헷갈리지 않게 위 메뉴는 4개만. 나머지는 아래(footer)에
-  const pubNav = [{ href: "/pricing", label: "요금제" }, { href: "/docs", label: "가이드" }, { href: "/reviews", label: "후기" }, { href: "/faq", label: "자주 묻는 질문" }];
+  // 위 메뉴는 6개. 자주 묻는 질문 · 블로그 · 서비스 상태는 아래(footer)에
+  const pubNav = [{ href: "/shield", label: "Audefend" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: "/docs", label: "가이드" }, { href: "/reviews", label: "후기" }];
   const actions = <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
   // dash.aude.kr: 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
