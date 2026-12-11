@@ -79,6 +79,21 @@ footer.band{color:var(--mut);font-size:14px}
 <nav class="scroll" id="nav"></nav>
 <main id="main"></main>
 
+<section class="band" id="sale"><div class="wrap">
+  <h2 style="font-size:32px;margin:0 0 6px">할인 이미지</h2>
+  <p class="where">크리스마스 특가 글과 같이 올립니다. 12월 26일부터는 할인 띠가 없는 원래 이미지를 씁니다. 첫 유료 서버 반값 이미지는 기간이 없어서 계속 써도 됩니다. 블로그와 개발자 커뮤니티에는 할인 이미지를 쓰지 않습니다.</p>
+  <div class="facts" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <figure style="margin:0"><img src="img/xmas-sale-1080.png" alt="크리스마스 특가 · 인스타 피드 1080×1080" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">크리스마스 특가 · 인스타 피드 1080×1080</figcaption></figure>
+    <figure style="margin:0"><img src="img/xmas-story-1080x1920.png" alt="크리스마스 특가 · 스토리 · 쇼츠 1080×1920" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">크리스마스 특가 · 스토리 · 쇼츠 1080×1920</figcaption></figure>
+    <figure style="margin:0"><img src="img/xmas-discord-960x540.png" alt="크리스마스 특가 · 디스코드 공지 960×540" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">크리스마스 특가 · 디스코드 공지 960×540</figcaption></figure>
+    <figure style="margin:0"><img src="img/xmas-thumb-1200x630.png" alt="크리스마스 특가 · 카페 · 커뮤니티 썸네일 1200×630" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">크리스마스 특가 · 카페 · 커뮤니티 썸네일 1200×630</figcaption></figure>
+    <figure style="margin:0"><img src="img/mc-thumbnail-1200x630-sale.png" alt="마크 썸네일 + 할인 띠 1200×630" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">마크 썸네일 + 할인 띠 1200×630</figcaption></figure>
+    <figure style="margin:0"><img src="img/discord-banner-960x540-sale.png" alt="디스코드 배너 + 할인 띠 960×540" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">디스코드 배너 + 할인 띠 960×540</figcaption></figure>
+    <figure style="margin:0"><img src="img/insta-free-mc-1080-sale.png" alt="인스타 무료 마크 + 할인 띠 1080×1080" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">인스타 무료 마크 + 할인 띠 1080×1080</figcaption></figure>
+    <figure style="margin:0"><img src="img/shorts-cover-1080x1920-sale.png" alt="쇼츠 커버 + 할인 띠 1080×1920" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">쇼츠 커버 + 할인 띠 1080×1920</figcaption></figure>
+    <figure style="margin:0"><img src="img/first-server-1080.png" alt="첫 유료 서버 반값 · 인스타 1080×1080 (기간 없음)" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">첫 유료 서버 반값 · 인스타 1080×1080 (기간 없음)</figcaption></figure>
+  </div>
+</div></section>
 <section class="band" id="price"><div class="wrap">
   <h2 style="font-size:32px;margin:0 0 6px">글에 쓴 숫자 (2026년 12월 기준)</h2>
   <p class="where">내부 확인용입니다. 값이 바뀌면 글도 같이 고칩니다. 모두 30일 기준, 자동 결제 없음.</p>
@@ -325,7 +340,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 document.getElementById("facts").innerHTML=FACTS.map(([b,s])=>`<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 document.getElementById("strip").innerHTML=IMGS.map(([src,cap])=>`<figure><img src="${src}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`).join("");
 document.getElementById("plan").innerHTML=PLAN.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
-document.getElementById("nav").innerHTML=CH.map((c,i)=>(i===0||CH[i-1].group!==c.group?`<a href="#g-${c.group}" style="border-color:var(--brand);color:var(--lav)">${esc(GROUPS[c.group][0])}</a>`:"")+`<a href="#${c.id}">${esc(c.name)}</a>`).join("")+`<a href="#blank">글자 없는 이미지</a><a href="#price">숫자 확인</a>`;
+document.getElementById("nav").innerHTML=CH.map((c,i)=>(i===0||CH[i-1].group!==c.group?`<a href="#g-${c.group}" style="border-color:var(--brand);color:var(--lav)">${esc(GROUPS[c.group][0])}</a>`:"")+`<a href="#${c.id}">${esc(c.name)}</a>`).join("")+`<a href="#sale" style="border-color:#e23c48;color:#ffb3b9">할인 이미지</a><a href="#blank">글자 없는 이미지</a><a href="#price">숫자 확인</a>`;
 let n=0;
 document.getElementById("main").innerHTML=CH.map((c,ci)=>(ci===0||CH[ci-1].group!==c.group?`<section class="band" id="g-${c.group}" style="background:#0f0c22;border-bottom:1px solid var(--line)"><div class="wrap"><h2 style="font-size:clamp(30px,4vw,44px);margin:0 0 6px">${esc(GROUPS[c.group][0])}</h2><p class="where" style="margin:0">${esc(GROUPS[c.group][1])}</p></div></section>`:"")+`<section class="ch band" id="${c.id}"><div class="wrap">
   <h2>${esc(c.name)}</h2><ol class="places">${c.places.map(([nm,u,w])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(nm)}</a><span>${esc(w)}</span></li>`).join("")}</ol>
