@@ -7,18 +7,21 @@ const DUMMY = hashPassword("aude-dummy-password");
 import { route, body, rateLimit, HttpError, ok } from "@/lib/http";
 import { createSession, clientIp } from "@/lib/session";
 import { recordLogin } from "@/lib/auth";
+import { requireCaptcha } from "@/lib/captcha";
 
 const Schema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
   totp: z.string().regex(/^\d{6}$/).optional(),
   fingerprint: z.string().max(128).optional(),
+  altcha: z.string().max(8000).optional(),
 });
 
 export const POST = route(async (req) => {
   const ip = await clientIp();
   await rateLimit(`login:${ip}`, 20, 900);
   const b = await body(req, Schema);
+  await requireCaptcha(b.altcha);
   await rateLimit(`login-email:${b.email.toLowerCase()}`, 10, 900);
   const user = await db.query.users.findFirst({ where: eq(t.users.email, b.email.toLowerCase().trim()) });
   const good = verifyPassword(b.password, user?.passwordHash ?? DUMMY);

@@ -1,11 +1,12 @@
 "use client";
 import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { safeNext } from "@aude/core/safeNext";
 import { api, fingerprint } from "@/lib/api";
 import { Button, Input, Field, toast } from "./ui";
+import { Captcha, type CaptchaHandle } from "./Captcha";
 
 const ERRORS: Record<string, string> = {
   oauth_state: "로그인 요청이 만료됐어요.", oauth_token: "디스코드 인증에 실패했어요.", banned: "이용이 제한된 계정이에요.",
@@ -21,18 +22,19 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [f, setF] = useState({ email: "", password: "", name: "", totp: "", agree: false });
   const [needTotp, setNeedTotp] = useState(false);
   const [busy, setBusy] = useState(false);
+  const captcha = useRef<CaptchaHandle>(null);
   const err = sp.get("error") ?? (sp.get("verify") === "invalid" ? "invalid" : null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const fp = await fingerprint();
+      const [fp, altcha] = await Promise.all([fingerprint(), captcha.current?.token()]);
       if (mode === "login") {
-        const r = await api<{ needsTotp?: boolean }>("/api/auth/login", { body: { email: f.email, password: f.password, totp: f.totp || undefined, fingerprint: fp } });
+        const r = await api<{ needsTotp?: boolean }>("/api/auth/login", { body: { email: f.email, password: f.password, totp: f.totp || undefined, fingerprint: fp, altcha } });
         if (r.needsTotp) { setNeedTotp(true); return; }
       } else {
-        await api("/api/auth/register", { body: { email: f.email, password: f.password, name: f.name, fingerprint: fp, agree: f.agree } });
+        await api("/api/auth/register", { body: { email: f.email, password: f.password, name: f.name, fingerprint: fp, agree: f.agree, altcha } });
         toast.ok("가입했어요. 인증 메일도 보냈어요.");
       }
       navTo(router, safeNext(next));
@@ -61,6 +63,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-white/[0.03] p-3.5 text-sm transition hover:border-accent/40"><input type="checkbox" checked={f.agree} onChange={(e) => setF({ ...f, agree: e.target.checked })} className="mt-0.5" /><span><Link href="/legal/terms" className="underline" target="_blank">약관</Link>과 <Link href="/legal/privacy" className="underline" target="_blank">개인정보처리방침</Link>에 동의</span></label>
           </>
         )}
+        <Captcha ref={captcha} />
         <Button className="w-full !py-3 !text-base" loading={busy} disabled={mode === "register" && !f.agree}>{mode === "login" ? "로그인" : "가입하기"}</Button>
       </form>
       <div className="mt-6 flex justify-between text-sm text-muted">
