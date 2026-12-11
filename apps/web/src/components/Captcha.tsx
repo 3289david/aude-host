@@ -65,7 +65,9 @@ export const Captcha = forwardRef<CaptchaHandle>(function Captcha(_, ref) {
     },
   }), []);
 
+  // altcha-widget 은 기본이 인라인이라 폼의 간격(space-y)이 먹지 않는다: 블록으로 감싼다
   return (
+    <div className="block w-full">
     <altcha-widget
       ref={el as React.Ref<HTMLElement>}
       challenge="/api/altcha"
@@ -84,7 +86,9 @@ export const Captcha = forwardRef<CaptchaHandle>(function Captcha(_, ref) {
         "--altcha-color-success": "#22c55e",
         "--altcha-color-error": "#ef4444",
         "--altcha-color-neutral": "#9ca3af",
+        display: "block",
       } as React.CSSProperties}
     />
+    </div>
   );
 });
