@@ -42,7 +42,20 @@ export async function firstServerEligible(userId: string): Promise<"ok" | "phone
   const ids = [userId, ...same.map((x) => x.id)];
   const [bought] = await db.select({ id: t.orders.id }).from(t.orders)
     .where(and(inArray(t.orders.userId, ids), inArray(t.orders.type, NEW_SERVER_TYPES), inArray(t.orders.status, ["PAID", "FULFILLED"]), gt(t.orders.amountKrw, 0))).limit(1);
-  return bought ? "used" : "ok";
+  if (bought) return "used";
+  // 반값 주문을 여러 개 만들어 두고 한꺼번에 결제하지 못하게: 반값이 붙은 결제 대기 주문이 있으면 그걸 먼저
+  const [pending] = await db.select({ id: t.orders.id }).from(t.orders)
+    .where(and(inArray(t.orders.userId, ids), eq(t.orders.status, "PENDING"), gt(t.orders.expiresAt, new Date()), sql`${t.orders.payload}->>'discountLabel' like ${FIRST_SERVER_LABEL + "%"}`)).limit(1);
+  return pending ? "used" : "ok";
+}
+
+const FIRST_SERVER_LABEL = "첫 유료 서버";
+
+/** 결제 대기 중인 주문에 이미 붙은 쿠폰 (같은 쿠폰으로 주문을 여러 개 만들어 한 번에 결제하지 못하게) */
+export async function couponsInPendingOrders(userId: string): Promise<Set<string>> {
+  const rows = await db.select({ c: t.orders.couponId }).from(t.orders)
+    .where(and(eq(t.orders.userId, userId), eq(t.orders.status, "PENDING"), gt(t.orders.expiresAt, new Date()), sql`${t.orders.couponId} is not null`));
+  return new Set(rows.map((r) => r.c!).filter(Boolean));
 }
 
 export type Discount = { krw: number; label: string; couponId: string | null };
@@ -67,7 +80,7 @@ export async function bestDiscount(userId: string, type: OrderType, amount: numb
   if (amount > 0 && SERVER_ORDER_TYPES.includes(type)) {
     if (xmasUntil()) options.push({ krw: Math.floor((amount * XMAS_PERCENT) / 100), label: `크리스마스 특가 ${XMAS_PERCENT}%`, couponId: null });
     if (NEW_SERVER_TYPES.includes(type) && (await firstServerEligible(userId)) === "ok") {
-      options.push({ krw: Math.floor((amount * FIRST_SERVER_PERCENT) / 100), label: `첫 유료 서버 ${FIRST_SERVER_PERCENT}%`, couponId: null });
+      options.push({ krw: Math.floor((amount * FIRST_SERVER_PERCENT) / 100), label: `${FIRST_SERVER_LABEL} ${FIRST_SERVER_PERCENT}%`, couponId: null });
     }
     // 내 쿠폰 (친구 초대 · 이벤트로 받은 것): 아직 안 쓰고 안 끝났고 이 주문에 쓸 수 있는 것
     const mine = noCoupon ? [] : await db.select().from(t.coupons).where(and(
@@ -75,7 +88,9 @@ export async function bestDiscount(userId: string, type: OrderType, amount: numb
       or(isNull(t.coupons.expiresAt), gt(t.coupons.expiresAt, new Date())),
       or(isNull(t.coupons.maxUses), sql`${t.coupons.usedCount} < ${t.coupons.maxUses}`),
     ));
+    const pending = mine.length ? await couponsInPendingOrders(userId) : new Set<string>();
     for (const c of mine) {
+      if (pending.has(c.id)) continue;
       if (c.appliesTo.length && !c.appliesTo.includes(type)) continue;
       if (amount < c.minAmount) continue;
       const [u] = await db.select({ n: sql<number>`count(*)::int` }).from(t.couponUses).where(and(eq(t.couponUses.couponId, c.id), eq(t.couponUses.userId, userId)));

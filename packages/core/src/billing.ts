@@ -6,7 +6,7 @@ import { changePoints } from "./points";
 import { quotePool, createPool, createPoolServer, extendPool, poolAccess, poolCategory, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
-import { bestDiscount, couponUsedOn } from "./events";
+import { bestDiscount, couponUsedOn, couponsInPendingOrders, SERVER_ORDER_TYPES } from "./events";
 
 /** 결제 전에 보여 줄 금액: 원래 가격 · 할인 · 낼 돈 */
 export async function previewOrder(userId: string, type: OrderType, payload: OrderPayload) {
@@ -61,7 +61,8 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
     }
     case "POOL": {
       // 가격은 만들 서버 종류(앱)에 따라 다르다
-      const egg = payload.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, payload.eggId), columns: { category: true } }) : null;
+      const egg = payload.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, payload.eggId), columns: { category: true, enabled: true } }) : null;
+      if (!egg || !egg.enabled) throw new Error("만들 서버 종류를 골라 주세요.");
       return quotePool({ memoryMb: Number(payload.memoryMb), diskMb: Number(payload.diskMb), cpuPercent: Number(payload.cpuPercent) }, { category: egg?.category });
     }
     case "POOL_RENEWAL": {
@@ -83,6 +84,8 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
 export async function validateCoupon(userId: string, code: string, type: OrderType, amount: number) {
   const c = await db.query.coupons.findFirst({ where: eq(t.coupons.code, code.trim().toUpperCase()) });
   if (!c) throw new Error("존재하지 않는 쿠폰이에요.");
+  // 포인트는 돈처럼 쓰이니 할인해서 살 수 없다
+  if (!SERVER_ORDER_TYPES.includes(type)) throw new Error("이 주문에는 사용할 수 없는 쿠폰이에요.");
   if (c.ownerUserId && c.ownerUserId !== userId) throw new Error("본인 쿠폰만 사용할 수 있어요.");
   if (c.expiresAt && c.expiresAt < new Date()) throw new Error("만료된 쿠폰이에요.");
   if (c.maxUses !== null && c.usedCount >= c.maxUses) throw new Error("사용 한도를 초과한 쿠폰이에요.");
@@ -90,6 +93,7 @@ export async function validateCoupon(userId: string, code: string, type: OrderTy
   if (amount < c.minAmount) throw new Error(`최소 주문 금액 ${c.minAmount.toLocaleString()}원 이상에서 사용 가능해요.`);
   const [u] = await db.select({ n: count() }).from(t.couponUses).where(and(eq(t.couponUses.couponId, c.id), eq(t.couponUses.userId, userId)));
   if ((u?.n ?? 0) >= c.perUser) throw new Error("이미 사용한 쿠폰이에요.");
+  if ((await couponsInPendingOrders(userId)).has(c.id)) throw new Error("이 쿠폰을 쓴 결제 대기 주문이 있어요. 그 주문을 결제하거나 취소해 주세요.");
   const discount = Math.min(amount, c.percentOff ? Math.floor((amount * c.percentOff) / 100) : c.amountOff ?? 0);
   return { coupon: c, discount };
 }

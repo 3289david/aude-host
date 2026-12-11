@@ -12,6 +12,8 @@ async function serverOf(token: string) {
 }
 
 export const GET = route<{ token: string }>(async (_req, { token }) => {
+  // 링크 주소를 마구 넣어 보며 찾지 못하게
+  await rateLimit(`join-view:${await clientIp()}`, 60, 600);
   const s = await serverOf(token);
   return { name: s.name, bedrock: s.bedrock === "ON" };
 });

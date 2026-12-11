@@ -6,7 +6,11 @@
 }
 
 audest.kr, dash.audest.kr {
-	reverse_proxy 127.0.0.1:3000
+	reverse_proxy 127.0.0.1:3000 {
+		# 앱은 손님 IP 를 이 헤더로 읽는다. 손님이 보낸 같은 이름의 헤더는 믿지 않는다 (로그인 횟수 제한 우회 방지)
+		header_up X-Real-IP {remote_host}
+		header_up -CF-Connecting-IP
+	}
 }
 
 # 예전 도메인(aude.kr): 북마크 · 공유된 링크가 끊기지 않게 같은 경로로 새 도메인에 넘긴다 (DNS 는 이 서버로)
@@ -22,5 +26,9 @@ https:// {
 	tls {
 		on_demand
 	}
-	reverse_proxy 127.0.0.1:3000
+	reverse_proxy 127.0.0.1:3000 {
+		# 앱은 손님 IP 를 이 헤더로 읽는다. 손님이 보낸 같은 이름의 헤더는 믿지 않는다 (로그인 횟수 제한 우회 방지)
+		header_up X-Real-IP {remote_host}
+		header_up -CF-Connecting-IP
+	}
 }

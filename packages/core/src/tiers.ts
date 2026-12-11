@@ -21,6 +21,9 @@ export function groupOf(category?: string | null): Group {
   return "light";
 }
 
+/** 이 서버 종류의 1GB 당 30일 가격 (비싼 종류를 싼 종류 가격으로 산 사양에 만들지 못하게 비교할 때) */
+export const perGbOf = (category?: string | null) => TABLE[groupOf(category)].perGbKrw;
+
 /** 요금제 이름: 묶음 안에서 작은 것부터 차례로 하나씩 (같은 이름이 두 번 나오지 않게) */
 const LADDER = ["미니", "스몰", "베이직", "라이트", "스탠다드", "플러스", "프로", "프로 플러스", "비즈니스", "울트라", "엔터프라이즈", "맥스", "메가", "기가"];
 

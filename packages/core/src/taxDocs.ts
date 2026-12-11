@@ -70,7 +70,7 @@ ${row("이메일", esc(u.email))}
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:6px">
 <tr><td style="${td};background:#f6f5f1;font-weight:600">품목</td><td style="${td};background:#f6f5f1;font-weight:600;text-align:center">수량</td><td style="${td};background:#f6f5f1;font-weight:600;text-align:right">금액</td></tr>
 <tr><td style="${td}">${esc(itemName(o))}</td><td style="${td};text-align:center">1</td><td style="${td};text-align:right">${won(listPrice)}</td></tr>
-${o.discountKrw ? `<tr><td style="${td}">쿠폰 할인</td><td style="${td}"></td><td style="${td};text-align:right">-${won(o.discountKrw)}</td></tr>` : ""}
+${o.discountKrw ? `<tr><td style="${td}">${esc(o.payload?.discountLabel ? `할인 (${o.payload.discountLabel})` : "쿠폰 할인")}</td><td style="${td}"></td><td style="${td};text-align:right">-${won(o.discountKrw)}</td></tr>` : ""}
 </table>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:10px">
 ${row("공급가액", won(supply))}

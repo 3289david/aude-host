@@ -26,6 +26,15 @@ async function owned(siteId: string, userId: string, isAdmin = false): Promise<S
   return s;
 }
 
+/** 우리 서비스 도메인: MARKETING_URL · APP_URL 의 호스트와 그 상위 도메인, 예전 도메인 */
+function ownDomains(): string[] {
+  const out = new Set(["audest.kr", "aude.kr"]);
+  for (const u of [process.env.MARKETING_URL, process.env.APP_URL, process.env.COOKIE_DOMAIN && `https://${process.env.COOKIE_DOMAIN.replace(/^\./, "")}`]) {
+    try { if (u) { const h = new URL(u).hostname.toLowerCase(); if (h.includes(".")) out.add(h); } } catch { /* 설정 없음 */ }
+  }
+  return [...out];
+}
+
 export async function listSites(userId: string) {
   return db.query.sites.findMany({ where: eq(t.sites.userId, userId), with: { domains: true }, orderBy: (x, { desc }) => desc(x.createdAt) });
 }
@@ -68,6 +77,8 @@ export async function addCustomDomain(siteId: string, userId: string, isAdmin: b
   const hostname = input.toLowerCase().trim().replace(/\.$/, "");
   if (!HOST_RE.test(hostname)) throw new Error("올바른 도메인이 아니에요.");
   if (subdomainBases().some((b) => hostname === b || hostname.endsWith(`.${b}`))) throw new Error("서브도메인으로 추가하세요.");
+  // 우리 도메인(audest.kr 등) 아래 이름은 손님 사이트로 쓸 수 없다: 로그인 쿠키가 audest.kr 전체에 걸려 있어서
+  if (ownDomains().some((b) => hostname === b || hostname.endsWith(`.${b}`))) throw new Error("이 도메인은 쓸 수 없어요.");
   if (await hostTaken(hostname)) throw new Error("이미 등록된 도메인이에요.");
   const [d] = await db.insert(t.siteDomains).values({ siteId, type: "CUSTOM", hostname, verified: false }).returning();
   return d!;
@@ -154,6 +165,7 @@ const TYPES: Record<string, string> = {
 export const contentType = (file: string) => TYPES[path.extname(file).slice(1).toLowerCase()] ?? "application/octet-stream";
 
 export async function siteForHost(host: string) {
+  if (ownDomains().some((b) => host === b || host.endsWith(`.${b}`))) return null;
   const d = await db.query.siteDomains.findFirst({ where: and(eq(t.siteDomains.hostname, host), eq(t.siteDomains.verified, true)), with: { site: true } });
   return d?.site ?? null;
 }

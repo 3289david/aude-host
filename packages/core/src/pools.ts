@@ -7,7 +7,7 @@ import { logActivity } from "./activity";
 import { randomToken } from "./security";
 
 const DAY = 86_400_000;
-import { tierFor } from "./tiers";
+import { tierFor, perGbOf, groupOf, GROUPS } from "./tiers";
 export { tiersFor, tierFor, tierName, groupOf, GROUPS } from "./tiers";
 
 export const POOL_PERIOD_DAYS = 30;
@@ -71,6 +71,17 @@ export async function poolCategory(poolId: string) {
     .where(and(eq(t.orders.type, "POOL"), sql`${t.orders.payload}->>'poolId' = ${poolId}`)).limit(1);
   const eggId = o?.payload.eggId;
   if (!eggId) return null;
+  const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, eggId), columns: { category: true } });
+  return egg?.category ?? null;
+}
+
+/** 이 사양을 살 때 고른 서버 종류. 주문 없이 받은 사양(관리자 지급 등)이나 예전 주문은 undefined (제한 없음) */
+async function purchasedCategory(poolId: string): Promise<string | null | undefined> {
+  const [o] = await db.select({ payload: t.orders.payload }).from(t.orders)
+    .where(and(eq(t.orders.type, "POOL"), sql`${t.orders.payload}->>'poolId' = ${poolId}`)).limit(1);
+  if (!o) return undefined;
+  const eggId = o.payload.eggId;
+  if (!eggId) return undefined; // 예전 주문: 종류를 나누기 전에 산 사양이라 막지 않는다
   const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, eggId), columns: { category: true } });
   return egg?.category ?? null;
 }
@@ -148,6 +159,12 @@ export async function createPoolServer(input: { userId: string; poolId: string; 
   checkFits(pool, await poolUsage(pool.id), want);
   const egg = input.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, input.eggId) }) : null;
   if (!egg || !egg.enabled || egg.category !== input.category) throw new Error("선택할 수 없는 템플릿이에요.");
+  // 마크 가격으로 산 사양에 더 비싼 봇 · 웹 · DB 서버를 만들지 못하게 (산 종류보다 1GB 당 가격이 높으면 안 됨)
+  const bought = await purchasedCategory(pool.id);
+  if (bought !== undefined && perGbOf(input.category) > perGbOf(bought)) {
+    const name = (c?: string | null) => GROUPS.find((g) => g.id === groupOf(c))?.name ?? "다른 종류";
+    throw new Error(`이 사양은 ${name(bought)} 가격으로 산 거라 ${name(input.category)} 서버는 만들 수 없어요. ${name(input.category)} 요금제로 따로 사 주세요.`);
+  }
 
   const backend = input.category === "GENERAL" ? "LXC" : "PTERODACTYL";
   const [plan] = await db.insert(t.plans).values({

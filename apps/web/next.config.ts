@@ -19,6 +19,8 @@ const config: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      // 마크 지도는 우리 지도 화면(/map/…, 서버 › 월드 탭) 안의 iframe 으로 연다. DENY 면 지도가 빈 칸이 된다
+      { source: "/api/map/:path*", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
     ];
   },
 };
