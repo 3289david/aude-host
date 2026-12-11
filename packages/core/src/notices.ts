@@ -1,0 +1,71 @@
+// 사용자에게 보내는 알림 메일 모음. 같은 알림이 두 번 가지 않게 key 로 한 번만 보낸다 (discordRewardKeys 를 한 번 쓰기 표로 쓴다).
+// 메일이 늦거나 실패해도 하던 일은 그대로 진행한다 (부르는 쪽은 기다리지 않아도 된다).
+import { db, t, eq } from "@aude/db";
+import { sendMail, button, escapeHtml as esc } from "./mail";
+import { appUrl } from "./env";
+
+type User = { id: string; email: string; name: string; deletedAt?: Date | null };
+
+/** key 가 처음이면 true (그 뒤로는 false) */
+export async function once(key: string): Promise<boolean> {
+  const [row] = await db.insert(t.discordRewardKeys).values({ key }).onConflictDoNothing().returning();
+  return !!row;
+}
+
+async function send(u: User, subject: string, html: string, inbox?: { title: string; body: string }) {
+  if (u.deletedAt || u.email.endsWith("@deleted.invalid")) return;
+  if (inbox) await db.insert(t.userMessages).values({ userId: u.id, title: inbox.title, body: inbox.body }).catch(() => undefined);
+  await sendMail(u.email, subject, html).catch((e) => console.error("[mail]", subject, e instanceof Error ? e.message : e));
+}
+
+const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+const p = (s: string) => `<p style="margin:0 0 10px">${s}</p>`;
+
+export const notices = {
+  welcome: (u: User) => send(u, "가입을 환영해요",
+    p(`${esc(u.name)}님, Audest Hosting 에 가입해 주셔서 고마워요.`) +
+    p("마인크래프트 서버 하나는 무료로 열 수 있어요. 7일마다 연장 버튼만 누르면 계속 무료예요.") +
+    p("처음 사는 유료 서버는 반값이에요. 휴대폰 인증을 하면 결제할 때 자동으로 붙어요.") +
+    button(appUrl("/order?mode=free&line=MINECRAFT"), "무료 서버 만들기")),
+
+  newLogin: (u: User, info: { ip: string; device: string; at: Date }) => send(u, "새 기기에서 로그인했어요",
+    p("처음 보는 기기에서 내 계정으로 로그인했어요.") +
+    `<table cellpadding="0" cellspacing="0" style="margin:8px 0 14px;font-size:14px"><tr><td style="color:#77756d;padding-right:14px">기기</td><td>${esc(info.device)}</td></tr><tr><td style="color:#77756d;padding-right:14px">IP</td><td>${esc(info.ip)}</td></tr><tr><td style="color:#77756d;padding-right:14px">시각</td><td>${esc(info.at.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }))}</td></tr></table>` +
+    p("본인이 맞으면 이 메일은 무시해도 돼요. 본인이 아니면 바로 비밀번호를 바꾸고 로그인한 기기를 모두 로그아웃해 주세요.") +
+    button(appUrl("/account?tab=security"), "보안 설정 열기")),
+
+  autoRenewed: (u: User, info: { name: string; points: number; until: Date; label?: string }) => send(u, "서버를 자동으로 연장했어요",
+    p(`"${esc(info.name)}" 서버를 포인트 ${won(info.points).replace("원", "")}점으로 30일 연장했어요.${info.label ? ` (${esc(info.label)} 적용)` : ""}`) +
+    p(`새 만료일은 ${esc(info.until.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" }))}이에요.`) +
+    button(appUrl("/servers"), "내 서버 보기"),
+    { title: "자동 연장", body: `"${info.name}" 서버를 포인트로 30일 연장했어요.` }),
+
+  autoRenewFailed: (u: User, info: { name: string; need: number; have: number; expiresAt: Date }) => send(u, "포인트가 모자라서 자동 연장을 못 했어요",
+    p(`"${esc(info.name)}" 서버를 연장하려면 포인트가 ${info.need.toLocaleString("ko-KR")}점 필요한데, 지금 ${info.have.toLocaleString("ko-KR")}점이 있어요.`) +
+    p(`${esc(info.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }))}에 만료돼요. 그 전에 포인트를 충전하면 자동으로 연장되고, 바로 결제해서 연장할 수도 있어요.`) +
+    button(appUrl("/servers"), "연장하기"),
+    { title: "자동 연장 실패", body: `포인트가 모자라서 "${info.name}" 서버를 자동으로 연장하지 못했어요.` }),
+
+  crashExplained: (u: User, info: { serverId: string; name: string; summary: string; fix: string; restarted: boolean }) => send(u, `"${info.name}" 서버가 멈췄어요`,
+    p(`"${esc(info.name)}" 서버가 갑자기 꺼졌어요.${info.restarted ? " 자동으로 다시 켰어요." : ""}`) +
+    `<div style="margin:12px 0;padding:14px 16px;background:#f6f5f1;border:1px solid #dcd9d0"><b>AI 가 로그를 읽어 봤어요</b><br>${esc(info.summary)}</div>` +
+    (info.fix ? p(`<b>이렇게 해 보세요</b><br>${esc(info.fix).replace(/\n/g, "<br>")}`) : "") +
+    p('<span style="color:#77756d;font-size:12px">AI 설명은 틀릴 수 있어요. 서버 화면의 콘솔에서 로그를 직접 확인할 수 있어요. 이 메일은 서버 설정에서 끌 수 있어요.</span>') +
+    button(appUrl(`/servers/${info.serverId}`), "서버 열기"),
+    { title: "서버 멈춤", body: `"${info.name}" 서버가 멈췄어요. ${info.summary}` }),
+
+  rewardCoupon: (u: User, info: { title: string; percent: number; code: string; days: number }) => send(u, `${info.title} 쿠폰을 드렸어요`,
+    p(`${esc(info.title)} 이벤트에 참여해 주셔서 고마워요. 유료 서버 ${info.percent}% 할인 쿠폰을 드렸어요.`) +
+    p(`쿠폰 번호는 <b>${esc(info.code)}</b>이고, ${info.days}일 동안 쓸 수 있어요. 결제할 때 가장 큰 할인 하나가 자동으로 붙어요.`) +
+    button(appUrl("/event"), "내 쿠폰 보기")),
+
+  ticketAnswered: (u: User, info: { ticketId: string; subject: string }) => send(u, "고객지원 답변이 왔어요",
+    p(`"${esc(info.subject)}" 문의에 답변이 등록됐어요.`) + button(appUrl(`/support/${info.ticketId}`), "답변 보기")),
+
+  accountDeleted: (email: string, name: string) => sendMail(email, "회원 탈퇴가 끝났어요",
+    p(`${esc(name)}님, 그동안 Audest Hosting 을 써 주셔서 고마워요.`) +
+    p("계정과 서버, 개인정보를 지웠어요. 결제 기록은 전자상거래법에 따라 5년 동안 이름 · 이메일 없이 보관해요.") +
+    p("다시 오시면 언제든 새로 가입할 수 있어요.")).catch(() => undefined),
+};
+
+export const userById = (id: string) => db.query.users.findFirst({ where: eq(t.users.id, id) });

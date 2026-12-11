@@ -6,7 +6,7 @@ import { syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setPr
 import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
-  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl,
+  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash,
 } from "@aude/core";
 
 const DAY = 86_400_000;
@@ -45,6 +45,9 @@ every("preorders", 5 * 60_000, async () => {
   for (const s of stuck) await fulfillOrder(s.id).catch(() => undefined);
 });
 
+// ── 포인트로 자동 연장 (만료 하루 전부터) ──
+every("autoRenew", 30 * 60_000, () => runAutoRenew());
+
 // ── 만료 / 갱신 알림 ──
 every("expiry", 10 * 60_000, async () => {
   const now = new Date();
@@ -79,8 +82,11 @@ every("expiry", 10 * 60_000, async () => {
     if (!ins) continue;
     const owner = await db.query.users.findFirst({ where: eq(t.users.id, s.ownerId) });
     if (!owner) continue;
-    await db.insert(t.userMessages).values({ userId: owner.id, title: "만료 예정", body: `"${s.name}" 서버가 곧 만료됩니다.` });
-    await sendMail(owner.email, "서버 만료 예정", `"${s.name}" 서버가 ${s.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 에 만료됩니다.${button(appUrl(`/servers/${s.id}`), "갱신하기")}`).catch(() => undefined);
+    if (owner.deletedAt) continue;
+    const pool = s.poolId ? await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, s.poolId) }) : null;
+    const auto = pool?.autoRenew ? " 자동 연장을 켜 두셔서, 포인트가 충분하면 만료 하루 전에 알아서 연장돼요." : "";
+    await db.insert(t.userMessages).values({ userId: owner.id, title: "만료 예정", body: `"${s.name}" 서버가 곧 만료됩니다.${auto}` });
+    await sendMail(owner.email, "서버 만료 예정", `"${s.name}" 서버가 ${s.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 에 만료됩니다.${auto}${button(appUrl(s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`), auto ? "서버 보기" : "갱신하기")}`).catch(() => undefined);
   }
   // 추가 리소스 만료
   const extras = await db.select().from(t.servers).where(and(isNotNull(t.servers.extraExpiresAt), lt(t.servers.extraExpiresAt, now), inArray(t.servers.status, ["ACTIVE", "SUSPENDED", "EXPIRED"])));
@@ -110,6 +116,8 @@ every("metrics", 60_000, async () => {
               await ops.power(s, "start");
               await logActivity({ serverId: s.id, action: "server.auto_restarted" });
             }
+            // AI 가 로그를 읽고 왜 멈췄는지 메일로 (기다리지 않는다)
+            void explainCrash(s, s.autoRestartCrash).catch((e) => systemLog("warn", "crash-explain", String(e), { serverId: s.id }));
           }
         }
       } catch { /* 노드 연결 실패는 건너뜀 */ }

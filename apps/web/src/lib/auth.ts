@@ -6,6 +6,8 @@ import { sendMail, button } from "@aude/core/mail";
 import { appUrl } from "@aude/core/env";
 import { notify } from "@aude/core/discord";
 import { clientIp } from "./session";
+import { notices } from "@aude/core/notices";
+import { deviceLine } from "./device";
 
 export async function issueEmailToken(userId: string, type: "VERIFY" | "RESET") {
   const token = randomToken(32);
@@ -41,6 +43,8 @@ export async function consumeEmailToken(token: string, type: "VERIFY" | "RESET")
 export async function recordLogin(userId: string, fingerprint?: string | null) {
   const ip = await clientIp();
   const h = await headers();
+  // 기록을 남기기 전에 아는 기기인지 본다 (메일은 기다리지 않는다)
+  await newDeviceAlert(userId, ip, fingerprint ?? null, h.get("user-agent")).catch(() => undefined);
   await db.insert(t.loginEvents).values({ userId, ip, fingerprint: fingerprint?.slice(0, 128) ?? null, userAgent: h.get("user-agent")?.slice(0, 300) ?? null });
   const conds = [eq(t.loginEvents.ip, ip)];
   const byIp = await db.selectDistinct({ userId: t.loginEvents.userId }).from(t.loginEvents).where(and(conds[0]!, ne(t.loginEvents.userId, userId))).limit(10);
@@ -53,4 +57,20 @@ export async function recordLogin(userId: string, fingerprint?: string | null) {
     const me = await db.query.users.findFirst({ where: eq(t.users.id, userId) });
     await notify("admin", "대체계정 의심", `${me?.email} 와 같은 ${byFp.length ? "브라우저 지문" : "IP"}를 쓴 계정: ${us.map((u) => u.email).join(", ")}`);
   }
+}
+
+/**
+ * 처음 보는 기기로 로그인하면 본인에게 메일. 같은 브라우저(지문)나, 지문이 없으면 같은 IP · 같은 브라우저 종류로 로그인한 적이 있으면 아는 기기.
+ * 처음 가입한 날의 로그인과, 알림을 끈 사람은 보내지 않는다.
+ */
+async function newDeviceAlert(userId: string, ip: string, fingerprint: string | null, ua: string | null) {
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId) });
+  if (!u || !u.loginAlerts || u.deletedAt) return;
+  const before = await db.select({ ip: t.loginEvents.ip, fp: t.loginEvents.fingerprint, ua: t.loginEvents.userAgent }).from(t.loginEvents)
+    .where(eq(t.loginEvents.userId, userId)).limit(500);
+  if (before.length === 0) return; // 가입하며 처음 로그인
+  const line = deviceLine(ua);
+  const known = before.some((e) => (fingerprint && e.fp === fingerprint) || (e.ip === ip && deviceLine(e.ua) === line));
+  if (known) return;
+  void notices.newLogin(u, { ip, device: line, at: new Date() });
 }

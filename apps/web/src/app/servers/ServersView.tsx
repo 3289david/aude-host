@@ -134,7 +134,7 @@ export function ServersView() {
           const left = daysLeft(p.expiresAt);
           const srv = p.servers[0];
           const kind = kindOf(srv?.category ?? p.category ?? "");
-          const plan = `${planName(p.memoryMb, p.category)} · ${mb(p.memoryMb)} · ${expired ? "만료됨" : `${left}일 남음`}`;
+          const plan = `${planName(p.memoryMb, p.category)} · ${mb(p.memoryMb)} · ${expired ? "만료됨" : `${left}일 남음`}${p.autoRenew ? " · 자동 연장" : ""}`;
           const renew = <button onClick={() => setRenewing(p)} className={cx(small, (expired || left <= 3) && "border-accent bg-accent text-white")}>30일 연장</button>;
           const upgrade = p.isOwner && !expired && <Link href={`/order?mode=pool&upgrade=${p.id}`} className={small}>업그레이드</Link>;
           const storage = (
@@ -185,6 +185,9 @@ export function ServersView() {
           <div className="space-y-4">
             <p className="text-sm text-muted">이 유료 서버를 30일 더 써요.</p>
             <RenewPrice poolId={renewing.id} krw0={renewing.renewKrw} />
+            {renewing.isOwner && (
+              <AutoRenew pool={renewing} onChange={async (on) => { setRenewing({ ...renewing, autoRenew: on }); await pools.reload(); }} />
+            )}
             <div className="grid grid-cols-4 gap-2">
               {METHODS.map(([id, label]) => (
                 <button key={id} type="button" onClick={() => setMethod(id)} className={cx("rounded-xl border py-2.5 text-sm font-semibold transition", method === id ? "border-accent bg-accent/15 ring-2 ring-accent/40" : "border-line hover:bg-panel2")}>{label}</button>
@@ -200,6 +203,32 @@ export function ServersView() {
         )}
       </Modal>
     </div>
+  );
+}
+
+/** 포인트로 자동 연장 켜기 · 끄기 */
+function AutoRenew({ pool, onChange }: { pool: Pool; onChange: (on: boolean) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const flip = async () => {
+    setBusy(true);
+    try {
+      const on = !pool.autoRenew;
+      await api(`/api/pools/${pool.id}/auto-renew`, { body: { on } });
+      await onChange(on);
+      toast.ok(on ? "자동 연장을 켰어요." : "자동 연장을 껐어요.");
+    } catch (e) { toast.err(e); } finally { setBusy(false); }
+  };
+  return (
+    <button type="button" role="switch" aria-checked={pool.autoRenew} disabled={busy} onClick={() => void flip()}
+      className={cx("flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition", pool.autoRenew ? "border-accent/60 bg-accent/10" : "border-line hover:border-white/25")}>
+      <span className={cx("relative h-6 w-11 shrink-0 rounded-full transition", pool.autoRenew ? "bg-accent" : "bg-white/15")}>
+        <span className={cx("absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all", pool.autoRenew ? "left-[22px]" : "left-0.5")} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">포인트로 자동 연장</span>
+        <span className="block text-xs text-muted">만료 하루 전에 포인트로 30일 연장해요. 포인트가 모자라면 메일로 알려 드려요.</span>
+      </span>
+    </button>
   );
 }
 

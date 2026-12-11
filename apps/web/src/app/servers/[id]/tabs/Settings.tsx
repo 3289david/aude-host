@@ -49,9 +49,12 @@ export function Automation(p: TabProps) {
     <div className="space-y-5">
       {canSet && <>
       {/* 멈추면 다시 켜기: 갑자기 꺼짐 + 1분마다 응답 확인, 둘 다 한 스위치로 */}
-      <Card title="멈추면 자동으로 다시 켜기" actions={s.healthcheck.lastAt ? <span className="text-xs text-muted">마지막 확인 {dt(s.healthcheck.lastAt)} · {s.healthcheck.lastOk ? <Badge tone="ok">정상</Badge> : <Badge tone="bad">응답 없음</Badge>}</span> : undefined}>
-        <p className="mb-4 text-sm text-muted">갑자기 꺼지거나, 1분마다 확인할 때 3번 연속 응답이 없으면 다시 켜요.</p>
+      <Card title="서버가 멈췄을 때" actions={s.healthcheck.lastAt ? <span className="text-xs text-muted">마지막 확인 {dt(s.healthcheck.lastAt)} · {s.healthcheck.lastOk ? <Badge tone="ok">정상</Badge> : <Badge tone="bad">응답 없음</Badge>}</span> : undefined}>
+        <p className="mb-4 text-sm text-muted">갑자기 꺼지거나, 1분마다 확인할 때 3번 연속 응답이 없으면 다시 켤 수 있어요. 멈추면 AI 가 로그를 읽고 이유를 메일로 알려 드려요.</p>
+        <div className="flex flex-col gap-3">
         <Toggle checked={s.autoRestartCrash || s.healthcheck.autoRestart} onChange={(v) => patch({ autoRestartCrash: v, healthcheck: { autoRestart: v } }, v ? "멈추면 자동으로 다시 켜요." : "자동으로 다시 켜기를 껐어요.")} label="멈추면 자동으로 다시 켜기" />
+        <Toggle checked={s.crashExplain} onChange={(v) => patch({ crashExplain: v }, v ? "멈추면 AI 가 이유를 메일로 알려 드려요." : "멈춤 이유 메일을 껐어요.")} label="멈추면 AI 가 이유를 메일로 알려 주기" />
+        </div>
       </Card>
       <Webhooks serverId={s.id} />
       </>}

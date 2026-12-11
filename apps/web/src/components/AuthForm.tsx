@@ -7,6 +7,7 @@ import { safeNext } from "@aude/core/safeNext";
 import { api, fingerprint } from "@/lib/api";
 import { Button, Input, Field, toast } from "./ui";
 import { Captcha, type CaptchaHandle } from "./Captcha";
+import { startAuthentication } from "@simplewebauthn/browser";
 
 const ERRORS: Record<string, string> = {
   oauth_state: "로그인 요청이 만료됐어요.", oauth_token: "디스코드 인증에 실패했어요.", banned: "이용이 제한된 계정이에요.",
@@ -42,6 +43,21 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
 
+  // 패스키 로그인: 지문 · 얼굴 · 기기 잠금으로
+  const passkey = async () => {
+    setBusy(true);
+    try {
+      const optionsJSON = await api<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("/api/auth/passkey/login");
+      const response = await startAuthentication({ optionsJSON });
+      await api("/api/auth/passkey/login", { body: { response, fingerprint: await fingerprint() } });
+      navTo(router, safeNext(next));
+      router.refresh();
+    } catch (e) {
+      // 사용자가 창을 닫은 것은 오류로 보이지 않는다
+      if (!(e instanceof Error && /NotAllowedError|AbortError|cancel/i.test(`${e.name} ${e.message}`))) toast.err(e);
+    } finally { setBusy(false); }
+  };
+
   return (
     <div className="mx-auto grid max-w-4xl items-center gap-14 md:grid-cols-2"><div>
       <h1 className="text-3xl font-extrabold tracking-tight">{mode === "login" ? "다시 오셨네요" : "Audest Hosting 시작하기"}</h1>
@@ -51,6 +67,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <Social href={`/api/auth/discord?next=${encodeURIComponent(next)}`} label="Discord" glow="88,101,242" tile="bg-[#5865F2] text-white" icon={<DiscordIcon />} />
         <Social href={`/api/auth/google?next=${encodeURIComponent(next)}`} label="Google" glow="66,133,244" tile="bg-white" icon={<GoogleIcon />} />
         <Social href={`/api/auth/github/login?next=${encodeURIComponent(next)}`} label="GitHub" glow="200,210,230" tile="bg-[#24292f] text-white ring-1 ring-white/15" icon={<GithubIcon />} />
+        {mode === "login" && (
+          <button type="button" onClick={() => void passkey()} disabled={busy} style={{ ["--glow" as string]: "139,108,255" }}
+            className="group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[rgba(var(--glow),.55)] hover:bg-white/[0.06] disabled:opacity-60">
+            <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-white shadow-sm"><KeyIcon /></span>
+            <span className="relative flex-1 text-[15px] tracking-tight"><b className="font-semibold">패스키</b><span className="text-muted">로 로그인 (지문 · 얼굴)</span></span>
+            <span className="relative mr-2 text-muted transition group-hover:translate-x-1 group-hover:text-white">→</span>
+          </button>
+        )}
       </div>
       <div className="my-7 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />또는 이메일로<span className="h-px flex-1 bg-line" /></div>
       <form onSubmit={submit} className="space-y-4">
@@ -90,6 +114,9 @@ function Social({ href, label, icon, tile, glow }: { href: string; label: string
     </a>
   );
 }
+const KeyIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4" /><path d="M10.85 12.15 19 4M18 5l2 2M15 8l2 2" /></svg>
+);
 const DiscordIcon = () => (
   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z"/></svg>
 );

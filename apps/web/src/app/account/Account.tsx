@@ -5,8 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { api, dt } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, Select, ask } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
+import { startRegistration } from "@simplewebauthn/browser";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "pay" | "links" | "dev";
@@ -49,7 +50,7 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
   if (!me.data) return <Loading error={me.error} />;
   const u = me.data;
   const linked = sp.get("linked"), err = sp.get("error");
-  const msg = linked ? `${PROVIDER[linked] ?? linked} 계정을 연결했어요.` : err ? (err.endsWith("_taken") ? `이 ${PROVIDER[err.replace("_taken", "")] ?? ""} 계정은 이미 다른 Aude 계정에 연결돼 있어요.` : "연결하지 못했어요. 다시 해 주세요.") : null;
+  const msg = linked ? `${PROVIDER[linked] ?? linked} 계정을 연결했어요.` : err ? (err.endsWith("_taken") ? `이 ${PROVIDER[err.replace("_taken", "")] ?? ""} 계정은 이미 다른 계정에 연결돼 있어요.` : "연결하지 못했어요. 다시 해 주세요.") : null;
 
   return (
     <div className="space-y-8">
@@ -197,8 +198,89 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
           </div>
         ) : <button className={primary} onClick={() => run("setup", async () => setTotp(await api("/api/auth/totp/setup", { method: "POST" })))}>켜기</button>}
       </Box>
+      <Passkeys />
+      <Box title="새 기기 로그인 알림" sub="처음 보는 기기에서 내 계정으로 로그인하면 메일로 알려 드려요.">
+        <Row label={<span className="text-sm">{u.loginAlerts ? "메일로 알려 드리고 있어요." : "알림이 꺼져 있어요."}</span>}>
+          <button className={u.loginAlerts ? ghost : primary} onClick={() => run("alerts", async () => { await api("/api/me", { method: "PATCH", body: { loginAlerts: !u.loginAlerts } }); await reload(); }, u.loginAlerts ? "알림을 껐어요." : "알림을 켰어요.")}>{u.loginAlerts ? "끄기" : "켜기"}</button>
+        </Row>
+      </Box>
       <Sessions />
+      <MyData />
+      <DeleteAccount hasPassword={u.hasPassword} />
     </>
+  );
+}
+
+type Pk = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
+/** 패스키: 비밀번호 없이 지문 · 얼굴 · 기기 잠금으로 로그인 */
+function Passkeys() {
+  const list = useApi<Pk[]>("/api/me/passkeys");
+  const { busy, run } = useAction();
+  const add = () => run("pk-add", async () => {
+    const optionsJSON = await api<Parameters<typeof startRegistration>[0]["optionsJSON"]>("/api/auth/passkey/register");
+    let response;
+    try { response = await startRegistration({ optionsJSON }); } catch (e) {
+      if (e instanceof Error && /NotAllowedError|AbortError|cancel/i.test(`${e.name} ${e.message}`)) return;
+      if (e instanceof Error && /InvalidStateError/.test(e.name)) throw new Error("이 기기는 이미 패스키를 등록했어요.");
+      throw e;
+    }
+    const ua = navigator.userAgent;
+    const name = /iPhone|iPad/.test(ua) ? "iPhone · iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "이 기기";
+    await api("/api/auth/passkey/register", { body: { response, name } });
+    await list.reload();
+    toast.ok("패스키를 등록했어요. 다음부터 로그인 화면에서 '패스키로 로그인'을 누르면 돼요.");
+  });
+  return (
+    <Box title="패스키" sub="비밀번호 대신 지문 · 얼굴 · 기기 잠금으로 로그인해요. 휴대폰이나 컴퓨터마다 등록할 수 있어요.">
+      {(list.data ?? []).map((p) => (
+        <Row key={p.id} label={<div><div className="font-semibold">{p.name}</div><div className="text-xs text-muted">{p.lastUsedAt ? `마지막 사용 ${dt(p.lastUsedAt)}` : `등록 ${dt(p.createdAt)}`}</div></div>}>
+          <button className={ghost} disabled={busy === `pk${p.id}`} onClick={() => void (async () => { if (await ask.confirm(`"${p.name}" 패스키를 지울까요?`)) await run(`pk${p.id}`, async () => { await api(`/api/me/passkeys/${p.id}`, { method: "DELETE" }); await list.reload(); }, "지웠어요."); })()}>지우기</button>
+        </Row>
+      ))}
+      <button className={cx(primary, (list.data?.length ?? 0) > 0 && "mt-3")} disabled={busy === "pk-add"} onClick={() => void add()}>{busy === "pk-add" ? "등록하는 중…" : "이 기기로 패스키 등록"}</button>
+    </Box>
+  );
+}
+
+/** 내 정보 받기 (개인정보 열람) */
+function MyData() {
+  return (
+    <Box title="내 정보 받기" sub="계정 · 서버 · 결제 · 포인트 · 로그인 기록 · 문의 내용을 파일(JSON) 하나로 받아요.">
+      <a href="/api/me/export" className={cx(primary, "inline-block")}>내려받기</a>
+    </Box>
+  );
+}
+
+/** 회원 탈퇴 */
+function DeleteAccount({ hasPassword }: { hasPassword: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [pv, setPv] = useState<{ servers: string[]; paidActive: number; points: number } | null>(null);
+  const [pw, setPw] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const { busy, run } = useAction();
+  const show = () => run("del-pv", async () => { setPv(await api("/api/me/delete")); setOpen(true); });
+  return (
+    <Box title="회원 탈퇴" sub="계정과 서버, 개인정보를 지워요. 지운 뒤에는 되돌릴 수 없어요.">
+      {!open ? <button className={ghost} onClick={() => void show()}>탈퇴하기</button> : (
+        <div className="space-y-3">
+          <ul className="space-y-1.5 rounded-2xl border border-bad/40 bg-bad/10 p-4 text-sm">
+            <li>{pv?.servers.length ? `서버 ${pv.servers.length}개(${pv.servers.slice(0, 3).join(", ")}${pv.servers.length > 3 ? " 등" : ""})가 바로 지워져요.` : "지울 서버는 없어요."}</li>
+            {!!pv?.paidActive && <li>기간이 남은 유료 서버 {pv.paidActive}개도 지워지고, 남은 기간은 환불되지 않아요.</li>}
+            {!!pv?.points && <li>남은 포인트 {pv.points.toLocaleString()}점이 사라져요.</li>}
+            <li>결제 기록은 전자상거래법에 따라 5년 동안 이름 · 이메일 없이 보관해요.</li>
+          </ul>
+          {hasPassword && <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="비밀번호" className={input} autoComplete="current-password" />}
+          <input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="확인을 위해 '탈퇴' 를 적어 주세요" className={input} />
+          <div className="flex gap-2">
+            <button className={ghost} onClick={() => setOpen(false)}>그만두기</button>
+            <button disabled={confirm.trim() !== "탈퇴" || (hasPassword && !pw) || busy === "del"} className="shrink-0 rounded-full bg-bad px-5 py-3 text-sm font-bold text-white transition disabled:opacity-40"
+              onClick={() => run("del", async () => { await api("/api/me/delete", { body: { password: pw || undefined, confirm } }); window.location.href = "/"; })}>
+              {busy === "del" ? "지우는 중…" : "탈퇴하기"}
+            </button>
+          </div>
+        </div>
+      )}
+    </Box>
   );
 }
 

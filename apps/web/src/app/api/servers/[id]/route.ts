@@ -26,7 +26,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
     line: lineFor(s.category)?.title ?? s.category,
     maintenance: s.maintenance, maintenanceMsg: s.maintenanceMsg,
     statusSlug: s.statusSlug, statusPublic: s.statusPublic, discordInvite: s.discordInvite,
-    staticMode: s.staticMode, autoRestartCrash: s.autoRestartCrash, aiAuto: !!s.features?.aiAuto,
+    staticMode: s.staticMode, autoRestartCrash: s.autoRestartCrash, crashExplain: s.crashExplain, aiAuto: !!s.features?.aiAuto,
     healthcheck: { type: s.healthcheckType, target: s.healthcheckTarget, autoRestart: s.healthcheckAutoRestart, lastOk: s.lastHealthOk, lastAt: s.lastHealthAt },
     mcLoader: s.mcLoader, bedrock: s.bedrock, botMode: s.botMode, lxcIp: s.lxcIp, sshUser: s.sshUser,
     permissions: Object.fromEntries(perms.map((p) => [p, can(a.role, p)])),
@@ -41,6 +41,7 @@ const Patch = z.object({
   discordInvite: z.string().regex(/^(https:\/\/)?(discord\.gg|discord\.com\/invite)\/[\w-]+$/, "디스코드 초대 링크 형식이 아닙니다.").nullable().optional(),
   staticMode: z.boolean().optional(),
   autoRestartCrash: z.boolean().optional(),
+  crashExplain: z.boolean().optional(),
   healthcheck: z.object({ autoRestart: z.boolean() }).optional(),
   // AI 자동 모드: 켜면 위험한 작업도 묻지 않고 한다
   aiAuto: z.boolean().optional(),
@@ -60,6 +61,7 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
   if (b.discordInvite !== undefined) set.discordInvite = b.discordInvite ? (b.discordInvite.startsWith("https://") ? b.discordInvite : `https://${b.discordInvite}`) : null;
   if (b.staticMode !== undefined) set.staticMode = b.staticMode;
   if (b.autoRestartCrash !== undefined) set.autoRestartCrash = b.autoRestartCrash;
+  if (b.crashExplain !== undefined) set.crashExplain = b.crashExplain;
   if (b.aiAuto !== undefined) set.features = { ...a.server.features, aiAuto: b.aiAuto };
   if (b.healthcheck) {
     // 헬스체크는 항상 이 서버를 직접 확인한다. 여기서는 응답 없을 때 다시 켤지만 정한다

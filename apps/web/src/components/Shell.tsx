@@ -53,6 +53,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       { href: "/sites", label: L("nav.sites"), icon: "globe" },
       { href: "/points", label: L("nav.points"), icon: "coin" },
       { href: "/event", label: "이벤트", icon: "gift" },
+      { href: "/advisor", label: "AI 서버 상담", icon: "sparkles" },
       { href: "/support", label: L("nav.support"), icon: "help" },
       { href: "/account", label: L("nav.account"), icon: "user" },
       ...(user.role === "ADMIN" ? [{ href: "/admin", label: L("nav.admin"), icon: "admin" as const, warn: true }] : []),
@@ -131,7 +132,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
           <span>© {new Date().getFullYear()} Audest Hosting</span>
           <div className="flex flex-wrap gap-5">
-            <Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/reviews">이용 후기</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
+            <Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/reviews">이용 후기</a><a href="/advisor">AI 서버 상담</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
           </div>
         </div>
         <p className="mx-auto mt-4 max-w-6xl px-5 text-xs leading-relaxed text-muted/80">{COMPANY_LINE}</p>

@@ -65,6 +65,10 @@ export const users = pgTable("users", {
   banned: boolean("banned").notNull().default(false),
   banReason: text("ban_reason"),
   pteroUserId: integer("ptero_user_id").unique(),
+  /** 새 기기에서 로그인하면 메일로 알림 */
+  loginAlerts: boolean("login_alerts").notNull().default(true),
+  /** 회원 탈퇴한 때 (개인정보는 지우고, 결제 기록만 법정 기간 동안 남긴다) */
+  deletedAt: ts("deleted_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -202,6 +206,8 @@ export const resourcePools = pgTable("resource_pools", {
   diskMb: integer("disk_mb").notNull(),
   cpuPercent: integer("cpu_percent").notNull(),
   expiresAt: ts("expires_at").notNull(),
+  /** 만료 하루 전에 포인트로 30일 자동 연장 */
+  autoRenew: boolean("auto_renew").notNull().default(false),
   createdAt: createdAt(),
 }, (tb) => [index("pools_owner_idx").on(tb.ownerId)]);
 
@@ -278,6 +284,8 @@ export const servers = pgTable("servers", {
   discordInvite: text("discord_invite"),
   staticMode: boolean("static_mode").notNull().default(false),
   autoRestartCrash: boolean("auto_restart_crash").notNull().default(false),
+  /** 서버가 멈추면 AI 가 로그를 읽고 이유를 메일로 알려 준다 */
+  crashExplain: boolean("crash_explain").notNull().default(true),
   healthcheckType: text("healthcheck_type"),
   healthcheckTarget: text("healthcheck_target"),
   healthcheckAutoRestart: boolean("healthcheck_auto_restart").notNull().default(false),
@@ -1028,3 +1036,18 @@ export const eventRewards = pgTable("event_rewards", {
   couponCode: text("coupon_code"),
   createdAt: createdAt(),
 }, (tb) => [uniqueIndex("event_rewards_user_kind").on(tb.userId, tb.kind)]);
+
+/** 패스키 (지문 · 얼굴 · 기기 잠금으로 로그인) */
+export const passkeys = pgTable("passkeys", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** base64url */
+  credentialId: text("credential_id").notNull(),
+  /** base64url 공개키 */
+  publicKey: text("public_key").notNull(),
+  counter: integer("counter").notNull().default(0),
+  transports: jsonb("transports").$type<string[]>(),
+  name: text("name").notNull(),
+  lastUsedAt: ts("last_used_at"),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("passkeys_credential").on(tb.credentialId), index("passkeys_user").on(tb.userId)]);

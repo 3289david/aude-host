@@ -21,6 +21,9 @@ export * from "./health";
 export * from "./catalog";
 export * from "./telegram";
 export * from "./pluginMaker";
+export * from "./notices";
+export * from "./autoRenew";
+export * from "./crashExplain";
 
 export * from "./hostnames";
 export {

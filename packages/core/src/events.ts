@@ -118,6 +118,8 @@ export async function grantReward(userId: string, kind: RewardKind): Promise<str
     appliesTo: SERVER_ORDER_TYPES, expiresAt: new Date(Date.now() + r.days * 86400_000),
   });
   await db.update(t.eventRewards).set({ couponCode: c }).where(eq(t.eventRewards.id, claimed.id));
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId) });
+  if (u) void import("./notices").then((m) => m.notices.rewardCoupon(u, { title: r.title, percent: r.percent, code: c, days: r.days })).catch(() => undefined);
   return c;
 }
 

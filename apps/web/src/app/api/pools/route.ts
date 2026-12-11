@@ -27,7 +27,7 @@ export const GET = route(async () => {
       category,
       // 실제로 쓰는 저장공간 (80% 넘으면 늘리기 버튼)
       diskUsedMb,
-      id: p.id, memoryMb: p.memoryMb, diskMb: p.diskMb, cpuPercent: p.cpuPercent, expiresAt: p.expiresAt, renewKrw: quotePool(p, { renewal: true, category }), storagePending: pending.has(p.id), storageMaxed: p.diskMb >= STORAGE_MAX_MB,
+      id: p.id, memoryMb: p.memoryMb, diskMb: p.diskMb, cpuPercent: p.cpuPercent, expiresAt: p.expiresAt, autoRenew: p.autoRenew, renewKrw: quotePool(p, { renewal: true, category }), storagePending: pending.has(p.id), storageMaxed: p.diskMb >= STORAGE_MAX_MB,
       isOwner, ownerName: isOwner ? u.name : owner?.name ?? "",
       // 공유받은 사람에게는 다른 사람의 이메일을 보여주지 않는다
       members: members.map((m) => ({ id: m.id, name: m.name, email: isOwner ? m.email : null, me: m.id === u.id })),

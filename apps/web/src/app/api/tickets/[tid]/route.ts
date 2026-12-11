@@ -1,3 +1,4 @@
+import { notices } from "@aude/core/notices";
 import { z } from "zod";
 import { db, t, eq, asc } from "@aude/db";
 import { route, requireUser, body, notFound, bad } from "@/lib/http";
@@ -29,6 +30,10 @@ export const POST = route<{ tid: string }>(async (req, { tid }) => {
   if (tk.status === "CLOSED" && !isStaff) throw bad("닫힌 티켓이에요.");
   await db.insert(t.supportMessages).values({ ticketId: tid, authorId: u.id, body: b.body, isStaff });
   await db.update(t.supportTickets).set({ status: isStaff ? "ANSWERED" : "OPEN" }).where(eq(t.supportTickets.id, tid));
-  if (isStaff) await db.insert(t.userMessages).values({ userId: tk.userId, title: "지원 티켓 답변", body: `"${tk.subject}" 에 답변이 등록되었습니다.` });
+  if (isStaff && tk.userId !== u.id) {
+    await db.insert(t.userMessages).values({ userId: tk.userId, title: "지원 티켓 답변", body: `"${tk.subject}" 에 답변이 등록되었습니다.` });
+    const owner = await db.query.users.findFirst({ where: eq(t.users.id, tk.userId) });
+    if (owner) void notices.ticketAnswered(owner, { ticketId: tid, subject: tk.subject });
+  }
   return { ok: true };
 });

@@ -106,7 +106,7 @@ export default async function Home() {
               </Link>
             ))}
           </div>
-          <div className="reveal mt-6 text-center"><Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">요금제 자세히 보기 →</Link></div>
+          <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2"><Link href="/advisor" className="text-sm font-semibold text-[#c4b5fd] hover:text-white">어떤 게 맞는지 AI 에게 물어보기 →</Link><Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">요금제 자세히 보기 →</Link></div>
         </div>
       </section>
 
