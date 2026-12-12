@@ -15,7 +15,7 @@ type Me = { points: number; emailVerified: boolean; unreadMessages: number };
 type Order = { id: string; type: string; status: string; amountKrw: number; createdAt: string };
 type Msg = { id: string; title: string; body: string; readAt: string | null };
 type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
-type Pool = Spec & { id: string; expiresAt: string; used: Spec; servers?: unknown[] };
+type Pool = Spec & { id: string; expiresAt: string; used: Spec; servers?: { name: string }[]; autoRenew?: boolean; isOwner?: boolean };
 type Overview = {
   uptime: Record<string, { ratio: number; lastOk: boolean }>;
 };
@@ -73,8 +73,21 @@ export function Dashboard() {
     ...(me.data && !me.data.emailVerified ? [{ href: "/account", label: "이메일 인증하기" }] : []),
   ];
 
+  // 3일 안에 끝나는 유료 서버 중 자동 연장을 안 켠 것: 맨 위에 알려 준다
+  const due = (pools.data ?? []).filter((p) => p.isOwner && !p.autoRenew && daysLeft(p.expiresAt) <= 3 && daysLeft(p.expiresAt) > -7);
+
   return (
     <div className="space-y-6">
+      {due.length > 0 && (
+        <div className="pop-in flex flex-wrap items-center gap-4 rounded-3xl border border-warn/40 bg-warn/10 px-5 py-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-warn/20 text-lg text-warn">⏰</span>
+          <div className="min-w-0 flex-1">
+            <div className="font-bold">{due[0]!.servers?.[0]?.name ? `"${due[0]!.servers[0].name}" 서버` : "설치 전 유료 서버"}{due.length > 1 ? ` 외 ${due.length - 1}개` : ""}가 {daysLeft(due[0]!.expiresAt) <= 0 ? "기간이 끝났어요" : `${daysLeft(due[0]!.expiresAt)}일 뒤에 끝나요`}</div>
+            <div className="text-sm text-muted">지금 연장하거나, 포인트로 자동 연장을 켜 두면 다음부터 알아서 연장돼요.</div>
+          </div>
+          <Link href={`/servers?renew=${due[0]!.id}`} className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">연장 · 자동 연장</Link>
+        </div>
+      )}
       {fresh && (
         <div className="grid gap-3 md:grid-cols-3">
           {[

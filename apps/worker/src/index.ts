@@ -6,7 +6,7 @@ import { syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setPr
 import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
-  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash,
+  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash, wantsMail,
 } from "@aude/core";
 
 const DAY = 86_400_000;
@@ -86,7 +86,8 @@ every("expiry", 10 * 60_000, async () => {
     const pool = s.poolId ? await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, s.poolId) }) : null;
     const auto = pool?.autoRenew ? " 자동 연장을 켜 두셔서, 포인트가 충분하면 만료 하루 전에 알아서 연장돼요." : "";
     await db.insert(t.userMessages).values({ userId: owner.id, title: "만료 예정", body: `"${s.name}" 서버가 곧 만료됩니다.${auto}` });
-    await sendMail(owner.email, "서버 만료 예정", `"${s.name}" 서버가 ${s.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 에 만료됩니다.${auto}${button(appUrl(s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`), auto ? "서버 보기" : "갱신하기")}`).catch(() => undefined);
+    // 만료 예정 메일은 끌 수 있다 (만료 · 삭제 직전 메일은 데이터가 걸려 있어서 늘 보낸다)
+    if (wantsMail(owner, "expiry")) await sendMail(owner.email, "서버 만료 예정", `"${s.name}" 서버가 ${s.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 에 만료됩니다.${auto}${button(appUrl(s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`), auto ? "서버 보기" : "갱신하기")}`).catch(() => undefined);
   }
   // 추가 리소스 만료
   const extras = await db.select().from(t.servers).where(and(isNotNull(t.servers.extraExpiresAt), lt(t.servers.extraExpiresAt, now), inArray(t.servers.status, ["ACTIVE", "SUSPENDED", "EXPIRED"])));

@@ -4,7 +4,10 @@ import { db, t, eq } from "@aude/db";
 import { sendMail, button, escapeHtml as esc } from "./mail";
 import { appUrl } from "./env";
 
-type User = { id: string; email: string; name: string; deletedAt?: Date | null };
+type User = { id: string; email: string; name: string; deletedAt?: Date | null; mailPrefs?: Partial<Record<MailKind, boolean>> | null };
+/** 사용자가 끌 수 있는 메일 종류. 결제 · 보안 · 비밀번호 · 탈퇴 메일은 끌 수 없다 */
+export type MailKind = "expiry" | "support" | "events";
+export const wantsMail = (u: { mailPrefs?: Partial<Record<MailKind, boolean>> | null }, kind: MailKind) => u.mailPrefs?.[kind] !== false;
 
 /** key 가 처음이면 true (그 뒤로는 false) */
 export async function once(key: string): Promise<boolean> {
@@ -12,9 +15,11 @@ export async function once(key: string): Promise<boolean> {
   return !!row;
 }
 
-async function send(u: User, subject: string, html: string, inbox?: { title: string; body: string }) {
+async function send(u: User, subject: string, html: string, inbox?: { title: string; body: string }, kind?: MailKind) {
   if (u.deletedAt || u.email.endsWith("@deleted.invalid")) return;
+  // 받은 알림함에는 늘 남기고, 메일은 끈 종류면 보내지 않는다
   if (inbox) await db.insert(t.userMessages).values({ userId: u.id, title: inbox.title, body: inbox.body }).catch(() => undefined);
+  if (kind && !wantsMail(u, kind)) return;
   await sendMail(u.email, subject, html).catch((e) => console.error("[mail]", subject, e instanceof Error ? e.message : e));
 }
 
@@ -38,13 +43,13 @@ export const notices = {
     p(`"${esc(info.name)}" 서버를 포인트 ${won(info.points).replace("원", "")}점으로 30일 연장했어요.${info.label ? ` (${esc(info.label)} 적용)` : ""}`) +
     p(`새 만료일은 ${esc(info.until.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" }))}이에요.`) +
     button(appUrl("/servers"), "내 서버 보기"),
-    { title: "자동 연장", body: `"${info.name}" 서버를 포인트로 30일 연장했어요.` }),
+    { title: "자동 연장", body: `"${info.name}" 서버를 포인트로 30일 연장했어요.` }, "expiry"),
 
   autoRenewFailed: (u: User, info: { name: string; need: number; have: number; expiresAt: Date }) => send(u, "포인트가 모자라서 자동 연장을 못 했어요",
     p(`"${esc(info.name)}" 서버를 연장하려면 포인트가 ${info.need.toLocaleString("ko-KR")}점 필요한데, 지금 ${info.have.toLocaleString("ko-KR")}점이 있어요.`) +
     p(`${esc(info.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }))}에 만료돼요. 그 전에 포인트를 충전하면 자동으로 연장되고, 바로 결제해서 연장할 수도 있어요.`) +
     button(appUrl("/servers"), "연장하기"),
-    { title: "자동 연장 실패", body: `포인트가 모자라서 "${info.name}" 서버를 자동으로 연장하지 못했어요.` }),
+    { title: "자동 연장 실패", body: `포인트가 모자라서 "${info.name}" 서버를 자동으로 연장하지 못했어요.` }, "expiry"),
 
   crashExplained: (u: User, info: { serverId: string; name: string; summary: string; fix: string; restarted: boolean }) => send(u, `"${info.name}" 서버가 멈췄어요`,
     p(`"${esc(info.name)}" 서버가 갑자기 꺼졌어요.${info.restarted ? " 자동으로 다시 켰어요." : ""}`) +
@@ -57,10 +62,10 @@ export const notices = {
   rewardCoupon: (u: User, info: { title: string; percent: number; code: string; days: number }) => send(u, `${info.title} 쿠폰을 드렸어요`,
     p(`${esc(info.title)} 이벤트에 참여해 주셔서 고마워요. 유료 서버 ${info.percent}% 할인 쿠폰을 드렸어요.`) +
     p(`쿠폰 번호는 <b>${esc(info.code)}</b>이고, ${info.days}일 동안 쓸 수 있어요. 결제할 때 가장 큰 할인 하나가 자동으로 붙어요.`) +
-    button(appUrl("/event"), "내 쿠폰 보기")),
+    button(appUrl("/event"), "내 쿠폰 보기"), undefined, "events"),
 
   ticketAnswered: (u: User, info: { ticketId: string; subject: string }) => send(u, "고객지원 답변이 왔어요",
-    p(`"${esc(info.subject)}" 문의에 답변이 등록됐어요.`) + button(appUrl(`/support/${info.ticketId}`), "답변 보기")),
+    p(`"${esc(info.subject)}" 문의에 답변이 등록됐어요.`) + button(appUrl(`/support/${info.ticketId}`), "답변 보기"), undefined, "support"),
 
   accountDeleted: (email: string, name: string) => sendMail(email, "회원 탈퇴가 끝났어요",
     p(`${esc(name)}님, 그동안 Audest Hosting 을 써 주셔서 고마워요.`) +

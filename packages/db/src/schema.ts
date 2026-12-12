@@ -67,6 +67,8 @@ export const users = pgTable("users", {
   pteroUserId: integer("ptero_user_id").unique(),
   /** 새 기기에서 로그인하면 메일로 알림 */
   loginAlerts: boolean("login_alerts").notNull().default(true),
+  /** 받을 알림 메일: expiry(만료 · 자동 연장) · support(고객지원 답변) · events(이벤트 · 쿠폰). false 면 안 보냄 */
+  mailPrefs: jsonb("mail_prefs").$type<Partial<Record<"expiry" | "support" | "events", boolean>>>().notNull().default({}),
   /** 회원 탈퇴한 때 (개인정보는 지우고, 결제 기록만 법정 기간 동안 남긴다) */
   deletedAt: ts("deleted_at"),
   createdAt: createdAt(),

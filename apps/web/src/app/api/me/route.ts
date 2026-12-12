@@ -15,7 +15,7 @@ export const GET = route(async () => {
     google: !!u.googleId,
     points: u.points,
     avatar: u.avatar, oauthAvatars: u.oauthAvatars ?? {}, mcName: u.mcName,
-    unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash, loginAlerts: u.loginAlerts,
+    unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash, loginAlerts: u.loginAlerts, mailPrefs: { expiry: u.mailPrefs?.expiry !== false, support: u.mailPrefs?.support !== false, events: u.mailPrefs?.events !== false },
   };
 });
 
@@ -27,6 +27,7 @@ const Patch = z.object({
   // 직접 올린 사진(작은 data URL) · 소셜 계정 사진 · null(기본 글자)
   avatar: z.string().max(200_000).nullable().optional(),
   loginAlerts: z.boolean().optional(),
+  mailPrefs: z.object({ expiry: z.boolean().optional(), support: z.boolean().optional(), events: z.boolean().optional() }).optional(),
   mcName: z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "마크 닉네임은 영문 · 숫자 · _ 로 3~16자예요.").nullable().optional(),
 });
 
@@ -38,6 +39,7 @@ export const PATCH = route(async (req) => {
   if (b.locale) set.locale = b.locale;
   if (b.mcName !== undefined) set.mcName = b.mcName;
   if (b.loginAlerts !== undefined) set.loginAlerts = b.loginAlerts;
+  if (b.mailPrefs) set.mailPrefs = { ...(u.mailPrefs ?? {}), ...b.mailPrefs };
   if (b.avatar !== undefined) {
     const own = b.avatar === null || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.avatar) || Object.values(u.oauthAvatars ?? {}).includes(b.avatar);
     if (!own) throw bad("이 사진은 쓸 수 없어요.");

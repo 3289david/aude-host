@@ -5,7 +5,7 @@
 // 포인트는 결제로만 늘어나는 규칙이라, 보상은 개인 할인 쿠폰으로 준다.
 // 같은 사람이 계정을 여러 개 만드는 건 휴대폰 인증(번호 하나에 계정 하나)으로 막고, 한 달 지급 수에도 한도를 둔다.
 import { randomBytes } from "node:crypto";
-import { db, t, eq, and, gte, count, desc, isNull, inArray } from "@aude/db";
+import { db, t, eq, and, ne, gte, count, desc, isNull, inArray } from "@aude/db";
 
 export const REF_COOKIE = "aude_ref";
 
@@ -73,6 +73,12 @@ export async function settleReferral(inviteeId: string) {
   ]);
   if (!invitee?.phoneVerifiedAt || !inviter || inviter.banned || invitee.banned) return null;
   if (invitee.phoneHash && invitee.phoneHash === inviter.phoneHash) return null;
+  // 이 번호로 예전에 다른 계정(탈퇴한 계정 포함)이 인증한 적이 있으면 새로 온 친구가 아니다
+  if (invitee.phoneHash) {
+    const [used] = await db.select({ id: t.phoneVerifications.id }).from(t.phoneVerifications)
+      .where(and(eq(t.phoneVerifications.phoneHash, invitee.phoneHash), ne(t.phoneVerifications.userId, invitee.id))).limit(1);
+    if (used) return null;
+  }
   const cfg = await referralConfig();
   const [m] = await db.select({ n: count() }).from(t.referrals)
     .where(and(eq(t.referrals.inviterId, inviter.id), eq(t.referrals.status, "REWARDED"), gte(t.referrals.rewardedAt, new Date(Date.now() - 30 * 86400_000))));

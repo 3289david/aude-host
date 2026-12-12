@@ -39,7 +39,9 @@ export async function firstServerEligible(userId: string): Promise<"ok" | "phone
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { phoneVerifiedAt: true, phoneHash: true } });
   if (!u?.phoneVerifiedAt) return "phone";
   const same = u.phoneHash ? await db.select({ id: t.users.id }).from(t.users).where(eq(t.users.phoneHash, u.phoneHash)) : [];
-  const ids = [userId, ...same.map((x) => x.id)];
+  // 탈퇴하면 계정의 번호는 지워지지만 인증 기록은 남는다: 탈퇴 후 다시 가입해서 반값을 또 받지 못하게
+  const past = u.phoneHash ? await db.select({ id: t.phoneVerifications.userId }).from(t.phoneVerifications).where(eq(t.phoneVerifications.phoneHash, u.phoneHash)) : [];
+  const ids = [...new Set([userId, ...same.map((x) => x.id), ...past.map((x) => x.id).filter((x): x is string => !!x)])];
   const [bought] = await db.select({ id: t.orders.id }).from(t.orders)
     .where(and(inArray(t.orders.userId, ids), inArray(t.orders.type, NEW_SERVER_TYPES), inArray(t.orders.status, ["PAID", "FULFILLED"]), gt(t.orders.amountKrw, 0))).limit(1);
   if (bought) return "used";

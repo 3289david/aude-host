@@ -7,7 +7,7 @@ import { Loading, useApi, useAction, Copy, cx, toast, Select, ask } from "@/comp
 import { Avatar } from "@/components/Avatar";
 import { startRegistration } from "@simplewebauthn/browser";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "pay" | "links" | "dev";
@@ -204,10 +204,37 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
           <button className={u.loginAlerts ? ghost : primary} onClick={() => run("alerts", async () => { await api("/api/me", { method: "PATCH", body: { loginAlerts: !u.loginAlerts } }); await reload(); }, u.loginAlerts ? "알림을 껐어요." : "알림을 켰어요.")}>{u.loginAlerts ? "끄기" : "켜기"}</button>
         </Row>
       </Box>
+      <MailPrefs u={u} reload={reload} />
       <Sessions />
       <MyData />
       <DeleteAccount hasPassword={u.hasPassword} />
     </>
+  );
+}
+
+/** 받을 알림 메일 고르기. 결제 · 보안 · 만료로 정지 · 삭제 직전 메일은 끌 수 없다 */
+function MailPrefs({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
+  const { busy, run } = useAction();
+  const items: [keyof Me["mailPrefs"], string, string][] = [
+    ["expiry", "만료 예정 · 자동 연장", "서버가 곧 끝날 때와 포인트로 자동 연장했을 때 알려 드려요."],
+    ["support", "고객지원 답변", "문의에 답변이 오면 알려 드려요."],
+    ["events", "이벤트 · 쿠폰", "이벤트로 쿠폰을 받으면 알려 드려요."],
+  ];
+  return (
+    <Box title="알림 메일" sub="받을 메일을 고를 수 있어요. 결제, 보안, 서버 정지 · 삭제 직전 메일은 늘 보내 드려요.">
+      {items.map(([k, label, sub]) => {
+        const on = u.mailPrefs[k];
+        return (
+          <Row key={k} label={<div><div className="font-semibold">{label}</div><div className="text-xs text-muted">{sub}</div></div>}>
+            <button role="switch" aria-checked={on} disabled={busy === `mp${k}`} onClick={() => run(`mp${k}`, async () => { await api("/api/me", { method: "PATCH", body: { mailPrefs: { [k]: !on } } }); await reload(); }, on ? "이 메일을 껐어요." : "이 메일을 켰어요.")}
+              className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", on ? "bg-accent shadow-[0_0_16px_rgba(139,107,255,.6)]" : "bg-white/10 ring-1 ring-inset ring-white/20")}>
+              <span className={cx("absolute left-1 top-1 h-5 w-5 rounded-full shadow transition-transform duration-200", on ? "translate-x-5 bg-white" : "translate-x-0 bg-white/60")} />
+              <span className="sr-only">{label}</span>
+            </button>
+          </Row>
+        );
+      })}
+    </Box>
   );
 }
 

@@ -5,6 +5,7 @@ import { getUser } from "@/lib/session";
 import { getLocale } from "@/lib/locale";
 import { tr } from "@/lib/i18n";
 import { HeaderActions } from "./HeaderActions";
+import { QuickSearch } from "./QuickSearch";
 import { Logo } from "./Logo";
 import { Stars } from "./Stars";
 import { SideNav, type SideItem } from "./SideNav";
@@ -65,6 +66,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
           <div className="flex h-14 items-center gap-4 px-5">
             <Link href="/dashboard" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={24} />Audest <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-muted">Dash</span></Link>
             <div className="ml-auto flex items-center gap-3">
+              <QuickSearch />
               <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
               {actions}
             </div>
