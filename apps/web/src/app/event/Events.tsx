@@ -61,7 +61,7 @@ export function Events() {
         </section>
       )}
 
-      <section className="space-y-3">
+      <section className="stagger space-y-3">
         <Card title={`첫 유료 서버 ${d.firstServer.percent}% 할인`} percent={d.firstServer.percent} done={d.firstServer.state === "used"}
           desc={d.firstServer.state === "phone" ? "휴대폰 인증을 하면 처음 사는 유료 서버가 반값이 돼요." : "처음 사는 유료 서버는 결제할 때 자동으로 반값이 돼요."}
           right={d.firstServer.state === "phone" ? <Link href="/account" className={ghost}>휴대폰 인증</Link> : <Link href="/order?mode=pool" className={btn}>서버 고르기</Link>} />

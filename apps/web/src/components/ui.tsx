@@ -235,8 +235,8 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   if (!open || typeof document === "undefined") return null;
   // body 로 띄운다: 움직이는(transform) 부모 안에 있으면 fixed 가 화면이 아니라 부모 기준이 되어 버림
   return createPortal(
-    <div className="theme-dark fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 text-white backdrop-blur-sm" onClick={onClose}>
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
+    <div className="theme-dark backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 text-white backdrop-blur-sm" onClick={onClose}>
+      <div className="modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
         <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5"><h3 className="font-semibold">{title}</h3><button onClick={onClose} className="text-muted hover:text-white">닫기</button></header>
         <div className="no-bar overflow-y-auto p-5">{children}</div>
       </div>
@@ -355,7 +355,15 @@ export function useAction() {
 }
 
 export function Loading({ error }: { error?: string | null }) {
-  return error ? <div className="rounded-lg border border-bad/40 bg-bad/10 p-4 text-sm text-bad">{error}</div> : <div className="p-6 text-sm text-muted">불러오는 중...</div>;
+  if (error) return <div className="pop-in rounded-lg border border-bad/40 bg-bad/10 p-4 text-sm text-bad">{error}</div>;
+  // 빛이 지나가는 빈 칸 (글자는 화면 읽기 프로그램용)
+  return (
+    <div role="status" aria-live="polite" className="space-y-3 py-2">
+      <span className="sr-only">불러오는 중이에요</span>
+      <div className="skeleton h-8 w-1/3" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-36" />)}</div>
+    </div>
+  );
 }
 
 export function Meter({ label, value, max, unit }: { label: string; value: number; max: number; unit: (n: number) => string }) {
@@ -363,7 +371,7 @@ export function Meter({ label, value, max, unit }: { label: string; value: numbe
   return (
     <div className="space-y-1.5">
       <div className="flex justify-between text-xs"><span className="text-muted">{label}</span><span>{unit(value)} / {unit(max)}</span></div>
-      <div className="h-2 rounded-full bg-line"><div className={cx("h-2 rounded-full", pct > 90 ? "bg-bad" : pct > 70 ? "bg-warn" : "bg-brand")} style={{ width: `${pct}%` }} /></div>
+      <div className="h-2 rounded-full bg-line"><div className={cx("h-2 rounded-full transition-[width] duration-700 ease-out", pct > 90 ? "bg-bad" : pct > 70 ? "bg-warn" : "bg-brand")} style={{ width: `${pct}%` }} /></div>
     </div>
   );
 }

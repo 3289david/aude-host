@@ -134,7 +134,7 @@ export function Dashboard() {
             아직 없어요. <Link href="/order" className="text-accent hover:underline">서버 받기 →</Link>
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {list.map((s) => {
               const u = up(s.id);
               const left = daysLeft(s.expiresAt);

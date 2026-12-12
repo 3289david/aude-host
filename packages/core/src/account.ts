@@ -4,7 +4,7 @@
 import { db, t, eq, and, ne, desc, inArray } from "@aude/db";
 import { deleteServer } from "./provisioning";
 import { deleteSite } from "./sites";
-import { logActivity } from "./activity";
+import { logActivity, systemLog } from "./activity";
 import { notices } from "./notices";
 
 /** 탈퇴 전에 보여 줄 것: 지워질 서버 수 · 사라질 포인트 */
@@ -25,7 +25,10 @@ export async function deleteAccount(userId: string) {
 
   // 1) 서버 · 사이트 · 터널
   const servers = await db.select({ id: t.servers.id }).from(t.servers).where(and(eq(t.servers.ownerId, userId), ne(t.servers.status, "DELETED")));
-  for (const s of servers) await deleteServer(s.id, userId);
+  // 서버 하나를 못 지워도(패널 연결 실패 등) 탈퇴는 끝까지 한다. 못 지운 서버는 관리자 알림으로 남겨 손으로 지운다
+  const failed: string[] = [];
+  for (const s of servers) await deleteServer(s.id, userId).catch(() => { failed.push(s.id); });
+  if (failed.length) await systemLog("error", "account.delete", `탈퇴한 회원의 서버를 지우지 못했어요: ${failed.join(", ")}`, { userId }).catch(() => undefined);
   const sites = await db.select({ id: t.sites.id }).from(t.sites).where(eq(t.sites.userId, userId));
   for (const s of sites) await deleteSite(s.id, userId, false).catch(() => undefined);
   await db.delete(t.tunnels).where(eq(t.tunnels.userId, userId));

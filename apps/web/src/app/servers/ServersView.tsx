@@ -127,7 +127,7 @@ export function ServersView() {
       )}
 
       {/* 모든 서버를 같은 카드로: 유료(설치 전 포함) → 무료 */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {pools.data.map((p) => {
           const f = freeOf(p);
           const expired = new Date(p.expiresAt) < new Date();

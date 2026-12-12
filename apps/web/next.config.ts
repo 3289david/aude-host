@@ -8,6 +8,8 @@ const config: NextConfig = {
   transpilePackages: ["@aude/core", "@aude/db"],
   serverExternalPackages: ["postgres", "ws", "nodemailer"],
   poweredByHeader: false,
+  // 브라우저 콘솔을 개발 로그 파일(.next/dev/logs)로 옮겨 적지 않는다: 그 파일이 바뀔 때마다 개발 서버가 다시 빌드해서 화면이 끝없이 새로 고쳐졌다
+  logging: { browserToTerminal: false },
   allowedDevOrigins: lanIps,
   async headers() {
     return [

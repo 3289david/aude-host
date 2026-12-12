@@ -77,7 +77,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
           </aside>
           <div className="min-w-0 flex-1">
             {hero && <div className="relative"><PageHero {...hero} /></div>}
-            <main className={`relative ${bare ? "" : `mx-auto w-full max-w-6xl px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
+            <main className={`page-in relative ${bare ? "" : `mx-auto w-full max-w-6xl px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
           </div>
         </div>
       </div>
@@ -127,7 +127,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       </header>
       {user && !user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요해요. <Link href="/account" className="underline">다시 보내기</Link></div>}
       {hero && <div className="relative"><PageHero {...hero} /></div>}
-      <main className={`relative ${bare ? "flex-1" : `mx-auto w-full max-w-6xl flex-1 px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
+      <main className={`page-in relative ${bare ? "flex-1" : `mx-auto w-full max-w-6xl flex-1 px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
       <footer className="relative border-t border-line py-8 text-sm text-muted">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
           <span>© {new Date().getFullYear()} Audest Hosting</span>

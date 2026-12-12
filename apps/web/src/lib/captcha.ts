@@ -26,8 +26,10 @@ export async function newChallenge(): Promise<Challenge> {
   const s = secrets();
   return createChallenge({
     algorithm: ALGORITHM,
-    cost: 5_000,
-    counter: randomInt(5_000, 10_000),
+    // 계산량 = cost × counter. 5,000 × 5,000~10,000 은 빠른 PC 에서도 5초가 걸려서 휴대폰엔 너무 길었다.
+    // 1,000 × 2,000~5,000 이면 PC 0.5초 · 휴대폰 1~3초 정도 (봇 막기는 횟수 제한이 함께 한다)
+    cost: 1_000,
+    counter: randomInt(2_000, 5_000),
     deriveKey,
     expiresAt: new Date(Date.now() + TTL_MS),
     hmacSignatureSecret: s.sig,

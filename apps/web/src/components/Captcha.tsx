@@ -42,14 +42,22 @@ export const Captcha = forwardRef<CaptchaHandle>(function Captcha(_, ref) {
       g.$altcha?.i18n?.set("ko", { ...cur, ...KO });
       if (!alive || !el.current) return;
       await el.current.configure({ hideLogo: true, hideFooter: true });
+      // 화면을 열자마자 계산을 시작한다 (auto=onload 가 빠지는 경우가 있어서 직접)
+      const st = (el.current as unknown as { getState?: () => string }).getState?.();
+      if (st !== "verified" && st !== "verifying") void el.current.verify().catch(() => undefined);
     })().catch(() => undefined);
     const w = el.current;
+    // 위젯 안의 체크박스가 required 라서, 확인이 끝나기 전에 엔터를 누르면 브라우저 기본 경고창이 떠서 보내기가 막혔다.
+    // 보낼 때 token() 이 확인을 마저 끝내니 required 는 늘 뗀다 (위젯이 다시 그려도)
+    const unrequire = () => w?.querySelectorAll("input[required]").forEach((i) => i.removeAttribute("required"));
+    const mo = w ? new MutationObserver(unrequire) : null;
+    if (w && mo) { unrequire(); mo.observe(w, { subtree: true, childList: true, attributes: true, attributeFilter: ["required"] }); }
     const onState = (e: Event) => {
       const d = (e as CustomEvent<{ state: string; payload?: string }>).detail;
       if (d?.state === "verified" && d.payload) ready.current = d.payload;
     };
     w?.addEventListener("statechange", onState);
-    return () => { alive = false; w?.removeEventListener("statechange", onState); };
+    return () => { alive = false; mo?.disconnect(); w?.removeEventListener("statechange", onState); };
   }, []);
 
   useImperativeHandle(ref, () => ({

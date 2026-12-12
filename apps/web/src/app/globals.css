@@ -238,3 +238,32 @@ input[type="range"].range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 
 /* 스크롤은 되지만 막대는 안 보이게 */
 .no-bar { scrollbar-width: none; }
 .no-bar::-webkit-scrollbar { display: none; }
+
+/* ── 작은 움직임 (화면 전환 · 카드 · 창 · 누를 때) ── */
+@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes backdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+/* 화면 전체는 투명도만: transform 을 걸면 안에 있는 position:fixed (첫 화면 · 떠 있는 버튼)가 잠깐 밀린다 */
+@keyframes pageFade { from { opacity: 0; } to { opacity: 1; } }
+.page-in { animation: pageFade .4s ease-out both; }
+.backdrop-in { animation: backdropIn .2s ease-out both; }
+.modal-in { animation: modalIn .28s cubic-bezier(.2, .8, .2, 1) both; }
+/* 카드 목록이 하나씩 차례로 올라온다 (앞의 12개까지) */
+.stagger > * { animation: pageIn .5s cubic-bezier(.2, .7, .2, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: 50ms; } .stagger > *:nth-child(3) { animation-delay: 100ms; }
+.stagger > *:nth-child(4) { animation-delay: 150ms; } .stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(6) { animation-delay: 250ms; } .stagger > *:nth-child(7) { animation-delay: 300ms; }
+.stagger > *:nth-child(8) { animation-delay: 350ms; } .stagger > *:nth-child(n+9) { animation-delay: 400ms; }
+/* 불러오는 중: 빛이 지나가는 빈 칸 */
+.skeleton { border-radius: 1rem; background: linear-gradient(90deg, rgba(255,255,255,.04) 25%, rgba(255,255,255,.10) 50%, rgba(255,255,255,.04) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.typing-dot { display: inline-block; width: 6px; height: 6px; border-radius: 9999px; background: currentColor; animation: dot 1.2s ease-in-out infinite; }
+.typing-dot:nth-child(2) { animation-delay: .15s; } .typing-dot:nth-child(3) { animation-delay: .3s; }
+/* 누르면 살짝 눌린다 (transform 을 쓰는 hover 효과와 겹치지 않게 scale 속성으로) */
+button:not(:disabled), a[role="button"] { transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, translate; }
+button:not(:disabled):active { scale: .97; }
+@media (prefers-reduced-motion: reduce) {
+  .page-in, .backdrop-in, .modal-in, .stagger > *, .skeleton, .typing-dot { animation: none; }
+  button:not(:disabled):active { scale: none; }
+}

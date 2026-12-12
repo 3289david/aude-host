@@ -49,12 +49,12 @@ export function Advisor({ loggedIn }: { loggedIn: boolean }) {
       )}
 
       {turns.map((t, i) => (
-        <div key={i} className="space-y-3">
+        <div key={i} className="pop-in space-y-3">
           <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-sm text-white">{t.q}</div>
           <div className="rounded-3xl border border-line bg-white/[0.03] p-5">
             <p className="whitespace-pre-line text-[15px] leading-relaxed">{t.a.answer}</p>
             {t.a.picks.length > 0 && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="stagger mt-4 grid gap-3 sm:grid-cols-2">
                 {t.a.picks.map((p, j) => (
                   <div key={j} className="flex gap-3 rounded-2xl border border-line bg-[#0b0c14] p-3.5">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -76,6 +76,13 @@ export function Advisor({ loggedIn }: { loggedIn: boolean }) {
           </div>
         </div>
       ))}
+
+      {busy && (
+        <div className="pop-in flex w-fit items-center gap-2 rounded-2xl border border-line bg-white/[0.03] px-4 py-3 text-sm text-muted">
+          <span className="flex gap-1 text-accent"><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></span>
+          알맞은 서버를 고르는 중이에요
+        </div>
+      )}
 
       <form onSubmit={(e) => { e.preventDefault(); void ask(q); }} className="space-y-3 rounded-3xl border border-line bg-white/[0.02] p-4">
         <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={3} maxLength={600}
