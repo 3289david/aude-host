@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<script>document.documentElement.classList.add("js")</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audest Hosting 베타 | 새 기능을 먼저 써 보세요</title>
+<meta name="description" content="Audest Hosting 베타에서 AI 서버 상담, 패스키 로그인, 포인트 자동 연장, 서버 멈춤 이유 알림을 먼저 써 볼 수 있어요. 따로 신청하지 않아도 가입하면 바로 쓸 수 있어요.">
+<meta property="og:title" content="Audest Hosting 베타">
+<meta property="og:description" content="새 기능을 먼저 써 보고 의견을 들려주세요. 마인크래프트 서버 하나는 무료예요.">
+<link rel="icon" href="img/logo-512.png">
+<style>
+  :root {
+    --bg: #05060a; --panel: #0d0f18; --line: rgba(255,255,255,.09); --text: #eef0f6; --muted: #9a9db0;
+    --accent: #8b6cff; --lav: #c4b5fd; --ok: #22c55e; --warn: #f5b84b; --red: #e23c48;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  .wrap { width: min(1080px, 100% - 40px); margin: 0 auto; }
+
+  /* 위 메뉴 */
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); background: rgba(5,6,10,.72); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.01em; }
+  .brand img { width: 30px; height: 30px; border-radius: 8px; }
+  .tag { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #fff; background: var(--accent); padding: 3px 8px; border-radius: 999px; }
+  header nav { margin-left: auto; display: flex; gap: 22px; font-size: 14px; color: var(--muted); }
+  header nav a:hover { color: #fff; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 700; transition: transform .2s, background .2s, border-color .2s, box-shadow .2s; }
+  .btn:active { scale: .97; }
+  .btn-white { background: #fff; color: #05060a; padding: 14px 26px; }
+  .btn-white:hover { transform: translateY(-2px); box-shadow: 0 14px 40px -12px rgba(255,255,255,.35); }
+  .btn-ghost { border: 1px solid rgba(255,255,255,.2); padding: 13px 24px; }
+  .btn-ghost:hover { background: rgba(255,255,255,.06); }
+  .btn-sm { padding: 9px 16px; font-size: 14px; }
+  @media (max-width: 720px) { header nav { display: none; } header .btn-sm { margin-left: auto; } }
+
+  /* 첫 화면 */
+  .hero { position: relative; overflow: hidden; padding: 96px 0 72px; text-align: center; }
+  .hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 620px; background: radial-gradient(50% 50% at 50% 40%, rgba(139,108,255,.28), transparent 70%); pointer-events: none; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--lav); border: 1px solid rgba(196,181,253,.3); background: rgba(139,108,255,.1); padding: 7px 14px; border-radius: 999px; }
+  .dot { width: 8px; height: 8px; border-radius: 99px; background: var(--ok); box-shadow: 0 0 0 0 rgba(34,197,94,.6); animation: ping 1.8s ease-out infinite; }
+  h1 { position: relative; margin: 22px 0 0; font-size: clamp(2.3rem, 6.4vw, 4.6rem); line-height: 1.12; letter-spacing: -.035em; font-weight: 900; }
+  h1 .grad { background: linear-gradient(90deg, #8b6cff, #d9ccff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { position: relative; max-width: 620px; margin: 20px auto 0; font-size: clamp(1.02rem, 2vw, 1.2rem); color: var(--muted); }
+  .cta { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
+  .hero-art { position: relative; display: flex; justify-content: center; gap: 18px; margin-top: 56px; }
+  .hero-art img { width: clamp(84px, 14vw, 150px); border-radius: 22px; filter: drop-shadow(0 24px 40px rgba(0,0,0,.6)); animation: floaty 6s ease-in-out infinite; }
+  .hero-art img:nth-child(2) { animation-delay: -1.5s; margin-top: -18px; }
+  .hero-art img:nth-child(3) { animation-delay: -3s; }
+  .hero-art img:nth-child(4) { animation-delay: -4.5s; margin-top: -10px; }
+
+  /* 공통 칸 */
+  section { padding: 80px 0; }
+  .eyebrow { font-size: 13px; font-weight: 800; letter-spacing: .1em; color: var(--accent); text-transform: uppercase; }
+  h2 { margin: 10px 0 0; font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.2; letter-spacing: -.03em; font-weight: 900; }
+  .sub { margin: 12px 0 0; color: var(--muted); max-width: 640px; }
+  .card { border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.015)); border-radius: 22px; padding: 24px; transition: transform .25s, border-color .25s; }
+  .card:hover { transform: translateY(-3px); border-color: rgba(139,108,255,.45); }
+
+  /* 베타 기능 */
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-top: 36px; }
+  .feature .icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: rgba(139,108,255,.15); color: var(--lav); font-size: 22px; }
+  .feature h3 { margin: 16px 0 6px; font-size: 18px; letter-spacing: -.01em; }
+  .feature p { margin: 0; color: var(--muted); font-size: 15px; }
+  .feature .where { margin-top: 14px; font-size: 13px; color: var(--lav); }
+  .status { display: inline-block; margin-left: 6px; vertical-align: 2px; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(34,197,94,.14); color: var(--ok); }
+  .status.beta { background: rgba(245,184,75,.14); color: var(--warn); }
+
+  /* 참여하는 법 */
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 36px; counter-reset: step; }
+  .step { position: relative; padding-top: 56px; }
+  .step::before { counter-increment: step; content: counter(step); position: absolute; top: 20px; left: 24px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 99px; background: #fff; color: #05060a; font-weight: 900; font-size: 14px; }
+  .step h3 { margin: 0 0 6px; font-size: 17px; }
+  .step p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* 할인 띠 */
+  .offer { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; border-radius: 26px; padding: 32px; background: radial-gradient(80% 140% at 0% 0%, rgba(139,108,255,.28), transparent 60%), #0e0b1c; border: 1px solid rgba(139,108,255,.3); }
+  .offer h3 { margin: 0; font-size: clamp(1.3rem, 3vw, 1.8rem); letter-spacing: -.02em; }
+  .offer p { margin: 8px 0 0; color: var(--muted); }
+  .offer img { width: 120px; }
+  .badge-red { display: inline-block; margin-bottom: 10px; background: var(--red); color: #fff; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+  @media (max-width: 640px) { .offer { grid-template-columns: 1fr; } .offer img { display: none; } }
+
+  /* 알려진 문제 */
+  .known { margin-top: 28px; display: grid; gap: 10px; }
+  .known li { list-style: none; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.02); color: var(--muted); font-size: 15px; }
+  .known li b { color: var(--text); font-weight: 700; }
+  .known .mark { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 99px; background: rgba(245,184,75,.15); color: var(--warn); font-size: 13px; font-weight: 900; }
+  ul.known { padding: 0; }
+
+  /* 질문 */
+  .faq { margin-top: 28px; display: grid; gap: 10px; }
+  details { border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.02); transition: border-color .2s; }
+  details[open] { border-color: rgba(139,108,255,.45); }
+  summary { cursor: pointer; list-style: none; padding: 18px 20px; font-weight: 700; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--muted); font-weight: 400; font-size: 22px; line-height: 1; transition: transform .25s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: 0; padding: 0 20px 18px; color: var(--muted); }
+
+  /* 의견 */
+  .feedback { text-align: center; }
+  .feedback .cta { margin-top: 28px; }
+
+  footer { border-top: 1px solid var(--line); padding: 34px 0 48px; color: var(--muted); font-size: 13px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
+  footer a:hover { color: #fff; }
+
+  /* 움직임 */
+  @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.6); } 100% { box-shadow: 0 0 0 10px rgba(34,197,94,0); } }
+  /* 스크립트가 돌 때만 숨겼다가 보여 준다 (스크립트가 막히면 그냥 다 보인다) */
+  .js .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+  .js .reveal.in { opacity: 1; transform: none; }
+  .js .reveal-group > * { opacity: 0; transform: translateY(20px); transition: opacity .6s cubic-bezier(.2,.7,.2,1), transform .6s cubic-bezier(.2,.7,.2,1); }
+  .js .reveal-group.in > * { opacity: 1; transform: none; }
+  .js .reveal-group.in > *:nth-child(2) { transition-delay: .07s; } .js .reveal-group.in > *:nth-child(3) { transition-delay: .14s; }
+  .js .reveal-group.in > *:nth-child(4) { transition-delay: .21s; } .js .reveal-group.in > *:nth-child(5) { transition-delay: .28s; }
+  .js .reveal-group.in > *:nth-child(6) { transition-delay: .35s; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal, .reveal-group > * { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="https://audest.kr"><img src="img/logo-512.png" alt="">Audest Hosting <span class="tag">BETA</span></a>
+    <nav>
+      <a href="#features">베타 기능</a>
+      <a href="#join">참여하는 법</a>
+      <a href="#known">알려진 문제</a>
+      <a href="#faq">자주 묻는 질문</a>
+    </nav>
+    <a class="btn btn-white btn-sm" href="https://dash.audest.kr/register">베타 시작하기</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <span class="pill reveal"><span class="dot"></span>베타 진행 중이에요</span>
+      <h1 class="reveal">새 기능을<br><span class="grad">가장 먼저 써 보세요</span></h1>
+      <p class="lead reveal">Audest Hosting 베타에서는 아직 다듬고 있는 기능을 먼저 열어 두었어요. 따로 신청하지 않아도 가입하면 바로 쓸 수 있고, 써 보신 의견으로 기능을 고쳐 나가요.</p>
+      <div class="cta reveal">
+        <a class="btn btn-white" href="https://dash.audest.kr/register">무료로 가입하고 시작하기</a>
+        <a class="btn btn-ghost" href="#features">무엇이 새로 생겼는지 보기</a>
+      </div>
+      <div class="hero-art reveal" aria-hidden="true">
+        <img src="img/minecraft.webp" alt="">
+        <img src="img/discord-bot.webp" alt="">
+        <img src="img/apps.webp" alt="">
+        <img src="img/database.webp" alt="">
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="reveal">
+        <div class="eyebrow">Beta features</div>
+        <h2>이번 베타에서 새로 써 볼 수 있어요</h2>
+        <p class="sub">모두 지금 대시보드에서 바로 쓸 수 있어요. 노란 표시는 아직 다듬는 중이라 가끔 예상과 다르게 움직일 수 있어요.</p>
+      </div>
+      <div class="features reveal-group">
+        <div class="card feature">
+          <div class="icon">✦</div>
+          <h3>AI 서버 상담 <span class="status beta">베타</span></h3>
+          <p>"친구 15명이랑 모드팩 하고 싶어요"처럼 적으면 알맞은 서버 종류와 크기를 골라 줘요. 가격은 AI 가 말하지 않고 요금표로 계산해요.</p>
+          <div class="where">대시보드 › AI 서버 상담</div>
+        </div>
+        <div class="card feature">
+          <div class="icon">⚠</div>
+          <h3>서버가 멈춘 이유 메일 <span class="status beta">베타</span></h3>
+          <p>서버가 갑자기 꺼지면 AI 가 마지막 로그를 읽고 왜 멈췄는지, 무엇을 해 보면 되는지 쉬운 말로 메일을 보내 드려요.</p>
+          <div class="where">서버 › 설정 › 서버가 멈췄을 때</div>
+        </div>
+        <div class="card feature">
+          <div class="icon">↻</div>
+          <h3>포인트로 자동 연장 <span class="status">사용 가능</span></h3>
+          <p>켜 두면 만료 하루 전에 포인트로 30일 연장돼요. 포인트가 모자라면 메일로 먼저 알려 드려요.</p>
+          <div class="where">내 서버 › 30일 연장 › 포인트로 자동 연장</div>
+        </div>
+        <div class="card feature">
+          <div class="icon">🔑</div>
+          <h3>패스키 로그인 <span class="status beta">베타</span></h3>
+          <p>비밀번호 대신 지문, 얼굴, 기기 잠금으로 로그인해요. 휴대폰이나 컴퓨터마다 따로 등록할 수 있어요.</p>
+          <div class="where">계정 › 보안 › 패스키</div>
+        </div>
+        <div class="card feature">
+          <div class="icon">✉</div>
+          <h3>새 기기 로그인 알림 <span class="status">사용 가능</span></h3>
+          <p>처음 보는 기기에서 내 계정으로 로그인하면 바로 메일로 알려 드려요. 모르는 로그인이면 그 기기를 바로 로그아웃시킬 수 있어요.</p>
+          <div class="where">계정 › 보안 › 새 기기 로그인 알림</div>
+        </div>
+        <div class="card feature">
+          <div class="icon">⇩</div>
+          <h3>내 정보 받기 · 회원 탈퇴 <span class="status">사용 가능</span></h3>
+          <p>계정, 서버, 결제, 로그인 기록을 파일 하나로 받을 수 있어요. 탈퇴도 대시보드에서 직접 할 수 있어요.</p>
+          <div class="where">계정 › 보안 맨 아래</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="join">
+    <div class="wrap">
+      <div class="reveal">
+        <div class="eyebrow">How to join</div>
+        <h2>참여하는 법은 간단해요</h2>
+        <p class="sub">베타 신청서나 초대 코드는 없어요. 가입한 모든 분이 베타 기능을 쓸 수 있어요.</p>
+      </div>
+      <div class="steps reveal-group">
+        <div class="card step"><h3>무료로 가입해요</h3><p>이메일이나 디스코드, 구글, GitHub 계정으로 1분이면 가입할 수 있어요.</p></div>
+        <div class="card step"><h3>무료 서버를 열어요</h3><p>마인크래프트 서버 하나는 무료예요. 친구 10명 정도가 같이 놀 수 있어요.</p></div>
+        <div class="card step"><h3>새 기능을 써 봐요</h3><p>위에 적힌 곳에서 베타 기능을 켜고 평소처럼 써 보시면 돼요.</p></div>
+        <div class="card step"><h3>의견을 들려주세요</h3><p>불편한 점이나 고장 난 곳을 고객지원으로 알려 주시면 그 의견으로 고쳐요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="offer reveal">
+        <div>
+          <span class="badge-red">12월 25일까지</span>
+          <h3>베타 기간에는 유료 서버도 부담 없이 써 볼 수 있어요</h3>
+          <p>처음 사는 유료 서버는 휴대폰 인증을 하면 반값이에요. 12월 25일까지는 크리스마스 특가로 유료 서버가 10% 할인돼요. 할인은 겹치지 않고, 결제할 때 가장 큰 할인 하나가 자동으로 붙어요.</p>
+          <div class="cta" style="justify-content:flex-start;margin-top:20px">
+            <a class="btn btn-white btn-sm" href="https://audest.kr/pricing">요금제 보기</a>
+          </div>
+        </div>
+        <img src="img/free.webp" alt="">
+      </div>
+    </div>
+  </section>
+
+  <section id="known">
+    <div class="wrap">
+      <div class="reveal">
+        <div class="eyebrow">Known issues</div>
+        <h2>베타라서 알고 계시면 좋아요</h2>
+        <p class="sub">아래는 저희도 알고 고치는 중인 것들이에요. 여기 없는 문제를 만나면 꼭 알려 주세요.</p>
+      </div>
+      <ul class="known reveal-group">
+        <li><span class="mark">!</span><span><b>AI 답은 틀릴 수 있어요.</b> AI 서버 상담과 멈춤 이유 메일은 참고용이에요. 서버 콘솔의 실제 로그를 함께 확인해 주세요.</span></li>
+        <li><span class="mark">!</span><span><b>패스키는 일부 브라우저에서 안 될 수 있어요.</b> 오래된 브라우저나 사생활 보호 창에서는 등록 창이 뜨지 않을 수 있어요. 그럴 때는 이메일과 비밀번호로 로그인해 주세요.</span></li>
+        <li><span class="mark">!</span><span><b>자동 연장은 포인트로만 돼요.</b> 카드나 계좌이체로 자동 결제하는 기능은 아직 없어요.</span></li>
+        <li><span class="mark">!</span><span><b>화면이 가끔 바뀔 수 있어요.</b> 의견을 받아 베타 기능의 모양과 이름을 고칠 수 있어요. 내 서버와 데이터는 그대로 남아요.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="reveal">
+        <div class="eyebrow">FAQ</div>
+        <h2>자주 묻는 질문</h2>
+      </div>
+      <div class="faq reveal-group">
+        <details><summary>베타는 따로 신청해야 하나요?</summary><p>아니요. 가입한 모든 분이 베타 기능을 쓸 수 있어요. 신청서나 초대 코드는 필요 없어요.</p></details>
+        <details><summary>베타 기능을 쓰면 돈이 더 드나요?</summary><p>아니요. 베타 기능은 모두 추가 요금 없이 쓸 수 있어요. 서버 요금은 요금제에 적힌 그대로예요.</p></details>
+        <details><summary>베타 중에 만든 서버는 베타가 끝나도 그대로인가요?</summary><p>네. 베타는 기능을 먼저 열어 둔 것이라서, 서버와 데이터, 결제한 기간은 그대로 남아요.</p></details>
+        <details><summary>문제를 찾으면 어디에 알려야 하나요?</summary><p>대시보드의 고객지원에서 채팅이나 문의로 알려 주세요. 어떤 화면에서 무엇을 눌렀는지 적어 주시면 더 빨리 고칠 수 있어요.</p></details>
+        <details><summary>멈춤 이유 메일이나 로그인 알림을 끌 수 있나요?</summary><p>네. 멈춤 이유 메일은 서버 › 설정에서, 새 기기 로그인 알림은 계정 › 보안에서 끌 수 있어요.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="feedback">
+    <div class="wrap reveal">
+      <div class="eyebrow">Feedback</div>
+      <h2>써 보시고 의견을 들려주세요</h2>
+      <p class="sub" style="margin-left:auto;margin-right:auto">좋았던 점도, 불편했던 점도 모두 도움이 돼요. 보내 주신 의견은 저희가 하나씩 읽고 다음 업데이트에 반영해요.</p>
+      <div class="cta">
+        <a class="btn btn-white" href="https://dash.audest.kr/register">베타 시작하기</a>
+        <a class="btn btn-ghost" href="https://dash.audest.kr/support">의견 보내기</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Audest Hosting</span>
+    <nav>
+      <a href="https://audest.kr">홈</a>
+      <a href="https://audest.kr/pricing">요금제</a>
+      <a href="https://audest.kr/faq">자주 묻는 질문</a>
+      <a href="https://audest.kr/legal/terms">이용약관</a>
+      <a href="https://audest.kr/legal/privacy">개인정보처리방침</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  // 화면에 들어오면 부드럽게 나타나기
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  document.querySelectorAll(".reveal, .reveal-group").forEach((el) => io.observe(el));
+</script>
+</body>
+</html>
