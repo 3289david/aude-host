@@ -199,6 +199,7 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
         ) : <button className={primary} onClick={() => run("setup", async () => setTotp(await api("/api/auth/totp/setup", { method: "POST" })))}>켜기</button>}
       </Box>
       <Passkeys />
+      <Certs />
       <Box title="새 기기 로그인 알림" sub="처음 보는 기기에서 내 계정으로 로그인하면 메일로 알려 드려요.">
         <Row label={<span className="text-sm">{u.loginAlerts ? "메일로 알려 드리고 있어요." : "알림이 꺼져 있어요."}</span>}>
           <button className={u.loginAlerts ? ghost : primary} onClick={() => run("alerts", async () => { await api("/api/me", { method: "PATCH", body: { loginAlerts: !u.loginAlerts } }); await reload(); }, u.loginAlerts ? "알림을 껐어요." : "알림을 켰어요.")}>{u.loginAlerts ? "끄기" : "켜기"}</button>
@@ -234,6 +235,42 @@ function MailPrefs({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
           </Row>
         );
       })}
+    </Box>
+  );
+}
+
+type Cert = { id: string; name: string; fingerprint: string; createdAt: string; lastUsedAt: string | null };
+/** 인증서 로그인: 브라우저에 설치하는 클라이언트 인증서 */
+function Certs() {
+  const d = useApi<{ loginUrl: string | null; certs: Cert[] }>("/api/me/certs");
+  const { busy, run } = useAction();
+  const [made, setMade] = useState<{ password: string; url: string } | null>(null);
+  const make = () => run("cert", async () => {
+    const r = await api<{ file: string; password: string }>("/api/me/certs", { body: { name: navigator.platform || "인증서" } });
+    const bin = Uint8Array.from(atob(r.file), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bin], { type: "application/x-pkcs12" }));
+    const a = document.createElement("a"); a.href = url; a.download = "audest-certificate.p12"; a.click();
+    setMade({ password: r.password, url });
+    await d.reload();
+  });
+  return (
+    <Box title="인증서 로그인" sub="회사 PC 처럼 정해진 컴퓨터에서만 로그인하고 싶을 때 써요. 인증서 파일을 브라우저(또는 Windows · Mac)에 설치하면 비밀번호 없이 로그인해요.">
+      {(d.data?.certs ?? []).map((c) => (
+        <Row key={c.id} label={<div><div className="font-semibold">{c.name}</div><div className="font-mono text-xs text-muted">{c.fingerprint}… · {c.lastUsedAt ? `마지막 사용 ${dt(c.lastUsedAt)}` : `만든 날 ${dt(c.createdAt)}`}</div></div>}>
+          <button className={ghost} onClick={() => void (async () => { if (await ask.confirm(`"${c.name}" 인증서를 지울까요? 그 인증서로는 더 로그인할 수 없어요.`)) await run(`c${c.id}`, async () => { await api(`/api/me/certs/${c.id}`, { method: "DELETE" }); await d.reload(); }, "지웠어요."); })()}>지우기</button>
+        </Row>
+      ))}
+      {made && (
+        <div className="pop-in my-3 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm">
+          <div className="font-semibold">인증서 파일을 받았어요. 설치할 때 아래 비밀번호를 넣어 주세요.</div>
+          <div className="mt-2 flex items-center gap-2 font-mono text-base"><span className="rounded-lg bg-black/40 px-3 py-1.5">{made.password}</span><Copy text={made.password} /></div>
+          <p className="mt-2 text-xs text-muted">비밀번호는 지금 한 번만 보여요. Windows 는 파일을 두 번 눌러 설치하고, Mac 은 키체인 접근에 넣으면 돼요.</p>
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className={primary} disabled={busy === "cert"} onClick={() => void make()}>{busy === "cert" ? "만드는 중…" : "새 인증서 만들기"}</button>
+        {d.data?.loginUrl && <a href={d.data.loginUrl} className={ghost}>인증서로 로그인해 보기</a>}
+      </div>
     </Box>
   );
 }

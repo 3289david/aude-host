@@ -21,7 +21,7 @@ export const serverStatus = pgEnum("server_status", ["PROVISIONING", "ACTIVE", "
 export const memberRole = pgEnum("member_role", ["OWNER", "ADMIN", "MODERATOR", "DEVELOPER", "VIEWER"]);
 export const domainType = pgEnum("domain_type", ["SUBDOMAIN", "CUSTOM"]);
 export const deploymentStatus = pgEnum("deployment_status", ["QUEUED", "RUNNING", "SUCCESS", "FAILED", "ROLLED_BACK"]);
-export const orderType = pgEnum("order_type", ["NEW_SERVER", "RENEWAL", "UPGRADE", "AI_CREDIT", "POINT_CHARGE", "POOL", "POOL_RENEWAL", "POOL_UPGRADE"]);
+export const orderType = pgEnum("order_type", ["NEW_SERVER", "RENEWAL", "UPGRADE", "AI_CREDIT", "POINT_CHARGE", "POOL", "POOL_RENEWAL", "POOL_UPGRADE", "DOMAIN"]);
 export const orderStatus = pgEnum("order_status", ["PENDING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED"]);
 export const paymentMethod = pgEnum("payment_method", ["BANK_TRANSFER", "GROBLE", "CRYPTO", "POINTS", "FREE"]);
 export const cryptoAsset = pgEnum("crypto_asset", ["USDT_TRC20", "USDT_SOL", "BTC", "LTC", "TRX", "SOL"]);
@@ -288,6 +288,8 @@ export const servers = pgTable("servers", {
   autoRestartCrash: boolean("auto_restart_crash").notNull().default(false),
   /** 서버가 멈추면 AI 가 로그를 읽고 이유를 메일로 알려 준다 */
   crashExplain: boolean("crash_explain").notNull().default(true),
+  /** 워크스페이스(팀 · 기업)에 넣은 서버: 워크스페이스 멤버가 역할대로 관리한다 */
+  workspaceId: text("workspace_id"),
   healthcheckType: text("healthcheck_type"),
   healthcheckTarget: text("healthcheck_target"),
   healthcheckAutoRestart: boolean("healthcheck_auto_restart").notNull().default(false),
@@ -1053,3 +1055,138 @@ export const passkeys = pgTable("passkeys", {
   lastUsedAt: ts("last_used_at"),
   createdAt: createdAt(),
 }, (tb) => [uniqueIndex("passkeys_credential").on(tb.credentialId), index("passkeys_user").on(tb.userId)]);
+
+// ───────────── 워크스페이스 (팀 · 기업) ─────────────
+export type WorkspaceRole = "OWNER" | "ADMIN" | "MEMBER" | "BILLING" | "VIEWER";
+export const workspaces = pgTable("workspaces", {
+  id: id(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull(),
+  ownerId: text("owner_id").notNull().references(() => users.id),
+  /** TEAM | ENTERPRISE */
+  plan: text("plan").notNull().default("TEAM"),
+  /** 켜면 이 회사 이메일 도메인 사람은 SSO 로만 로그인 */
+  ssoEnforced: boolean("sso_enforced").notNull().default(false),
+  /** 비어 있으면 제한 없음. 있으면 이 IP(대역)에서만 워크스페이스 서버를 관리 */
+  ipAllowlist: text("ip_allowlist").array().notNull().default([]),
+  /** 멤버 모두 2단계 인증(또는 패스키 · 인증서)을 써야 관리 가능 */
+  require2fa: boolean("require_2fa").notNull().default(false),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("workspaces_slug").on(tb.slug)]);
+
+export const workspaceMembers = pgTable("workspace_members", {
+  id: id(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").$type<WorkspaceRole>().notNull().default("MEMBER"),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("workspace_members_unique").on(tb.workspaceId, tb.userId), index("workspace_members_user").on(tb.userId)]);
+
+export const workspaceInvites = pgTable("workspace_invites", {
+  id: id(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  role: text("role").$type<WorkspaceRole>().notNull().default("MEMBER"),
+  tokenHash: text("token_hash").notNull(),
+  invitedBy: text("invited_by"),
+  expiresAt: ts("expires_at").notNull(),
+  acceptedAt: ts("accepted_at"),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("workspace_invites_token").on(tb.tokenHash)]);
+
+export const workspaceAudit = pgTable("workspace_audit", {
+  id: id(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  actorId: text("actor_id"),
+  action: text("action").notNull(),
+  target: text("target"),
+  meta: jsonb("meta").$type<Record<string, unknown>>(),
+  ip: text("ip"),
+  createdAt: createdAt(),
+}, (tb) => [index("workspace_audit_ws").on(tb.workspaceId, tb.createdAt)]);
+
+/** 회사 SSO (OpenID Connect: Google Workspace · Microsoft Entra ID · Okta 등) */
+export const workspaceSso = pgTable("workspace_sso", {
+  workspaceId: text("workspace_id").primaryKey().references(() => workspaces.id, { onDelete: "cascade" }),
+  issuer: text("issuer").notNull(),
+  clientId: text("client_id").notNull(),
+  /** 암호화해서 저장 */
+  clientSecret: text("client_secret").notNull(),
+  /** 회사 이메일 도메인 (예: company.co.kr). DNS TXT 로 소유 확인 */
+  emailDomain: text("email_domain").notNull(),
+  verifyToken: text("verify_token").notNull(),
+  domainVerifiedAt: ts("domain_verified_at"),
+  enabled: boolean("enabled").notNull().default(false),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("workspace_sso_domain").on(tb.emailDomain)]);
+
+/** 인증서 로그인: 브라우저에 설치한 클라이언트 인증서(지문 SHA-256) */
+export const userCerts = pgTable("user_certs", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fingerprint: text("fingerprint").notNull(),
+  name: text("name").notNull(),
+  lastUsedAt: ts("last_used_at"),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("user_certs_fp").on(tb.fingerprint)]);
+
+// ───────────── 도메인 (DNS 는 Cloudflare) ─────────────
+export const dnsZones = pgTable("dns_zones", {
+  id: id(),
+  ownerId: text("owner_id").notNull().references(() => users.id),
+  workspaceId: text("workspace_id"),
+  name: text("name").notNull(),
+  cfZoneId: text("cf_zone_id"),
+  /** PENDING(네임서버 바꾸기 전) | ACTIVE | REGISTERING(구매 처리 중) | FAILED */
+  status: text("status").notNull().default("PENDING"),
+  nameServers: text("name_servers").array().notNull().default([]),
+  purchased: boolean("purchased").notNull().default(false),
+  expiresAt: ts("expires_at"),
+  autoRenew: boolean("auto_renew").notNull().default(true),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("dns_zones_name").on(tb.name)]);
+
+/** 내 도메인으로 메일 보내기 (DKIM 서명) */
+export const mailDomains = pgTable("mail_domains", {
+  zoneId: text("zone_id").primaryKey().references(() => dnsZones.id, { onDelete: "cascade" }),
+  dkimSelector: text("dkim_selector").notNull(),
+  /** 암호화해서 저장 */
+  dkimPrivate: text("dkim_private").notNull(),
+  dkimPublic: text("dkim_public").notNull(),
+  sendEnabled: boolean("send_enabled").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const mailSends = pgTable("mail_sends", {
+  id: id(),
+  zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }),
+  userId: text("user_id"),
+  fromAddr: text("from_addr").notNull(),
+  toAddr: text("to_addr").notNull(),
+  subject: text("subject").notNull(),
+  createdAt: createdAt(),
+}, (tb) => [index("mail_sends_zone").on(tb.zoneId, tb.createdAt)]);
+
+// ───────────── 070 전화로 서버 관리 ─────────────
+export const phoneAccess = pgTable("phone_access", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  /** 거는 번호(발신번호) 해시. 같은 번호는 한 계정만 */
+  phoneHash: text("phone_hash").notNull(),
+  phoneLast4: text("phone_last4").notNull(),
+  /** 전화로 누르는 비밀번호(숫자 6자리) 해시 */
+  pinHash: text("pin_hash").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  failed: integer("failed").notNull().default(0),
+  lockedUntil: ts("locked_until"),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("phone_access_phone").on(tb.phoneHash)]);
+
+export const phoneCalls = pgTable("phone_calls", {
+  id: id(),
+  userId: text("user_id"),
+  callId: text("call_id"),
+  action: text("action").notNull(),
+  serverId: text("server_id"),
+  result: text("result").notNull(),
+  createdAt: createdAt(),
+}, (tb) => [index("phone_calls_user").on(tb.userId, tb.createdAt)]);

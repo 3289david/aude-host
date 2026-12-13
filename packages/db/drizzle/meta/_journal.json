@@ -239,6 +239,13 @@
       "when": 1797060000000,
       "tag": "0033_mail_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797150000000,
+      "tag": "0034_enterprise",
+      "breakpoints": true
     }
   ]
 }

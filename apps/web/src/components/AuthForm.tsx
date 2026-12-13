@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { safeNext } from "@aude/core/safeNext";
 import { api, fingerprint } from "@/lib/api";
-import { Button, Input, Field, toast } from "./ui";
+import { Button, Input, Field, toast, ask } from "./ui";
 import { Captcha, type CaptchaHandle } from "./Captcha";
 import { startAuthentication } from "@simplewebauthn/browser";
 
@@ -58,6 +58,15 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     } finally { setBusy(false); }
   };
 
+  // 회사 SSO: 회사 이메일을 받아 그 회사의 로그인 화면으로
+  const sso = async () => {
+    const email = (f.email.includes("@") ? f.email : await ask.prompt("회사 이메일을 적어 주세요", "", { placeholder: "name@company.co.kr", ok: "계속" }))?.trim();
+    if (!email) return;
+    setBusy(true);
+    try { const r = await api<{ url: string }>("/api/auth/sso/start", { body: { email } }); window.location.href = r.url; }
+    catch (e) { toast.err(e); setBusy(false); }
+  };
+
   return (
     <div className="mx-auto grid max-w-4xl items-center gap-14 md:grid-cols-2"><div>
       <h1 className="text-3xl font-extrabold tracking-tight">{mode === "login" ? "다시 오셨네요" : "Audest 시작하기"}</h1>
@@ -76,6 +85,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           </button>
         )}
       </div>
+      {mode === "login" && (
+        <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
+          <button type="button" onClick={() => void sso()} className="font-semibold text-[#c4b5fd] hover:text-white">회사 계정(SSO)으로 로그인</button>
+          {process.env.NEXT_PUBLIC_CERT_LOGIN_URL && <a href={process.env.NEXT_PUBLIC_CERT_LOGIN_URL} className="font-semibold text-[#c4b5fd] hover:text-white">인증서로 로그인</a>}
+        </div>
+      )}
       <div className="my-7 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />또는 이메일로<span className="h-px flex-1 bg-line" /></div>
       <form onSubmit={submit} className="space-y-4">
         {mode === "register" && <Field label="이름"><Input className="auth-input" required minLength={2} maxLength={30} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>}

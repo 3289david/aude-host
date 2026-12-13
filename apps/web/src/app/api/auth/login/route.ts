@@ -8,6 +8,7 @@ import { route, body, rateLimit, HttpError, ok } from "@/lib/http";
 import { createSession, clientIp } from "@/lib/session";
 import { recordLogin } from "@/lib/auth";
 import { requireCaptcha } from "@/lib/captcha";
+import { ssoRequiredFor } from "@aude/core/sso";
 
 const Schema = z.object({
   email: z.string().email(),
@@ -26,6 +27,8 @@ export const POST = route(async (req) => {
   const user = await db.query.users.findFirst({ where: eq(t.users.email, b.email.toLowerCase().trim()) });
   const good = verifyPassword(b.password, user?.passwordHash ?? DUMMY);
   if (!user?.passwordHash || !good) throw new HttpError(401, "이메일 또는 비밀번호가 올바르지 않아요.");
+  // 회사가 SSO 필수를 켠 이메일은 비밀번호로 로그인할 수 없다
+  if (await ssoRequiredFor(user.email)) throw new HttpError(403, "회사 정책으로 SSO 로만 로그인할 수 있어요. '회사 계정(SSO)으로 로그인'을 눌러 주세요.");
   if (user.banned) throw new HttpError(403, `이용이 제한된 계정이에요. ${user.banReason ?? ""}`);
   if (user.totpEnabled && user.totpSecret) {
     if (!b.totp) return ok({ needsTotp: true });

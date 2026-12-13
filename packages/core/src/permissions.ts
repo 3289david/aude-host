@@ -1,5 +1,6 @@
 // 서버 멤버 역할별 권한
 import { db, t, eq, and } from "@aude/db";
+import { serverRoleOf } from "./workspaces";
 
 export type MemberRole = "OWNER" | "ADMIN" | "MODERATOR" | "DEVELOPER" | "VIEWER";
 
@@ -16,6 +17,9 @@ const MATRIX: Record<MemberRole, Permission[] | "*"> = {
   VIEWER: ["view", "console.read"],
 };
 
+/** 높은 역할부터 */
+const ORDER: MemberRole[] = ["OWNER", "ADMIN", "DEVELOPER", "MODERATOR", "VIEWER"];
+
 export function can(role: MemberRole, perm: Permission): boolean {
   const m = MATRIX[role];
   return m === "*" || m.includes(perm);
@@ -30,8 +34,16 @@ export async function getServerAccess(serverId: string, user: { id: string; role
   if (server.ownerId === user.id) return { server, role: "OWNER", isStaff: false };
   if (user.role === "ADMIN") return { server, role: "OWNER", isStaff: true };
   const m = await db.query.serverMembers.findFirst({ where: and(eq(t.serverMembers.serverId, serverId), eq(t.serverMembers.userId, user.id)) });
-  if (!m) return null;
-  return { server, role: m.role, isStaff: false };
+  // 워크스페이스 서버: 워크스페이스 역할대로 (서버 멤버 역할과 둘 다 있으면 높은 쪽)
+  let wsRole: MemberRole | null = null;
+  if (server.workspaceId) {
+    const wm = await db.query.workspaceMembers.findFirst({ where: and(eq(t.workspaceMembers.workspaceId, server.workspaceId), eq(t.workspaceMembers.userId, user.id)) });
+    if (wm) wsRole = serverRoleOf(wm.role);
+  }
+  const roles = [m?.role, wsRole].filter((r): r is MemberRole => !!r);
+  if (!roles.length) return null;
+  const best = roles.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))[0]!;
+  return { server, role: best, isStaff: false };
 }
 
 // 관리자 영역 권한 (AdminRole 분리)

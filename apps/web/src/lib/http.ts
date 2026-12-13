@@ -4,7 +4,8 @@ import { ZodError, type ZodTypeAny, type z } from "zod";
 import { db, t, eq, sql } from "@aude/db";
 import { sha256 } from "@aude/core/security";
 import { getServerAccess, can, type Permission, type ServerAccess } from "@aude/core/permissions";
-import { getUser, type SessionUser } from "./session";
+import { getUser, clientIp, type SessionUser } from "./session";
+import { policyBlock } from "@aude/core/workspaces";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -96,6 +97,11 @@ export async function requireServer(serverId: string, perm: Permission, user?: S
   if (!can(access.role, perm)) throw forbidden();
   if (!access.isStaff && (access.server.status === "SUSPENDED" || access.server.status === "EXPIRED") && !["view", "billing", "danger"].includes(perm)) {
     throw forbidden("정지/만료된 서버예요. 갱신 후 이용하세요.");
+  }
+  // 워크스페이스 보안 정책 (IP 허용 목록 · 2단계 인증 필수)
+  if (access.server.workspaceId && !access.isStaff) {
+    const why = await policyBlock(access.server.workspaceId, u, await clientIp());
+    if (why) throw forbidden(why);
   }
   return { ...access, user: u };
 }

@@ -1,3 +1,4 @@
+import { workspaceServerIds } from "@aude/core/workspaces";
 import { z } from "zod";
 import { db, t, eq, and, ne, inArray, desc, count } from "@aude/db";
 import { provisionServer } from "@aude/core/provisioning";
@@ -6,7 +7,8 @@ import { route, requireVerifiedUser, requireUser, body, bad, forbidden } from "@
 export const GET = route(async () => {
   const u = await requireUser();
   const memberOf = await db.select({ id: t.serverMembers.serverId }).from(t.serverMembers).where(eq(t.serverMembers.userId, u.id));
-  const ids = memberOf.map((m) => m.id);
+  // 내가 멤버인 서버 + 내 워크스페이스의 서버
+  const ids = [...new Set([...memberOf.map((m) => m.id), ...(await workspaceServerIds(u.id))])];
   if (ids.length === 0) return [];
   const rows = await db.query.servers.findMany({
     where: and(inArray(t.servers.id, ids), ne(t.servers.status, "DELETED")),
@@ -19,7 +21,7 @@ export const GET = route(async () => {
   for (const d of doms) if (!addr.has(d.serverId)) addr.set(d.serverId, d.hostname);
   return rows.map((s) => ({
     address: addr.get(s.id) ?? null,
-    id: s.id, name: s.name, status: s.status, category: s.category, backend: s.backend, expiresAt: s.expiresAt, poolId: s.poolId,
+    id: s.id, name: s.name, status: s.status, category: s.category, backend: s.backend, expiresAt: s.expiresAt, poolId: s.poolId, workspaceId: s.workspaceId,
     plan: { name: s.plan.name, isFree: s.plan.isFree, memoryMb: s.plan.memoryMb, diskMb: s.plan.diskMb, cpuPercent: s.plan.cpuPercent },
     egg: s.egg ? { name: s.egg.name, variant: s.egg.variant } : null,
     node: s.node ? { name: s.node.name, location: s.node.location } : null,
