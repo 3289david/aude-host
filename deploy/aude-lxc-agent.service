@@ -1,5 +1,5 @@
 [Unit]
-Description=Audest Hosting LXC agent
+Description=Audest LXC agent
 After=network-online.target incus.service
 Wants=network-online.target
 

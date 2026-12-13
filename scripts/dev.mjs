@@ -45,7 +45,7 @@ if (!existsSync(envFile)) {
     `ENCRYPTION_KEY=${randomBytes(32).toString("hex")}`,
     "SUBDOMAIN_BASES=krl.kr,mine.pub", `SITES_DIR=${sites}`, "SITES_CNAME_TARGET=sites.audest.kr",
     "SMTP_HOST=127.0.0.1", `SMTP_PORT=${SMTP_PORT}`, "SMTP_SECURE=false", "SMTP_USER=dev", "SMTP_PASS=dev",
-    "MAIL_FROM=Audest Hosting <noreply@audest.kr>", "",
+    "MAIL_FROM=Audest <noreply@audest.kr>", "",
   ].join("\n"));
   console.log("[dev] wrote apps/web/.env.local");
 }

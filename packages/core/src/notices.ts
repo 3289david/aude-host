@@ -28,7 +28,7 @@ const p = (s: string) => `<p style="margin:0 0 10px">${s}</p>`;
 
 export const notices = {
   welcome: (u: User) => send(u, "가입을 환영해요",
-    p(`${esc(u.name)}님, Audest Hosting 에 가입해 주셔서 고마워요.`) +
+    p(`${esc(u.name)}님, Audest에 가입해 주셔서 고마워요.`) +
     p("마인크래프트 서버 하나는 무료로 열 수 있어요. 7일마다 연장 버튼만 누르면 계속 무료예요.") +
     p("처음 사는 유료 서버는 반값이에요. 휴대폰 인증을 하면 결제할 때 자동으로 붙어요.") +
     button(appUrl("/order?mode=free&line=MINECRAFT"), "무료 서버 만들기")),
@@ -68,7 +68,7 @@ export const notices = {
     p(`"${esc(info.subject)}" 문의에 답변이 등록됐어요.`) + button(appUrl(`/support/${info.ticketId}`), "답변 보기"), undefined, "support"),
 
   accountDeleted: (email: string, name: string) => sendMail(email, "회원 탈퇴가 끝났어요",
-    p(`${esc(name)}님, 그동안 Audest Hosting 을 써 주셔서 고마워요.`) +
+    p(`${esc(name)}님, 그동안 Audest를 써 주셔서 고마워요.`) +
     p("계정과 서버, 개인정보를 지웠어요. 결제 기록은 전자상거래법에 따라 5년 동안 이름 · 이메일 없이 보관해요.") +
     p("다시 오시면 언제든 새로 가입할 수 있어요.")).catch(() => undefined),
 };

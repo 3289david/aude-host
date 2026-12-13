@@ -20,7 +20,7 @@
    SMTP_PASS=
    MAIL_DOMAIN=audest.kr
    MAIL_HOSTNAME=mail.audest.kr
-   MAIL_FROM=Audest Hosting <noreply@audest.kr>
+   MAIL_FROM=Audest <noreply@audest.kr>
    ```
 3. 켜기: `docker compose up -d mail web worker`
 

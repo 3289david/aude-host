@@ -93,7 +93,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 md:gap-8">
           {/* 로그인 전 dash 화면에서는 로고가 audest.kr 로 */}
-          <a href={where.pub || user ? "/" : where.home} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Audest Hosting</a>
+          <a href={where.pub || user ? "/" : where.home} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Audest</a>
           {where.pub ? (
             // audest.kr: 소개 메뉴만. 관리는 dash 로
             <>
@@ -132,7 +132,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       <main className={`page-in relative ${bare ? "flex-1" : `mx-auto w-full max-w-6xl flex-1 px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
       <footer className="relative border-t border-line py-8 text-sm text-muted">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
-          <span>© {new Date().getFullYear()} Audest Hosting</span>
+          <span>© {new Date().getFullYear()} Lab Audest</span>
           <div className="flex flex-wrap gap-5">
             <Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/reviews">이용 후기</a><a href="/advisor">AI 서버 상담</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
           </div>
