@@ -2,7 +2,7 @@ import { z } from "zod";
 import { phoneStatus, setupPhone, disablePhone } from "@aude/core/phoneIvr";
 import { route, requireUser, body, bad, rateLimit } from "@/lib/http";
 
-/** 070 전화 관리 상태 · 통화 기록 */
+/** 문자 관리 상태 · 기록 */
 export const GET = route(async () => {
   const u = await requireUser();
   return phoneStatus(u.id);
