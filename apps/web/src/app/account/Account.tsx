@@ -382,7 +382,7 @@ function Sessions() {
   );
 }
 
-const ORDER_KO: Record<string, string> = { NEW_SERVER: "서버 구매", RENEWAL: "기간 연장", UPGRADE: "업그레이드", AI_CREDIT: "AI 사용량", POINT_CHARGE: "포인트 충전", POOL: "서버 구매", POOL_RENEWAL: "기간 연장", POOL_UPGRADE: "업그레이드" };
+const ORDER_KO: Record<string, string> = { DOMAIN: "도메인 구매", NEW_SERVER: "서버 구매", RENEWAL: "기간 연장", UPGRADE: "업그레이드", AI_CREDIT: "AI 사용량", POINT_CHARGE: "포인트 충전", POOL: "서버 구매", POOL_RENEWAL: "기간 연장", POOL_UPGRADE: "업그레이드" };
 const METHOD_KO: Record<string, string> = { BANK_TRANSFER: "무통장", GROBLE: "카드", CRYPTO: "가상화폐", POINTS: "포인트", FREE: "무료" };
 
 /** 결제 내역 + 증빙 (거래명세서 · 현금영수증 · 세금계산서는 주문 화면에서) */

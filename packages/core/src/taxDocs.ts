@@ -21,11 +21,11 @@ export function splitVat(total: number) {
 const ITEM: Record<string, string> = {
   NEW_SERVER: "서버 이용료 (30일)", RENEWAL: "서버 기간 연장 (30일)", UPGRADE: "서버 사양 변경",
   AI_CREDIT: "AI 사용량", POINT_CHARGE: "포인트 충전", POOL: "서버 이용료 (30일)",
-  POOL_RENEWAL: "서버 기간 연장 (30일)", POOL_UPGRADE: "서버 사양 변경",
+  POOL_RENEWAL: "서버 기간 연장 (30일)", POOL_UPGRADE: "서버 사양 변경", DOMAIN: "도메인 등록",
 };
 const METHOD: Record<string, string> = { BANK_TRANSFER: "무통장 입금", GROBLE: "카드", CRYPTO: "가상화폐", POINTS: "포인트", FREE: "무료" };
 
-export const itemName = (o: Pick<OrderRow, "type" | "payload">) => `${ITEM[o.type] ?? o.type}${o.payload?.serverName ? ` · ${o.payload.serverName}` : ""}`;
+export const itemName = (o: Pick<OrderRow, "type" | "payload">) => `${ITEM[o.type] ?? o.type}${o.payload?.serverName ? ` · ${o.payload.serverName}` : ""}${o.payload?.domain ? ` · ${o.payload.domain} (${o.payload.years ?? 1}년)` : ""}`;
 export const methodName = (m: string) => METHOD[m] ?? m;
 /** 문서 번호: 날짜 + 주문 앞 8자리 */
 export const docNo = (o: Pick<OrderRow, "id" | "paidAt" | "createdAt">) => `AH-${(o.paidAt ?? o.createdAt).toISOString().slice(0, 10).replace(/-/g, "")}-${o.id.slice(0, 8).toUpperCase()}`;

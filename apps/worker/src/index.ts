@@ -6,7 +6,7 @@ import { syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setPr
 import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
-  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash, wantsMail,
+  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash, wantsMail, runZoneMonitors,
 } from "@aude/core";
 
 const DAY = 86_400_000;
@@ -44,6 +44,9 @@ every("preorders", 5 * 60_000, async () => {
   const stuck = await db.select({ id: t.orders.id }).from(t.orders).where(and(eq(t.orders.status, "PAID"), lt(t.orders.paidAt, new Date(Date.now() - 5 * 60_000)), sql`not exists (select 1 from preorders p where p.order_id = ${t.orders.id})`)).limit(20);
   for (const s of stuck) await fulfillOrder(s.id).catch(() => undefined);
 });
+
+// ── 손님 도메인 상태 확인 (켠 도메인만, 5분마다) ──
+every("zoneMonitors", 5 * 60_000, () => runZoneMonitors());
 
 // ── 포인트로 자동 연장 (만료 하루 전부터) ──
 every("autoRenew", 30 * 60_000, () => runAutoRenew());

@@ -37,6 +37,11 @@ export async function sendMail(to: string, subject: string, html: string, opts: 
   });
 }
 
+/** 손님 도메인 이름으로 보내기 (DKIM 서명). 본문은 우리 레이아웃 없이 그대로 */
+export async function sendAsDomain(m: { from: string; to: string; subject: string; text: string; replyTo?: string; dkim: { domainName: string; keySelector: string; privateKey: string } }): Promise<void> {
+  await getTransport().sendMail({ from: m.from, to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo, dkim: m.dkim });
+}
+
 /** 메일 서버에 연결되는지 (관리자 화면의 테스트) */
 export async function verifyMail(): Promise<void> {
   await getTransport().verify();

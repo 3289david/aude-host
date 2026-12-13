@@ -6,6 +6,8 @@ import { changePoints } from "./points";
 import { quotePool, createPool, createPoolServer, extendPool, poolAccess, poolCategory, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
+import { searchDomains, priceOf, fulfillDomain } from "./registrar";
+import { wsAccess } from "./workspaces";
 import { bestDiscount, couponUsedOn, couponsInPendingOrders, SERVER_ORDER_TYPES } from "./events";
 
 /** 결제 전에 보여 줄 금액: 원래 가격 · 할인 · 낼 돈 */
@@ -15,7 +17,7 @@ export async function previewOrder(userId: string, type: OrderType, payload: Ord
   return { amount, discount: d.krw, label: d.label, total: amount - d.krw };
 }
 
-export type OrderType = "NEW_SERVER" | "RENEWAL" | "UPGRADE" | "AI_CREDIT" | "POINT_CHARGE" | "POOL" | "POOL_RENEWAL" | "POOL_UPGRADE";
+export type OrderType = "NEW_SERVER" | "RENEWAL" | "UPGRADE" | "AI_CREDIT" | "POINT_CHARGE" | "POOL" | "POOL_RENEWAL" | "POOL_UPGRADE" | "DOMAIN";
 export type PaymentMethod = "BANK_TRANSFER" | "GROBLE" | "CRYPTO" | "POINTS" | "FREE";
 type OrderRow = typeof t.orders.$inferSelect;
 
@@ -71,6 +73,14 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
     }
     case "POOL_UPGRADE":
       return (await quotePoolUpgrade(userId, payload.poolId ?? "", { memoryMb: Number(payload.memoryMb), cpuPercent: Number(payload.cpuPercent) })).krw;
+    case "DOMAIN": {
+      const domain = (payload.domain ?? "").toLowerCase();
+      if (!domain) throw new Error("도메인을 골라 주세요.");
+      const r = (await searchDomains(domain)).find((x) => x.domain === domain);
+      if (!r || r.status !== "available") throw new Error(r?.status === "taken" ? "이미 누가 쓰고 있는 도메인이에요." : r?.status === "added" ? "이미 Audest 에 있는 도메인이에요." : "지금은 이 도메인을 확인할 수 없어요. 잠시 뒤 다시 해 주세요.");
+      if (payload.workspaceId) await wsAccess(payload.workspaceId, { id: userId }, "BILLING");
+      return priceOf(domain, payload.years ?? 1);
+    }
     case "AI_CREDIT":
       throw new Error("AI 는 무료예요. 따로 살 필요가 없어요.");
     case "POINT_CHARGE": {
@@ -210,6 +220,9 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
         break;
       case "POINT_CHARGE":
         await changePoints(order.userId, p.points ?? 0, "charge", order.id, { dedupe: true });
+        break;
+      case "DOMAIN":
+        await fulfillDomain({ id: order.id, userId: order.userId, payload: p });
         break;
     }
   } catch (e) {

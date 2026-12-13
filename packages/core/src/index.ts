@@ -24,6 +24,7 @@ export * from "./pluginMaker";
 export * from "./notices";
 export * from "./autoRenew";
 export * from "./crashExplain";
+export { runZoneMonitors } from "./zones";
 
 export * from "./hostnames";
 export {

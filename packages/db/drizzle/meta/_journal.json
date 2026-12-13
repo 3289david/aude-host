@@ -246,6 +246,13 @@
       "when": 1797150000000,
       "tag": "0034_enterprise",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797160000000,
+      "tag": "0035_zone_extras",
+      "breakpoints": true
     }
   ]
 }

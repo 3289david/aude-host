@@ -485,6 +485,10 @@ export const coupons = pgTable("coupons", {
 });
 
 export type OrderPayload = {
+  /** 도메인 주문 */
+  domain?: string;
+  years?: number;
+  workspaceId?: string;
   planId?: string;
   serverId?: string;
   serverName?: string;
@@ -1143,8 +1147,16 @@ export const dnsZones = pgTable("dns_zones", {
   purchased: boolean("purchased").notNull().default(false),
   expiresAt: ts("expires_at"),
   autoRenew: boolean("auto_renew").notNull().default(true),
+  /** 방화벽 · 속도 제한 · 리디렉션 · 상태 확인 설정 (이걸로 Cloudflare 규칙을 만든다) */
+  extras: jsonb("extras").$type<ZoneExtras>().notNull().default({}),
   createdAt: createdAt(),
 }, (tb) => [uniqueIndex("dns_zones_name").on(tb.name)]);
+export type ZoneExtras = {
+  firewall?: { blockIps?: string[]; allowIps?: string[]; blockCountries?: string[]; challengeCountries?: string[]; blockPaths?: string[] };
+  rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge" };
+  redirects?: { from: string; to: string; code: 301 | 302 }[];
+  monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number; downSince?: string };
+};
 
 /** 내 도메인으로 메일 보내기 (DKIM 서명) */
 export const mailDomains = pgTable("mail_domains", {

@@ -20,7 +20,7 @@ type Overview = {
   uptime: Record<string, { ratio: number; lastOk: boolean }>;
 };
 
-const ORDER_TYPE: Record<string, string> = { POOL: "유료 서버 구매", POOL_RENEWAL: "유료 서버 연장", POOL_UPGRADE: "업그레이드", POINT_CHARGE: "포인트 충전", NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧" };
+const ORDER_TYPE: Record<string, string> = { DOMAIN: "도메인 구매", POOL: "유료 서버 구매", POOL_RENEWAL: "유료 서버 연장", POOL_UPGRADE: "업그레이드", POINT_CHARGE: "포인트 충전", NEW_SERVER: "서버 주문", RENEWAL: "서버 연장", UPGRADE: "플랜 변경", AI_CREDIT: "AI 크레딧" };
 const daysLeft = (d: string) => Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000);
 
 /** 오늘 / 어제 / 11월 25일 */
