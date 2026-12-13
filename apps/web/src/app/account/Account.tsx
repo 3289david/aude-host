@@ -10,13 +10,13 @@ import { startRegistration } from "@simplewebauthn/browser";
 type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
-type Tab = "me" | "security" | "pay" | "links" | "dev";
+type Tab = "me" | "security" | "phone" | "pay" | "links" | "dev";
 type Sess = { id: string; browser: string; os: string; mobile: boolean; ip: string; createdAt: string; lastSeenAt: string; current: boolean };
 type Ord = { id: string; type: string; status: string; method: string; amountKrw: number; createdAt: string; paidAt: string | null };
 
 declare global { interface Window { IMP?: { init: (c: string) => void; certification: (p: Record<string, unknown>, cb: (r: { success: boolean; imp_uid: string; error_msg?: string }) => void) => void } } }
 
-const TABS: [Tab, string][] = [["me", "내 정보"], ["security", "보안"], ["pay", "결제"], ["links", "연결"], ["dev", "개발자"]];
+const TABS: [Tab, string][] = [["me", "내 정보"], ["security", "보안"], ["phone", "전화"], ["pay", "결제"], ["links", "연결"], ["dev", "개발자"]];
 
 /* 공통 모양 */
 const input = "w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 outline-none transition placeholder:text-white/25 focus:border-accent";
@@ -70,6 +70,7 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
       <div key={tab} className="tab-in-r mx-auto max-w-3xl space-y-5">
         {tab === "me" && <Profile u={u} reload={me.reload} portoneCode={portoneCode} />}
         {tab === "security" && <Security u={u} reload={me.reload} />}
+        {tab === "phone" && <PhoneAccess phoneVerified={u.phoneVerified} />}
         {tab === "pay" && <Payments />}
         {tab === "links" && <Links u={u} reload={me.reload} />}
         {tab === "dev" && <Tokens />}
@@ -236,6 +237,49 @@ function MailPrefs({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
         );
       })}
     </Box>
+  );
+}
+
+type Call = { id: string; action: string; result: string; createdAt: string };
+const CALL_KO: Record<string, string> = { start: "켜기", stop: "끄기", restart: "다시 시작", status: "상태 듣기", pin: "비밀번호", call: "전화" };
+/** 070 전화로 서버 관리 */
+function PhoneAccess({ phoneVerified }: { phoneVerified: boolean }) {
+  const d = useApi<{ number: string | null; access: { last4: string; enabled: boolean; locked: boolean } | null; calls: Call[] }>("/api/me/phone-access");
+  const { busy, run } = useAction();
+  const [f, setF] = useState({ phone: "", pin: "" });
+  if (!d.data) return <Loading error={d.error} />;
+  const a = d.data.access;
+  return (
+    <>
+      <Box title="전화로 서버 관리" sub="컴퓨터가 없을 때 전화 한 통으로 서버를 켜고, 끄고, 다시 시작하고, 상태를 들을 수 있어요.">
+        <div className="rounded-2xl border border-line bg-white/[0.02] p-4">
+          <div className="text-xs text-muted">걸 번호</div>
+          <div className="mt-1 text-2xl font-extrabold tracking-wide">{d.data.number ?? "준비 중이에요"}</div>
+          <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted">
+            <li>아래에 등록한 내 휴대폰으로 이 번호에 전화해요.</li>
+            <li>비밀번호 6자리를 눌러요.</li>
+            <li>서버 번호를 고르고, 켜기 1 · 끄기 2 · 다시 시작 3 · 상태 듣기 4 를 눌러요.</li>
+          </ol>
+        </div>
+        {!phoneVerified ? <p className="mt-4 text-sm text-warn">먼저 내 정보 탭에서 휴대폰 인증을 해 주세요. 인증한 번호로만 전화 관리를 쓸 수 있어요.</p> : (
+          <div className="mt-4 space-y-3">
+            {a && <div className="flex flex-wrap items-center gap-2 text-sm"><Ok>켜짐</Ok><span>끝자리 {a.last4} 번호</span>{a.locked && <span className="text-warn">비밀번호를 여러 번 틀려서 잠시 잠겼어요.</span>}</div>}
+            <div className="flex flex-wrap gap-2">
+              <input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="인증한 휴대폰 번호" inputMode="tel" className={cx(input, "max-w-[220px]")} />
+              <input value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "").slice(0, 6) })} placeholder={a ? "새 비밀번호 6자리" : "비밀번호 6자리"} inputMode="numeric" type="password" className={cx(input, "max-w-[200px]")} />
+              <button className={primary} disabled={f.pin.length !== 6 || f.phone.replace(/\D/g, "").length < 10 || busy === "ph"} onClick={() => run("ph", async () => { await api("/api/me/phone-access", { body: f }); setF({ phone: "", pin: "" }); await d.reload(); }, a ? "비밀번호를 바꿨어요." : "전화 관리를 켰어요.")}>{a ? "바꾸기" : "켜기"}</button>
+              {a && <button className={ghost} onClick={() => run("phx", async () => { await api("/api/me/phone-access", { method: "DELETE" }); await d.reload(); }, "전화 관리를 껐어요.")}>끄기</button>}
+            </div>
+            <p className="text-xs text-muted">비밀번호를 5번 틀리면 30분 동안 잠겨요. 회사 워크스페이스 서버 중 IP 제한이 걸린 것은 전화로 다룰 수 없어요.</p>
+          </div>
+        )}
+      </Box>
+      {d.data.calls.length > 0 && (
+        <Box title="최근 통화">
+          <ul className="divide-y divide-line text-sm">{d.data.calls.map((c) => <li key={c.id} className="flex gap-3 py-2"><span className="w-36 shrink-0 text-xs text-muted">{dt(c.createdAt)}</span><span>{CALL_KO[c.action] ?? c.action}</span><span className={c.result === "ok" ? "text-ok" : "text-warn"}>{c.result === "ok" ? "성공" : c.result === "wrong" ? "비밀번호 틀림" : c.result}</span></li>)}</ul>
+        </Box>
+      )}
+    </>
   );
 }
 

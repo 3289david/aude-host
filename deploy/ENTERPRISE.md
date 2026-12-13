@@ -1,0 +1,30 @@
+# 기업 기능 설정 (도메인 · 인증서 로그인 · SSO)
+
+## 도메인 (DNS 는 Cloudflare, 구매는 OpenProvider)
+
+`.env`
+```
+CF_API_TOKEN=          # 권한: Zone 편집 · DNS 편집 · Zone 설정 편집 · 방화벽 서비스 편집 · 캐시 비우기 · Email Routing 규칙 편집 · Analytics 읽기
+                       #       계정: Email Routing 주소 편집 · Zone 만들기(계정 › 존 편집)
+CF_ACCOUNT_ID=
+OPENPROVIDER_USERNAME=
+OPENPROVIDER_PASSWORD=
+OPENPROVIDER_HANDLE=   # 등록자 연락처 핸들 (OpenProvider › 연락처 에서 Lab Audest 로 만든 것)
+DOMAIN_PRICES=com=19000,kr=23000   # 판매 가격(원, 1년). 비우면 기본표
+MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SPF (우리 메일 서버)
+```
+- OpenProvider › 설정 › API 에서 **우리 서버 IP 를 허용**해야 로그인돼요.
+- OpenProvider 가 없거나 등록이 실패하면 결제한 도메인은 **관리자 › 도메인 대기열** 에 들어가요 (`GET/POST /api/admin/zones`).
+- .kr · .co.kr 은 OpenProvider 에서 한국 등록자 정보가 필요할 수 있어요. 핸들에 국내 주소를 넣어 두세요.
+
+## 인증서 로그인
+
+1. DNS: `cert.audest.kr` → Tunnel (다른 웹 주소와 같게)
+2. Cloudflare › SSL/TLS › 클라이언트 인증서 › 호스트에 `cert.audest.kr` 추가 (mTLS 켜기)
+3. Cloudflare › 규칙 › 관리형 변환 › **"TLS 클라이언트 인증 헤더 추가"** 켜기
+4. `.env`: `CERT_HOST=cert.audest.kr`, `NEXT_PUBLIC_CERT_LOGIN_URL=https://cert.audest.kr/api/auth/cert`, `APP_HOSTS=cert.audest.kr`
+- Caddy 로 직접 받는 경우: `CERT_VIA=caddy`, `CERT_PROXY_SECRET=<무작위>` 그리고 Caddy 에서 `tls { client_auth { mode require } }` + `header_up X-Aude-Cert-Fingerprint {http.request.tls.client.fingerprint}` + `header_up X-Aude-Cert-Secret <같은 값>`
+
+## 회사 SSO
+
+워크스페이스 › 보안 › 회사 SSO 에서 회사가 직접 설정해요 (OpenID Connect). 돌아올 주소는 `https://dash.audest.kr/api/auth/sso/callback`.
