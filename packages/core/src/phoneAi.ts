@@ -83,6 +83,8 @@ async function answer(channel: "call" | "sms", from: string, said: string, callI
   }
 }
 
+/** 실시간 통화(voiceStream.ts): 답이 나올 때까지 기다린다 */
+export const callAnswer = (from: string, said: string, callId: string) => answer("call", from, said, callId);
 export const smsAnswer = (from: string, text: string) => answer("sms", from, text);
 
 /** 전화: 먼저 생각을 시작해 두고 손님에게는 "잠시만요" 를 들려준다 */

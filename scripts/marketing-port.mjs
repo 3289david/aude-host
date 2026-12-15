@@ -19,7 +19,8 @@ const server = http.createServer((req, res) => {
 });
 // 개발 서버 새로고침(웹소켓)도 넘긴다
 server.on("upgrade", (req, socket, head) => {
-  const up = net.connect(TO, "127.0.0.1", () => {
+  // 실시간 통화는 통화 서버(npm -w @aude/worker run voice)로
+  const up = net.connect(FROM === 3006 && /^\/phone\/stream/.test(req.url ?? "") ? 3010 : TO, "127.0.0.1", () => {
     up.write(`${req.method} ${req.url} HTTP/1.1\r\n` + Object.entries(req.headers).map(([k, v]) => `${k}: ${v}`).join("\r\n") + "\r\n\r\n");
     if (head.length) up.write(head);
     up.pipe(socket); socket.pipe(up);

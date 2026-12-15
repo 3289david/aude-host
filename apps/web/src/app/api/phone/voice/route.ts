@@ -24,6 +24,11 @@ export async function POST(req: NextRequest) {
   const from = params.From ?? params.Caller ?? "";
   try { await rateLimit(`ars:${from || "unknown"}`, 60, 600); } catch { return twiml(`<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`); }
   const step = req.nextUrl.searchParams.get("step");
+  // 실시간 통화를 켰으면(PHONE_STREAM_URL=wss://api.audest.kr/phone/stream) 첫 요청에서 WebSocket 으로 넘긴다
+  if (!step && process.env.PHONE_STREAM_URL && process.env.PHONE_WEBHOOK_KEY) {
+    const x = (s: string) => s.replace(/[<>&"']/g, "");
+    return twiml(`<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url="${x(process.env.PHONE_STREAM_URL)}/${x(process.env.PHONE_WEBHOOK_KEY)}"><Parameter name="from" value="${x(from)}"/></Stream></Connect></Response>`);
+  }
   const url = (s: string) => `${base}?${okKey ? `key=${encodeURIComponent(key)}&` : ""}step=${s}`;
   if (step === "recorded" && params.RecordingUrl) await arsRecorded(from, params.RecordingUrl, params.RecordingDuration ?? "?");
   return twiml(await arsHandle({ step, digit: params.Digits, speech: params.SpeechResult, from, callId: params.CallSid ?? from, url, audio: (n) => appUrl(`/audio/ars/${n}.mp3`) }));

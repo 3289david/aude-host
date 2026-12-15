@@ -9,17 +9,27 @@
 
 | 설정 | 값 |
 | --- | --- |
-| 이벤트 받는 방식 | **Webhook** (WebSocket 아님) |
-| 전화가 오면 | `POST https://api.audest.kr/phone/voice?key=<PHONE_WEBHOOK_KEY>` |
-| 문자가 오면 | `POST https://api.audest.kr/phone/sms?key=<PHONE_WEBHOOK_KEY>` |
+| 전화를 받는 방식 | **WebSocket** |
+| WebSocket 주소 | `wss://api.audest.kr/phone/stream/<PHONE_WEBHOOK_KEY>` |
+| 소리 형식 (고를 수 있으면) | μ-law 8000Hz 모노, base64 를 담은 JSON |
+| 문자가 오면 (Webhook) | `POST https://api.audest.kr/phone/sms?key=<PHONE_WEBHOOK_KEY>` |
 | 통화 연결음(컬러링) | `marketing/ars-audio/wav-8k/ring.wav` 올리기 |
 | 착신 전환 | **끄기** |
 
-WebSocket 은 통화 소리를 실시간으로 주고받아서 AI 말을 중간에 끊을 수 있어요. 하지만 소리를 싣는 형식이 업체마다 달라서, 업체 문서를 받아 맞춰 만들기 전에는 켜면 전화가 받아지지 않아요. 문자는 그때도 Webhook 이에요.
+문자는 한 번 오고 한 번 답하면 끝이라 WebSocket 이 필요 없어요.
 
-지금 코드는 **Twilio 형식(TwiML)** 을 써요. 보내는 값은 폼(`From` · `CallSid` · `Digits` · `SpeechResult` · `Body`), 답은 XML 이에요.
-서비스가 이 형식을 지원하지 않으면 AI 전화는 동작하지 않아요. 특히 **음성 인식(`<Gather input="speech">`)** 이 되는지 확인해 주세요.
-다른 형식이면 서비스 이름(과 API 문서)을 알려 주세요. 안 되면 070 번호를 SIP 로 Twilio · SignalWire 같은 서비스에 연결하는 방법이 있어요.
+### 받을 수 있는 형식
+
+- **JSON**: `{"event":"start","start":{"callSid":"…","from":"…","mediaFormat":{"encoding":"audio/x-mulaw","sampleRate":8000}}}` → `{"event":"media","media":{"payload":"<base64>"}}` → `{"event":"dtmf","dtmf":{"digit":"1"}}` → `{"event":"stop"}`.
+  우리도 같은 모양의 `media` 로 답하고, 손님이 끼어들면 `{"event":"clear"}` 를 보내요.
+- **바이너리**: 소리 조각 그대로. 주소 끝에 `?codec=pcm16&rate=8000` 을 붙여요. `mulaw` · `alaw` · `pcm16` · `pcm16be`, 8000 · 16000 · 24000Hz.
+- 업체 형식이 이것과 다르면 통화 서버 로그에 `[voice] 처음 보는 메시지` 가 남아요. 그 줄과 업체 문서를 보고 맞추면 돼요.
+- **업체가 웹훅을 먼저 부르는 방식**(Twilio 등)이면 전화 웹훅에 `https://api.audest.kr/phone/voice?key=<PHONE_WEBHOOK_KEY>` 를 넣고 `.env` 에 `PHONE_STREAM_URL=wss://api.audest.kr/phone/stream` 을 넣어요. `PHONE_STREAM_URL` 을 비우면 예전처럼 한마디씩 주고받는 방식으로 돼요.
+
+### 통화 서버 켜기
+
+`docker compose up -d voice` (또는 `npm -w @aude/worker run voice`). 3010 포트이고 밖에서는 Tunnel 로만 들어와요.
+관리자 › Audefend › **Tunnel 동기화** 를 누르면 `/phone/stream` 경로가 통화 서버로 이어져요.
 
 ## 2. `.env`
 

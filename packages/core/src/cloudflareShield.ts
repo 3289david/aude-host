@@ -86,7 +86,10 @@ export async function syncTunnel(): Promise<{ hosts: number }> {
   if (!ready() || !acc || !tunnel) throw new Error("CF_ACCOUNT_ID · CF_TUNNEL_ID 를 먼저 넣어 주세요.");
   const apps = await db.select({ host: t.domains.hostname }).from(t.domains).innerJoin(t.shieldPolicies, eq(t.shieldPolicies.serverId, t.domains.serverId)).where(eq(t.shieldPolicies.mode, "CLOUDFLARE"));
   const sites = await db.select({ host: t.siteDomains.hostname }).from(t.siteDomains).catch(() => [] as { host: string }[]);
+  const api = hostOf(process.env.API_URL);
   const ingress = [
+    // 실시간 통화(WebSocket)는 웹이 아니라 통화 서버로. 같은 호스트의 다른 경로보다 먼저 와야 한다
+    ...(api && api !== "localhost" ? [{ hostname: api, path: "^/phone/stream", service: process.env.VOICE_ORIGIN || "http://localhost:3010" }] : []),
     ...mainHosts(),
     ...apps.map((a) => ({ hostname: a.host, service: webShield(), originRequest: { httpHostHeader: a.host } })),
     ...sites.map((x) => ({ hostname: x.host, service: siteOrigin() })),

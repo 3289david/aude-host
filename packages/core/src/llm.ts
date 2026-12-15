@@ -3,6 +3,8 @@
 //   OPENROUTER_API_KEY        OpenRouter 키 (https://openrouter.ai/keys)
 //   OPENROUTER_MODEL          기본 모델 (기본 qwen/qwen3.7-flash: 아주 저렴, 한국어 괜찮음)
 //   OPENROUTER_VISION_MODEL   이미지를 보는 모델 (기본 google/gemini-2.5-flash)
+//   OPENROUTER_STT_MODEL      말을 글자로 (기본 openai/gpt-4o-mini-transcribe)
+//   OPENROUTER_TTS_MODEL      글자를 말로 (기본 google/gemini-2.5-flash-tts), PHONE_AI_VOICE 목소리 (기본 Kore: 안내 멘트와 같은 목소리)
 //   OPENROUTER_BASE_URL       기본 https://openrouter.ai/api/v1
 
 export type LlmMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -65,6 +67,27 @@ export async function chat(opts: { messages: OrMessage[]; model?: string; tools?
     finish: c.finish_reason,
     usage: { input_tokens: j.usage?.prompt_tokens ?? 0, output_tokens: j.usage?.completion_tokens ?? 0 } as OrUsage,
   };
+}
+
+// ───────── 소리 (전화 실시간 상담) ─────────
+/** 한국어 말 → 글자 (WAV) */
+export async function transcribe(wav: Buffer): Promise<string> {
+  const res = await fetch(`${base()}/audio/transcriptions`, {
+    method: "POST", signal: AbortSignal.timeout(12_000), headers: headers(),
+    body: JSON.stringify({ model: process.env.OPENROUTER_STT_MODEL || "openai/gpt-4o-mini-transcribe", language: "ko", input_audio: { data: wav.toString("base64"), format: "wav" } }),
+  });
+  if (!res.ok) throw new Error(`음성 인식 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+  return ((await res.json()) as { text?: string }).text ?? "";
+}
+/** 글자 → 말 (PCM16 조각을 만들어지는 대로) */
+export async function* speak(text: string): AsyncGenerator<{ data: Buffer; rate: number }> {
+  const res = await fetch(`${base()}/audio/speech`, {
+    method: "POST", signal: AbortSignal.timeout(30_000), headers: headers(),
+    body: JSON.stringify({ model: process.env.OPENROUTER_TTS_MODEL || "google/gemini-2.5-flash-tts", voice: process.env.PHONE_AI_VOICE || "Kore", input: text, response_format: "pcm" }),
+  });
+  if (!res.ok || !res.body) throw new Error(`음성 합성 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+  const rate = Number(/rate=(\d+)/.exec(res.headers.get("content-type") ?? "")?.[1]) || 24_000;
+  for await (const c of res.body as unknown as AsyncIterable<Uint8Array>) yield { data: Buffer.from(c), rate };
 }
 
 // ───────── 그림 만들기 (서버 아이콘 등) ─────────
