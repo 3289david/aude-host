@@ -1,5 +1,5 @@
 // 서버 멤버 역할별 권한
-import { db, t, eq, and } from "@aude/db";
+import { db, t, eq, and, ne, or, inArray } from "@aude/db";
 import { serverRoleOf } from "./workspaces";
 
 export type MemberRole = "OWNER" | "ADMIN" | "MODERATOR" | "DEVELOPER" | "VIEWER";
@@ -44,6 +44,13 @@ export async function getServerAccess(serverId: string, user: { id: string; role
   if (!roles.length) return null;
   const best = roles.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))[0]!;
   return { server, role: best, isStaff: false };
+}
+
+/** 이 사람이 볼 수 있는 서버 모두: 내 것 · 초대받은 것 · 워크스페이스 것 */
+export async function serversFor(userId: string) {
+  const mine = db.select({ id: t.serverMembers.serverId }).from(t.serverMembers).where(eq(t.serverMembers.userId, userId));
+  const ws = db.select({ id: t.workspaceMembers.workspaceId }).from(t.workspaceMembers).where(eq(t.workspaceMembers.userId, userId));
+  return db.select().from(t.servers).where(and(ne(t.servers.status, "DELETED"), or(eq(t.servers.ownerId, userId), inArray(t.servers.id, mine), inArray(t.servers.workspaceId, ws)))).orderBy(t.servers.createdAt);
 }
 
 // 관리자 영역 권한 (AdminRole 분리)

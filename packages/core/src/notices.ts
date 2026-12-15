@@ -2,7 +2,7 @@
 // 메일이 늦거나 실패해도 하던 일은 그대로 진행한다 (부르는 쪽은 기다리지 않아도 된다).
 import { db, t, eq } from "@aude/db";
 import { sendMail, button, escapeHtml as esc } from "./mail";
-import { appUrl } from "./env";
+import { appUrl, accountsUrl } from "./env";
 
 type User = { id: string; email: string; name: string; deletedAt?: Date | null; mailPrefs?: Partial<Record<MailKind, boolean>> | null };
 /** 사용자가 끌 수 있는 메일 종류. 결제 · 보안 · 비밀번호 · 탈퇴 메일은 끌 수 없다 */
@@ -37,7 +37,7 @@ export const notices = {
     p("처음 보는 기기에서 내 계정으로 로그인했어요.") +
     `<table cellpadding="0" cellspacing="0" style="margin:8px 0 14px;font-size:14px"><tr><td style="color:#77756d;padding-right:14px">기기</td><td>${esc(info.device)}</td></tr><tr><td style="color:#77756d;padding-right:14px">IP</td><td>${esc(info.ip)}</td></tr><tr><td style="color:#77756d;padding-right:14px">시각</td><td>${esc(info.at.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }))}</td></tr></table>` +
     p("본인이 맞으면 이 메일은 무시해도 돼요. 본인이 아니면 바로 비밀번호를 바꾸고 로그인한 기기를 모두 로그아웃해 주세요.") +
-    button(appUrl("/account?tab=security"), "보안 설정 열기")),
+    button(accountsUrl("/account?tab=security"), "보안 설정 열기")),
 
   autoRenewed: (u: User, info: { name: string; points: number; until: Date; label?: string }) => send(u, "서버를 자동으로 연장했어요",
     p(`"${esc(info.name)}" 서버를 포인트 ${won(info.points).replace("원", "")}점으로 30일 연장했어요.${info.label ? ` (${esc(info.label)} 적용)` : ""}`) +

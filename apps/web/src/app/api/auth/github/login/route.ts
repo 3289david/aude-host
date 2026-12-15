@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { appUrl } from "@aude/core/env";
+import { accountsUrl } from "@aude/core/env";
 import { route } from "@/lib/http";
 import { startOAuth } from "@/lib/oauth";
 
@@ -10,9 +10,9 @@ import { startOAuth } from "@/lib/oauth";
  */
 export const GET = route(async (req) => {
   const clientId = process.env.GITHUB_CLIENT_ID;
-  if (!clientId || !process.env.GITHUB_CLIENT_SECRET) return NextResponse.redirect(appUrl("/login?error=oauth_disabled"));
+  if (!clientId || !process.env.GITHUB_CLIENT_SECRET) return NextResponse.redirect(accountsUrl("/login?error=oauth_disabled"));
   (await cookies()).set("aude_gh_mode", "login", { httpOnly: true, sameSite: "lax", maxAge: 600, path: "/" });
   return startOAuth("github", req.nextUrl.searchParams.get("next"), (state) => `https://github.com/login/oauth/authorize?${new URLSearchParams({
-    client_id: clientId, redirect_uri: appUrl("/api/auth/github/callback"), scope: "read:user user:email", state,
+    client_id: clientId, redirect_uri: accountsUrl("/api/auth/github/callback"), scope: "read:user user:email", state,
   })}`);
 });

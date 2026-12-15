@@ -6,8 +6,9 @@ import { api, dt } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, Select, ask } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
 import { startRegistration } from "@simplewebauthn/browser";
+import { BackupCodes, ChangeEmail, LoginHistory, ConnectedApps } from "./Extra";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; kakao: boolean; naver: boolean; social: { kakao: boolean; naver: boolean }; enterprise: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "phone" | "pay" | "links" | "dev";
@@ -50,7 +51,7 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
   if (!me.data) return <Loading error={me.error} />;
   const u = me.data;
   const linked = sp.get("linked"), err = sp.get("error");
-  const msg = linked ? `${PROVIDER[linked] ?? linked} 계정을 연결했어요.` : err ? (err.endsWith("_taken") ? `이 ${PROVIDER[err.replace("_taken", "")] ?? ""} 계정은 이미 다른 계정에 연결돼 있어요.` : "연결하지 못했어요. 다시 해 주세요.") : null;
+  const msg = sp.get("email") === "changed" ? "이메일을 바꿨어요." : err === "email" ? "만료됐거나 이미 쓰는 이메일이라 바꾸지 못했어요." : linked ? `${PROVIDER[linked] ?? linked} 계정을 연결했어요.` : err ? (err.endsWith("_taken") ? `이 ${PROVIDER[err.replace("_taken", "")] ?? ""} 계정은 이미 다른 계정에 연결돼 있어요.` : "연결하지 못했어요. 다시 해 주세요.") : null;
 
   return (
     <div className="space-y-8">
@@ -110,7 +111,7 @@ function Profile({ u, reload, portoneCode }: { u: Me; reload: () => Promise<unkn
   );
 }
 
-const PROVIDER: Record<string, string> = { discord: "디스코드", github: "GitHub", google: "Google" };
+const PROVIDER: Record<string, string> = { kakao: "카카오", naver: "네이버", discord: "디스코드", github: "GitHub", google: "Google" };
 
 /** 사진 줄이기: 가운데를 정사각형으로 잘라 256px webp */
 async function shrink(file: File) {
@@ -200,7 +201,9 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
         ) : <button className={primary} onClick={() => run("setup", async () => setTotp(await api("/api/auth/totp/setup", { method: "POST" })))}>켜기</button>}
       </Box>
       <Passkeys />
-      <Certs />
+      {u.totpEnabled && <BackupCodes />}
+      <ChangeEmail email={u.email} hasPassword={u.hasPassword} />
+      {u.enterprise && <Certs />}
       <Box title="새 기기 로그인 알림" sub="처음 보는 기기에서 내 계정으로 로그인하면 메일로 알려 드려요.">
         <Row label={<span className="text-sm">{u.loginAlerts ? "메일로 알려 드리고 있어요." : "알림이 꺼져 있어요."}</span>}>
           <button className={u.loginAlerts ? ghost : primary} onClick={() => run("alerts", async () => { await api("/api/me", { method: "PATCH", body: { loginAlerts: !u.loginAlerts } }); await reload(); }, u.loginAlerts ? "알림을 껐어요." : "알림을 켰어요.")}>{u.loginAlerts ? "끄기" : "켜기"}</button>
@@ -208,6 +211,7 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
       </Box>
       <MailPrefs u={u} reload={reload} />
       <Sessions />
+      <LoginHistory />
       <MyData />
       <DeleteAccount hasPassword={u.hasPassword} />
     </>
@@ -458,11 +462,12 @@ function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
     <div className="space-y-5">
       <Box title="연결된 계정" sub="연결하면 그 계정으로 바로 로그인할 수 있어요.">
         <div className="divide-y divide-line">
-          <Row label={<div className="font-semibold">디스코드</div>}>{u.discord ? <Ok>{u.discord.username}</Ok> : <a href="/api/auth/discord?next=/account" className={ghost}>연결하기</a>}</Row>
-          <Row label={<div className="font-semibold">GitHub</div>}>{u.github ? <Ok>{u.github.login}</Ok> : <a href="/api/auth/github" className={ghost}>연결하기</a>}</Row>
-          <Row label={<div className="font-semibold">Google</div>}>{u.google ? <Ok>연결됨</Ok> : <a href="/api/auth/google?next=/account" className={ghost}>연결하기</a>}</Row>
+          {([["discord", "디스코드", u.discord?.username, "/api/auth/discord?next=/account?tab=links", true], ["google", "Google", u.google && "연결됨", "/api/auth/google?next=/account", true], ["github", "GitHub", u.github?.login, "/api/auth/github", true], ["kakao", "카카오", u.kakao && "연결됨", "/api/auth/kakao?next=/account", u.social.kakao], ["naver", "네이버", u.naver && "연결됨", "/api/auth/naver?next=/account", u.social.naver]] as const).filter(([, , on, , can]) => on || can).map(([id, label, on, href]) => (
+            <Row key={id} label={<div className="font-semibold">{label}</div>}>{on ? <span className="flex items-center gap-3"><Ok>{on}</Ok><button className="text-xs text-muted hover:text-bad" onClick={() => void (async () => { if (await ask.confirm(`${label} 연결을 끊을까요?`)) await run(`un${id}`, async () => { await api("/api/me/links", { method: "DELETE", body: { provider: id } }); await reload(); }, "연결을 끊었어요."); })()}>끊기</button></span> : <a href={href} className={ghost}>연결하기</a>}</Row>
+          ))}
         </div>
       </Box>
+      <ConnectedApps />
       <Box title="마크 닉네임" sub="디스코드 역할로 OP 를 줄 때 · 채팅 연동에서 써요.">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}

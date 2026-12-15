@@ -10,5 +10,6 @@ export const POST = route(async (req) => {
   if (!u.totpEnabled || !u.totpSecret) throw bad("2단계 인증이 꺼져 있어요.");
   if (!verifyTotp(decrypt(u.totpSecret), b.code)) throw bad("코드가 올바르지 않아요.");
   await db.update(t.users).set({ totpEnabled: false, totpSecret: null }).where(eq(t.users.id, u.id));
+  await db.delete(t.userBackupCodes).where(eq(t.userBackupCodes.userId, u.id));
   return { ok: true };
 });

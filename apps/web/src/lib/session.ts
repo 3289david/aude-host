@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { db, t, eq, and, gt } from "@aude/db";
 import { randomToken, sha256 } from "@aude/core/security";
 import { ssoRequiredFor } from "@aude/core/sso";
+import { endSession } from "@aude/core/identity";
 
 export const SESSION_COOKIE = "aude_session";
 const SESSION_DAYS = 30;
@@ -54,10 +55,21 @@ export async function createSession(userId: string, via?: "sso") {
   });
 }
 
+/** 지금 로그인한 세션 (다른 서비스 로그인에 "언제 로그인했는지" 를 알려 줄 때) */
+export async function currentSession() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  return (await db.query.sessions.findFirst({ where: and(eq(t.sessions.tokenHash, sha256(token)), gt(t.sessions.expiresAt, new Date())), columns: { id: true, createdAt: true } })) ?? null;
+}
+
 export async function destroySession() {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) await db.delete(t.sessions).where(eq(t.sessions.tokenHash, sha256(token)));
+  if (token) {
+    const gone = await db.delete(t.sessions).where(eq(t.sessions.tokenHash, sha256(token))).returning({ id: t.sessions.id });
+    // Audest 로 로그인한 다른 서비스에서도 함께 로그아웃
+    await endSession(gone.map((x) => x.id)).catch((e) => console.error("[logout]", e));
+  }
   jar.delete(SESSION_COOKIE);
   const domain = cookieDomain();
   if (domain) jar.set(SESSION_COOKIE, "", { path: "/", domain, maxAge: 0 });

@@ -2,7 +2,8 @@
 import { Client, GatewayIntentBits, Partials, Events, REST, Routes, type TextChannel } from "discord.js";
 import { db, t, eq } from "@aude/db";
 import { env } from "@aude/core";
-import { GLOBAL_COMMANDS, HOME_COMMANDS, handleCommand, autocomplete, power, refreshStatus } from "./commands";
+import { GLOBAL_COMMANDS, HOME_COMMANDS, handleCommand, autocomplete, power, openPanel, refreshStatus } from "./commands";
+import { askCommand, runCommand, showLogs, makeBackup, findProblem } from "./manage";
 import { isHome, refreshGuildPanels, keepChats, syncAllOps, chatToGame } from "./guilds";
 import { moderate, onAuditLog } from "./moderation";
 import { openTicket, ticketAction } from "./tickets";
@@ -77,12 +78,20 @@ client.on(Events.GuildAuditLogEntryCreate, (e, g) => { if (isHome(g)) void safe(
 client.on(Events.InteractionCreate, (i) => void safe("interaction", async () => {
   if (i.isAutocomplete()) return autocomplete(i);
   if (i.isChatInputCommand()) return handleCommand(i);
+  if (i.isModalSubmit() && i.customId.startsWith("srvcmd:")) return runCommand(i, i.customId.slice(7), i.fields.getTextInputValue("cmd"));
   if (i.isButton()) {
     const [kind, a, b] = i.customId.split(":");
     if (kind === "ticket" && a === "open") return openTicket(i);
     if (kind === "ticket" && a && b) return ticketAction(i, a, b);
     if (kind === "srv" && a === "refresh" && b) return refreshStatus(i, b);
-    if (kind === "srv" && a && b) return power(i, b, a as "start");
+    if (kind === "srv" && a && b) {
+      if (a === "open") return openPanel(i, b);
+      if (a === "cmd") return askCommand(i, b);
+      if (a === "logs") return showLogs(i, b);
+      if (a === "backup") return makeBackup(i, b);
+      if (a === "why") return findProblem(i, b);
+      if (a === "start" || a === "stop" || a === "restart") return power(i, b, a);
+    }
     if (kind === "notify" && a === "off") {
       const u = await linkedUser(i.user.id);
       if (u) await db.update(t.users).set({ discordNotify: false }).where(eq(t.users.id, u.id));

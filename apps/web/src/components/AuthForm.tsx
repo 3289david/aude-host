@@ -1,13 +1,12 @@
 "use client";
-import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { safeNext } from "@aude/core/safeNext";
+import { useSearchParams } from "next/navigation";
 import { api, fingerprint } from "@/lib/api";
 import { Button, Input, Field, toast, ask } from "./ui";
 import { Captcha, type CaptchaHandle } from "./Captcha";
 import { startAuthentication } from "@simplewebauthn/browser";
+import { QrLogin } from "./QrLogin";
 
 const ERRORS: Record<string, string> = {
   oauth_state: "로그인 요청이 만료됐어요.", oauth_token: "디스코드 인증에 실패했어요.", banned: "이용이 제한된 계정이에요.",
@@ -15,11 +14,13 @@ const ERRORS: Record<string, string> = {
   oauth_disabled: "이 로그인 방법은 아직 준비 중이에요.", oauth_no_email: "인증된 이메일이 있는 계정만 가입할 수 있어요.",
 };
 
-export function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const router = useRouter();
+export function AuthForm({ mode, go, social }: { mode: "login" | "register"; /** 로그인 뒤 갈 전체 주소 (서버에서 우리 주소인지 확인한 것) */ go: string; social: { kakao: boolean; naver: boolean } }) {
   const sp = useSearchParams();
-  // 가입하면 바로 무료 서버 받기로, 로그인하면 대시보드로 (다른 곳에서 왔으면 그곳으로)
-  const next = sp.get("next") ?? (mode === "register" ? "/order?mode=free&line=MINECRAFT" : "/dashboard");
+  const next = go;
+  const keep = sp.get("next") ? `?next=${encodeURIComponent(sp.get("next")!)}` : "";
+  // 같은 와이파이의 휴대폰으로 개발 서버를 볼 때는 주소를 바꾸지 않는다
+  const leave = () => { const u = new URL(next); window.location.href = u.hostname === "localhost" && location.hostname !== "localhost" ? u.pathname + u.search : next; };
+  const [qr, setQr] = useState(false), [sent, setSent] = useState(false);
   const [f, setF] = useState({ email: "", password: "", name: "", totp: "", agree: false });
   const [needTotp, setNeedTotp] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,8 +39,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         await api("/api/auth/register", { body: { email: f.email, password: f.password, name: f.name, fingerprint: fp, agree: f.agree, altcha } });
         toast.ok("가입했어요. 인증 메일도 보냈어요.");
       }
-      navTo(router, safeNext(next));
-      router.refresh();
+      leave();
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
 
@@ -50,12 +50,19 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       const optionsJSON = await api<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("/api/auth/passkey/login");
       const response = await startAuthentication({ optionsJSON });
       await api("/api/auth/passkey/login", { body: { response, fingerprint: await fingerprint() } });
-      navTo(router, safeNext(next));
-      router.refresh();
+      leave();
     } catch (e) {
       // 사용자가 창을 닫은 것은 오류로 보이지 않는다
       if (!(e instanceof Error && /NotAllowedError|AbortError|cancel/i.test(`${e.name} ${e.message}`))) toast.err(e);
     } finally { setBusy(false); }
+  };
+
+  // 비밀번호 없이 메일 링크로
+  const magic = async () => {
+    const email = (f.email.includes("@") ? f.email : await ask.prompt("로그인 링크를 받을 이메일을 적어 주세요", "", { placeholder: "name@example.com", ok: "링크 받기" }))?.trim();
+    if (!email) return;
+    setBusy(true);
+    try { await api("/api/auth/magic", { body: { email, next: sp.get("next") ?? undefined, altcha: await captcha.current?.token() } }); setSent(true); } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
 
   // 회사 SSO: 회사 이메일을 받아 그 회사의 로그인 화면으로
@@ -74,6 +81,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       {err && <p className="mt-4 rounded-lg bg-bad/10 p-3 text-sm text-bad">{ERRORS[err] ?? err}</p>}
       <div className="mt-7 space-y-2.5">
         <Social href={`/api/auth/discord?next=${encodeURIComponent(next)}`} label="Discord" glow="88,101,242" tile="bg-[#5865F2] text-white" icon={<DiscordIcon />} />
+        {social.kakao && <Social href={`/api/auth/kakao?next=${encodeURIComponent(next)}`} label="카카오" glow="254,229,0" tile="bg-[#FEE500] text-[#191600]" icon={<b className="text-sm">K</b>} />}
+        {social.naver && <Social href={`/api/auth/naver?next=${encodeURIComponent(next)}`} label="네이버" glow="3,199,90" tile="bg-[#03C75A] text-white" icon={<b className="text-lg">N</b>} />}
         <Social href={`/api/auth/google?next=${encodeURIComponent(next)}`} label="Google" glow="66,133,244" tile="bg-white" icon={<GoogleIcon />} />
         <Social href={`/api/auth/github/login?next=${encodeURIComponent(next)}`} label="GitHub" glow="200,210,230" tile="bg-[#24292f] text-white ring-1 ring-white/15" icon={<GithubIcon />} />
         {mode === "login" && (
@@ -87,16 +96,20 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       </div>
       {mode === "login" && (
         <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
+          <button type="button" onClick={() => void magic()} className="font-semibold text-[#c4b5fd] hover:text-white">메일 링크로 로그인</button>
+          <button type="button" onClick={() => setQr(true)} className="font-semibold text-[#c4b5fd] hover:text-white">QR 로 로그인</button>
           <button type="button" onClick={() => void sso()} className="font-semibold text-[#c4b5fd] hover:text-white">회사 계정(SSO)으로 로그인</button>
           {process.env.NEXT_PUBLIC_CERT_LOGIN_URL && <a href={process.env.NEXT_PUBLIC_CERT_LOGIN_URL} className="font-semibold text-[#c4b5fd] hover:text-white">인증서로 로그인</a>}
         </div>
       )}
+      {sent && <p role="status" className="pop-in mt-4 rounded-2xl border border-ok/40 bg-ok/10 p-4 text-sm">가입된 이메일이면 로그인 링크를 보냈어요. 메일함을 확인해 주세요. 링크는 10분 동안 쓸 수 있어요.</p>}
+      <QrLogin open={qr} onClose={() => setQr(false)} onDone={leave} />
       <div className="my-7 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />또는 이메일로<span className="h-px flex-1 bg-line" /></div>
       <form onSubmit={submit} className="space-y-4">
         {mode === "register" && <Field label="이름"><Input className="auth-input" required minLength={2} maxLength={30} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>}
         <Field label="이메일"><Input className="auth-input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" /></Field>
         <Field label="비밀번호"><Input className="auth-input" type="password" required minLength={mode === "register" ? 8 : 1} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete={mode === "login" ? "current-password" : "new-password"} /></Field>
-        {needTotp && <Field label="2단계 인증 코드"><Input className="auth-input" inputMode="numeric" pattern="\d{6}" maxLength={6} autoFocus value={f.totp} onChange={(e) => setF({ ...f, totp: e.target.value })} /></Field>}
+        {needTotp && <Field label="2단계 인증 코드"><Input className="auth-input" autoComplete="one-time-code" placeholder="6자리 숫자 또는 백업 코드" maxLength={12} autoFocus value={f.totp} onChange={(e) => setF({ ...f, totp: e.target.value })} /></Field>}
         {mode === "register" && (
           <>
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-white/[0.03] p-3.5 text-sm transition hover:border-accent/40"><input type="checkbox" checked={f.agree} onChange={(e) => setF({ ...f, agree: e.target.checked })} className="mt-0.5" /><span><Link href="/legal/terms" className="underline" target="_blank">약관</Link>과 <Link href="/legal/privacy" className="underline" target="_blank">개인정보처리방침</Link>에 동의</span></label>
@@ -107,7 +120,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       </form>
       <div className="mt-6 flex justify-between text-sm text-muted">
         {/* 가입 ↔ 로그인을 오가도 돌아갈 곳(next)은 그대로 */}
-        {mode === "login" ? <><Link href={sp.get("next") ? `/register?next=${encodeURIComponent(sp.get("next")!)}` : "/register"}>계정 만들기</Link><Link href="/forgot-password">비밀번호 찾기</Link></> : <Link href={sp.get("next") ? `/login?next=${encodeURIComponent(sp.get("next")!)}` : "/login"}>로그인</Link>}
+        {mode === "login" ? <><Link href={`/register${keep}`}>계정 만들기</Link><Link href="/forgot-password">비밀번호 찾기</Link></> : <Link href={`/login${keep}`}>로그인</Link>}
       </div>
       </div>
       <div className="hidden aspect-[3/4] overflow-hidden rounded-3xl border border-line bg-[#05060a] shadow-[0_30px_100px_-30px_rgba(139,107,255,.45)] md:block">

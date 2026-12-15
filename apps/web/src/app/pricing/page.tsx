@@ -30,7 +30,7 @@ export default function Pricing() {
             <Link href="/shield" className="mt-6 inline-block text-sm text-muted hover:text-white">자세히 →</Link>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {["서버를 멈추게 하는 공격 차단", "봇 · 가짜 접속 차단", "나라 · 지역별로 막기", "공격이 오면 자동으로 강하게"].map((x) => (
+            {["서버를 멈추게 하는 공격을 막아요", "봇과 가짜 접속을 막아요", "나라별로 접속을 막을 수 있어요", "공격이 오면 자동으로 더 강하게 막아요"].map((x) => (
               <li key={x} className="flex gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 text-[15px] text-white/85"><span style={{ color: GREEN }}>✓</span>{x}</li>
             ))}
           </ul>

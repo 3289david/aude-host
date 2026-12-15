@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db, t, eq } from "@aude/db";
-import { verifyPassword, verifyTotp, decrypt, hashPassword } from "@aude/core/security";
+import { verifyPassword, hashPassword } from "@aude/core/security";
 
 // 없는 이메일도 같은 시간이 걸리게 (가입 여부를 응답 시간으로 알아내지 못하게)
 const DUMMY = hashPassword("aude-dummy-password");
@@ -8,12 +8,13 @@ import { route, body, rateLimit, HttpError, ok } from "@/lib/http";
 import { createSession, clientIp } from "@/lib/session";
 import { recordLogin } from "@/lib/auth";
 import { requireCaptcha } from "@/lib/captcha";
+import { checkSecond } from "@/lib/twofactor";
 import { ssoRequiredFor } from "@aude/core/sso";
 
 const Schema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
-  totp: z.string().regex(/^\d{6}$/).optional(),
+  totp: z.string().max(20).optional(),
   fingerprint: z.string().max(128).optional(),
   altcha: z.string().max(8000).optional(),
 });
@@ -32,8 +33,7 @@ export const POST = route(async (req) => {
   if (user.banned) throw new HttpError(403, `이용이 제한된 계정이에요. ${user.banReason ?? ""}`);
   if (user.totpEnabled && user.totpSecret) {
     if (!b.totp) return ok({ needsTotp: true });
-    await rateLimit(`totp:${user.id}`, 5, 300);
-    if (!verifyTotp(decrypt(user.totpSecret), b.totp)) throw new HttpError(401, "2단계 인증 코드가 올바르지 않아요.");
+    if (!(await checkSecond(user, b.totp))) throw new HttpError(401, "2단계 인증 코드가 올바르지 않아요.");
   }
   await createSession(user.id);
   await recordLogin(user.id, b.fingerprint);

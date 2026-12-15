@@ -1,10 +1,11 @@
-// 로컬에서 audest.kr(로그인 없이 보는 곳)을 따로 보려고 3001 → 3000 으로 넘겨준다.
-// Host 헤더(localhost:3001)는 그대로 둬서, 앱이 "랜딩 쪽 요청" 으로 알아본다.
+// 로컬에서 서비스마다 다른 주소를 흉내 낸다: 3001 랜딩 · 3002 계정 · 3003 도메인 · 3004 기업 → 모두 3000 으로 넘겨준다.
+// Host 헤더(localhost:3002 등)는 그대로 둬서, 앱이 어느 서비스 요청인지 알아본다.
 import http from "node:http";
 import net from "node:net";
 
-const FROM = Number(process.env.MARKETING_PORT ?? 3001), TO = Number(process.env.PORT ?? 3000);
+const TO = Number(process.env.PORT ?? 3000);
 
+function open(FROM, name) {
 const server = http.createServer((req, res) => {
   const up = http.request({ host: "127.0.0.1", port: TO, method: req.method, path: req.url, headers: { ...req.headers, "x-forwarded-host": `localhost:${FROM}`, "x-forwarded-port": String(FROM), "x-forwarded-proto": "http" } }, (r) => {
     const h = { ...r.headers };
@@ -25,4 +26,9 @@ server.on("upgrade", (req, socket, head) => {
   });
   up.on("error", () => socket.destroy()); socket.on("error", () => up.destroy());
 });
-server.listen(FROM, () => console.log(`[dev] audest.kr (랜딩) http://localhost:${FROM}  ·  dash http://localhost:${TO}`));
+server.listen(FROM, () => console.log(`[dev] ${name} http://localhost:${FROM}`));
+}
+open(Number(process.env.MARKETING_PORT ?? 3001), "audest.kr (랜딩)");
+open(3002, "accounts.audest.kr");
+open(3003, "domain.audest.kr");
+open(3004, "business.audest.kr");

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { setMemberRole, removeMember, WS_ROLES } from "@aude/core/workspaces";
+import { setMemberRole, removeMember, logoutMember, WS_ROLES } from "@aude/core/workspaces";
 import { route, requireUser, body, bad } from "@/lib/http";
 import { clientIp } from "@/lib/session";
 
@@ -19,5 +19,13 @@ export const DELETE = route<{ id: string }>(async (req, { id }) => {
   const u = await requireUser();
   const b = await body(req, z.object({ userId: z.string() }));
   await wrap(async () => removeMember(id, u, b.userId, await clientIp()));
+  return { ok: true };
+});
+
+/** 회사 도메인 직원을 모든 기기에서 로그아웃 (기업) */
+export const POST = route<{ id: string }>(async (req, { id }) => {
+  const u = await requireUser();
+  const b = await body(req, z.object({ userId: z.string() }));
+  await wrap(async () => logoutMember(id, u, b.userId, await clientIp()));
   return { ok: true };
 });

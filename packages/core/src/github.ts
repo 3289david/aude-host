@@ -1,6 +1,6 @@
 // GitHub OAuth 연결, 레포 목록, Git 배포 파이프라인
 import { db, t, eq, desc, sql } from "@aude/db";
-import { env, appUrl } from "./env";
+import { env, appUrl, accountsUrl } from "./env";
 import { decrypt, encrypt } from "./security";
 import { ops, type ServerRow } from "./serverOps";
 import { lxc } from "./lxc";
@@ -11,7 +11,7 @@ const GH = "https://api.github.com";
 export function githubAuthorizeUrl(state: string) {
   const p = new URLSearchParams({
     client_id: env("GITHUB_CLIENT_ID"),
-    redirect_uri: appUrl("/api/auth/github/callback"),
+    redirect_uri: accountsUrl("/api/auth/github/callback"),
     scope: "repo read:user",
     state,
   });
@@ -22,7 +22,7 @@ export async function githubExchange(code: string): Promise<{ token: string; id:
   const res = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: env("GITHUB_CLIENT_ID"), client_secret: env("GITHUB_CLIENT_SECRET"), code, redirect_uri: appUrl("/api/auth/github/callback") }),
+    body: JSON.stringify({ client_id: env("GITHUB_CLIENT_ID"), client_secret: env("GITHUB_CLIENT_SECRET"), code, redirect_uri: accountsUrl("/api/auth/github/callback") }),
   });
   const data = (await res.json()) as { access_token?: string; error_description?: string };
   if (!data.access_token) throw new Error(`GitHub 인증 실패: ${data.error_description ?? "unknown"}`);

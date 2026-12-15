@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api, krw } from "@/lib/api";
 import { navTo } from "@/components/TopLoader";
 import { Button, Input, Loading, useApi, toast, Badge, cx } from "@/components/ui";
@@ -19,24 +19,25 @@ export function DomainList() {
   const zones = useApi<Zone[]>("/api/zones");
   const wss = useApi<Ws[]>("/api/workspaces");
   const [tab, setTab] = useState<"buy" | "add">("buy");
-  const [q, setQ] = useState("");
+  const first = useSearchParams().get("q") ?? "";
+  const [q, setQ] = useState(first);
   const [found, setFound] = useState<Check[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [years, setYears] = useState(1);
   const [ws, setWs] = useState<string>("");
-
-  if (!zones.data) return <Loading error={zones.error} />;
 
   const search = async () => {
     setBusy("search");
     try { const r = await api<{ results: Check[] }>(`/api/zones/search?q=${encodeURIComponent(q)}`); setFound(r.results); }
     catch (e) { toast.err(e); } finally { setBusy(null); }
   };
+  // 소개 페이지에서 이름을 적고 왔으면 바로 찾아 준다
+  useEffect(() => { if (first) void search(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const buy = async (domain: string) => {
     setBusy(domain);
     try {
       const r = await api<{ id: string; status: string }>("/api/orders", { body: { type: "DOMAIN", method: "GROBLE", payload: { domain, years, workspaceId: ws || undefined } } });
-      navTo(router, `/orders/${r.id}`);
+      window.location.href = `/orders/${r.id}`;
     } catch (e) { toast.err(e); } finally { setBusy(null); }
   };
   const add = async () => {
@@ -44,6 +45,8 @@ export function DomainList() {
     try { const z = await api<Zone>("/api/zones", { body: { name: q, workspaceId: ws || null } }); toast.ok("도메인을 넣었어요. 네임서버를 바꿔 주세요."); navTo(router, `/domains/${z.id}`); }
     catch (e) { toast.err(e); } finally { setBusy(null); }
   };
+
+  if (!zones.data) return <Loading error={zones.error} />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">

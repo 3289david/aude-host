@@ -84,12 +84,14 @@ export const DOC_CATS: DocCat[] = [
   { id: "bots", name: "봇 · 웹사이트", img: "/img/discord-bot.webp" },
   { id: "db", name: "데이터베이스", img: "/img/database.webp" },
   { id: "manage", name: "서버 관리", img: "/img/apps.webp" },
+  { id: "domains", name: "도메인", img: "/img/landing/domain.webp" },
   { id: "security", name: "보안 · 계정", img: "/img/vps.webp" },
+  { id: "business", name: "팀 · 회사", img: "/img/apps.webp" },
 ];
 
 export const DOCS: Doc[] = [
   // 시작하기
-  { slug: "free-server", cat: "start", minutes: 2, title: "무료 서버 만들기", desc: "가입부터 서버를 켜기까지.", body: `
+  { slug: "free-server", cat: "start", minutes: 2, title: "무료 서버 만들기", desc: "가입하고 서버를 켜는 방법을 알려 드려요.", body: `
 ## 1. 가입하고 인증하기
 '무료로 시작'을 눌러 가입하고, 이메일과 휴대폰 인증을 마쳐 주세요.
 
@@ -104,7 +106,7 @@ export const DOCS: Doc[] = [
 
 > 무료 서버는 7일마다 '기간 · 연장'에서 버튼 한 번으로 무료 연장해요. 잊으면 서버가 멈춰요.
 ` },
-  { slug: "order", cat: "start", minutes: 2, title: "유료 서버 주문하기", desc: "크기 고르고 결제하기.", body: `
+  { slug: "order", cat: "start", minutes: 2, title: "유료 서버 주문하기", desc: "크기를 고르고 결제하는 방법이에요.", body: `
 ## 1. 종류 고르기
 '주문 → 유료 서버'에서 마인크래프트, 봇 · 웹사이트, 데이터베이스 중 하나를 골라요.
 
@@ -119,7 +121,7 @@ export const DOCS: Doc[] = [
 
 > 30일 단위이고 자동 결제는 없어요. 여러 개 사도 돼요.
 ` },
-  { slug: "points", cat: "start", minutes: 1, title: "포인트 충전 · 결제", desc: "포인트로 편하게 결제하기.", body: `
+  { slug: "points", cat: "start", minutes: 1, title: "포인트 충전 · 결제", desc: "포인트를 충전하고 결제에 쓰는 방법이에요.", body: `
 ## 포인트란?
 1P = 1원이에요. 미리 충전해 두면 주문 · 연장 때 바로 쓸 수 있어요.
 
@@ -130,7 +132,7 @@ export const DOCS: Doc[] = [
 
 > 무통장 입금은 입금자명과 금액이 정확히 맞아야 자동으로 확인돼요.
 ` },
-  { slug: "receipts", cat: "start", minutes: 2, title: "거래명세서 · 현금영수증 · 세금계산서", desc: "결제 증빙 받기.", body: `
+  { slug: "receipts", cat: "start", minutes: 2, title: "거래명세서 · 현금영수증 · 세금계산서", desc: "결제 증빙을 받는 방법이에요.", body: `
 ## 거래명세서
 결제가 끝나면 메일로 자동으로 와요. '계정 → 결제'에서 주문을 누르면 **보기 · 인쇄**(PDF 저장)와 **메일로 받기**가 있어요.
 
@@ -145,7 +147,7 @@ export const DOCS: Doc[] = [
 
 > 카드 결제는 카드 매출전표가 증빙이라 현금영수증 · 세금계산서가 따로 나오지 않아요. 포인트로 낸 주문은 포인트를 충전한 주문에서 신청하세요.
 ` },
-  { slug: "renew", cat: "start", minutes: 1, title: "기간 연장하기", desc: "서버가 멈추지 않게.", body: `
+  { slug: "renew", cat: "start", minutes: 1, title: "기간 연장하기", desc: "서버가 멈추지 않게 기간을 늘려요.", body: `
 ## 연장하는 곳
 서버 화면의 '설정 → 기간 · 연장'에서 언제까지 쓸 수 있는지 보고 연장해요.
 
@@ -156,7 +158,7 @@ export const DOCS: Doc[] = [
 ` },
 
   // 마인크래프트
-  { slug: "minecraft-join", cat: "minecraft", minutes: 1, title: "친구와 접속하기", desc: "서버 주소 복사해서 들어오기.", body: `
+  { slug: "minecraft-join", cat: "minecraft", minutes: 1, title: "친구와 접속하기", desc: "서버 주소를 복사해서 친구와 들어와요.", body: `
 ## 1. 주소 복사
 서버 화면 위쪽의 **서버 주소**를 누르면 복사돼요.
 
@@ -169,7 +171,7 @@ export const DOCS: Doc[] = [
 ## 휴대폰 · 콘솔(베드락)
 Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소로 들어오면 돼요.
 ` },
-  { slug: "minecraft-version", cat: "minecraft", minutes: 2, title: "버전 · 서버 종류 바꾸기", desc: "Paper, Purpur, Fabric, Forge 등.", body: `
+  { slug: "minecraft-version", cat: "minecraft", minutes: 2, title: "버전 · 서버 종류 바꾸기", desc: "Paper, Purpur, Fabric, Forge 등으로 바꿀 수 있어요.", body: `
 ## 바꾸는 곳
 '설정 → 버전'에서 마인크래프트 버전과 서버 종류를 골라요.
 
@@ -182,7 +184,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 
 > 바꾸기 전에 꼭 **백업**을 만드세요. 서버 종류를 바꾸면 플러그인 · 모드가 맞지 않을 수 있어요.
 ` },
-  { slug: "plugins", cat: "minecraft", minutes: 2, title: "플러그인 · 모드 설치하기", desc: "검색해서 버전 골라 설치.", body: `
+  { slug: "plugins", cat: "minecraft", minutes: 2, title: "플러그인 · 모드 설치하기", desc: "검색해서 버전을 고르고 설치해요.", body: `
 ## 1. 찾기
 '플러그인'(모드 서버는 '모드') 탭에서 이름으로 검색해요. 위의 드롭다운에서 마인크래프트 버전을 고르면 맞는 것만 보여요.
 
@@ -197,7 +199,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 
 > AI 에게 "집 기능 플러그인 설치해줘"처럼 말해도 대신 설치해 줘요.
 ` },
-  { slug: "modpack", cat: "minecraft", minutes: 2, title: "모드팩 설치하기", desc: "모드 서버에서만 돼요.", body: `
+  { slug: "modpack", cat: "minecraft", minutes: 2, title: "모드팩 설치하기", desc: "모드 서버에 모드팩을 설치해요.", body: `
 ## 먼저 확인
 모드팩은 **Fabric · Forge · NeoForge · Quilt** 서버에서만 설치할 수 있어요. 플러그인 서버라면 '설정 → 버전'에서 먼저 바꿔 주세요.
 
@@ -208,7 +210,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 
 > 설치하면 기존 모드 · 설정을 덮어써요. 꼭 **백업**을 먼저 만드세요.
 ` },
-  { slug: "players", cat: "minecraft", minutes: 2, title: "플레이어 관리", desc: "화이트리스트, OP, 밴.", body: `
+  { slug: "players", cat: "minecraft", minutes: 2, title: "플레이어 관리", desc: "화이트리스트, OP, 밴을 관리해요.", body: `
 ## 플레이어 탭
 '플레이어'에서 지금 접속한 사람과 화이트리스트 · OP · 밴 목록을 한 번에 봐요.
 
@@ -219,7 +221,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ## OP · 밴 · 강퇴
 이름 옆 버튼으로 관리자(OP) 주기, 강퇴, 밴을 할 수 있어요.
 ` },
-  { slug: "world", cat: "minecraft", minutes: 2, title: "월드 설정 · 올리기", desc: "게임 규칙, MOTD, 내 월드 올리기.", body: `
+  { slug: "world", cat: "minecraft", minutes: 2, title: "월드 설정 · 올리기", desc: "게임 규칙을 바꾸고 내 월드를 올려요.", body: `
 ## 게임 규칙
 '월드 → 게임 규칙'에서 난이도, PVP, 인벤토리 유지 같은 규칙을 스위치로 바꿔요.
 
@@ -235,7 +237,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ` },
 
   // 봇 · 웹사이트
-  { slug: "discord-bot", cat: "bots", minutes: 3, title: "디스코드 봇 24시간 켜두기", desc: "토큰만 넣으면 끝.", body: `
+  { slug: "discord-bot", cat: "bots", minutes: 3, title: "디스코드 봇 24시간 켜두기", desc: "봇 토큰을 넣고 24시간 켜 둬요.", body: `
 ## 1. 봇 서버 만들기
 주문에서 **디스코드 봇**을 고르고 언어(Node.js · Python 등)를 골라요.
 
@@ -249,7 +251,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ## 4. 켜기
 켜기를 누르면 24시간 돌아가요. '설정 → 자동화'에서 '꺼지면 다시 켜기'를 켜 두면 더 안전해요.
 ` },
-  { slug: "github-deploy", cat: "bots", minutes: 2, title: "GitHub 자동 배포", desc: "올리면 서버가 알아서 바뀌어요.", body: `
+  { slug: "github-deploy", cat: "bots", minutes: 2, title: "GitHub 자동 배포", desc: "GitHub 에 올리면 서버가 자동으로 바뀌어요.", body: `
 ## 연결하기
 '배포 → GitHub 배포'에서 GitHub 계정을 연결하고 저장소와 브랜치를 골라요.
 
@@ -259,7 +261,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ## 직접 배포
 급할 때는 **지금 배포** 버튼을 누르면 바로 받아요. 토큰으로 자동화하려면 [API 문서](/docs/api)를 보세요.
 ` },
-  { slug: "website", cat: "bots", minutes: 2, title: "웹사이트 · 앱 올리기", desc: "주소 연결과 보안 연결까지.", body: `
+  { slug: "website", cat: "bots", minutes: 2, title: "웹사이트 · 앱 올리기", desc: "웹사이트를 올리고 주소를 연결해요.", body: `
 ## 1. 앱 서버 만들기
 주문에서 **앱 · 웹사이트**를 고르고 언어를 골라요.
 
@@ -269,7 +271,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ## 3. 주소 연결
 '서버 주소' 메뉴에서 무료 주소를 만들거나 내 도메인을 연결해요. 보안 연결(https)은 자동으로 붙어요.
 ` },
-  { slug: "env", cat: "bots", minutes: 1, title: "환경변수 쓰기", desc: "토큰 · 비밀번호를 안전하게.", body: `
+  { slug: "env", cat: "bots", minutes: 1, title: "환경변수 쓰기", desc: "토큰과 비밀번호를 안전하게 보관해요.", body: `
 ## 왜 쓰나요?
 토큰이나 비밀번호를 코드에 직접 쓰면 유출될 수 있어요. 환경변수에 넣으면 코드 밖에 안전하게 보관돼요.
 
@@ -282,7 +284,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ` },
 
   // 데이터베이스
-  { slug: "database-in-server", cat: "db", minutes: 2, title: "서버 안에 DB 만들기", desc: "MySQL 을 무제한으로.", body: `
+  { slug: "database-in-server", cat: "db", minutes: 2, title: "서버 안에 DB 만들기", desc: "서버 안에 MySQL 을 무제한으로 만들어요.", body: `
 ## 만들기
 서버 화면의 '설정 → 데이터베이스'에서 이름을 적고 **만들기**를 누르면 MySQL DB 가 생겨요. 개수 제한은 없어요.
 
@@ -292,7 +294,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ## 비밀번호 바꾸기
 비밀번호가 새어 나간 것 같으면 **비밀번호 새로 만들기**를 누르세요.
 ` },
-  { slug: "managed-db", cat: "db", minutes: 2, title: "관리형 DB 쓰기", desc: "MySQL · PostgreSQL · Redis.", body: `
+  { slug: "managed-db", cat: "db", minutes: 2, title: "관리형 DB 쓰기", desc: "MySQL, PostgreSQL, Redis 를 따로 써요.", body: `
 ## 언제 쓰나요?
 여러 서버나 바깥 서비스에서 같이 쓰는 DB 가 필요할 때 써요. 저장공간이 넉넉한 요금제가 따로 있어요.
 
@@ -306,7 +308,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ` },
 
   // 서버 관리
-  { slug: "files", cat: "manage", minutes: 2, title: "파일 · SFTP 접속", desc: "브라우저나 프로그램으로 파일 관리.", body: `
+  { slug: "files", cat: "manage", minutes: 2, title: "파일 · SFTP 접속", desc: "브라우저나 프로그램으로 파일을 관리해요.", body: `
 ## 브라우저에서
 '파일' 탭에서 폴더를 만들고, 파일을 올리고, 바로 고칠 수 있어요. 맨 위 '홈'이 서버의 첫 폴더예요.
 
@@ -318,7 +320,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 ## SSH
 같은 곳에 터미널로 바로 접속하는 SSH 명령어도 있어요.
 ` },
-  { slug: "backups", cat: "manage", minutes: 2, title: "백업 · 복원", desc: "서버마다 10개까지.", body: `
+  { slug: "backups", cat: "manage", minutes: 2, title: "백업 · 복원", desc: "서버마다 백업을 10개까지 만들어요.", body: `
 ## 백업 만들기
 '백업' 탭에서 **백업 만들기**를 누르면 지금 상태가 저장돼요. 서버마다 10개까지 보관돼요.
 
@@ -330,7 +332,7 @@ Geyser 를 켜면 **휴대폰 · 콘솔 주소**가 따로 생겨요. 그 주소
 
 > 버전 변경 · 모드팩 설치 · 큰 수정 전에는 꼭 백업하세요.
 ` },
-  { slug: "automation", cat: "manage", minutes: 2, title: "자동화 · 예약 작업", desc: "자동 재시작, 예약 명령.", body: `
+  { slug: "automation", cat: "manage", minutes: 2, title: "자동화 · 예약 작업", desc: "자동 재시작과 예약 명령을 설정해요.", body: `
 ## 꺼지면 다시 켜기
 '설정 → 자동화'에서 켜 두면 서버가 멈췄을 때 알아서 다시 켜요.
 
@@ -356,21 +358,21 @@ AI 화면 위의 스위치로 언제든 바꿀 수 있어요.
 
 > AI 는 무료예요. 5시간 동안 쓸 수 있는 양이 있고, 다 쓰면 잠시 뒤 다시 쓸 수 있어요.
 ` },
-  { slug: "ports", cat: "manage", minutes: 1, title: "포트 추가하기", desc: "서버마다 100개까지.", body: `
+  { slug: "ports", cat: "manage", minutes: 1, title: "포트 추가하기", desc: "서버마다 포트를 100개까지 추가해요.", body: `
 ## 추가하는 곳
 '설정 → 주소 · 포트'에서 **포트 추가**를 누르면 새 포트가 생겨요. 서버마다 100개까지 쓸 수 있어요.
 
 ## 어디에 쓰나요?
 음성 채팅, 지도 플러그인, 웹 대시보드처럼 따로 열어야 하는 기능에 써요. 플러그인 설정에 받은 포트 번호를 넣으면 돼요.
 ` },
-  { slug: "storage", cat: "manage", minutes: 1, title: "저장공간 늘리기", desc: "100GB 까지 무료.", body: `
+  { slug: "storage", cat: "manage", minutes: 1, title: "저장공간 늘리기", desc: "저장공간을 100GB 까지 무료로 늘려요.", body: `
 ## 기본
 모든 요금제는 저장공간 20GB 로 시작해요. 데이터베이스 요금제는 더 커요.
 
 ## 늘리기
 80% 넘게 쓰면 '내 서버'의 그 서버 카드에 **+20GB 무료로 늘리기** 버튼이 나와요. 누르면 바로 늘어나고, 100GB 까지 무료예요.
 ` },
-  { slug: "team", cat: "manage", minutes: 1, title: "친구와 함께 관리", desc: "권한을 골라서 초대.", body: `
+  { slug: "team", cat: "manage", minutes: 1, title: "친구와 함께 관리", desc: "권한을 골라서 친구를 초대해요.", body: `
 ## 초대하기
 '설정 → 함께 관리'에서 친구 이메일을 넣어 초대해요.
 
@@ -391,27 +393,33 @@ AI 화면 위의 스위치로 언제든 바꿀 수 있어요.
 
 자세한 내용은 [Audefend 소개](/shield)에 있어요.
 ` },
-  { slug: "discord-alerts", cat: "security", minutes: 1, title: "디스코드 알림 받기", desc: "켜짐 · 꺼짐 · 공격을 바로.", body: `
+  { slug: "discord-alerts", cat: "security", minutes: 1, title: "디스코드 알림 받기", desc: "서버가 켜지거나 꺼지면 디스코드로 알려 드려요.", body: `
 ## 연결하기
 '설정 → 일반 → 디스코드 연동'에 디스코드 웹훅 주소를 넣어요.
 
 ## 받는 알림
 서버 켜짐 · 꺼짐, 재시작 예고, 공격 차단, 백업 완료 같은 소식이 디스코드 채널로 와요.
 ` },
-  { slug: "account-security", cat: "security", minutes: 1, title: "계정 지키기", desc: "비밀번호와 인증.", body: `
-## 비밀번호
-다른 사이트와 다른 비밀번호를 쓰세요. 잊었다면 로그인 화면의 '비밀번호 찾기'.
+  { slug: "account-security", cat: "security", minutes: 3, title: "계정 지키기", desc: "비밀번호, 2단계 인증, 기기를 관리해요.", body: `
+로그인과 계정 설정은 [accounts.audest.kr](https://accounts.audest.kr) 에서 해요.
 
-## 인증
-이메일 · 휴대폰 인증을 마쳐야 서버를 만들 수 있어요.
+## 로그인하는 방법
+- 이메일과 비밀번호
+- **메일 링크**: 비밀번호 없이 메일로 받은 링크를 눌러요. 10분 동안 한 번만 쓸 수 있어요.
+- **QR**: 로그인한 휴대폰으로 컴퓨터 화면의 QR 을 찍고, 화면에 보이는 두 자리 숫자를 적어요.
+- **패스키**: 지문이나 얼굴로 로그인해요. '계정 → 보안'에서 먼저 등록해 주세요.
+- 디스코드, Google, GitHub 같은 다른 계정
 
-## 로그인한 기기
-'계정 → 보안 → 로그인한 기기'에서 어디서 로그인했는지 보고, 모르는 기기는 바로 로그아웃할 수 있어요. 비밀번호를 바꾸면 다른 기기는 모두 로그아웃돼요.
+## 2단계 인증
+'계정 → 보안'에서 켜면 로그인할 때 인증 앱의 6자리 숫자를 한 번 더 물어봐요. 켠 뒤에는 **백업 코드**를 꼭 만들어 두세요. 휴대폰을 잃어버렸을 때 숫자 대신 쓸 수 있어요.
+
+## 로그인 기록과 기기
+'계정 → 보안'에서 언제 어디서 로그인했는지 볼 수 있고, 모르는 기기는 바로 로그아웃할 수 있어요. 비밀번호를 바꾸면 다른 기기는 모두 로그아웃돼요.
 
 ## 조심할 것
-Audest는 채팅이나 문자로 비밀번호 · 카드번호를 묻지 않아요. 그런 메시지는 무시하세요.
+Audest는 채팅이나 문자로 비밀번호 · 카드번호를 묻지 않아요. 내가 만들지 않은 QR 을 누가 보내면 찍지 마세요.
 ` },
-  { slug: "api-tokens", cat: "security", minutes: 1, title: "API 토큰", desc: "개발자용 자동화.", body: `
+  { slug: "api-tokens", cat: "security", minutes: 1, title: "API 토큰", desc: "개발자가 서버 관리를 자동화해요.", body: `
 ## 만들기
 '계정 → API 토큰'에서 토큰을 만들고, 필요한 권한만 골라요.
 
@@ -419,6 +427,137 @@ Audest는 채팅이나 문자로 비밀번호 · 카드번호를 묻지 않아�
 요청마다 \`Authorization: Bearer 토큰\` 을 붙여요. 자세한 건 [API 문서](/docs/api)에 있어요.
 
 > 토큰은 비밀번호와 같아요. 남에게 보여주지 마세요.
+` },
+
+  // 서버 관리: 디스코드 · 문자
+  { slug: "discord-manage", cat: "manage", minutes: 2, title: "디스코드에서 서버 관리", desc: "디스코드 명령어로 서버를 켜고 콘솔 명령을 보내요.", body: `
+## 계정 연결하기
+[계정 → 연결](https://accounts.audest.kr/account?tab=links)에서 디스코드를 연결해요. Audest 디스코드에서 \`/연동\` 을 써도 돼요.
+
+## 자주 쓰는 명령
+- \`/서버목록\` : 내 서버를 보고 '관리' 버튼으로 바로 열어요.
+- \`/서버상태\` : 사용량을 보고 켜기, 끄기, 재시작 버튼을 눌러요.
+- \`/콘솔\` : 콘솔에 명령을 보내고 답을 봐요.
+- \`/로그\` : 최근 로그를 봐요. 전체 로그는 파일로 같이 보내 드려요.
+- \`/백업\` : 지금 백업을 만들어요.
+- \`/문제찾기\` : AI 가 로그를 읽고 무엇이 문제인지 알려 줘요.
+
+결과는 나에게만 보여요. 웹에서 받은 권한이 그대로 적용돼서, 권한이 없는 일은 디스코드에서도 할 수 없어요.
+
+## 내 디스코드에서 쓰기
+\`/초대\` 로 봇을 부르고 \`/연결\` 로 서버를 이으면 상태 패널이 생기고, \`/채팅연동\` 으로 게임 채팅도 이을 수 있어요.
+` },
+  { slug: "sms-manage", cat: "manage", minutes: 2, title: "문자로 서버 관리", desc: "대표번호로 문자를 보내 서버를 켜고 꺼요.", body: `
+## 켜기
+[계정 → 문자 관리](https://accounts.audest.kr/account?tab=phone)에서 휴대폰 번호와 비밀번호 6자리를 정해요.
+
+## 보내는 방법
+**070-5237-0764** 로 문자를 보내요. 끝에 비밀번호를 붙여 주세요.
+- \`목록 123456\` : 서버 번호를 알려 드려요.
+- \`켜기 1 123456\` : 1번 서버를 켜요. 끄기, 재시작, 상태도 같은 방법으로 보내요.
+
+비밀번호를 다섯 번 틀리면 30분 동안 잠겨요. 궁금한 점을 그냥 문자로 보내면 AI 가 답해요.
+` },
+
+  // 도메인
+  { slug: "domains", cat: "domains", minutes: 3, title: "도메인 사고 연결하기", desc: "새 도메인을 사거나 가진 도메인을 연결해요.", body: `
+[Audest Domains](https://domain.audest.kr) 에서 해요.
+
+## 새로 사기
+이름을 검색하고 살 수 있는 도메인을 골라 결제해요. 연결은 자동으로 돼요.
+
+## 가진 도메인 연결하기
+- 도메인 이름을 넣어요.
+- 도메인을 산 곳에서 네임서버를 화면에 나온 두 주소로 바꿔요.
+- 보통 몇 시간 안에 연결돼요. 하루가 걸릴 때도 있어요.
+
+> 네임서버를 바꾸기 전에 지금 쓰는 DNS 레코드가 모두 들어 있는지 확인해 주세요. 빠진 레코드가 있으면 메일이나 사이트가 멈출 수 있어요.
+
+## 서버에 연결하기
+DNS 에서 서버를 고르면 필요한 레코드를 대신 넣어 드려요.
+` },
+  { slug: "domain-mail", cat: "domains", minutes: 2, title: "내 도메인으로 메일 받고 보내기", desc: "hello@내도메인 주소를 만들어 써요.", body: `
+## 받기
+도메인 화면의 '메일'에서 주소를 만들고 받을 메일(Gmail, 네이버 등)을 적어요. 받을 메일로 온 확인 버튼을 눌러야 시작돼요.
+
+## 보내기
+같은 화면에서 보내기를 켜면 메일 프로그램에 넣을 주소와 비밀번호를 만들 수 있어요. 스팸으로 빠지지 않게 하는 설정(SPF · DKIM · DMARC)은 자동으로 들어가요. 하루에 200통까지 보낼 수 있어요.
+` },
+  { slug: "domain-security", cat: "domains", minutes: 2, title: "웹사이트 지키기", desc: "서버 IP 를 숨기고 공격을 막아요.", body: `
+## IP 숨기기
+DNS 레코드의 '프록시'를 켜면 방문자에게 진짜 서버 주소가 보이지 않고, 디도스 공격을 걸러요.
+
+## 공격이 올 때
+'보안'에서 공격 대응 모드를 켜면 들어오는 사람을 한 번 더 확인해요. 평소에는 꺼 두는 게 좋아요.
+
+## 방화벽
+IP, 나라, 경로로 막거나 확인 화면을 보여 줄 수 있어요.
+
+> 프록시는 웹사이트용이에요. 마인크래프트 주소에는 켜지 마세요. 게임 서버는 Audefend 가 따로 막아요.
+` },
+
+  // 팀 · 회사
+  { slug: "workspaces", cat: "business", minutes: 3, title: "워크스페이스 쓰기", desc: "팀원과 서버, 도메인을 함께 관리해요.", body: `
+[Audest Business](https://business.audest.kr/workspaces) 에서 무료로 만들 수 있어요.
+
+## 역할
+- **소유자**: 모든 일을 해요.
+- **관리자**: 멤버와 설정을 관리해요.
+- **멤버**: 서버를 켜고 끄고 파일을 고쳐요.
+- **결제 담당**: 결제만 해요.
+- **보기만**: 상태만 봐요.
+
+## 2단계 인증 필수
+'보안'에서 켜면 2단계 인증이나 패스키가 없는 멤버는 서버를 관리할 수 없어요.
+
+## 감사 기록
+누가 언제 무엇을 했는지 볼 수 있어요. 팀은 30일, 기업은 1년 동안 보관해요.
+
+## 기업 고객만 쓰는 기능
+회사 SSO, 접속 IP 제한, 인증서 로그인, Audest Identity, 기록 내보내기, 멤버 로그아웃이에요. [도입 문의](https://business.audest.kr/#contact)를 남겨 주세요.
+` },
+  { slug: "sso", cat: "business", minutes: 3, title: "회사 SSO 설정하기", desc: "직원이 회사 계정으로 로그인하게 해요.", body: `
+> 기업 고객이 쓸 수 있는 기능이에요.
+
+## 준비하기
+Google Workspace, Microsoft Entra ID, Okta 처럼 OpenID Connect 를 지원하는 곳이면 돼요. 그곳에 앱을 만들고 돌아올 주소를 아래처럼 적어요.
+
+\`https://accounts.audest.kr/api/auth/sso/callback\`
+
+## 연결하기
+'워크스페이스 → 보안 → 회사 SSO'에 설정 주소(Issuer), Client ID, 비밀 키를 넣어요. 회사 도메인은 DNS 에 TXT 레코드를 넣어 확인해요.
+
+## 필수로 켜기
+먼저 한 번 로그인해서 잘 되는지 확인한 뒤 'SSO 필수'를 켜요. 그러면 회사 도메인 이메일을 쓰는 직원은 SSO 로만 로그인할 수 있어요.
+` },
+  { slug: "identity", cat: "business", minutes: 5, title: "Audest Identity (개발자)", desc: "내 서비스에 Audest 로그인을 붙여요.", body: `
+> 기업 고객이 쓸 수 있는 기능이에요.
+
+표준 OpenID Connect 를 써요. 이미 쓰는 인증 라이브러리에 주소와 키만 넣으면 돼요.
+
+## 서비스 만들기
+'워크스페이스 → 서비스 로그인'에서 이름과 돌아갈 주소를 넣으면 Client ID 와 비밀 키가 나와요. 비밀 키는 한 번만 보여 드려요. 새 서비스는 시험 모드라서 \`http://localhost\` 주소도 쓸 수 있어요.
+
+## 주소
+- 자동 설정: \`https://accounts.audest.kr/.well-known/openid-configuration\`
+- 로그인: \`/oauth/authorize\`
+- 토큰: \`/api/oauth/token\`
+- 사용자 정보: \`/api/oauth/userinfo\`
+- 공개 키: \`/.well-known/jwks.json\`
+- 토큰 확인과 취소: \`/api/oauth/introspect\`, \`/api/oauth/revoke\`
+- 로그아웃: \`/oauth/logout\`
+
+## 꼭 지킬 것
+- Authorization Code 방식만 지원해요. **PKCE(S256)** 를 함께 써 주세요.
+- \`redirect_uri\` 는 등록한 주소와 글자까지 같아야 해요.
+- \`state\` 와 \`nonce\` 를 확인하고, 사용자는 이메일이 아니라 \`sub\` 로 구분하세요.
+- 리프레시 토큰은 쓸 때마다 새것으로 바뀌어요. 예전 토큰을 다시 쓰면 연결이 끊겨요.
+
+## 받을 수 있는 정보
+\`openid\` 는 필수이고 \`profile\`(이름 · 사진), \`email\`, \`roles\`(역할), \`offline_access\`(로그아웃 뒤에도 접근)를 고를 수 있어요.
+
+## 로그아웃
+'로그아웃을 알릴 주소'를 넣으면 사용자가 Audest 에서 로그아웃할 때 서명된 \`logout_token\` 을 보내 드려요. 그 토큰의 \`sid\` 와 같은 로그인을 끊으면 돼요.
 ` },
 ];
 

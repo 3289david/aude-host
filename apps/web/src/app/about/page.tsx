@@ -9,21 +9,21 @@ export const metadata = {
 
 const PILLARS = [
   { img: "/img/thumb/minecraft.webp", title: "서버", text: "마인크래프트 · 디스코드 봇 · 웹사이트 · 데이터베이스를 버튼 몇 번으로 열고 24시간 켜 둬요. 마크 서버 하나는 무료예요." },
-  { img: "/img/shield/hero.webp", title: "지키기", text: "Audefend 가 게임 서버로 오는 공격을 막고, 도메인은 Cloudflare 네트워크 위에서 디도스 · 봇 · 나쁜 IP 를 걸러요." },
+  { img: "/img/shield/hero.webp", title: "보안", text: "Audefend 가 게임 서버로 오는 공격을 막고, 도메인은 Cloudflare 네트워크 위에서 디도스 · 봇 · 나쁜 IP 를 걸러요." },
   { img: "/img/landing/domain.webp", title: "도메인", text: "도메인을 사고, DNS 를 고치고, 내 도메인 주소로 메일을 받고 보내는 일까지 한 화면에서 해요." },
-  { img: "/img/apps.webp", title: "팀 · 회사", text: "워크스페이스로 팀원과 함께 관리해요. 역할, IP 제한, 2단계 인증 필수, 회사 SSO, 감사 기록을 쓸 수 있어요." },
+  { img: "/img/apps.webp", title: "팀 · 회사", text: "워크스페이스로 팀원과 함께 관리해요. 역할과 감사 기록은 누구나 쓰고, 회사 SSO와 접속 IP 제한은 기업 고객이 쓸 수 있어요." },
 ];
 
 const PRINCIPLES = [
-  ["쉬운 말로", "개발자가 아니어도 알아듣게 써요. 램 · CPU 대신 \"친구 몇 명이 같이 놀 수 있는지\"로 설명해요."],
-  ["원화로, 숨은 돈 없이", "모든 가격은 원화로 보여 주고, 자동 결제는 사용자가 켤 때만 해요. 공격 막기에 돈을 더 받지 않아요."],
-  ["내 데이터는 내 것", "내 정보를 언제든 파일로 받고, 대시보드에서 바로 탈퇴할 수 있어요."],
-  ["언제 물어봐도 답하기", "대표번호로 전화하거나 문자를 보내면 AI 상담원이 바로 답하고, 사람이 봐야 하는 일은 고객지원 채팅에서 이어 가요."],
+  ["쉬운 말로 설명해요", "개발자가 아니어도 알아듣게 써요. 램 · CPU 대신 \"친구 몇 명이 같이 놀 수 있는지\"로 설명해요."],
+  ["숨은 요금이 없어요", "모든 가격은 원화로 보여 주고, 자동 결제는 사용자가 켤 때만 해요. 공격 막기에 돈을 더 받지 않아요."],
+  ["내 데이터는 내가 관리해요", "내 정보를 언제든 파일로 받고, 대시보드에서 바로 탈퇴할 수 있어요."],
+  ["언제 물어봐도 답해요", "대표번호로 전화하거나 문자를 보내면 AI 상담원이 바로 답하고, 사람이 봐야 하는 일은 고객지원 채팅에서 이어 가요."],
 ];
 
 export default function Page() {
   return (
-    <Shell hero={{ title: "Audest", accent: "서버를 여는 가장 쉬운 방법" }}>
+    <Shell hero={{ title: "Audest", accent: "서버와 도메인을 쉽게 쓸 수 있어요" }}>
       <div className="mx-auto max-w-5xl space-y-20">
         <section className="reveal mx-auto max-w-3xl text-center">
           <p className="text-lg leading-relaxed text-white/80">

@@ -6,6 +6,7 @@ import { AdminDashboard } from "./AdminDashboard";
 import { AdminShield } from "./AdminShield";
 import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests, TaxDocs, MailTest } from "./Sections";
 import { Reviews, PromoSettings } from "./Reviews";
+import { Business } from "./Business";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
 const F: Record<string, FieldDef[]> = {
@@ -27,7 +28,7 @@ const F: Record<string, FieldDef[]> = {
 };
 
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
-  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
+  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "business", label: "기업 · 로그인" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
   { group: "인프라", items: [{ id: "shield", label: "Audefend" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }] },
   { group: "결제", items: [{ id: "taxDocs", label: "세금 증빙" }, { id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
@@ -75,6 +76,7 @@ export function Admin() {
         {sec === "preorders" && <Preorders />}
         {sec === "servers" && <Servers />}
         {sec === "users" && <Users />}
+        {sec === "business" && <Business />}
         {sec === "grants" && <Grants />}
         {sec === "tickets" && <Tickets />}
         {sec === "storage" && <StorageRequests />}

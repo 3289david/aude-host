@@ -1,7 +1,10 @@
-/** 로그인 뒤 돌아올 주소: 지금 주소에 붙은 값(?tab= · ?renew= 등)까지 그대로 */
-export function backTo(path: string, sp: Record<string, string | string[] | undefined>) {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) if (typeof v === "string") q.set(k, v);
-  const s = q.toString();
-  return `/login?next=${encodeURIComponent(s ? `${path}?${s}` : path)}`;
+import "server-only";
+import { accountsUrl, domainUrl, businessUrl } from "@aude/core/env";
+
+/** 로그인 화면 주소. 로그인하면 지금 보던 서비스의 같은 화면(검색어까지)으로 돌아온다 */
+export function backTo(path: string, search: Record<string, string | string[] | undefined> = {}): string {
+  const q = new URLSearchParams(Object.entries(search).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
+  const own = /^\/domains(\/|$)/.test(path) ? domainUrl : /^\/workspaces(\/|$)/.test(path) ? businessUrl : /^\/(account|oauth|qr)(\/|$)/.test(path) ? accountsUrl : null;
+  const full = `${path}${q ? `?${q}` : ""}`;
+  return accountsUrl(`/login?next=${encodeURIComponent(own ? own(full) : full)}`);
 }

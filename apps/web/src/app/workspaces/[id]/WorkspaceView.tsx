@@ -6,6 +6,9 @@ import { api, dt } from "@/lib/api";
 import { navTo } from "@/components/TopLoader";
 import { Button, Input, Loading, useApi, useAction, cx, ask, Badge, Toggle } from "@/components/ui";
 import { SsoSettings } from "./SsoSettings";
+import { Apps } from "./Apps";
+import { Hooks } from "./Hooks";
+import { Locked } from "./Locked";
 
 type Role = "OWNER" | "ADMIN" | "MEMBER" | "BILLING" | "VIEWER";
 type Detail = {
@@ -29,23 +32,25 @@ const ACTION: Record<string, string> = {
   "workspace.created": "워크스페이스를 만들었어요", "workspace.renamed": "이름을 바꿨어요", "member.invited": "멤버를 초대했어요", "member.joined": "멤버가 들어왔어요",
   "member.role": "역할을 바꿨어요", "member.removed": "멤버를 내보냈어요", "member.left": "멤버가 나갔어요", "owner.transferred": "소유권을 넘겼어요",
   "invite.canceled": "초대를 취소했어요", "server.added": "서버를 넣었어요", "server.removed": "서버를 뺐어요", "policy.updated": "보안 정책을 바꿨어요",
+  "app.created": "서비스를 만들었어요", "app.updated": "서비스 설정을 바꿨어요", "app.deleted": "서비스를 지웠어요", "app.secret": "비밀 키를 새로 만들었어요", "app.user": "서비스 역할을 바꿨어요",
+  "webhook.added": "기록 웹훅을 넣었어요", "webhook.removed": "기록 웹훅을 지웠어요", "member.signed_out": "멤버를 로그아웃시켰어요", "plan.changed": "요금제가 바뀌었어요",
   "sso.updated": "SSO 설정을 바꿨어요", "sso.verified": "회사 도메인을 확인했어요", "sso.login": "SSO 로 로그인했어요", "zone.added": "도메인을 넣었어요",
 };
-type Tab = "members" | "servers" | "security" | "audit";
+type Tab = "members" | "servers" | "apps" | "security" | "audit";
 
 export function WorkspaceView({ id }: { id: string }) {
   const d = useApi<Detail>(`/api/workspaces/${id}`);
   const [tab, setTab] = useState<Tab>("members");
   if (!d.data) return <Loading error={d.error} />;
   const w = d.data;
-  const admin = RANK[w.role] >= RANK.ADMIN;
-  const tabs: [Tab, string][] = [["members", "멤버"], ["servers", "서버 · 도메인"], ...(admin ? [["security", "보안"], ["audit", "감사 기록"]] as [Tab, string][] : [])];
+  const admin = RANK[w.role] >= RANK.ADMIN, biz = w.plan === "ENTERPRISE";
+  const tabs: [Tab, string][] = [["members", "멤버"], ["servers", "서버 · 도메인"], ...(admin ? [["apps", "서비스 로그인"], ["security", "보안"], ["audit", "감사 기록"]] as [Tab, string][] : [])];
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4">
         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/20 text-2xl font-black text-[#c4b5fd]">{w.name.slice(0, 1)}</span>
         <div className="min-w-0 flex-1">
-          <div className="text-2xl font-extrabold">{w.name}</div>
+          <div className="flex items-center gap-2 text-2xl font-extrabold">{w.name}<Badge tone={biz ? "brand" : "muted"}>{biz ? "기업" : "팀"}</Badge></div>
           <div className="text-sm text-muted">내 역할: {ROLE[w.role]} · 멤버 {w.members.length}명 · 서버 {w.servers.length}개 · 도메인 {w.zones.length}개</div>
         </div>
         <div className="flex rounded-full border border-line bg-white/[0.03] p-1 text-sm">
@@ -55,8 +60,9 @@ export function WorkspaceView({ id }: { id: string }) {
       <div key={tab} className="tab-in-r space-y-5">
         {tab === "members" && <Members w={w} reload={d.reload} />}
         {tab === "servers" && <Servers w={w} reload={d.reload} />}
-        {tab === "security" && <><Policy w={w} reload={d.reload} /><SsoSettings workspaceId={w.id} canEdit={admin} /></>}
-        {tab === "audit" && <Audit id={w.id} />}
+        {tab === "security" && <><Policy w={w} reload={d.reload} />{biz ? <SsoSettings workspaceId={w.id} canEdit={admin} /> : <Locked title="회사 SSO와 접속 IP 제한" text="직원이 회사 계정으로 로그인하게 하고, 정해진 IP에서만 서버를 관리하게 할 수 있어요." />}</>}
+        {tab === "apps" && <Apps workspaceId={w.id} />}
+        {tab === "audit" && <>{biz ? <Hooks workspaceId={w.id} /> : <Locked title="감사 기록 내보내기" text="기록을 1년 동안 보관하고, CSV로 받거나 회사의 보안 시스템으로 보낼 수 있어요." />}<Audit id={w.id} /></>}
       </div>
     </div>
   );
@@ -111,6 +117,7 @@ function Members({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
                   {(Object.keys(ROLE) as Role[]).filter((r) => r !== "OWNER" || w.role === "OWNER").map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}
                 </select>
               ) : <Badge tone={m.role === "OWNER" ? "brand" : "muted"}>{ROLE[m.role]}</Badge>}
+              {admin && w.plan === "ENTERPRISE" && <button className="text-xs text-muted hover:text-white" onClick={() => void (async () => { if (await ask.confirm(`${m.name}님을 모든 기기에서 로그아웃시킬까요?`, { ok: "로그아웃" })) await run(`o${m.id}`, async () => { await api(`/api/workspaces/${w.id}/members`, { body: { userId: m.id } }); }, "모든 기기에서 로그아웃시켰어요."); })()}>로그아웃시키기</button>}
               {admin && m.role !== "OWNER" && (
                 <button className="text-xs text-muted hover:text-bad" onClick={() => void (async () => {
                   if (!(await ask.confirm(`${m.name}님을 워크스페이스에서 내보낼까요?`))) return;
@@ -159,8 +166,8 @@ function Servers({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
         )}
       </Box>
       <Box title="워크스페이스 도메인" sub="도메인 화면에서 도메인을 이 워크스페이스로 옮길 수 있어요.">
-        {w.zones.length === 0 ? <p className="text-sm text-muted">아직 없어요. <Link href="/domains" className="text-accent">도메인 관리 →</Link></p> : (
-          <ul className="grid gap-2 sm:grid-cols-2">{w.zones.map((z) => <li key={z.id}><Link href={`/domains/${z.id}`} className="flex items-center justify-between rounded-xl border border-line px-4 py-3 transition hover:border-accent/50"><span className="font-semibold">{z.name}</span><Badge tone={z.status === "ACTIVE" ? "ok" : "warn"}>{z.status === "ACTIVE" ? "사용 중" : "연결 대기"}</Badge></Link></li>)}</ul>
+        {w.zones.length === 0 ? <p className="text-sm text-muted">아직 없어요. <a href="/domains" className="text-accent">도메인 관리 →</a></p> : (
+          <ul className="grid gap-2 sm:grid-cols-2">{w.zones.map((z) => <li key={z.id}><a href={`/domains/${z.id}`} className="flex items-center justify-between rounded-xl border border-line px-4 py-3 transition hover:border-accent/50"><span className="font-semibold">{z.name}</span><Badge tone={z.status === "ACTIVE" ? "ok" : "warn"}>{z.status === "ACTIVE" ? "사용 중" : "연결 대기"}</Badge></a></li>)}</ul>
         )}
       </Box>
     </>
@@ -175,6 +182,7 @@ function Policy({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
     <Box title="보안 정책" sub="워크스페이스 서버를 관리할 때 적용돼요. 바꾼 내용은 감사 기록에 남아요.">
       <div className="space-y-5">
         <Toggle checked={w.policy.require2fa} onChange={(v) => void save({ require2fa: v }, v ? "2단계 인증을 필수로 했어요." : "2단계 인증 필수를 껐어요.")} label="2단계 인증(또는 패스키 · 인증서) 필수" />
+        {w.plan === "ENTERPRISE" && <>
         <Toggle checked={w.policy.ssoEnforced} onChange={(v) => void save({ ssoEnforced: v }, v ? "회사 이메일은 SSO 로만 로그인해요." : "SSO 필수를 껐어요.")} label="회사 이메일은 SSO 로만 로그인" />
         <div>
           <div className="text-sm font-semibold">IP 허용 목록</div>
@@ -182,6 +190,7 @@ function Policy({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
           <textarea value={ips} onChange={(e) => setIps(e.target.value)} rows={4} className="mt-2 w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 font-mono text-sm outline-none focus:border-accent" />
           <Button className="mt-2" loading={busy === "pol"} onClick={() => void save({ ipAllowlist: ips.split(/\s+/).filter(Boolean) }, "IP 허용 목록을 저장했어요.")}>저장</Button>
         </div>
+        </>}
       </div>
     </Box>
   );

@@ -3,13 +3,14 @@ import {
   type ChatInputCommandInteraction, type AutocompleteInteraction, type ButtonInteraction, type TextChannel, type Guild, type MessageActionRowComponentBuilder,
 } from "discord.js";
 import { db, t, eq, and, ne, inArray, gt, lte, or, isNull, asc } from "@aude/db";
-import { ops, extendServer, getServerAccess, can, appUrl, logActivity, FREE_PERIOD_DAYS, onlinePlayers } from "@aude/core";
-import { poolPrices } from "@aude/core/pools";
+import { ops, extendServer, getServerAccess, can, appUrl, logActivity, FREE_PERIOD_DAYS, onlinePlayers, serversFor } from "@aude/core";
+import { tiersFor } from "@aude/core/tiers";
 import { card, note, eph, linkBtn, btn, linkedUser, isStaff, setCfg, voxel, kindImg, KIND_NAME, STATE_KO, ago, date, type V2 } from "./util";
 import { ticketPanel } from "./tickets";
 import { summarize } from "./moderation";
 import { nodePanel, statsPanel, linktreePanel, rulesPanel } from "./panels";
 import { handleGuildCommand, serverFor } from "./guilds";
+import { gate, runCommand, showLogs, makeBackup, findProblem } from "./manage";
 
 /** 서버 고르기. 이 디스코드에 서버가 하나만 이어져 있으면 생략해도 돼요 */
 const serverOpt = (b: SlashCommandBuilder) => b.addStringOption((o) => o.setName("서버").setDescription("서버 (이 디스코드에 하나만 이어져 있으면 생략)").setRequired(false).setAutocomplete(true));
@@ -28,6 +29,10 @@ export const GLOBAL_COMMANDS = [
   serverOpt(new SlashCommandBuilder().setName("서버재시작").setDescription("서버 재시작")),
   serverOpt(new SlashCommandBuilder().setName("서버갱신").setDescription("무료 서버 연장 / 유료 연장 안내")),
   serverOpt(new SlashCommandBuilder().setName("서버관리").setDescription("웹 관리 페이지 열기")),
+  serverOpt(new SlashCommandBuilder().setName("콘솔").setDescription("콘솔에 명령 보내기").addStringOption((o) => o.setName("명령").setDescription("보낼 명령 (예: say 안녕하세요)").setRequired(true).setMaxLength(500)) as SlashCommandBuilder),
+  serverOpt(new SlashCommandBuilder().setName("로그").setDescription("최근 콘솔 로그 보기")),
+  serverOpt(new SlashCommandBuilder().setName("백업").setDescription("지금 백업 만들기")),
+  serverOpt(new SlashCommandBuilder().setName("문제찾기").setDescription("AI 가 로그를 읽고 무엇이 문제인지 알려 줘요")),
   serverOpt(new SlashCommandBuilder().setName("접속자").setDescription("지금 접속한 플레이어 (마크)")),
   new SlashCommandBuilder().setName("링크트리").setDescription("Audest 링크"),
   new SlashCommandBuilder().setName("규칙").setDescription("서버 규칙"),
@@ -66,8 +71,7 @@ export const HOME_COMMANDS = [
 async function myServers(discordId: string) {
   const u = await linkedUser(discordId);
   if (!u) return { u: null, servers: [] as (typeof t.servers.$inferSelect)[] };
-  const mem = await db.select({ id: t.serverMembers.serverId }).from(t.serverMembers).where(eq(t.serverMembers.userId, u.id));
-  const servers = mem.length ? await db.select().from(t.servers).where(and(inArray(t.servers.id, mem.map((m) => m.id)), ne(t.servers.status, "DELETED"))) : [];
+  const servers = await serversFor(u.id);
   return { u, servers };
 }
 
@@ -82,27 +86,28 @@ export async function autocomplete(i: AutocompleteInteraction) {
 const LINK = "/api/auth/discord?next=/account";
 const needLink = () => card({ title: "먼저 연동해 주세요", body: "웹 계정과 연결하면 여기서 서버를 켜고 끄고, 포인트도 볼 수 있어요.", thumb: voxel("sites"), buttons: [linkBtn("연동하기", LINK)] });
 
-/** 요금제 카드: 사이트와 같은 가격 (RAM 1GB 당 · CPU = RAM · 트래픽 무제한) */
+/** 요금제 카드: 사이트와 같은 표에서 가격을 가져온다 */
 export async function plansCard(): Promise<V2> {
-  const p = poolPrices();
   const free = await db.query.plans.findFirst({ where: and(eq(t.plans.isFree, true), eq(t.plans.active, true)) });
-  const price = (gb: number) => (gb * p.ramPerGbKrw + gb * p.cpuPer100Krw).toLocaleString();
+  const row = (line: string, ids: number[]) => tiersFor(line).filter((x) => ids.includes(x.memoryMb)).map((x) => `**${x.memoryMb < 1024 ? `${x.memoryMb}MB` : `${x.memoryMb / 1024}GB`}** ${x.priceKrw.toLocaleString()}원`).join(" · ");
   return card({
     title: "요금제",
-    body: `**RAM 1GB 당 ${p.ramPerGbKrw.toLocaleString()}원** · 30일\nCPU 는 RAM 과 같게 (1GB = 1 vCPU) · 트래픽 무제한`,
+    body: "30일 가격이에요. 트래픽은 무제한이고 자동으로 결제되지 않아요.",
     gallery: [voxel("minecraft"), voxel("discord-bot"), voxel("database"), voxel("apps")],
     items: [
-      { text: `### 무료 서버 · 0원\nRAM ${Math.round((free?.memoryMb ?? 4096) / 1024)}GB · 7일마다 버튼 한 번으로 연장`, thumb: voxel("minecraft") },
-      { text: `### 사양\n**4GB** ${price(4)}원 · **8GB** ${price(8)}원 · **16GB** ${price(16)}원 · **32GB** ${price(32)}원\n한 사양 안에서 서버를 여러 개 나눠 만들 수 있어요.`, thumb: voxel("vps") },
-      { text: "### 모두 포함\n저장공간 20GB (100GB 까지 무료) · DB 무제한 · 백업 10개 · 공격 차단 · Bedrock 접속" },
+      { text: `### 무료 서버\nRAM ${Math.round((free?.memoryMb ?? 4096) / 1024)}GB 마인크래프트 서버를 받을 수 있어요. 7일마다 버튼을 한 번 눌러 연장해요.`, thumb: voxel("minecraft") },
+      { text: `### 마인크래프트\n${row("MINECRAFT", [2048, 4096, 8192, 16384])}`, thumb: voxel("minecraft") },
+      { text: `### 봇 · 앱 · 웹사이트\n${row("DISCORD_BOT", [256, 512, 1024, 2048])}`, thumb: voxel("discord-bot") },
+      { text: `### 데이터베이스\n${row("DATABASE", [512, 1024, 2048, 4096])}`, thumb: voxel("database") },
+      { text: "모든 서버에 백업 10개와 공격 차단이 들어 있어요." },
     ],
-    buttons: [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("사양 고르기", "/order?mode=pool")],
+    buttons: [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("요금제 보기", "/pricing")],
   });
 }
 
 export const linkCard = () => card({
   title: "계정 연동",
-  body: "웹 계정과 연결하면\n- 디스코드에서 서버 켜기 · 끄기 · 상태 보기\n- 서버가 꺼지면 DM 으로 알림\n- 포인트 확인",
+  body: "웹 계정과 연결하면\n- 디스코드에서 서버를 켜고 끄고 콘솔 명령을 보낼 수 있어요\n- 로그를 보고 백업을 만들 수 있어요\n- 서버가 꺼지면 DM 으로 알림\n- 포인트 확인",
   thumb: voxel("sites"),
   buttons: [linkBtn("연동하기", LINK), linkBtn("웹사이트", "/")],
 });
@@ -124,6 +129,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
         thumb: voxel("sites"),
         items: [
           { text: "### 서버\n`/서버목록` `/서버상태` `/접속자` `/서버시작` `/서버정지` `/서버재시작` `/서버갱신` `/서버관리`" },
+          { text: "### 관리\n`/콘솔` `/로그` `/백업` `/문제찾기`\n-# 결과는 나에게만 보여요." },
           { text: "### 내 디스코드에서\n`/초대` `/연결` `/채팅연동` `/op역할` `/닉네임` `/화이트리스트링크` `/지도`" },
           { text: "### 계정\n`/연동` `/내정보` `/포인트` `/휴대폰인증` `/알림설정`" },
           { text: "### 그 밖에\n`/요금제` `/이벤트` `/문의` `/링크트리` `/규칙` `/설문` `/투표` `/요약`" },
@@ -180,21 +186,25 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
         title: "내 서버",
         items: servers.slice(0, 10).map((s) => ({
           text: `### ${s.name}\n${KIND_NAME[s.category] ?? s.category} · ${STATE_KO[s.status] ?? s.status}\n-# ${ago(s.expiresAt)} 만료`,
-          button: linkBtn("관리", `/servers/${s.id}`),
+          button: btn(`srv:open:${s.id}`, "관리"),
         })),
         buttons: [linkBtn("대시보드", "/dashboard")],
         footer: servers.length > 10 ? `외 ${servers.length - 10}개는 웹에서 볼 수 있어요` : undefined,
       })));
     }
-    case "서버상태": case "서버시작": case "서버정지": case "서버재시작": case "서버갱신": case "서버관리": case "접속자": {
+    case "서버상태": case "서버시작": case "서버정지": case "서버재시작": case "서버갱신": case "서버관리": case "접속자": case "콘솔": case "로그": case "백업": case "문제찾기": {
       const u = await linkedUser(i.user.id);
       if (!u) return i.reply(eph(needLink()));
       const sid = await serverFor(i);
       if (!sid) return i.reply(eph(note("서버를 골라 주세요.", "warn")));
+      if (name === "콘솔") return runCommand(i, sid, i.options.getString("명령", true));
+      if (name === "로그") return showLogs(i, sid);
+      if (name === "백업") return makeBackup(i, sid);
+      if (name === "문제찾기") return findProblem(i, sid);
       const access = await getServerAccess(sid, u);
       if (!access) return i.reply(eph(note("서버를 찾을 수 없어요.", "bad")));
       const s = access.server;
-      if (name === "서버관리") return i.reply(eph(card({ title: s.name, body: "콘솔 · 파일 · 백업은 웹에서 관리해요.", thumb: kindImg(s.category), buttons: [linkBtn("열기", `/servers/${s.id}`)] })));
+      if (name === "서버관리") return i.reply(eph(card({ title: s.name, body: "파일과 자세한 설정은 웹에서 관리해요.", thumb: kindImg(s.category), buttons: [linkBtn("열기", `/servers/${s.id}`)] })));
       if (name === "접속자") {
         if (s.category !== "MINECRAFT") return i.reply(eph(note("마인크래프트 서버만 볼 수 있어요.", "warn")));
         await i.deferReply();
@@ -221,7 +231,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
         await extendServer(s.id, FREE_PERIOD_DAYS, u.id, "discord-free-renew");
         return i.reply(eph(note(`✅ **${s.name}** 을(를) ${FREE_PERIOD_DAYS}일 연장했어요.`, "ok")));
       }
-      return power(i, s.id, ({ 서버시작: "start", 서버정지: "stop", 서버재시작: "restart" } as const)[name], u.id);
+      return power(i, s.id, ({ 서버시작: "start", 서버정지: "stop", 서버재시작: "restart" } as const)[name]);
     }
     case "설문": {
       const now = new Date();
@@ -285,7 +295,8 @@ export async function statusCard(s: typeof t.servers.$inferSelect): Promise<V2> 
     body,
     thumb: kindImg(s.category),
     tone: !r ? "warn" : r.state === "running" ? "ok" : "brand",
-    buttons: [btn(`srv:start:${s.id}`, "켜기", ButtonStyle.Success), btn(`srv:restart:${s.id}`, "재시작"), btn(`srv:stop:${s.id}`, "끄기", ButtonStyle.Danger), btn(`srv:refresh:${s.id}`, "새로고침"), linkBtn("관리", `/servers/${s.id}`)],
+    buttons: [btn(`srv:start:${s.id}`, "켜기", ButtonStyle.Success), btn(`srv:restart:${s.id}`, "재시작"), btn(`srv:stop:${s.id}`, "끄기", ButtonStyle.Danger), btn(`srv:refresh:${s.id}`, "새로고침"), linkBtn("웹에서 관리", `/servers/${s.id}`)],
+    rows: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(btn(`srv:cmd:${s.id}`, "콘솔 명령", ButtonStyle.Primary), btn(`srv:logs:${s.id}`, "로그"), btn(`srv:backup:${s.id}`, "백업"), btn(`srv:why:${s.id}`, "문제 찾기"))],
     footer: `${KIND_NAME[s.category] ?? s.category} · ${date(s.expiresAt)} 까지`,
   });
 }
@@ -303,15 +314,24 @@ function surveyCard(sv: (typeof t.surveys.$inferSelect)[]): V2 {
 
 const POWER_KO = { start: "켜는 중이에요", stop: "끄는 중이에요", restart: "다시 켜는 중이에요" } as const;
 
-export async function power(i: ChatInputCommandInteraction | ButtonInteraction, serverId: string, action: "start" | "stop" | "restart", userId?: string) {
-  const u = userId ? { id: userId } : await linkedUser(i.user.id);
-  const user = u ? await db.query.users.findFirst({ where: eq(t.users.id, u.id) }) : null;
-  const access = user ? await getServerAccess(serverId, user) : null;
-  if (!user || !access || !can(access.role, "power")) return i.reply(eph(note("이 서버를 켜고 끌 권한이 없어요.", "bad")));
-  if (access.server.status !== "ACTIVE") return i.reply(eph(note("사용 중인 서버가 아니에요.", "warn")));
-  await ops.power(access.server, action);
-  await logActivity({ serverId, userId: user.id, action: `power.${action}`, meta: { via: "discord" } });
-  return i.reply(eph(note(`⚡ **${access.server.name}** ${POWER_KO[action]}.`, "ok")));
+export async function power(i: ChatInputCommandInteraction | ButtonInteraction, serverId: string, action: "start" | "stop" | "restart") {
+  const a = await gate(i, serverId, "power");
+  if (!a) return;
+  await i.deferReply(eph({ flags: 0 }));
+  try {
+    await ops.power(a.server, action);
+    await logActivity({ serverId, userId: a.user.id, action: `power.${action}`, meta: { via: "discord" } });
+    await i.editReply(note(`⚡ **${a.server.name}** ${POWER_KO[action]}.`, "ok"));
+  } catch { await i.editReply(note("서버에 명령을 보내지 못했어요. 잠시 뒤 다시 해 주세요.", "bad")); }
+}
+
+/** 서버 목록의 "관리" 버튼: 상태와 버튼이 있는 카드를 연다 */
+export async function openPanel(i: ButtonInteraction, serverId: string) {
+  const u = await linkedUser(i.user.id);
+  const access = u ? await getServerAccess(serverId, u) : null;
+  if (!access) return i.reply(eph(note("서버를 찾을 수 없어요.", "bad")));
+  await i.deferReply(eph({ flags: 0 }));
+  await i.editReply(await statusCard(access.server));
 }
 
 /** 상태 카드의 새로고침 버튼: 같은 메시지를 새 상태로 바꾼다 */

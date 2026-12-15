@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db, t, eq, and, ne } from "@aude/db";
-import { appUrl } from "@aude/core/env";
+import { accountsUrl } from "@aude/core/env";
 import { githubExchange, saveGithubConnection } from "@aude/core/github";
 import { safeEqual } from "@aude/core/security";
 import { route, requireUser } from "@/lib/http";
@@ -16,9 +16,9 @@ export const GET = route(async (req) => {
   if (jar.get("aude_gh_mode")?.value === "login") {
     jar.delete("aude_gh_mode");
     const next = await checkOAuthState("github", state);
-    if (!next || !code) return NextResponse.redirect(appUrl("/login?error=oauth_state"));
+    if (!next || !code) return NextResponse.redirect(accountsUrl("/login?error=oauth_state"));
     const conn = await githubExchange(code).catch(() => null);
-    if (!conn) return NextResponse.redirect(appUrl("/login?error=oauth_token"));
+    if (!conn) return NextResponse.redirect(accountsUrl("/login?error=oauth_token"));
     const emails = (await (await fetch("https://api.github.com/user/emails", { headers: { Authorization: `Bearer ${conn.token}`, Accept: "application/vnd.github+json" } })).json().catch(() => [])) as { email: string; primary: boolean; verified: boolean }[];
     const primary = Array.isArray(emails) ? emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified) : undefined;
     return finishOAuthLogin({ provider: "github", providerId: conn.id, email: primary?.email ?? null, emailVerified: !!primary, name: conn.login, avatar: `https://avatars.githubusercontent.com/u/${conn.id}?s=256` }, next);
@@ -28,11 +28,11 @@ export const GET = route(async (req) => {
   const u = await requireUser();
   const expected = jar.get("aude_gh_state")?.value ?? "";
   jar.delete("aude_gh_state");
-  if (!code || !expected || !safeEqual(state, expected)) return NextResponse.redirect(appUrl("/account?tab=links&error=github_state"));
+  if (!code || !expected || !safeEqual(state, expected)) return NextResponse.redirect(accountsUrl("/account?tab=links&error=github_state"));
   const conn = await githubExchange(code);
   const other = await db.query.users.findFirst({ where: and(eq(t.users.githubId, conn.id), ne(t.users.id, u.id)) });
-  if (other) return NextResponse.redirect(appUrl("/account?tab=links&error=github_taken"));
+  if (other) return NextResponse.redirect(accountsUrl("/account?tab=links&error=github_taken"));
   await saveGithubConnection(u.id, conn);
   await rememberAvatar(u.id, "github", `https://avatars.githubusercontent.com/u/${conn.id}?s=256`);
-  return NextResponse.redirect(appUrl("/account?tab=links&linked=github"));
+  return NextResponse.redirect(accountsUrl("/account?tab=links&linked=github"));
 });

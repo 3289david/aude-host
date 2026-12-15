@@ -3,9 +3,9 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db, t, eq, and, ne } from "@aude/db";
-import { appUrl } from "@aude/core/env";
+import { accountsUrl } from "@aude/core/env";
 import { randomToken, safeEqual } from "@aude/core/security";
-import { safeNext } from "@aude/core/safeNext";
+import { nextUrl } from "./hosts";
 import { createSession, getUser, SSO_ONLY } from "./session";
 import { ssoRequiredFor } from "@aude/core/sso";
 import { recordLogin } from "./auth";
@@ -16,7 +16,7 @@ export async function startOAuth(provider: string, next: string | null, buildUrl
   const jar = await cookies();
   const opt = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", maxAge: 600, path: "/" };
   jar.set(`aude_${provider}_state`, state, opt);
-  jar.set(`aude_${provider}_next`, safeNext(next), opt);
+  jar.set(`aude_${provider}_next`, nextUrl(next), opt);
   return NextResponse.redirect(buildUrl(state));
 }
 
@@ -24,16 +24,18 @@ export async function startOAuth(provider: string, next: string | null, buildUrl
 export async function checkOAuthState(provider: string, state: string): Promise<string | null> {
   const jar = await cookies();
   const expected = jar.get(`aude_${provider}_state`)?.value ?? "";
-  const next = safeNext(jar.get(`aude_${provider}_next`)?.value);
+  const next = nextUrl(jar.get(`aude_${provider}_next`)?.value);
   jar.delete(`aude_${provider}_state`);
   if (!expected || !state || !safeEqual(state, expected)) return null;
   return next;
 }
 
-type Ident = { provider: "google" | "github"; providerId: string; email: string | null; emailVerified: boolean; name: string; avatar?: string | null };
+export type Provider = "google" | "github" | "kakao" | "naver";
+const COL = { google: "googleId", github: "githubId", kakao: "kakaoId", naver: "naverId" } as const;
+type Ident = { provider: Provider; providerId: string; email: string | null; emailVerified: boolean; name: string; avatar?: string | null };
 
 /** 소셜 계정 사진 기억하기. 프로필 사진이 비어 있으면 그 사진을 바로 쓴다 */
-export async function rememberAvatar(userId: string, provider: "discord" | "github" | "google", url: string | null | undefined) {
+export async function rememberAvatar(userId: string, provider: "discord" | Provider, url: string | null | undefined) {
   if (!url) return;
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { avatar: true, oauthAvatars: true } });
   if (!u) return;
@@ -42,33 +44,33 @@ export async function rememberAvatar(userId: string, provider: "discord" | "gith
 
 /** 제공자 계정으로 로그인. 연결된 계정 → 같은 이메일 계정에 연결 → 새 계정 순서 */
 export async function finishOAuthLogin(id: Ident, next: string) {
-  const col = id.provider === "google" ? t.users.googleId : t.users.githubId;
+  const col = t.users[COL[id.provider]];
   let user = await db.query.users.findFirst({ where: eq(col, id.providerId) });
-  const link = id.provider === "google" ? { googleId: id.providerId } : { githubId: id.providerId };
+  const link = { [COL[id.provider]]: id.providerId };
   // 이미 로그인한 상태(계정 → 연결)라면 지금 계정에 붙인다
   const cur = await getUser().catch(() => null);
   if (cur) {
     const other = await db.query.users.findFirst({ where: and(eq(col, id.providerId), ne(t.users.id, cur.id)), columns: { id: true } });
-    if (other) return NextResponse.redirect(appUrl(`/account?tab=links&error=${id.provider}_taken`));
+    if (other) return NextResponse.redirect(accountsUrl(`/account?tab=links&error=${id.provider}_taken`));
     await db.update(t.users).set(link).where(eq(t.users.id, cur.id));
     await rememberAvatar(cur.id, id.provider, id.avatar);
-    return NextResponse.redirect(appUrl(`/account?tab=links&linked=${id.provider}`));
+    return NextResponse.redirect(accountsUrl(`/account?tab=links&linked=${id.provider}`));
   }
   if (!user && id.email && id.emailVerified) {
     const byEmail = await db.query.users.findFirst({ where: eq(t.users.email, id.email.toLowerCase()) });
     if (byEmail) { await db.update(t.users).set(link).where(eq(t.users.id, byEmail.id)); user = byEmail; }
   }
   if (!user) {
-    if (!id.email || !id.emailVerified) return NextResponse.redirect(appUrl("/register?error=oauth_no_email"));
+    if (!id.email || !id.emailVerified) return NextResponse.redirect(accountsUrl("/register?error=oauth_no_email"));
     const [created] = await db.insert(t.users).values({ email: id.email.toLowerCase(), name: id.name.slice(0, 30) || "사용자", emailVerifiedAt: new Date(), ...link }).returning();
     user = created!;
     await attachReferralFromCookie(user.id);
   }
   await rememberAvatar(user.id, id.provider, id.avatar);
-  if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));
-  if (user.totpEnabled) return NextResponse.redirect(appUrl("/login?error=totp_required"));
-  if (await ssoRequiredFor(user.email)) return NextResponse.redirect(appUrl(`/login?error=${encodeURIComponent(SSO_ONLY)}`));
+  if (user.banned) return NextResponse.redirect(accountsUrl("/login?error=banned"));
+  if (user.totpEnabled) return NextResponse.redirect(accountsUrl("/login?error=totp_required"));
+  if (await ssoRequiredFor(user.email)) return NextResponse.redirect(accountsUrl(`/login?error=${encodeURIComponent(SSO_ONLY)}`));
   await createSession(user.id);
-  await recordLogin(user.id, null);
-  return NextResponse.redirect(appUrl(next));
+  await recordLogin(user.id, null, id.provider);
+  return NextResponse.redirect(nextUrl(next));
 }

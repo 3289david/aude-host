@@ -8,6 +8,7 @@ import { getServerAccess, can } from "./permissions";
 import { ops } from "./serverOps";
 import { logActivity } from "./activity";
 import { smsAnswer } from "./phoneAi";
+import { remoteBlock } from "./workspaces";
 /** 문자로 서버를 관리하는 대표번호 */
 export const PHONE_NUMBER = "070-5237-0764";
 
@@ -129,12 +130,8 @@ export async function handleSms(from: string, text: string, messageId?: string):
     return msg(!r ? `Audest: ${sv.name} 상태를 확인하지 못했어요.` : `Audest: ${sv.name}\n${r.state === "running" ? "켜짐" : "꺼짐"} · 메모리 ${Math.round(r.memoryMb)}MB · CPU ${Math.round(r.cpuPercent)}%`);
   }
   if (!can(acc.role, "power")) return msg("Audest: 이 서버를 켜고 끌 권한이 없어요.");
-  if (sv.workspaceId) {
-    const ws = await db.query.workspaces.findFirst({ where: eq(t.workspaces.id, sv.workspaceId) });
-    if (ws?.ipAllowlist.length) return msg("Audest: 회사 정책으로 이 서버는 정해진 곳에서만 관리할 수 있어요.");
-    const { policyBlock } = await import("./workspaces");
-    if (await policyBlock(sv.workspaceId, user, "0.0.0.0")) return msg("Audest: 회사 보안 정책 때문에 문자로 관리할 수 없어요.");
-  }
+  const why = await remoteBlock(sv.workspaceId, user);
+  if (why) return msg(`Audest: ${why}`);
   try {
     await ops.power(sv, act);
     await logActivity({ userId: user.id, serverId: sv.id, action: `power.${act}`, meta: { via: "sms" } });

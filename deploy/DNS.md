@@ -38,6 +38,7 @@ Cloudflare › Zero Trust › 네트워크 › 터널 › 터널 만들기 (Clou
 | --- | --- | --- | --- | --- |
 | `audest.kr` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 (주황) | 점검 › "웹 주소를 Tunnel 로" |
 | `dash` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 |
+| `accounts` · `domain` · `business` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`ACCOUNTS_URL` · `DOMAIN_URL` · `BUSINESS_URL`, ENTERPRISE.md) |
 | `panel` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`SHIELD_PANEL_ORIGIN` 필요) |
 | `node1` (Wings) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`CF_TUNNEL_EXTRA` 필요) |
 | `proxy` (고객 도메인용) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 직접 (`CF_TUNNEL_EXTRA=proxy.audest.kr=http://localhost:3000`) |

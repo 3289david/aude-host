@@ -1,3 +1,5 @@
+import { socialOn } from "@/lib/social";
+import { inEnterprise } from "@aude/core/workspaces";
 import { z } from "zod";
 import { db, t, eq, and, ne, isNull, count } from "@aude/db";
 import { hashPassword, verifyPassword } from "@aude/core/security";
@@ -12,7 +14,7 @@ export const GET = route(async () => {
     emailVerified: !!u.emailVerifiedAt, phoneVerified: !!u.phoneVerifiedAt, totpEnabled: u.totpEnabled,
     discord: u.discordId ? { id: u.discordId, username: u.discordUsername } : null,
     github: u.githubLogin ? { login: u.githubLogin } : null,
-    google: !!u.googleId,
+    google: !!u.googleId, kakao: !!u.kakaoId, naver: !!u.naverId, social: { kakao: socialOn("kakao"), naver: socialOn("naver") }, enterprise: await inEnterprise(u.id),
     points: u.points,
     avatar: u.avatar, oauthAvatars: u.oauthAvatars ?? {}, mcName: u.mcName,
     unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash, loginAlerts: u.loginAlerts, mailPrefs: { expiry: u.mailPrefs?.expiry !== false, support: u.mailPrefs?.support !== false, events: u.mailPrefs?.events !== false },

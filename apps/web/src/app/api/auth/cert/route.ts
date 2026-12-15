@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db, t, eq } from "@aude/db";
 import { certLogin, ssoRequiredFor } from "@aude/core/sso";
-import { appUrl } from "@aude/core/env";
+import { appUrl, accountsUrl } from "@aude/core/env";
 import { safeEqual } from "@aude/core/security";
 import { route, rateLimit } from "@/lib/http";
 import { createSession, clientIp, SSO_ONLY } from "@/lib/session";
@@ -16,7 +16,7 @@ import { recordLogin } from "@/lib/auth";
 export const GET = route(async (req) => {
   await rateLimit(`cert-login:${await clientIp()}`, 30, 600);
   const host = (req.headers.get("host") ?? "").split(":")[0]!.toLowerCase();
-  const fail = (m: string) => NextResponse.redirect(appUrl(`/login?error=${encodeURIComponent(m)}`));
+  const fail = (m: string) => NextResponse.redirect(accountsUrl(`/login?error=${encodeURIComponent(m)}`));
   if (!process.env.CERT_HOST || host !== process.env.CERT_HOST.toLowerCase()) return fail("인증서 로그인 주소가 아니에요.");
   let fp = "";
   if (process.env.CERT_VIA === "caddy") {
@@ -33,6 +33,6 @@ export const GET = route(async (req) => {
   if (!u || u.banned || u.deletedAt) return fail("이용할 수 없는 계정이에요.");
   if (await ssoRequiredFor(u.email)) return fail(SSO_ONLY);
   await createSession(userId);
-  await recordLogin(userId);
+  await recordLogin(userId, null, "cert");
   return NextResponse.redirect(appUrl("/dashboard"));
 });

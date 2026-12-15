@@ -253,6 +253,13 @@
       "when": 1797160000000,
       "tag": "0035_zone_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797380000000,
+      "tag": "0036_identity",
+      "breakpoints": true
     }
   ]
 }

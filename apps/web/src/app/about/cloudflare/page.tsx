@@ -15,19 +15,20 @@ const ROWS: { group: string; items: [string, Cell, Cell][] }[] = [
   { group: "도메인 · DNS", items: [
     ["DNS 관리", Y("무료"), Y("Cloudflare DNS 를 그대로 써요")],
     ["도메인 사기", P("Cloudflare Registrar. 지원하는 도메인 끝(TLD)이 정해져 있어요"), Y("OpenProvider 로 등록, 원화로 결제")],
-    ["DNSSEC", Y(), Y("버튼 하나로")],
-    ["리디렉션 규칙", Y(), Y("10개까지 쉬운 화면으로")],
+    ["DNSSEC", Y(), Y("버튼 하나로 켜요")],
+    ["리디렉션 규칙", Y(), Y("10개까지 만들 수 있어요")],
   ] },
   { group: "보안", items: [
     ["웹사이트 디도스 막기 · IP 숨기기", Y("프록시(주황 구름)"), Y("같은 Cloudflare 프록시")],
     ["방화벽 (IP · 나라 · 경로)", Y("WAF 사용자 규칙"), Y("Cloudflare 규칙을 대신 만들어 줘요")],
     ["요청 속도 제한 · 봇 막기", Y(), Y()],
-    ["게임 서버(마인크래프트 등) 공격 막기", P("Spectrum: 유료 플랜부터"), Y("Audefend, 모든 서버에 추가 요금 없이")],
+    ["게임 서버(마인크래프트 등) 공격 막기", P("Spectrum: 유료 플랜부터"), Y("Audefend, 모든 서버에 추가 요금 없이 들어 있어요")],
   ] },
   { group: "서버", items: [
     ["게임 · 봇 · DB 서버 호스팅", N("Workers · Pages 같은 코드 실행 플랫폼 중심"), Y("마크 서버 하나는 무료, 유료는 한 달 500원부터")],
     ["웹사이트 올리기", Y("Pages"), Y("zip 올리기 · GitHub 자동 배포")],
-    ["서버가 멈춘 이유를 AI 가 메일로", N(), Y()],
+    ["서버가 멈추면 AI 가 이유를 메일로 알려 주기", N(), Y()],
+    ["디스코드에서 서버 관리하기", N(), Y("콘솔 명령 · 로그 · 백업")],
   ] },
   { group: "메일", items: [
     ["내 도메인으로 메일 받기 (전달)", Y("Email Routing"), Y("Cloudflare Email Routing 을 그대로 써요")],
@@ -35,9 +36,11 @@ const ROWS: { group: string; items: [string, Cell, Cell][] }[] = [
   ] },
   { group: "팀 · 기업", items: [
     ["멤버 · 역할 · 감사 기록", Y(), Y("워크스페이스")],
-    ["회사 SSO 로그인", P("플랜에 따라 달라요"), Y("OpenID Connect (Google Workspace · Microsoft · Okta)")],
-    ["IP 허용 목록 · 2단계 인증 필수", Y(), Y()],
-    ["인증서 · 패스키 로그인", P("패스키 등 플랜에 따라"), Y()],
+    ["회사 SSO 로그인", P("플랜에 따라 달라요"), Y("기업 고객이 쓸 수 있어요 (Google Workspace · Microsoft · Okta)")],
+    ["2단계 인증 필수", Y(), Y("모든 워크스페이스")],
+    ["IP 허용 목록", Y(), Y("기업 고객이 쓸 수 있어요")],
+    ["내 서비스에 로그인 붙이기 (OpenID Connect)", P("Access 로 앱 앞에 로그인을 둬요"), Y("Audest Identity, 기업 고객")],
+    ["인증서 · 패스키 로그인", P("패스키 등 플랜에 따라"), Y("패스키는 누구나, 인증서는 기업 고객")],
   ] },
   { group: "쓰기 편함", items: [
     ["결제 통화", P("주로 달러 · 카드"), Y("원화 · 카드 · 무통장 · 포인트")],
@@ -55,7 +58,7 @@ const mark = (c: Cell) => (
 
 export default function Page() {
   return (
-    <Shell hero={{ title: "Cloudflare vs Audest", accent: "같은 네트워크, 다른 쓰임새" }}>
+    <Shell hero={{ title: "Cloudflare vs Audest", accent: "무엇이 같고 무엇이 다른지 알려 드려요" }}>
       <div className="mx-auto max-w-5xl space-y-14">
         <section className="reveal mx-auto max-w-3xl rounded-3xl border border-accent/40 bg-accent/10 p-6 text-center">
           <p className="text-[15px] leading-relaxed text-white/85">
@@ -97,7 +100,7 @@ export default function Page() {
               <li>· 게임 · 봇 서버와 도메인, 공격 막기를 한 화면에서 하고 싶을 때</li>
               <li>· 영어 메뉴 대신 쉬운 한국어로, 원화로 결제하고 싶을 때</li>
               <li>· 팀원과 함께 서버를 관리하면서 역할 · 기록 · SSO 가 필요할 때</li>
-              <li>· 컴퓨터 없이 문자 한 통으로 서버를 켜고 끄고 싶을 때</li>
+              <li>· 컴퓨터 없이 문자나 디스코드로 서버를 켜고 끄고 싶을 때</li>
             </ul>
           </div>
         </section>

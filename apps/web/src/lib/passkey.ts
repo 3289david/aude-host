@@ -18,7 +18,7 @@ const host = (u?: string) => { try { return u ? new URL(u) : null; } catch { ret
 function rp() {
   const app = host(process.env.APP_URL ?? "http://localhost:3000")!;
   const rpID = cookieDomain()?.replace(/^\./, "") ?? app.hostname;
-  const origins = [app.origin, host(process.env.MARKETING_URL)?.origin].filter((x): x is string => !!x);
+  const origins = [app.origin, host(process.env.MARKETING_URL)?.origin, host(process.env.ACCOUNTS_URL)?.origin].filter((x): x is string => !!x);
   return { rpID, origins };
 }
 

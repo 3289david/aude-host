@@ -35,7 +35,7 @@ const STEPS = [
 ];
 
 const KINDS = [
-  { name: "마인크래프트", head: "봇 테러 걱정 끝" },
+  { name: "마인크래프트", head: "봇 공격을 막아요" },
   { name: "게임 서버", head: "렉 없이 계속 플레이" },
   { name: "웹사이트", head: "해킹 시도는 문 앞에서" },
   { name: "디스코드 봇", head: "조용히, 24시간" },

@@ -12,7 +12,7 @@ const ts = (name: string) => timestamp(name, { withTimezone: true });
 
 // ───────────────────────── enums ─────────────────────────
 export const userRole = pgEnum("user_role", ["USER", "ADMIN"]);
-export const emailTokenType = pgEnum("email_token_type", ["VERIFY", "RESET"]);
+export const emailTokenType = pgEnum("email_token_type", ["VERIFY", "RESET", "MAGIC"]);
 export const nodeBackend = pgEnum("node_backend", ["PTERODACTYL", "LXC"]);
 export const serverCategory = pgEnum("server_category", [
   "MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL",
@@ -52,10 +52,12 @@ export const users = pgTable("users", {
   mcName: text("mc_name"),
   githubId: text("github_id").unique(),
   googleId: text("google_id").unique(),
+  kakaoId: text("kakao_id"),
+  naverId: text("naver_id"),
   githubToken: text("github_token"),
   githubLogin: text("github_login"),
   avatar: text("avatar"), // 프로필 사진: 직접 올린 data URL 또는 소셜 계정 사진 주소
-  oauthAvatars: jsonb("oauth_avatars").$type<Partial<Record<"discord" | "github" | "google", string>>>(),
+  oauthAvatars: jsonb("oauth_avatars").$type<Partial<Record<"discord" | "github" | "google" | "kakao" | "naver", string>>>(),
   points: integer("points").notNull().default(0),
   /** 친구 초대 코드 (audest.kr/r/코드) */
   refCode: text("ref_code").unique(),
@@ -115,8 +117,10 @@ export const loginEvents = pgTable("login_events", {
   ip: text("ip").notNull(),
   fingerprint: text("fingerprint"),
   userAgent: text("user_agent"),
+  /** password · magic · passkey · qr · cert · sso · discord · google · github · kakao · naver · register */
+  method: text("method"),
   createdAt: createdAt(),
-}, (tb) => [index("login_ip_idx").on(tb.ip), index("login_fp_idx").on(tb.fingerprint)]);
+}, (tb) => [index("login_ip_idx").on(tb.ip), index("login_fp_idx").on(tb.fingerprint), index("login_user_idx").on(tb.userId, tb.createdAt)]);
 
 export const rateLimitBuckets = pgTable("rate_limit_buckets", {
   key: text("key").primaryKey(),
@@ -1202,3 +1206,147 @@ export const phoneCalls = pgTable("phone_calls", {
   result: text("result").notNull(),
   createdAt: createdAt(),
 }, (tb) => [index("phone_calls_user").on(tb.userId, tb.createdAt)]);
+
+// ───────────── 로그인 수단 ─────────────
+/** 2단계 인증 앱을 잃어버렸을 때 쓰는 한 번짜리 코드 */
+export const userBackupCodes = pgTable("user_backup_codes", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").notNull(),
+  usedAt: ts("used_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("backup_codes_user").on(tb.userId)]);
+
+export const emailChanges = pgTable("email_changes", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  newEmail: text("new_email").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: createdAt(),
+});
+
+/** QR 로그인: PC 가 만들고, 로그인한 휴대폰이 허락한다 */
+export const qrLogins = pgTable("qr_logins", {
+  id: id(),
+  pollHash: text("poll_hash").notNull(),
+  /** 두 화면이 같은지 사람이 확인하는 두 자리 숫자 */
+  number: text("number").notNull(),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  /** PENDING | APPROVED | DENIED | USED */
+  status: text("status").notNull().default("PENDING"),
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: createdAt(),
+});
+
+// ───────────── 기업 ─────────────
+export const businessInquiries = pgTable("business_inquiries", {
+  id: id(),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  company: text("company").notNull(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  message: text("message").notNull(),
+  handledAt: ts("handled_at"),
+  createdAt: createdAt(),
+});
+
+/** 감사 기록을 회사 시스템으로 바로 보내는 웹훅 */
+export const workspaceWebhooks = pgTable("workspace_webhooks", {
+  id: id(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  secret: text("secret").notNull(),
+  lastStatus: integer("last_status"),
+  lastAt: ts("last_at"),
+  createdAt: createdAt(),
+});
+
+// ───────────── Audest Identity (OpenID Connect 제공자) ─────────────
+export type IdentityAccess = "MEMBERS" | "ASSIGNED" | "ANYONE";
+export const identityApps = pgTable("identity_apps", {
+  id: id(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  logoUrl: text("logo_url"),
+  brandColor: text("brand_color"),
+  clientId: text("client_id").notNull(),
+  /** 없으면 공개 앱 (브라우저 · 모바일): PKCE 필수 */
+  secretHash: text("secret_hash"),
+  redirectUris: text("redirect_uris").array().notNull().default([]),
+  logoutUris: text("logout_uris").array().notNull().default([]),
+  backchannelUri: text("backchannel_uri"),
+  scopes: text("scopes").array().notNull().default(["openid", "profile", "email"]),
+  accessMode: text("access_mode").$type<IdentityAccess>().notNull().default("MEMBERS"),
+  accessTtl: integer("access_ttl").notNull().default(3600),
+  refreshTtl: integer("refresh_ttl").notNull().default(2592000),
+  /** 시험용: http://localhost 주소를 쓸 수 있다 */
+  sandbox: boolean("sandbox").notNull().default(true),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("identity_apps_client").on(tb.clientId), index("identity_apps_ws").on(tb.workspaceId)]);
+
+export const identityAppUsers = pgTable("identity_app_users", {
+  id: id(),
+  appId: text("app_id").notNull().references(() => identityApps.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").notNull().default("user"),
+  blocked: boolean("blocked").notNull().default(false),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("identity_app_users_unique").on(tb.appId, tb.userId)]);
+
+export const identityConsents = pgTable("identity_consents", {
+  id: id(),
+  appId: text("app_id").notNull().references(() => identityApps.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  scopes: text("scopes").array().notNull(),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("identity_consents_unique").on(tb.appId, tb.userId)]);
+
+/** 앱에 로그인한 것 하나. Audest 로그인(session)이 끝나면 함께 끝난다 (offline_access 만 예외) */
+export const identityGrants = pgTable("identity_grants", {
+  id: id(),
+  appId: text("app_id").notNull().references(() => identityApps.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull(),
+  scopes: text("scopes").array().notNull(),
+  authTime: ts("auth_time").notNull(),
+  revokedAt: ts("revoked_at"),
+  lastUsedAt: ts("last_used_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("identity_grants_session").on(tb.sessionId), index("identity_grants_user").on(tb.userId, tb.appId)]);
+
+/** 코드 · 액세스 · 리프레시 토큰 (해시만 저장) */
+export const identityTokens = pgTable("identity_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  grantId: text("grant_id").notNull().references(() => identityGrants.id, { onDelete: "cascade" }),
+  /** code | access | refresh */
+  kind: text("kind").notNull(),
+  redirectUri: text("redirect_uri"),
+  nonce: text("nonce"),
+  codeChallenge: text("code_challenge"),
+  usedAt: ts("used_at"),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: createdAt(),
+}, (tb) => [index("identity_tokens_grant").on(tb.grantId), index("identity_tokens_exp").on(tb.expiresAt)]);
+
+export const identityKeys = pgTable("identity_keys", {
+  kid: text("kid").primaryKey(),
+  /** 암호화해서 저장 */
+  privateKey: text("private_key").notNull(),
+  publicJwk: jsonb("public_jwk").$type<Record<string, unknown>>().notNull(),
+  createdAt: createdAt(),
+});
+
+export const identityEvents = pgTable("identity_events", {
+  id: id(),
+  appId: text("app_id").notNull().references(() => identityApps.id, { onDelete: "cascade" }),
+  userId: text("user_id"),
+  /** login | token | refresh | userinfo | logout | denied */
+  type: text("type").notNull(),
+  detail: text("detail"),
+  ip: text("ip"),
+  createdAt: createdAt(),
+}, (tb) => [index("identity_events_app").on(tb.appId, tb.createdAt)]);

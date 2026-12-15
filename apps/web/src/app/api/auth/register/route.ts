@@ -32,6 +32,6 @@ export const POST = route(async (req) => {
   await attachReferralFromCookie(user.id);
   await sendVerifyEmail(user).catch((e) => console.error("[register] 인증메일 실패", e));
   await createSession(user.id);
-  await recordLogin(user.id, b.fingerprint);
+  await recordLogin(user.id, b.fingerprint, "register");
   return ok({ ok: true, needsVerification: true });
 });

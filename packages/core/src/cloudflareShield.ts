@@ -64,13 +64,13 @@ const hostOf = (u?: string) => { try { return u ? new URL(u).hostname.toLowerCas
 
 /**
  * 우리 서비스의 웹 주소 (모두 Tunnel 로 받아 집 IP 를 숨긴다)
- *  - 대시보드 · 사이트 (APP_URL · MARKETING_URL) → 앱 (SHIELD_SITE_ORIGIN)
+ *  - 대시보드 · 사이트 (APP_URL · MARKETING_URL · ACCOUNTS_URL · DOMAIN_URL · BUSINESS_URL) → 앱 (SHIELD_SITE_ORIGIN)
  *  - 게임 패널 (PTERO_URL) → SHIELD_PANEL_ORIGIN (예: http://localhost:8081). 비우면 넣지 않음
  *  - 그 밖: CF_TUNNEL_EXTRA="node1.audest.kr=http://localhost:8080,..." (Wings 등)
  */
 export function mainHosts(): { hostname: string; service: string }[] {
   const out: { hostname: string; service: string }[] = [];
-  for (const h of [hostOf(process.env.APP_URL), hostOf(process.env.MARKETING_URL)]) if (h && h !== "localhost") out.push({ hostname: h, service: siteOrigin() });
+  for (const h of [process.env.APP_URL, process.env.MARKETING_URL, process.env.ACCOUNTS_URL, process.env.DOMAIN_URL, process.env.BUSINESS_URL].map((u) => hostOf(u))) if (h && h !== "localhost") out.push({ hostname: h, service: siteOrigin() });
   const panel = hostOf(process.env.PTERO_URL);
   if (panel && process.env.SHIELD_PANEL_ORIGIN) out.push({ hostname: panel, service: process.env.SHIELD_PANEL_ORIGIN });
   for (const x of (process.env.CF_TUNNEL_EXTRA ?? "").split(",")) {

@@ -19,6 +19,6 @@ export const POST = route(async (req) => {
   if (!u || u.deletedAt) throw new HttpError(401, "계정을 찾을 수 없어요.");
   if (u.banned) throw new HttpError(403, `이용이 제한된 계정이에요. ${u.banReason ?? ""}`);
   await createSession(u.id);
-  await recordLogin(u.id, b.fingerprint);
+  await recordLogin(u.id, b.fingerprint, "passkey");
   return { ok: true };
 });

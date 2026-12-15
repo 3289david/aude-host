@@ -22,6 +22,8 @@ export async function deleteAccount(userId: string) {
   if (!u || u.deletedAt) throw new Error("계정을 찾을 수 없어요.");
   if (u.role === "ADMIN") throw new Error("관리자 계정은 탈퇴할 수 없어요. 먼저 관리자 권한을 다른 사람에게 넘겨 주세요.");
   const { email, name } = u;
+  const [own] = await db.select({ name: t.workspaces.name }).from(t.workspaces).where(eq(t.workspaces.ownerId, userId)).limit(1);
+  if (own) throw new Error(`"${own.name}" 워크스페이스의 소유자예요. 다른 멤버에게 소유권을 넘긴 뒤 탈퇴해 주세요.`);
 
   // 1) 서버 · 사이트 · 터널
   const servers = await db.select({ id: t.servers.id }).from(t.servers).where(and(eq(t.servers.ownerId, userId), ne(t.servers.status, "DELETED")));
@@ -37,6 +39,12 @@ export async function deleteAccount(userId: string) {
   // 2) 로그인 수단 · 공유 · 기록
   await db.delete(t.sessions).where(eq(t.sessions.userId, userId));
   await db.delete(t.apiTokens).where(eq(t.apiTokens.userId, userId));
+  await db.delete(t.userCerts).where(eq(t.userCerts.userId, userId));
+  await db.delete(t.userBackupCodes).where(eq(t.userBackupCodes.userId, userId));
+  await db.delete(t.phoneAccess).where(eq(t.phoneAccess.userId, userId));
+  await db.delete(t.identityConsents).where(eq(t.identityConsents.userId, userId));
+  await db.delete(t.identityGrants).where(eq(t.identityGrants.userId, userId));
+  await db.delete(t.workspaceMembers).where(eq(t.workspaceMembers.userId, userId));
   await db.delete(t.passkeys).where(eq(t.passkeys.userId, userId));
   await db.delete(t.serverMembers).where(eq(t.serverMembers.userId, userId));
   await db.delete(t.poolMembers).where(eq(t.poolMembers.userId, userId));
@@ -49,7 +57,7 @@ export async function deleteAccount(userId: string) {
   await db.update(t.users).set({
     email: `deleted-${userId}@deleted.invalid`, name: "탈퇴한 회원", passwordHash: null,
     totpSecret: null, totpEnabled: false, phoneVerifiedAt: null, phoneHash: null, ciHash: null,
-    discordId: null, discordUsername: null, githubId: null, googleId: null, githubToken: null, githubLogin: null,
+    discordId: null, discordUsername: null, githubId: null, googleId: null, kakaoId: null, naverId: null, githubToken: null, githubLogin: null,
     avatar: null, oauthAvatars: null, mcName: null, refCode: null, points: 0, emailVerifiedAt: null,
     banned: true, banReason: "회원 탈퇴", deletedAt: new Date(),
   }).where(eq(t.users.id, userId));

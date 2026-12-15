@@ -2,9 +2,9 @@ import { attachReferralFromCookie } from "@/lib/referral";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db, t, eq } from "@aude/db";
-import { env, appUrl } from "@aude/core/env";
+import { env, accountsUrl } from "@aude/core/env";
 import { safeEqual } from "@aude/core/security";
-import { safeNext } from "@aude/core/safeNext";
+import { nextUrl } from "@/lib/hosts";
 import { route } from "@/lib/http";
 import { getUser, createSession } from "@/lib/session";
 import { SSO_ONLY } from "@/lib/session";
@@ -19,9 +19,9 @@ export const GET = route(async (req) => {
   const state = req.nextUrl.searchParams.get("state") ?? "";
   const code = req.nextUrl.searchParams.get("code") ?? "";
   const expected = jar.get("aude_oauth_state")?.value ?? "";
-  const next = safeNext(jar.get("aude_oauth_next")?.value);
+  const next = nextUrl(jar.get("aude_oauth_next")?.value);
   jar.delete("aude_oauth_state");
-  if (!code || !expected || !safeEqual(state, expected)) return NextResponse.redirect(appUrl("/login?error=oauth_state"));
+  if (!code || !expected || !safeEqual(state, expected)) return NextResponse.redirect(accountsUrl("/login?error=oauth_state"));
 
   const tokenRes = await fetch("https://discord.com/api/v10/oauth2/token", {
     method: "POST",
@@ -31,11 +31,11 @@ export const GET = route(async (req) => {
       client_secret: env("DISCORD_CLIENT_SECRET"),
       grant_type: "authorization_code",
       code,
-      redirect_uri: appUrl("/api/auth/discord/callback"),
+      redirect_uri: accountsUrl("/api/auth/discord/callback"),
     }),
   });
   const tok = (await tokenRes.json()) as { access_token?: string };
-  if (!tok.access_token) return NextResponse.redirect(appUrl("/login?error=oauth_token"));
+  if (!tok.access_token) return NextResponse.redirect(accountsUrl("/login?error=oauth_token"));
   const du = (await (await fetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bearer ${tok.access_token}` } })).json()) as DUser;
 
   // 길드 자동 참여 (guilds.join)
@@ -52,10 +52,10 @@ export const GET = route(async (req) => {
   const owner = await db.query.users.findFirst({ where: eq(t.users.discordId, du.id) });
 
   if (current) {
-    if (owner && owner.id !== current.id) return NextResponse.redirect(appUrl("/account?error=discord_taken"));
+    if (owner && owner.id !== current.id) return NextResponse.redirect(accountsUrl("/account?error=discord_taken"));
     await db.update(t.users).set({ discordId: du.id, discordUsername: du.username }).where(eq(t.users.id, current.id));
     await rememberAvatar(current.id, "discord", pic);
-    return NextResponse.redirect(appUrl("/account?linked=discord"));
+    return NextResponse.redirect(accountsUrl("/account?linked=discord"));
   }
 
   let user = owner;
@@ -67,7 +67,7 @@ export const GET = route(async (req) => {
     }
   }
   if (!user) {
-    if (!du.email || !du.verified) return NextResponse.redirect(appUrl("/register?error=discord_no_email"));
+    if (!du.email || !du.verified) return NextResponse.redirect(accountsUrl("/register?error=discord_no_email"));
     const [created] = await db
       .insert(t.users)
       .values({ email: du.email.toLowerCase(), name: (du.global_name ?? du.username).slice(0, 30), discordId: du.id, discordUsername: du.username, emailVerifiedAt: new Date() })
@@ -76,10 +76,10 @@ export const GET = route(async (req) => {
     await attachReferralFromCookie(user.id);
   }
   await rememberAvatar(user.id, "discord", pic);
-  if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));
-  if (user.totpEnabled) return NextResponse.redirect(appUrl("/login?error=totp_required"));
-  if (await ssoRequiredFor(user.email)) return NextResponse.redirect(appUrl(`/login?error=${encodeURIComponent(SSO_ONLY)}`));
+  if (user.banned) return NextResponse.redirect(accountsUrl("/login?error=banned"));
+  if (user.totpEnabled) return NextResponse.redirect(accountsUrl("/login?error=totp_required"));
+  if (await ssoRequiredFor(user.email)) return NextResponse.redirect(accountsUrl(`/login?error=${encodeURIComponent(SSO_ONLY)}`));
   await createSession(user.id);
-  await recordLogin(user.id, null);
-  return NextResponse.redirect(appUrl(next));
+  await recordLogin(user.id, null, "discord");
+  return NextResponse.redirect(nextUrl(next));
 });

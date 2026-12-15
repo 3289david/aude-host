@@ -27,4 +27,21 @@ MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SP
 
 ## 회사 SSO
 
-워크스페이스 › 보안 › 회사 SSO 에서 회사가 직접 설정해요 (OpenID Connect). 돌아올 주소는 `https://dash.audest.kr/api/auth/sso/callback`.
+워크스페이스 › 보안 › 회사 SSO 에서 회사가 직접 설정해요 (OpenID Connect). 돌아올 주소는 `https://accounts.audest.kr/api/auth/sso/callback`.
+
+
+## 서비스별 주소 (accounts · domain · business)
+
+1. `.env`: `ACCOUNTS_URL=https://accounts.audest.kr`, `DOMAIN_URL=https://domain.audest.kr`, `BUSINESS_URL=https://business.audest.kr`
+2. DNS · Tunnel: 관리자 › Audefend › **Tunnel 동기화** 와 점검의 "웹 주소를 Tunnel 로" 를 누르면 세 주소도 `dash` 와 같게 들어가요.
+3. 소셜 로그인 돌아올 주소를 각 개발자 화면에서 **추가**해요 (예전 dash 주소는 확인이 끝난 뒤 지워요).
+   - Discord: `https://accounts.audest.kr/api/auth/discord/callback`
+   - Google: `https://accounts.audest.kr/api/auth/google/callback`
+   - GitHub: `https://accounts.audest.kr/api/auth/github/callback` (GitHub OAuth 앱은 주소를 하나만 받아요. `https://accounts.audest.kr` 로 바꿔 주세요)
+   - 카카오 · 네이버: `https://accounts.audest.kr/api/auth/kakao/callback`, `.../naver/callback` · `.env` 에 `KAKAO_CLIENT_ID/SECRET`, `NAVER_CLIENT_ID/SECRET` 을 넣으면 버튼이 나와요.
+   - 회사 SSO 를 이미 쓰는 고객이 있으면 `https://accounts.audest.kr/api/auth/sso/callback` 로 바꿔 달라고 알려 주세요.
+4. 주소를 비워 두면 예전처럼 dash 에서 모두 동작해요.
+
+## 기업 고객 켜기
+
+관리자 › 기업 · 로그인 에서 워크스페이스를 **기업으로** 바꾸면 SSO · 접속 IP 제한 · 인증서 로그인 · Audest Identity · 기록 내보내기 · 멤버 로그아웃이 열려요. 도입 문의도 같은 화면에 모여요.

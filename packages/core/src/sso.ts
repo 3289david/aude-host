@@ -8,8 +8,8 @@ import forge from "node-forge";
 import { db, t, eq, and } from "@aude/db";
 import { encrypt, decrypt, randomToken } from "./security";
 import { assertPublicUrl } from "./netGuard";
-import { wsAccess, audit } from "./workspaces";
-import { appUrl } from "./env";
+import { wsAccess, audit, requireEnterprise, isEnterprise, inEnterprise } from "./workspaces";
+import { accountsUrl } from "./env";
 
 // ───────────── SSO 설정 ─────────────
 const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -19,13 +19,14 @@ export async function ssoSettings(workspaceId: string, user: { id: string }) {
   await wsAccess(workspaceId, user, "ADMIN");
   const s = await db.query.workspaceSso.findFirst({ where: eq(t.workspaceSso.workspaceId, workspaceId) });
   return {
-    callbackUrl: appUrl("/api/auth/sso/callback"),
+    callbackUrl: accountsUrl("/api/auth/sso/callback"),
     sso: s ? { issuer: s.issuer, clientId: s.clientId, emailDomain: s.emailDomain, enabled: s.enabled, verified: !!s.domainVerifiedAt, txtName: `_audest.${s.emailDomain}`, txtValue: `audest-verify=${s.verifyToken}` } : null,
   };
 }
 
 export async function saveSso(workspaceId: string, user: { id: string }, input: { issuer: string; clientId: string; clientSecret?: string; emailDomain: string }) {
   await wsAccess(workspaceId, user, "ADMIN");
+  await requireEnterprise(workspaceId);
   const domain = input.emailDomain.trim().toLowerCase().replace(/^@/, "");
   if (!DOMAIN_RE.test(domain)) throw new Error("회사 이메일 도메인을 확인해 주세요. (예: company.co.kr)");
   if (PUBLIC_MAIL.has(domain)) throw new Error("누구나 쓰는 메일 도메인은 SSO 에 쓸 수 없어요. 회사 도메인을 적어 주세요.");
@@ -63,6 +64,7 @@ export async function enableSso(workspaceId: string, user: { id: string }, on: b
   await wsAccess(workspaceId, user, "ADMIN");
   const s = await db.query.workspaceSso.findFirst({ where: eq(t.workspaceSso.workspaceId, workspaceId) });
   if (!s) throw new Error("SSO 를 먼저 저장해 주세요.");
+  if (on) await requireEnterprise(workspaceId);
   if (on && !s.domainVerifiedAt) throw new Error("회사 도메인을 먼저 확인해 주세요.");
   await db.update(t.workspaceSso).set({ enabled: on }).where(eq(t.workspaceSso.workspaceId, workspaceId));
   if (!on) await db.update(t.workspaces).set({ ssoEnforced: false }).where(eq(t.workspaces.id, workspaceId));
@@ -90,12 +92,12 @@ const b64u = (b: Buffer) => b.toString("base64url");
 export async function startSso(email: string) {
   const domain = email.trim().toLowerCase().split("@")[1] ?? "";
   const s = domain ? await db.query.workspaceSso.findFirst({ where: and(eq(t.workspaceSso.emailDomain, domain), eq(t.workspaceSso.enabled, true)) }) : null;
-  if (!s) throw new Error("이 이메일 도메인은 SSO 를 쓰지 않아요. 이메일과 비밀번호로 로그인해 주세요.");
+  if (!s || !(await isEnterprise(s.workspaceId))) throw new Error("이 이메일 도메인은 SSO 를 쓰지 않아요. 이메일과 비밀번호로 로그인해 주세요.");
   const d = await discover(s.issuer);
   const state = b64u(randomBytes(24)), nonce = b64u(randomBytes(24)), verifier = b64u(randomBytes(32));
   const challenge = b64u(createHash("sha256").update(verifier).digest());
   const q = new URLSearchParams({
-    response_type: "code", client_id: s.clientId, redirect_uri: appUrl("/api/auth/sso/callback"), scope: "openid email profile",
+    response_type: "code", client_id: s.clientId, redirect_uri: accountsUrl("/api/auth/sso/callback"), scope: "openid email profile",
     state, nonce, code_challenge: challenge, code_challenge_method: "S256", login_hint: email.trim(),
   });
   return { url: `${d.authorization_endpoint}?${q}`, cookie: encrypt(JSON.stringify({ state, verifier, ws: s.workspaceId, at: Date.now() })) };
@@ -107,12 +109,12 @@ export async function finishSso(code: string, state: string, cookie: string, ip?
   try { st = JSON.parse(decrypt(cookie)); } catch { throw new Error("로그인 요청이 만료됐어요. 다시 해 주세요."); }
   if (st.state !== state || Date.now() - st.at > 10 * 60_000) throw new Error("로그인 요청이 만료됐어요. 다시 해 주세요.");
   const s = await db.query.workspaceSso.findFirst({ where: eq(t.workspaceSso.workspaceId, st.ws) });
-  if (!s?.enabled) throw new Error("SSO 가 꺼져 있어요.");
+  if (!s?.enabled || !(await isEnterprise(s.workspaceId))) throw new Error("SSO 가 꺼져 있어요.");
   const d = await discover(s.issuer);
   const tok = await fetch(d.token_endpoint, {
     method: "POST", redirect: "manual", signal: AbortSignal.timeout(10_000),
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: appUrl("/api/auth/sso/callback"), client_id: s.clientId, client_secret: decrypt(s.clientSecret), code_verifier: st.verifier }),
+    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: accountsUrl("/api/auth/sso/callback"), client_id: s.clientId, client_secret: decrypt(s.clientSecret), code_verifier: st.verifier }),
   }).then((r) => r.json() as Promise<{ access_token?: string; error_description?: string }>).catch(() => ({} as { access_token?: string; error_description?: string }));
   if (!tok.access_token) throw new Error(`SSO 로그인에 실패했어요. ${tok.error_description ?? ""}`.trim());
   const info = await fetch(d.userinfo_endpoint, { headers: { authorization: `Bearer ${tok.access_token}` }, redirect: "manual", signal: AbortSignal.timeout(8000) })
@@ -136,12 +138,13 @@ export async function ssoRequiredFor(email: string): Promise<boolean> {
   const s = await db.query.workspaceSso.findFirst({ where: and(eq(t.workspaceSso.emailDomain, domain), eq(t.workspaceSso.enabled, true)) });
   if (!s) return false;
   const ws = await db.query.workspaces.findFirst({ where: eq(t.workspaces.id, s.workspaceId) });
-  return !!ws?.ssoEnforced;
+  return ws?.plan === "ENTERPRISE" && ws.ssoEnforced;
 }
 
 // ───────────── 인증서 로그인 ─────────────
 /** 새 클라이언트 인증서 (.p12, 비밀번호로 보호). 지문만 저장하고 개인키는 저장하지 않는다 */
 export async function issueCert(user: { id: string; email: string; name: string }, label: string) {
+  if (!(await inEnterprise(user.id))) throw new Error("인증서 로그인은 기업 워크스페이스의 멤버만 쓸 수 있어요.");
   const mine = await db.select({ id: t.userCerts.id }).from(t.userCerts).where(eq(t.userCerts.userId, user.id));
   if (mine.length >= 10) throw new Error("인증서는 10개까지 만들 수 있어요. 안 쓰는 것을 지워 주세요.");
   const keys = forge.pki.rsa.generateKeyPair(2048);
@@ -169,7 +172,7 @@ export async function certLogin(fingerprintRaw: string): Promise<string | null> 
   const fp = fingerprintRaw.toLowerCase().replace(/[^0-9a-f]/g, "");
   if (fp.length !== 64) return null;
   const c = await db.query.userCerts.findFirst({ where: eq(t.userCerts.fingerprint, fp) });
-  if (!c) return null;
+  if (!c || !(await inEnterprise(c.userId))) return null;
   await db.update(t.userCerts).set({ lastUsedAt: new Date() }).where(eq(t.userCerts.id, c.id));
   return c.userId;
 }

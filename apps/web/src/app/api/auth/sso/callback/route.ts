@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { finishSso } from "@aude/core/sso";
-import { appUrl } from "@aude/core/env";
+import { appUrl, accountsUrl } from "@aude/core/env";
 import { route } from "@/lib/http";
 import { createSession, clientIp } from "@/lib/session";
 import { recordLogin } from "@/lib/auth";
@@ -15,9 +15,9 @@ export const GET = route(async (req) => {
   try {
     const userId = await finishSso(code, state, cookie, await clientIp());
     await createSession(userId, "sso");
-    await recordLogin(userId);
+    await recordLogin(userId, null, "sso");
     return NextResponse.redirect(appUrl("/dashboard"));
   } catch (e) {
-    return NextResponse.redirect(appUrl(`/login?error=${encodeURIComponent(e instanceof Error ? e.message : "SSO 로그인 실패")}`));
+    return NextResponse.redirect(accountsUrl(`/login?error=${encodeURIComponent(e instanceof Error ? e.message : "SSO 로그인 실패")}`));
   }
 });
