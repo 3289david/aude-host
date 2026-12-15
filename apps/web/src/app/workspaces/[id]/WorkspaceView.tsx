@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, dt } from "@/lib/api";
 import { navTo } from "@/components/TopLoader";
-import { Button, Input, Loading, useApi, useAction, cx, ask, Badge, Toggle } from "@/components/ui";
+import { Button, Input, Loading, useApi, useAction, cx, ask, Badge, Toggle, Select } from "@/components/ui";
 import { SsoSettings } from "./SsoSettings";
 import { Apps } from "./Apps";
 import { Hooks } from "./Hooks";
@@ -82,12 +82,12 @@ function Members({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
   return (
     <>
       {admin && (
-        <Box title="멤버 초대" sub="초대 메일의 링크로 들어와요. 가입하지 않은 사람은 가입한 뒤 들어올 수 있어요.">
+        <Box title="멤버 초대" sub="초대 메일을 보내요.">
           <div className="flex flex-wrap gap-2">
             <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="이메일" type="email" className="min-w-[220px] flex-1" />
-            <select value={role} onChange={(e) => setRole(e.target.value as Role)} className="rounded-xl border border-line bg-[#0d0f18] px-3 text-sm">
+            <Select aria-label="역할" className="!w-32" value={role} onChange={(e) => setRole(e.target.value as Role)}>
               {(["ADMIN", "MEMBER", "BILLING", "VIEWER"] as Role[]).filter((r) => r !== "ADMIN" || w.role === "OWNER").map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}
-            </select>
+            </Select>
             <Button loading={busy === "inv"} disabled={!email.includes("@")} onClick={() => run("inv", async () => { await api(`/api/workspaces/${w.id}/invites`, { body: { email, role } }); setEmail(""); await reload(); }, "초대 메일을 보냈어요.")}>초대</Button>
           </div>
           <p className="mt-2 text-xs text-muted">{ROLE[role]}: {ROLE_DESC[role]}</p>
@@ -110,13 +110,13 @@ function Members({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
               <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-sm font-bold">{m.name.slice(0, 1)}</span>
               <span className="min-w-0 flex-1"><span className="block font-semibold">{m.name} {!m.totp && w.policy.require2fa && <Badge tone="warn">2단계 인증 꺼짐</Badge>}</span><span className="text-xs text-muted">{m.email ?? ""}</span></span>
               {admin && m.role !== "OWNER" ? (
-                <select value={m.role} onChange={(e) => void (async () => {
+                <Select aria-label="역할" className="!w-32 !py-1.5" value={m.role} onChange={(e) => void (async () => {
                   const next = e.target.value as Role;
                   if (next === "OWNER" && !(await ask.confirm(`${m.name}님에게 소유권을 넘길까요? 나는 관리자가 돼요.`))) return;
                   await run(`r${m.id}`, async () => { await api(`/api/workspaces/${w.id}/members`, { method: "PATCH", body: { userId: m.id, role: next } }); await reload(); }, "역할을 바꿨어요.");
-                })()} className="rounded-lg border border-line bg-[#0d0f18] px-2 py-1 text-sm">
+                })()}>
                   {(Object.keys(ROLE) as Role[]).filter((r) => r !== "OWNER" || w.role === "OWNER").map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}
-                </select>
+                </Select>
               ) : <Badge tone={m.role === "OWNER" ? "brand" : "muted"}>{ROLE[m.role]}</Badge>}
               {admin && w.plan === "ENTERPRISE" && <button className="text-xs text-muted hover:text-white" onClick={() => void (async () => { if (await ask.confirm(`${m.name}님을 모든 기기에서 로그아웃시킬까요?`, { ok: "로그아웃" })) await run(`o${m.id}`, async () => { await api(`/api/workspaces/${w.id}/members`, { body: { userId: m.id } }); }, "모든 기기에서 로그아웃시켰어요."); })()}>로그아웃시키기</button>}
               {admin && m.role !== "OWNER" && (
@@ -147,7 +147,7 @@ function Servers({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
   const canAdd = RANK[w.role] >= RANK.MEMBER;
   return (
     <>
-      <Box title="워크스페이스 서버" sub="워크스페이스 멤버는 역할대로 이 서버들을 관리할 수 있어요.">
+      <Box title="워크스페이스 서버">
         {w.servers.length === 0 ? <p className="text-sm text-muted">아직 없어요.</p> : (
           <ul className="stagger grid gap-2 sm:grid-cols-2">
             {w.servers.map((s) => (
@@ -166,8 +166,8 @@ function Servers({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
           </div>
         )}
       </Box>
-      <Box title="워크스페이스 도메인" sub="도메인 화면에서 도메인을 이 워크스페이스로 옮길 수 있어요.">
-        {w.zones.length === 0 ? <p className="text-sm text-muted">아직 없어요. 도메인 화면의 설정에서 이 워크스페이스를 고르면 여기에 나와요.</p> : (
+      <Box title="워크스페이스 도메인">
+        {w.zones.length === 0 ? <p className="text-sm text-muted">아직 없어요. 도메인의 개요 화면에서 옮길 수 있어요.</p> : (
           <ul className="grid gap-2 sm:grid-cols-2">{w.zones.map((z) => <li key={z.id}><a href={`/domains/${z.id}`} className="flex items-center justify-between rounded-xl border border-line px-4 py-3 transition hover:border-accent/50"><span className="font-semibold">{z.name}</span><Badge tone={z.status === "ACTIVE" ? "ok" : "warn"}>{z.status === "ACTIVE" ? "사용 중" : "연결 대기"}</Badge></a></li>)}</ul>
         )}
       </Box>
@@ -180,14 +180,14 @@ function Policy({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
   const [ips, setIps] = useState(w.policy.ipAllowlist.join("\n"));
   const save = (body: Record<string, unknown>, msg: string) => run("pol", async () => { await api(`/api/workspaces/${w.id}/policy`, { method: "PATCH", body }); await reload(); }, msg);
   return (
-    <Box title="보안 정책" sub="워크스페이스 서버를 관리할 때 적용돼요. 바꾼 내용은 감사 기록에 남아요.">
+    <Box title="보안 정책">
       <div className="space-y-5">
         <Toggle checked={w.policy.require2fa} onChange={(v) => void save({ require2fa: v }, v ? "2단계 인증을 필수로 했어요." : "2단계 인증 필수를 껐어요.")} label="2단계 인증(또는 패스키 · 인증서) 필수" />
         {w.plan === "ENTERPRISE" && <>
         <Toggle checked={w.policy.ssoEnforced} onChange={(v) => void save({ ssoEnforced: v }, v ? "회사 이메일은 SSO 로만 로그인해요." : "SSO 필수를 껐어요.")} label="회사 이메일은 SSO 로만 로그인" />
         <div>
           <div className="text-sm font-semibold">IP 허용 목록</div>
-          <p className="mt-1 text-xs text-muted">한 줄에 하나씩 적어요 (예: 203.0.113.10, 203.0.113.0/24). 비워 두면 어디서든 관리할 수 있어요.</p>
+          <p className="mt-1 text-xs text-muted">한 줄에 하나씩 적어요. 비우면 제한하지 않아요.</p>
           <textarea value={ips} onChange={(e) => setIps(e.target.value)} rows={4} className="mt-2 w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 font-mono text-sm outline-none focus:border-accent" />
           <Button className="mt-2" loading={busy === "pol"} onClick={() => void save({ ipAllowlist: ips.split(/\s+/).filter(Boolean) }, "IP 허용 목록을 저장했어요.")}>저장</Button>
         </div>

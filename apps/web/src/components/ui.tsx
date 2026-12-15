@@ -85,7 +85,7 @@ export function Combo({ value, onChange, options, placeholder, className, maxLen
  * 직접 만든 선택창. <select> 와 똑같이 쓴다: value · onChange(e => e.target.value) · <option> 자식.
  * 항목이 많으면 맨 위에 검색칸이 생긴다.
  */
-export function Select({ value, onChange, children, disabled, className, placeholder }: SelectHTMLAttributes<HTMLSelectElement> & { placeholder?: string }) {
+export function Select({ value, onChange, children, disabled, className, placeholder, "aria-label": label }: SelectHTMLAttributes<HTMLSelectElement> & { placeholder?: string }) {
   const opts = optionsOf(children);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -132,7 +132,7 @@ export function Select({ value, onChange, children, disabled, className, placeho
 
   return (
     <>
-      <button ref={btn} type="button" disabled={disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key} aria-haspopup="listbox" aria-expanded={open}
+      <button ref={btn} type="button" disabled={disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key} aria-label={label ? `${label}: ${cur?.text ?? "선택"}` : undefined} aria-haspopup="listbox" aria-expanded={open}
         className={cx("flex w-full items-center justify-between gap-2 rounded-xl border bg-white/[0.04] px-3.5 py-2.5 text-left text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-50", open ? "border-accent ring-2 ring-accent/30" : "border-line hover:border-white/30 focus:border-accent focus:ring-2 focus:ring-accent/30", className)}>
         <span className={cx("min-w-0 truncate", !cur?.value && "text-white/40")}>{cur ? cur.label : placeholder ?? "선택"}</span>
         <svg viewBox="0 0 20 20" className={cx("h-4 w-4 shrink-0 text-muted transition-transform", open && "rotate-180")} fill="currentColor" aria-hidden><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" /></svg>
@@ -145,7 +145,7 @@ export function Select({ value, onChange, children, disabled, className, placeho
             <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setHi(0); }} placeholder="검색"
               className="mb-1.5 w-full rounded-xl bg-white/[0.06] px-3 py-2 text-sm outline-none placeholder:text-white/30" />
           )}
-          <div className="max-h-64 overflow-y-auto">
+          <div className="max-h-64 overflow-y-auto [color-scheme:dark] [scrollbar-color:rgba(255,255,255,.2)_transparent] [scrollbar-width:thin]">
             {shown.length === 0 && <div className="px-3 py-3 text-sm text-muted">없어요</div>}
             {shown.map((o, i) => {
               const sel = o.value === String(value ?? "");

@@ -52,6 +52,7 @@ every("zoneMonitors", 5 * 60_000, () => runZoneMonitors());
 every("autoRenew", 30 * 60_000, () => runAutoRenew());
 
 // ── 만료 / 갱신 알림 ──
+every("cloud", 15_000, async () => { await (await import("@aude/core/cloud")).runCloud(); });
 every("domainCare", 60 * 60_000, async () => { await (await import("@aude/core/domainCare")).runDomainCare(); });
 
 // ── 만료 ──
@@ -212,6 +213,7 @@ every("cleanup", 6 * 3600_000, async () => {
   await db.delete(t.sshLoginCodes).where(lt(t.sshLoginCodes.expiresAt, new Date(Date.now() - DAY)));
   await db.delete(t.systemLogs).where(lt(t.systemLogs.createdAt, new Date(Date.now() - 60 * DAY)));
   await (await import("@aude/core/identity")).cleanIdentity();
+  await (await import("@aude/core/cloud")).cleanCloud();
   await db.delete(t.discordRewardKeys).where(lt(t.discordRewardKeys.createdAt, new Date(Date.now() - 40 * DAY)));
 });
 

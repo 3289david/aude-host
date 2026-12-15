@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Button, Input, Field, Copy, Loading, Toggle, Badge, useApi, useAction, ask, cx } from "@/components/ui";
+import { Button, Input, Field, Copy, Loading, Toggle, Badge, useApi, useAction, ask, cx, Select } from "@/components/ui";
 import { Locked } from "./Locked";
 
 type Access = "MEMBERS" | "ASSIGNED" | "ANYONE";
@@ -16,7 +16,7 @@ const area = "mt-1 w-full rounded-xl border border-line bg-white/[0.03] px-3 py-
 const lines = (s: string) => s.split(/\s+/).filter(Boolean);
 
 function Secret({ value }: { value: string }) {
-  return <div className="pop-in rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm"><b>비밀 키(Client Secret)</b>예요. 지금 한 번만 보여 드리니 서버의 환경변수에 넣어 주세요.<div className="mt-2 flex items-center gap-2 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{value}</span><Copy text={value} /></div></div>;
+  return <div className="pop-in rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm"><b>비밀 키(Client Secret)</b>예요. 지금 한 번만 보여요.<div className="mt-2 flex items-center gap-2 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{value}</span><Copy text={value} /></div></div>;
 }
 
 /** 우리 서비스에 "Audest 로 로그인" 붙이기 (Audest Identity) */
@@ -25,13 +25,13 @@ export function Apps({ workspaceId }: { workspaceId: string }) {
   const { busy, run } = useAction();
   const [f, setF] = useState({ name: "", uri: "", confidential: true }), [secret, setSecret] = useState(""), [open, setOpen] = useState<string | null>(null);
   if (!d.data) return <Loading error={d.error} />;
-  if (!d.data.enterprise) return <Locked title="Audest Identity" text="회사의 여러 서비스에 Audest 로그인을 붙여요. 직원은 한 번만 로그인하면 모든 서비스를 쓸 수 있고, 관리자는 서비스마다 누가 들어올지 정할 수 있어요." />;
+  if (!d.data.enterprise) return <Locked title="Audest Identity" text="회사의 여러 서비스를 로그인 한 번으로 쓰게 해요." />;
   if (open) return <AppView id={open} back={() => { setOpen(null); void d.reload(); }} />;
   return (
     <>
       <section className={box}>
         <h2 className="text-lg font-bold">서비스 등록</h2>
-        <p className="mt-1 text-sm text-muted">OpenID Connect 를 지원하는 서비스라면 무엇이든 붙일 수 있어요. 설정 주소(Issuer)는 <code className="text-white">{d.data.issuer}</code> 예요.</p>
+        <p className="mt-1 text-sm text-muted">OpenID Connect를 써요. Issuer는 <code className="text-white">{d.data.issuer}</code> 예요.</p>
         <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("new", async () => { const a = await api<App & { secret: string | null }>(`/api/workspaces/${workspaceId}/apps`, { body: { name: f.name, redirectUris: lines(f.uri), confidential: f.confidential } }); setSecret(a.secret ?? ""); setF({ name: "", uri: "", confidential: true }); await d.reload(); }, "서비스를 만들었어요."); }}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="서비스 이름"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="사내 위키" maxLength={60} /></Field>
@@ -85,7 +85,7 @@ function AppForm({ d, url, reload, back }: { d: Detail; url: string; reload: () 
         <h2 className="text-lg font-bold">설정</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="이름"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-          <Field label="들어올 수 있는 사람"><select value={f.accessMode} onChange={(e) => setF({ ...f, accessMode: e.target.value as Access })} className="w-full rounded-xl border border-line bg-[#0d0f18] px-3 py-2.5 text-sm">{(Object.keys(WHO) as Access[]).map((k) => <option key={k} value={k}>{WHO[k]}</option>)}</select></Field>
+          <Field label="들어올 수 있는 사람"><Select aria-label="들어올 수 있는 사람" value={f.accessMode} onChange={(e) => setF({ ...f, accessMode: e.target.value as Access })}>{(Object.keys(WHO) as Access[]).map((k) => <option key={k} value={k}>{WHO[k]}</option>)}</Select></Field>
           <Field label="로고 주소 (https)"><Input value={f.logoUrl} onChange={(e) => setF({ ...f, logoUrl: e.target.value })} /></Field>
           <Field label="로그인 화면 색"><Input value={f.brandColor} onChange={(e) => setF({ ...f, brandColor: e.target.value })} placeholder="#8b6cff" /></Field>
           <Field label="로그인 뒤 돌아갈 주소 (한 줄에 하나)"><textarea rows={3} className={area} value={f.redirectUris} onChange={(e) => setF({ ...f, redirectUris: e.target.value })} /></Field>
@@ -102,7 +102,7 @@ function AppForm({ d, url, reload, back }: { d: Detail; url: string; reload: () 
       </section>
       <section className={box}>
         <h2 className="text-lg font-bold">사람마다 역할 주기</h2>
-        <p className="mt-1 text-sm text-muted">역할은 서비스에 <code>role</code> 값으로 전해져요. 막은 사람은 이 서비스에 로그인할 수 없어요.</p>
+        <p className="mt-1 text-sm text-muted"><code>role</code> 값으로 전해져요.</p>
         <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void user(u, "역할을 줬어요.").then(() => setU({ email: "", role: "user" })); }}>
           <Input value={u.email} onChange={(e) => setU({ ...u, email: e.target.value })} placeholder="멤버 이메일" className="min-w-[200px] flex-1" /><Input value={u.role} onChange={(e) => setU({ ...u, role: e.target.value })} placeholder="admin" className="!w-36" /><Button disabled={!u.email.includes("@")} loading={busy === "user"}>넣기</Button>
         </form>

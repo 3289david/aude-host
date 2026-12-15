@@ -22,11 +22,7 @@ export function WorkspaceList() {
   };
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="stagger grid gap-3 sm:grid-cols-3">
-        {[["팀원 초대", "역할을 정해서 함께 서버와 도메인을 관리해요."], ["보안 정책", "IP 제한, 2단계 인증 필수, 회사 SSO 를 걸 수 있어요."], ["감사 기록", "누가 언제 무엇을 했는지 모두 남아요."]].map(([t, d]) => (
-          <div key={t} className="rounded-2xl border border-line bg-white/[0.03] p-4"><div className="font-bold">{t}</div><div className="mt-1 text-sm text-muted">{d}</div></div>
-        ))}
-      </div>
+      <h1 className="text-3xl font-extrabold tracking-tight">워크스페이스</h1>
       <div className="stagger space-y-3">
         {list.data.map((w) => (
           <Link key={w.id} href={`/workspaces/${w.id}`} className="flex items-center gap-4 rounded-2xl border border-line bg-white/[0.03] p-4 transition hover:-translate-y-0.5 hover:border-accent/50">
@@ -35,7 +31,7 @@ export function WorkspaceList() {
             <span className="text-muted">→</span>
           </Link>
         ))}
-        {list.data.length === 0 && <p className="text-sm text-muted">아직 워크스페이스가 없어요. 아래에서 하나 만들어 보세요.</p>}
+        {list.data.length === 0 && <p className="text-sm text-muted">아직 워크스페이스가 없어요.</p>}
       </div>
       <div className="rounded-3xl border border-line bg-white/[0.02] p-5">
         <div className="font-bold">새 워크스페이스</div>

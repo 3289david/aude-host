@@ -12,6 +12,7 @@ services:
     env_file: ../.env
     # 이 컴퓨터 안(cloudflared · Caddy)에서만 연결: 바깥에서 3000 으로 바로 들어와 Cloudflare 를 건너뛰지 못하게
     ports: ["127.0.0.1:3000:3000"]
+    volumes: [cloud:/var/lib/aude/cloud]
     depends_on: [db, mail]
   worker:
     build: { context: .., dockerfile: deploy/Dockerfile }
@@ -66,4 +67,4 @@ services:
       POSTFIX_message_size_limit: "26214400"
       INBOUND_DEBUGGING: "0"
     volumes: [dkim:/etc/opendkim/keys, mailspool:/var/spool/postfix]
-volumes: { pgdata: {}, plugins: {}, dkim: {}, mailspool: {} }
+volumes: { pgdata: {}, plugins: {}, cloud: {}, dkim: {}, mailspool: {} }

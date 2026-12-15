@@ -25,7 +25,7 @@ export function SsoSettings({ workspaceId, canEdit }: { workspaceId: string; can
         <h2 className="text-lg font-bold">회사 SSO</h2>
         {s && <Badge tone={s.enabled ? "ok" : s.verified ? "brand" : "warn"}>{s.enabled ? "켜짐" : s.verified ? "도메인 확인됨" : "도메인 확인 전"}</Badge>}
       </div>
-      <p className="mt-1 text-sm text-muted">직원이 회사 계정(Google Workspace · Microsoft · Okta 등)으로 로그인해요. 처음 로그인한 직원은 이 워크스페이스에 멤버로 들어와요.</p>
+      <p className="mt-1 text-sm text-muted">처음 로그인한 직원은 멤버로 들어와요.</p>
 
       <div className="mt-5 rounded-2xl border border-line bg-white/[0.02] p-4 text-sm">
         <div className="font-semibold">1. 회사 로그인 서비스에 Audest 를 앱으로 등록해 주세요</div>

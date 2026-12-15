@@ -227,7 +227,7 @@ function MailPrefs({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
     ["events", "이벤트 · 쿠폰", "이벤트로 쿠폰을 받으면 알려 드려요."],
   ];
   return (
-    <Box title="알림 메일" sub="받을 메일을 고를 수 있어요. 결제, 보안, 서버 정지 · 삭제 직전 메일은 늘 보내 드려요.">
+    <Box title="알림 메일" sub="결제와 보안 메일은 늘 보내 드려요.">
       {items.map(([k, label, sub]) => {
         const on = u.mailPrefs[k];
         return (
@@ -304,7 +304,7 @@ function Certs() {
     await d.reload();
   });
   return (
-    <Box title="인증서 로그인" sub="회사 PC 처럼 정해진 컴퓨터에서만 로그인하고 싶을 때 써요. 인증서 파일을 브라우저(또는 Windows · Mac)에 설치하면 비밀번호 없이 로그인해요.">
+    <Box title="인증서 로그인" sub="인증서를 설치한 컴퓨터에서 비밀번호 없이 로그인해요.">
       {(d.data?.certs ?? []).map((c) => (
         <Row key={c.id} label={<div><div className="font-semibold">{c.name}</div><div className="font-mono text-xs text-muted">{c.fingerprint}… · {c.lastUsedAt ? `마지막 사용 ${dt(c.lastUsedAt)}` : `만든 날 ${dt(c.createdAt)}`}</div></div>}>
           <button className={ghost} onClick={() => void (async () => { if (await ask.confirm(`"${c.name}" 인증서를 지울까요? 그 인증서로는 더 로그인할 수 없어요.`)) await run(`c${c.id}`, async () => { await api(`/api/me/certs/${c.id}`, { method: "DELETE" }); await d.reload(); }, "지웠어요."); })()}>지우기</button>
@@ -345,7 +345,7 @@ function Passkeys() {
     toast.ok("패스키를 등록했어요. 다음부터 로그인 화면에서 '패스키로 로그인'을 누르면 돼요.");
   });
   return (
-    <Box title="패스키" sub="비밀번호 대신 지문 · 얼굴 · 기기 잠금으로 로그인해요. 휴대폰이나 컴퓨터마다 등록할 수 있어요.">
+    <Box title="패스키" sub="지문이나 얼굴로 로그인해요.">
       {(list.data ?? []).map((p) => (
         <Row key={p.id} label={<div><div className="font-semibold">{p.name}</div><div className="text-xs text-muted">{p.lastUsedAt ? `마지막 사용 ${dt(p.lastUsedAt)}` : `등록 ${dt(p.createdAt)}`}</div></div>}>
           <button className={ghost} disabled={busy === `pk${p.id}`} onClick={() => void (async () => { if (await ask.confirm(`"${p.name}" 패스키를 지울까요?`)) await run(`pk${p.id}`, async () => { await api(`/api/me/passkeys/${p.id}`, { method: "DELETE" }); await list.reload(); }, "지웠어요."); })()}>지우기</button>

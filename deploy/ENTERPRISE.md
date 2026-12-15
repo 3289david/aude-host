@@ -32,7 +32,7 @@ MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SP
 
 ## 서비스별 주소 (accounts · domain · business · business-dash · docs · api)
 
-1. `.env`: `ACCOUNTS_URL=https://accounts.audest.kr`, `DOMAIN_URL=https://domain.audest.kr`, `BUSINESS_URL=https://business.audest.kr`, `BUSINESS_DASH_URL=https://business-dash.audest.kr`, `DOCS_URL=https://docs.audest.kr`, `API_URL=https://api.audest.kr`
+1. `.env`: `ACCOUNTS_URL=https://accounts.audest.kr`, `DOMAIN_URL=https://domain.audest.kr`, `BUSINESS_URL=https://business.audest.kr`, `BUSINESS_DASH_URL=https://business-dash.audest.kr`, `DOCS_URL=https://docs.audest.kr`, `CLOUD_URL=https://cloud.audest.kr`, `API_URL=https://api.audest.kr`
 2. DNS: `.env` 에 `WEB_DIRECT=1` 을 넣고 worker 를 켜면 자동으로 맞춰져요 (`deploy/DNS.md` 의 '포트포워딩으로 직접 받기').
 3. 소셜 로그인 돌아올 주소를 각 개발자 화면에서 **추가**해요 (예전 dash 주소는 확인이 끝난 뒤 지워요).
    - Discord: `https://accounts.audest.kr/api/auth/discord/callback`

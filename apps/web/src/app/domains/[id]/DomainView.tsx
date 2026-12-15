@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Care, DnsTools } from "./Care";
 import { api, dt } from "@/lib/api";
 import { navTo } from "@/components/TopLoader";
-import { Button, Input, Loading, useApi, useAction, Badge, Toggle, Copy, cx, ask } from "@/components/ui";
+import { Button, Input, Loading, useApi, useAction, Badge, Toggle, Copy, cx, ask, Select } from "@/components/ui";
 import { STATUS } from "../DomainList";
 
 type Extras = {
@@ -48,7 +48,7 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
       <div key={tab} className="tab-in-r space-y-5">
         {tab === "overview" && <Overview z={d} reload={z.reload} home={home} />}
         {tab === "care" && <Care id={id} name={d.name} />}
-        {!["overview", "care", "dns"].includes(tab) && !ready && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">네임서버 변경이 끝나야 이 설정을 쓸 수 있어요. 개요 탭에서 네임서버를 확인해 주세요.</p>}
+        {!["overview", "care", "dns"].includes(tab) && !ready && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">네임서버를 바꾼 뒤에 쓸 수 있어요.</p>}
         {tab === "dns" && <Dns id={id} name={d.name} live={ready} locked={!!d.extras.protect} />}
         {ready && tab === "security" && <Security z={d} reload={z.reload} />}
         {ready && tab === "speed" && <Speed id={id} />}
@@ -67,26 +67,26 @@ function Overview({ z, reload, home }: { z: Zone; reload: () => Promise<unknown>
   const m = z.extras.monitor;
   return (
     <>
-      {z.status === "REGISTERING" && <Box title="도메인 등록 처리 중" sub="결제가 끝났어요. 1~2 영업일 안에 등록하고, 등록이 끝나면 메일로 알려 드려요."><p className="text-sm text-muted">등록과 동시에 아래 네임서버로 연결돼서 따로 할 일은 없어요.</p></Box>}
-      <Box title="네임서버" sub={z.status === "ACTIVE" ? "연결이 끝났어요. 이제 여기서 DNS 를 관리할 수 있어요." : "도메인을 산 곳(가비아 · 후이즈 · Namecheap 등)에서 네임서버를 아래 두 개로 바꿔 주세요. 반영까지 몇 분에서 하루 정도 걸려요."}
+      {z.status === "REGISTERING" && <Box title="도메인 등록 처리 중" sub="1~2 영업일 안에 끝나고, 메일로 알려 드려요.">{null}</Box>}
+      <Box title="네임서버" sub={z.status === "ACTIVE" ? "연결됐어요." : "도메인을 산 곳에서 아래 두 개로 바꿔 주세요. 하루까지 걸려요."}
         actions={z.status !== "ACTIVE" && <Button variant="ghost" loading={busy === "chk"} onClick={() => run("chk", async () => { const r = await api<Zone>(`/api/zones/${z.id}`, { method: "POST" }); await reload(); return r; }, "다시 확인했어요.")}>다시 확인</Button>}>
         <div className="grid gap-2 sm:grid-cols-2">
           {z.nameServers.map((ns) => <div key={ns} className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2.5 font-mono text-sm"><span className="min-w-0 flex-1 truncate">{ns}</span><Copy text={ns} /></div>)}
           {z.nameServers.length === 0 && <p className="text-sm text-muted">네임서버를 준비하고 있어요.</p>}
         </div>
       </Box>
-      <Box title="상태 확인" sub="5분마다 사이트에 접속해 보고, 안 열리거나 다시 열리면 메일로 알려 드려요.">
+      <Box title="상태 확인" sub="5분마다 확인하고, 멈추면 메일로 알려 드려요.">
         <div className="flex flex-wrap items-center gap-4">
           <Toggle checked={!!m?.on} onChange={(v) => void run("mon", async () => { await api(`/api/zones/${z.id}/security`, { method: "PUT", body: { kind: "monitor", on: v, path: m?.path ?? "/" } }); await reload(); }, v ? "상태 확인을 켰어요." : "상태 확인을 껐어요.")} label="사이트 상태 확인" />
           {m?.lastAt && <span className="text-sm text-muted">마지막 확인 {dt(m.lastAt)} · {m.lastOk ? <span className="text-ok">정상 ({m.lastMs}ms)</span> : <span className="text-bad">응답 없음 ({m.lastStatus || "연결 실패"})</span>}</span>}
         </div>
       </Box>
       {(wss.data ?? []).length > 0 && (
-        <Box title="워크스페이스" sub="워크스페이스로 옮기면 멤버가 역할대로 이 도메인을 관리해요.">
-          <select value={z.workspaceId ?? ""} onChange={(e) => void run("ws", async () => { await api(`/api/zones/${z.id}`, { method: "PATCH", body: { workspaceId: e.target.value || null } }); await reload(); }, "옮겼어요.")} className="rounded-xl border border-line bg-[#0d0f18] px-3 py-2 text-sm">
+        <Box title="워크스페이스" sub="옮기면 멤버도 관리할 수 있어요.">
+          <Select aria-label="워크스페이스" className="!w-64" value={z.workspaceId ?? ""} onChange={(e) => void run("ws", async () => { await api(`/api/zones/${z.id}`, { method: "PATCH", body: { workspaceId: e.target.value || null } }); await reload(); }, "옮겼어요.")}>
             <option value="">내 개인 도메인</option>
             {wss.data!.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </select>
+          </Select>
         </Box>
       )}
       {!z.purchased && (
@@ -115,18 +115,18 @@ function Dns({ id, name, live, locked }: { id: string; name: string; live: boole
   const short = (n: string) => (n === name ? "@" : n.replace(`.${name}`, ""));
   return (
     <>
-    {locked && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">관리 잠금이 켜져 있어서 볼 수만 있어요. 바꾸려면 &apos;등록 · 보호&apos; 탭에서 잠금을 풀어 주세요.</p>}
+    {locked && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">관리 잠금이 켜져 있어요. &apos;등록 · 보호&apos;에서 풀 수 있어요.</p>}
     {!locked && <DnsTools id={id} name={name} reload={list.reload} live={live} />}
-    <Box title={`DNS 레코드 ${list.data.length}개`} sub="주황 구름(프록시)을 켜면 진짜 서버 IP 가 숨겨지고, 공격 막기 · 캐시 · SSL 이 함께 켜져요.">
-      <div className="grid gap-2 rounded-2xl border border-line bg-white/[0.02] p-3 sm:grid-cols-[100px_1fr_2fr_auto]">
-        <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className="rounded-xl border border-line bg-[#0d0f18] px-2 py-2 text-sm">{["A", "AAAA", "CNAME", "TXT", "MX", "SRV", "CAA", "NS"].map((t) => <option key={t}>{t}</option>)}</select>
+    <Box title={`DNS 레코드 ${list.data.length}개`} sub="프록시를 켜면 서버 IP를 숨기고 공격을 막아요.">
+      <div className="grid gap-2 rounded-2xl border border-line bg-white/[0.02] p-3 sm:grid-cols-[120px_1fr_2fr_auto]">
+        <Select aria-label="레코드 종류" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{["A", "AAAA", "CNAME", "TXT", "MX", "SRV", "CAA", "NS"].map((t) => <option key={t}>{t}</option>)}</Select>
         <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="이름 (@ 는 루트)" />
         <Input value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} placeholder={HINT[f.type] ?? "값"} />
         <Button loading={busy === "save"} disabled={!f.content.trim()} onClick={() => void save()}>{edit ? "고치기" : "넣기"}</Button>
         <div className="flex flex-wrap items-center gap-4 sm:col-span-4">
           {proxiable && <Toggle checked={f.proxied} onChange={(v) => setF({ ...f, proxied: v })} label="프록시 (IP 숨기기 · 공격 막기)" />}
           {f.type === "MX" && <label className="flex items-center gap-2 text-sm text-muted">우선순위 <input type="number" value={f.priority} onChange={(e) => setF({ ...f, priority: Number(e.target.value) })} className="w-20 rounded-lg border border-line bg-[#0d0f18] px-2 py-1 text-white" /></label>}
-          <label className="flex items-center gap-2 text-sm text-muted">반영 시간(TTL) <select value={f.ttl} disabled={proxiable && f.proxied} onChange={(e) => setF({ ...f, ttl: Number(e.target.value) })} className="rounded-lg border border-line bg-[#0d0f18] px-2 py-1 text-white disabled:opacity-50">{[[1, "자동"], [60, "1분"], [300, "5분"], [3600, "1시간"], [86400, "하루"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <div className="flex items-center gap-3 text-sm text-muted">TTL <Select aria-label="TTL" className="!w-28 !py-1.5 text-white" value={f.ttl} disabled={proxiable && f.proxied} onChange={(e) => setF({ ...f, ttl: Number(e.target.value) })}>{[[1, "자동"], [60, "1분"], [300, "5분"], [3600, "1시간"], [86400, "하루"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></div>
           {edit && <button className="text-sm text-muted" onClick={() => { setEdit(null); setF(EMPTY); }}>취소</button>}
         </div>
       </div>
@@ -163,18 +163,18 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
   const split = (x: string) => x.split(/[\s,]+/).map((y) => y.trim()).filter(Boolean);
   return (
     <>
-      <Box title="공격 막기 (DDoS)" sub="프록시를 켠 레코드는 디도스 공격을 자동으로 걸러 줘요. 공격이 심할 때는 아래 모드를 켜 주세요.">
+      <Box title="공격 막기 (DDoS)" sub="프록시를 켠 레코드는 자동으로 막아요.">
         <div className="space-y-4">
           <Toggle checked={level === "under_attack"} onChange={(v) => void run("ua", async () => { await setKind(z.id, { kind: "underAttack", on: v }); await s.reload(); }, v ? "공격 대응 모드를 켰어요. 방문자는 잠깐 확인 화면을 봐요." : "공격 대응 모드를 껐어요.")} label="공격 대응 모드 (모든 방문자를 잠깐 확인)" />
           <Toggle checked={s.data.botFight} onChange={(v) => void run("bot", async () => { await setKind(z.id, { kind: "botFight", on: v }); await s.reload(); }, v ? "나쁜 봇 막기를 켰어요." : "나쁜 봇 막기를 껐어요.")} label="나쁜 봇 막기" />
-          <label className="flex flex-wrap items-center gap-2 text-sm">보안 단계
-            <select value={level === "under_attack" ? "high" : level} onChange={(e) => void run("lvl", async () => { await setKind(z.id, { kind: "setting", key: "security_level", value: e.target.value }); await s.reload(); }, "보안 단계를 바꿨어요.")} className="rounded-lg border border-line bg-[#0d0f18] px-2 py-1">
+          <div className="flex flex-wrap items-center gap-3 text-sm"><span className="w-28">보안 단계</span>
+            <Select aria-label="보안 단계" className="!w-36" value={level === "under_attack" ? "high" : level} onChange={(e) => void run("lvl", async () => { await setKind(z.id, { kind: "setting", key: "security_level", value: e.target.value }); await s.reload(); }, "보안 단계를 바꿨어요.")}>
               {[["essentially_off", "거의 끔"], ["low", "낮음"], ["medium", "보통"], ["high", "높음"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
+            </Select>
+          </div>
         </div>
       </Box>
-      <Box title="방화벽" sub="IP · 나라 · 경로로 막거나 확인 화면을 보여 줘요. 허용 IP 는 다른 규칙보다 먼저 통과해요.">
+      <Box title="방화벽" sub="허용 IP는 다른 규칙보다 먼저 통과해요.">
         <div className="grid gap-3 sm:grid-cols-2">
           {([["blockIps", "막을 IP (한 줄에 하나, 대역 가능)"], ["allowIps", "항상 허용할 IP"], ["blockCountries", "막을 나라 코드 (예: CN, RU)"], ["challengeCountries", "확인 화면을 보여 줄 나라 코드"], ["blockPaths", "막을 경로 (예: /wp-admin)"]] as const).map(([k, l]) => (
             <label key={k} className="block text-sm"><span className="text-xs text-muted">{l}</span>
@@ -187,16 +187,16 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
           await reload();
         }, "방화벽 규칙을 적용했어요.")}>적용</Button>
       </Box>
-      <Box title="요청 속도 제한" sub="같은 IP 가 10초 안에 너무 많이 요청하면 막거나 확인해요. 로그인 · API 주소에 좋아요.">
+      <Box title="요청 속도 제한" sub="같은 IP의 요청이 너무 많으면 막아요.">
         <div className="flex flex-wrap items-end gap-3">
           <Toggle checked={r.on} onChange={(v) => setR({ ...r, on: v })} label="켜기" />
           <label className="text-sm"><span className="block text-xs text-muted">경로</span><Input value={r.path} onChange={(e) => setR({ ...r, path: e.target.value })} className="w-40" /></label>
           <label className="text-sm"><span className="block text-xs text-muted">10초에 최대</span><Input type="number" value={r.requests} onChange={(e) => setR({ ...r, requests: Number(e.target.value) })} className="w-28" /></label>
-          <select value={r.action} onChange={(e) => setR({ ...r, action: e.target.value as typeof r.action })} className="rounded-xl border border-line bg-[#0d0f18] px-3 py-2 text-sm"><option value="managed_challenge">확인 화면</option><option value="block">막기</option></select>
+          <Select aria-label="동작" className="!w-36" value={r.action} onChange={(e) => setR({ ...r, action: e.target.value as typeof r.action })}><option value="managed_challenge">확인 화면</option><option value="block">막기</option></Select>
           <Button loading={busy === "rl"} onClick={() => run("rl", async () => { await api(`/api/zones/${z.id}/security`, { method: "PUT", body: { kind: "rateLimit", ...r } }); await reload(); }, "속도 제한을 적용했어요.")}>적용</Button>
         </div>
       </Box>
-      <Box title="DNSSEC" sub="DNS 응답을 서명해서 가짜 DNS 로 사용자를 빼돌리는 공격을 막아요.">
+      <Box title="DNSSEC" sub="가짜 주소로 빼돌리는 공격을 막아요.">
         <div className="space-y-3">
           <Toggle checked={z.extras.dnssec === "on"} onChange={(v) => void run("dnssec", async () => { if (!v && !z.purchased && !(await ask.confirm("도메인을 산 곳에서 DS 레코드를 먼저 지웠나요? 지우지 않고 끄면 이틀 뒤부터 사이트가 안 열려요."))) return; await setKind(z.id, { kind: "dnssec", on: v }); await Promise.all([s.reload(), reload()]); }, v ? "DNSSEC 를 켰어요." : "DNSSEC 를 끄고 있어요. 완전히 꺼지는 데 이틀이 걸려요.")} label="DNSSEC" />
           {z.extras.dnssec === "on" && s.data.dnssec.ds && !z.purchased && <div className="text-sm"><p className="text-muted">도메인을 산 곳에 아래 DS 레코드를 넣어 주세요.</p><div className="mt-1 flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{s.data.dnssec.ds}</span><Copy text={s.data.dnssec.ds} /></div></div>}
@@ -219,14 +219,14 @@ function Speed({ id }: { id: string }) {
     <>
       <Box title="SSL · HTTPS">
         <div className="space-y-4">
-          <label className="flex flex-wrap items-center gap-2 text-sm">SSL 모드
-            <select value={String(v.ssl ?? "full")} onChange={(e) => void set("ssl", e.target.value)} className="rounded-lg border border-line bg-[#0d0f18] px-2 py-1">
+          <div className="flex flex-wrap items-center gap-3 text-sm"><span className="w-28">SSL 모드</span>
+            <Select aria-label="SSL 모드" className="!w-64" value={String(v.ssl ?? "full")} onChange={(e) => void set("ssl", e.target.value)}>
               {[["off", "끔"], ["flexible", "유연 (서버에 인증서 없음)"], ["full", "전체 (서버 인증서 있음)"], ["strict", "엄격 (서버 인증서 검증)"]].map(([a, b]) => <option key={a} value={a}>{b}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-wrap items-center gap-2 text-sm">최소 TLS 버전
-            <select value={String(v.min_tls_version ?? "1.2")} onChange={(e) => void set("min_tls_version", e.target.value)} className="rounded-lg border border-line bg-[#0d0f18] px-2 py-1">{["1.0", "1.1", "1.2", "1.3"].map((x) => <option key={x}>{x}</option>)}</select>
-          </label>
+            </Select>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-sm"><span className="w-28">최소 TLS 버전</span>
+            <Select aria-label="최소 TLS 버전" className="!w-28" value={String(v.min_tls_version ?? "1.2")} onChange={(e) => void set("min_tls_version", e.target.value)}>{["1.0", "1.1", "1.2", "1.3"].map((x) => <option key={x}>{x}</option>)}</Select>
+          </div>
           {tog("always_use_https", "항상 HTTPS 로 보내기")}
           {tog("automatic_https_rewrites", "페이지 안의 http 주소를 https 로 고치기")}
           {tog("tls_1_3", "TLS 1.3")}
@@ -239,7 +239,7 @@ function Speed({ id }: { id: string }) {
           {tog("ipv6", "IPv6")}{tog("websockets", "웹소켓")}{tog("email_obfuscation", "페이지의 이메일 주소 숨기기")}{tog("hotlink_protection", "다른 사이트의 이미지 퍼가기 막기")}
         </div>
       </Box>
-      <Box title="캐시" sub="사이트를 고쳤는데 예전 모습이 보이면 캐시를 비워 주세요.">
+      <Box title="캐시" sub="예전 화면이 보이면 비워 주세요.">
         <div className="space-y-3">
           {tog("development_mode", "개발 모드 (3시간 동안 캐시 끄기)")}
           <div className="flex flex-wrap gap-2">
@@ -257,13 +257,13 @@ function Redirects({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
   const { busy, run } = useAction();
   const [list, setList] = useState(z.extras.redirects ?? []);
   return (
-    <Box title="리디렉션" sub={`${z.name} 의 주소를 다른 주소로 보내요. 10개까지 만들 수 있어요.`}>
+    <Box title="리디렉션" sub={`${z.name} 의 주소를 다른 주소로 보내요. (10개까지)`}>
       <div className="space-y-2">
         {list.map((r, i) => (
-          <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2fr_90px_auto]">
+          <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2fr_130px_auto]">
             <Input value={r.from} onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))} placeholder="/old" />
             <Input value={r.to} onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} placeholder="https://example.com/new" />
-            <select value={r.code} onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, code: Number(e.target.value) as 301 | 302 } : x)))} className="rounded-xl border border-line bg-[#0d0f18] px-2 text-sm"><option value={301}>영구 301</option><option value={302}>임시 302</option></select>
+            <Select aria-label="종류" value={r.code} onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, code: Number(e.target.value) as 301 | 302 } : x)))}><option value={301}>영구 301</option><option value={302}>임시 302</option></Select>
             <button className="text-sm text-muted hover:text-bad" onClick={() => setList(list.filter((_, j) => j !== i))}>빼기</button>
           </div>
         ))}
@@ -291,7 +291,7 @@ function Mail({ id, name }: { id: string; name: string }) {
   const r = m.data.routing;
   return (
     <>
-      <Box title="메일 받기 (전달)" sub={`hello@${name} 같은 주소로 온 메일을 내 Gmail · 네이버 메일로 보내 드려요. 보낼 곳은 처음 한 번 확인 메일을 눌러야 해요.`}>
+      <Box title="메일 받기 (전달)" sub={`hello@${name} 주소로 온 메일을 내 메일로 보내요.`}>
         {"error" in r ? <p className="text-sm text-bad">{r.error}</p> : !r.enabled ? (
           <Button loading={busy === "en"} onClick={() => post({ kind: "enableRouting" }, "메일 받기를 켰어요. 필요한 DNS(MX)를 넣었어요.", "en")}>메일 받기 켜기</Button>
         ) : (
@@ -319,7 +319,7 @@ function Mail({ id, name }: { id: string; name: string }) {
           </div>
         )}
       </Box>
-      <Box title="메일 보내기" sub={`${name} 주소로 메일을 보내요. 스팸으로 가지 않게 DKIM · SPF · DMARC 를 자동으로 넣어요. 하루 200통까지.`}>
+      <Box title="메일 보내기" sub={`${name} 주소로 보내요. 하루 200통까지예요.`}>
         {!m.data.sending.ready ? (
           <Button loading={busy === "su"} onClick={() => post({ kind: "setupSend" }, "메일 보내기를 켰어요.", "su")}>메일 보내기 켜기</Button>
         ) : (

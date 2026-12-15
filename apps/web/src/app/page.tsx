@@ -16,7 +16,7 @@ import { LEGAL_DOCS } from "@/lib/legal";
 import type { Preset } from "@/lib/voxels";
 import { publicReviews, reviewStats } from "@aude/core/reviews";
 import { publicSiteStats } from "@aude/core/siteStats";
-import { domainUrl, businessUrl } from "@aude/core/env";
+import { domainUrl, businessUrl, cloudUrl } from "@aude/core/env";
 
 export const dynamic = "force-dynamic";
 
@@ -144,15 +144,16 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_60%_50%,rgba(111,180,255,.12),transparent)]" />
         <div className="relative mx-auto max-w-7xl px-5 py-3 md:py-10">
           <h2 className="reveal fp-h font-extrabold tracking-tight">서버와 함께 쓸 수 있어요</h2>
-          <div className="mt-5 grid gap-3 md:mt-8 md:grid-cols-3 md:gap-4">
+          <div className="mt-5 grid gap-3 md:mt-8 md:grid-cols-4 md:gap-4">
             {[
               { img: "/img/landing/domain.webp", title: "Audest Domains", text: "도메인을 사고 DNS, 메일, 보안을 한 화면에서 관리해요.", href: domainUrl("/about/domains"), go: "도메인 알아보기" },
+              { img: "/img/database.webp", title: "Audest Cloud", text: "저장소, 예약 실행, 대기열을 API로 써요.", href: cloudUrl("/about/cloud"), go: "클라우드 알아보기" },
               { img: "/img/apps.webp", title: "Audest Business", text: "팀원과 서버를 함께 관리해요. 회사는 SSO와 접속 제한도 쓸 수 있어요.", href: businessUrl("/about/business"), go: "기업 기능 알아보기" },
               { img: "/img/discord-bot.webp", title: "디스코드에서 관리", text: "디스코드 채팅창에서 서버를 켜고 끄고, 콘솔 명령과 백업까지 할 수 있어요.", href: "/docs/discord-manage", go: "사용 방법 보기" },
             ].map((x) => (
               <a key={x.title} href={x.href} className="reveal group flex items-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-1 hover:border-white/25 md:block md:rounded-3xl">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img loading="lazy" decoding="async" src={x.img} alt="" className="h-[15svh] w-[32vw] shrink-0 object-cover md:h-[clamp(130px,24vh,300px)] md:w-full" />
+                <img loading="lazy" decoding="async" src={x.img} alt="" className="h-[12svh] w-[30vw] shrink-0 object-cover md:h-[clamp(120px,22vh,260px)] md:w-full" />
                 <div className="px-4 py-3 md:px-6 md:py-5"><h3 className="text-base font-bold md:text-xl">{x.title}</h3><p className="mt-1 text-xs text-muted md:text-sm">{x.text}</p><span className="mt-2 inline-block text-xs font-semibold text-[#c4b5fd] md:mt-4 md:text-sm">{x.go} →</span></div>
               </a>
             ))}

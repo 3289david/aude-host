@@ -3,8 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DiscordIcon } from "./Discord";
 
-export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "gift" | "tools" | "help" | "user" | "admin" | "sparkles" | "team" | "dns" | "phone" | "back";
-export type SideItem = { href: string; label: string; icon: IconName; warn?: boolean };
+export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "gift" | "tools" | "help" | "user" | "admin" | "sparkles" | "team" | "dns" | "phone" | "back" | "box" | "db" | "lock" | "key" | "clock" | "queue" | "pulse" | "list";
+export type SideItem = { href: string; label: string; icon: IconName; warn?: boolean; /** 이 주소에서만 켜짐 */ exact?: boolean };
 
 const P: Record<IconName, React.ReactNode> = {
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>,
@@ -20,6 +20,14 @@ const P: Record<IconName, React.ReactNode> = {
   team: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.5a5 5 0 0 1 5.5 5" /></>,
   dns: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M3 10h18M8 15h.01M12 15h4" /></>,
   back: <><path d="M19 12H5" /><path d="m11 6-6 6 6 6" /></>,
+  box: <><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" /><path d="m3 7.5 9 4.5 9-4.5M12 12v9" /></>,
+  db: <><ellipse cx="12" cy="5.5" rx="8" ry="3" /><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
+  lock: <><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5" /></>,
+  key: <><circle cx="8" cy="15" r="4.5" /><path d="m11.5 11.5 8-8M16 7l3 3" /></>,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>,
+  queue: <><rect x="3" y="4" width="18" height="4.5" rx="1.5" /><rect x="3" y="10" width="13" height="4.5" rx="1.5" /><rect x="3" y="16" width="8" height="4.5" rx="1.5" /></>,
+  pulse: <path d="M3 12h4l2.5-7 5 14 2.5-7h4" />,
+  list: <path d="M4 6h16M4 11h11M4 16h16M4 21h8" />,
   phone: <><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></>,
   sparkles: <><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
@@ -33,11 +41,11 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 /** dash 메뉴: 데스크탑은 왼쪽 세로, 모바일은 위쪽 가로 (넘겨 보기) */
 export function SideNav({ items, discord }: { items: SideItem[]; discord?: string }) {
   const path = usePathname();
-  const on = (h: string) => path === h || path.startsWith(`${h}/`);
+  const on = (x: SideItem) => path === x.href || (!x.exact && path.startsWith(`${x.href}/`));
   return (
     <nav className="-mx-1 flex gap-1 overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
       {items.map((x) => {
-        const active = on(x.href);
+        const active = on(x);
         return (
           <Link key={x.href} href={x.href} aria-current={active ? "page" : undefined}
             className={`group flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition md:gap-3 md:rounded-xl md:px-3.5 md:py-3 md:text-[15px] lg:py-3.5 ${

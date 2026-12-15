@@ -70,7 +70,7 @@ const hostOf = (u?: string) => { try { return u ? new URL(u).hostname.toLowerCas
  */
 export function mainHosts(): { hostname: string; service: string }[] {
   const out: { hostname: string; service: string }[] = [];
-  for (const h of [process.env.APP_URL, process.env.MARKETING_URL, process.env.ACCOUNTS_URL, process.env.DOMAIN_URL, process.env.BUSINESS_URL, process.env.BUSINESS_DASH_URL, process.env.API_URL, process.env.DOCS_URL].map((u) => hostOf(u))) if (h && h !== "localhost") out.push({ hostname: h, service: siteOrigin() });
+  for (const h of [process.env.APP_URL, process.env.MARKETING_URL, process.env.ACCOUNTS_URL, process.env.DOMAIN_URL, process.env.BUSINESS_URL, process.env.BUSINESS_DASH_URL, process.env.API_URL, process.env.DOCS_URL, process.env.CLOUD_URL].map((u) => hostOf(u))) if (h && h !== "localhost") out.push({ hostname: h, service: siteOrigin() });
   const panel = hostOf(process.env.PTERO_URL);
   if (panel && process.env.SHIELD_PANEL_ORIGIN) out.push({ hostname: panel, service: process.env.SHIELD_PANEL_ORIGIN });
   for (const x of (process.env.CF_TUNNEL_EXTRA ?? "").split(",")) {

@@ -2,7 +2,7 @@
 // 메일이 늦거나 실패해도 하던 일은 그대로 진행한다 (부르는 쪽은 기다리지 않아도 된다).
 import { db, t, eq } from "@aude/db";
 import { sendMail, button, escapeHtml as esc } from "./mail";
-import { appUrl, accountsUrl, domainUrl } from "./env";
+import { appUrl, accountsUrl, domainUrl, cloudUrl } from "./env";
 
 type User = { id: string; email: string; name: string; deletedAt?: Date | null; mailPrefs?: Partial<Record<MailKind, boolean>> | null };
 /** 사용자가 끌 수 있는 메일 종류. 결제 · 보안 · 비밀번호 · 탈퇴 메일은 끌 수 없다 */
@@ -39,6 +39,9 @@ export const notices = {
     p("본인이 맞으면 이 메일은 무시해도 돼요. 본인이 아니면 바로 비밀번호를 바꾸고 로그인한 기기를 모두 로그아웃해 주세요.") +
     button(accountsUrl("/account?tab=security"), "보안 설정 열기")),
 
+  cloudMonitor: (u: User, i: { name: string; url: string; up: boolean; status: number }) => send(u, i.up ? `${i.name}이(가) 다시 열려요` : `${i.name}이(가) 멈췄어요`,
+    p(`${esc(i.url)} 주소가 ${i.up ? "다시 정상으로 응답해요." : i.status ? `오류 ${i.status}로 응답해요.` : "응답하지 않아요."}`) + button(cloudUrl("/cloud/monitor"), "상태 보기"), { title: i.up ? "다시 정상" : "사이트 멈춤", body: `${i.name}: ${i.up ? "다시 열려요." : "응답하지 않아요."}` }),
+  cloudCronStopped: (u: User, i: { name: string }) => send(u, `"${i.name}" 예약을 멈췄어요`, p(`"${esc(i.name)}" 예약이 20번 이어서 실패해서 멈췄어요. 주소를 확인하고 다시 켜 주세요.`) + button(cloudUrl("/cloud/cron"), "예약 보기"), { title: "예약 멈춤", body: `"${i.name}" 예약이 계속 실패해서 멈췄어요.` }),
   domainExpiring: (u: User, i: { name: string; zoneId: string; days: number; price: number; short: number }) => send(u, `${i.name} 도메인이 ${i.days}일 뒤에 만료돼요`,
     p(`${esc(i.name)} 도메인의 기간이 ${i.days}일 남았어요. 만료되면 사이트와 메일이 멈추고, 시간이 지나면 다른 사람이 살 수 있어요.`) +
     p(i.short ? `자동 연장을 켜 두셨지만 포인트가 ${i.short.toLocaleString("ko-KR")}점 모자라요. 충전하시면 자동으로 연장돼요.` : `1년 연장은 ${won(i.price)}이에요.`) +

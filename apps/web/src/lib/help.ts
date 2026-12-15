@@ -85,6 +85,7 @@ export const DOC_CATS: DocCat[] = [
   { id: "db", name: "데이터베이스", img: "/img/database.webp" },
   { id: "manage", name: "서버 관리", img: "/img/apps.webp" },
   { id: "domains", name: "도메인", img: "/img/landing/domain.webp" },
+  { id: "cloud", name: "클라우드", img: "/img/database.webp" },
   { id: "security", name: "보안 · 계정", img: "/img/vps.webp" },
   { id: "business", name: "팀 · 회사", img: "/img/apps.webp" },
 ];
@@ -512,6 +513,46 @@ DNS 레코드의 '프록시'를 켜면 방문자에게 진짜 서버 주소가 �
 IP, 나라, 경로로 막거나 확인 화면을 보여 줄 수 있어요.
 
 > 프록시는 웹사이트용이에요. 마인크래프트 주소에는 켜지 마세요. 게임 서버는 Audefend 가 따로 막아요.
+` },
+
+  // 클라우드
+  { slug: "cloud", cat: "cloud", minutes: 6, title: "Audest Cloud API", desc: "저장소, 데이터, 대기열, 비밀 값, 로그를 API로 써요.", body: `
+## 시작하기
+[콘솔](https://cloud.audest.kr/cloud/keys)에서 액세스 키를 만들고 모든 요청에 넣어요.
+
+\`Authorization: Bearer adk_...\`
+
+주소는 \`https://api.audest.kr\` 로 시작해요. 한 계정이 1분에 1,200번까지 부를 수 있어요.
+
+## 저장소
+- 올리기: \`PUT /v1/storage/저장소/파일\` (내용을 그대로 보내요. 하나에 25MB)
+- 받기: \`GET /v1/storage/저장소/파일\`
+- 지우기: \`DELETE /v1/storage/저장소/파일\`
+- 목록: \`GET /v1/storage/저장소?prefix=img/\`
+
+공개 저장소의 파일은 \`https://api.audest.kr/files/저장소/파일\` 로 누구나 볼 수 있어요. HTML과 SVG는 안전을 위해 바로 열리지 않고 내려받아져요.
+
+## 데이터
+- 저장: \`PUT /v1/data/표/키\` 에 \`{"value": ..., "ttl": 3600}\` (ttl은 초, 없으면 계속 보관)
+- 읽기: \`GET /v1/data/표/키\`
+- 지우기: \`DELETE /v1/data/표/키\`
+- 목록: \`GET /v1/data/표?prefix=user:&after=마지막키\`
+
+## 대기열
+- 보내기: \`POST /v1/queues/이름/messages\` 에 \`{"body": "할 일", "delay": 10}\`
+- 받기: \`GET /v1/queues/이름/messages?max=10\`
+- 끝냄: \`DELETE /v1/queues/이름/messages?receipt=받은값\`
+
+받은 메시지는 처리 시간 동안 숨겨져요. 그 안에 '끝냄'을 부르지 않으면 다시 나와요. 정한 횟수만큼 실패하면 실패함으로 가요. 같은 메시지가 두 번 올 수 있으니, 두 번 처리해도 괜찮게 만들어 주세요.
+
+## 비밀 값
+- 읽기: \`GET /v1/secrets/이름\`
+
+## 로그
+- 보내기: \`POST /v1/logs/묶음\` 에 \`{"level": "error", "message": "..."}\` 또는 \`{"lines": [...]}\`
+
+## 예약 실행
+콘솔에서 만들어요. 시간은 한국 시간이고, 30초 안에 200번대나 300번대로 답하면 성공이에요. 20번 이어서 실패하면 멈추고 메일로 알려 드려요.
 ` },
 
   // 팀 · 회사

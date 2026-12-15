@@ -34,7 +34,7 @@ export function QrLogin({ open, onClose, onDone }: { open: boolean; onClose: () 
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qr.image} alt="로그인 QR 코드" width={220} height={220} className="rounded-2xl bg-white p-2" />
             <div><div className="text-xs text-muted">휴대폰에 적을 숫자</div><div className="text-4xl font-black tracking-widest">{qr.number}</div></div>
-            <p className="max-w-sm text-sm text-muted">Audest에 로그인한 휴대폰의 카메라로 QR 을 찍고, 위 숫자를 적으면 이 컴퓨터가 로그인돼요. 2분 동안 쓸 수 있어요.</p>
+            <p className="max-w-sm text-sm text-muted">로그인한 휴대폰으로 찍고 숫자를 적어 주세요.</p>
           </>
         ) : <div className="skeleton h-[220px] w-[220px]" />}
       </div>
