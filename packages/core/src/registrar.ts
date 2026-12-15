@@ -92,7 +92,7 @@ export async function fulfillDomain(order: { id: string; userId: string; payload
     try {
       const r = await opRegister(domain, order.payload.years ?? 1, z!.nameServers);
       const exp = r.expiration_date ? new Date(r.expiration_date) : new Date(Date.now() + (order.payload.years ?? 1) * 365 * 86400_000);
-      await db.update(t.dnsZones).set({ status: "PENDING", expiresAt: exp }).where(eq(t.dnsZones.id, z!.id));
+      await db.update(t.dnsZones).set({ status: "PENDING", expiresAt: exp, extras: { ...z!.extras, registrarId: r.id, transferLock: true } }).where(eq(t.dnsZones.id, z!.id));
       await notify("payment", "도메인 등록 완료 (OpenProvider)", `${domain} · ${order.payload.years ?? 1}년`, [{ name: "주문", value: order.id }]).catch(() => undefined);
       return z!;
     } catch (e) {

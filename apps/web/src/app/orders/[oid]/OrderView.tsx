@@ -7,7 +7,7 @@ import { Button, Card, Loading, StatusBadge, useApi, useAction, Copy, cx } from 
 import { OrderDocs, type Docs } from "./OrderDocs";
 
 type Crypto = { asset: string; address: string; amountCrypto: string; status: string; expiresAt: string; txHash: string | null };
-type Order = { id: string; type: string; status: string; method: string; amountKrw: number; discountKrw: number; depositorName: string | null; createdAt: string; expiresAt: string; payload: { serverId?: string; discountLabel?: string }; banks: { bankName: string; accountNo: string; holder: string }[]; crypto: Crypto | null; preorder: { status: string } | null; grobleUrl: string | null; failReason: string | null; docs: Docs | null };
+type Order = { id: string; type: string; status: string; method: string; amountKrw: number; discountKrw: number; depositorName: string | null; createdAt: string; expiresAt: string; payload: { renewZoneId?: string; serverId?: string; discountLabel?: string }; banks: { bankName: string; accountNo: string; holder: string }[]; crypto: Crypto | null; preorder: { status: string } | null; grobleUrl: string | null; failReason: string | null; docs: Docs | null };
 type Rate = { asset: string; label: string; krw: number };
 
 const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
@@ -45,7 +45,7 @@ export function OrderView({ id }: { id: string }) {
         <div className="mt-3 text-sm text-muted">{d.status === "PENDING" ? `${dt(d.expiresAt)} 까지 결제해 주세요` : dt(d.createdAt)}</div>
       </div>
 
-      {d.status === "FULFILLED" && <div className="text-center"><Link href={d.type === "DOMAIN" ? "/domains" : d.payload.serverId ? `/servers/${d.payload.serverId}` : "/servers"} className="inline-block rounded-full bg-white px-7 py-3 text-sm font-bold text-[#05060a]">{d.type === "DOMAIN" ? "내 도메인으로 이동" : d.payload.serverId ? "서버로 이동" : "내 서버로 이동"}</Link></div>}
+      {d.status === "FULFILLED" && <div className="text-center"><Link href={d.type === "DOMAIN" ? (d.payload.renewZoneId ? `/domains/${d.payload.renewZoneId}?tab=care` : "/domains") : d.payload.serverId ? `/servers/${d.payload.serverId}` : "/servers"} className="inline-block rounded-full bg-white px-7 py-3 text-sm font-bold text-[#05060a]">{d.type === "DOMAIN" ? "내 도메인으로 이동" : d.payload.serverId ? "서버로 이동" : "내 서버로 이동"}</Link></div>}
       {d.status === "PAID" && <Card><p className="text-sm">{d.preorder?.status === "WAITING" ? "결제가 확인되었어요. 현재 노드 수용량이 부족해 선주문 대기 중이며, 자리가 생기면 자동으로 서버가 만들어져요." : d.failReason ? `처리 중 오류가 발생했어요. 고객센터에 문의하세요. (${d.failReason})` : "결제가 확인되어 처리 중이에요."}</p></Card>}
 
       {d.docs && <OrderDocs orderId={d.id} email={me.data?.email ?? null} docs={d.docs} reload={o.reload} />}

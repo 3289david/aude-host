@@ -492,6 +492,8 @@ export type OrderPayload = {
   /** 도메인 주문 */
   domain?: string;
   years?: number;
+  /** 이미 산 도메인 연장 */
+  renewZoneId?: string;
   workspaceId?: string;
   planId?: string;
   serverId?: string;
@@ -1150,7 +1152,7 @@ export const dnsZones = pgTable("dns_zones", {
   nameServers: text("name_servers").array().notNull().default([]),
   purchased: boolean("purchased").notNull().default(false),
   expiresAt: ts("expires_at"),
-  autoRenew: boolean("auto_renew").notNull().default(true),
+  autoRenew: boolean("auto_renew").notNull().default(false),
   /** 방화벽 · 속도 제한 · 리디렉션 · 상태 확인 설정 (이걸로 Cloudflare 규칙을 만든다) */
   extras: jsonb("extras").$type<ZoneExtras>().notNull().default({}),
   createdAt: createdAt(),
@@ -1160,6 +1162,18 @@ export type ZoneExtras = {
   rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge" };
   redirects?: { from: string; to: string; code: 301 | 302 }[];
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number; downSince?: string };
+  /** 등록 업체의 도메인 번호 */
+  registrarId?: number;
+  /** 관리 잠금: 켜져 있으면 설정을 바꿀 수 없다 */
+  protect?: boolean;
+  /** 이전 잠금 (없으면 켜진 것으로 본다) */
+  transferLock?: boolean;
+  whoisPrivacy?: boolean;
+  /** 다른 곳의 네임서버를 쓸 때 */
+  customNs?: string[];
+  dnssec?: "on";
+  /** DS 를 지운 때. 이틀 뒤 서명도 끈다 */
+  dnssecOffAt?: string;
 };
 
 /** 내 도메인으로 메일 보내기 (DKIM 서명) */

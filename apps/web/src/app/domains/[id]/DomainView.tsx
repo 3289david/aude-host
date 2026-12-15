@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Care, DnsTools } from "./Care";
 import { api, dt } from "@/lib/api";
 import { navTo } from "@/components/TopLoader";
 import { Button, Input, Loading, useApi, useAction, Badge, Toggle, Copy, cx, ask } from "@/components/ui";
@@ -10,13 +11,14 @@ type Extras = {
   firewall?: { blockIps?: string[]; allowIps?: string[]; blockCountries?: string[]; challengeCountries?: string[]; blockPaths?: string[] };
   rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge" };
   redirects?: { from: string; to: string; code: 301 | 302 }[];
+  protect?: boolean; dnssec?: "on";
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number };
 };
 type Zone = { id: string; name: string; status: string; nameServers: string[]; purchased: boolean; workspaceId: string | null; ownerId: string; expiresAt: string | null; extras: Extras };
 type Rec = { id: string; type: string; name: string; content: string; proxied: boolean; proxiable: boolean; ttl: number; priority?: number };
-type Tab = "overview" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics";
+type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics";
 
-const TABS: [Tab, string][] = [["overview", "개요"], ["dns", "DNS"], ["security", "보안"], ["speed", "속도 · SSL"], ["redirects", "리디렉션"], ["mail", "메일"], ["analytics", "통계"]];
+const TABS: [Tab, string][] = [["overview", "개요"], ["care", "등록 · 보호"], ["dns", "DNS"], ["security", "보안"], ["speed", "속도 · SSL"], ["redirects", "리디렉션"], ["mail", "메일"], ["analytics", "통계"]];
 
 function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -29,7 +31,8 @@ function Box({ title, sub, actions, children }: { title: string; sub?: string; a
 
 export function DomainView({ id, home }: { id: string; /** 목록으로 돌아갈 주소 */ home: string }) {
   const z = useApi<Zone>(`/api/zones/${id}`);
-  const [tab, setTab] = useState<Tab>("overview");
+  const want = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>(TABS.find(([k]) => k === want)?.[0] ?? "overview");
   if (!z.data) return <Loading error={z.error} />;
   const d = z.data;
   const [label, tone] = STATUS[d.status] ?? [d.status, "warn"];
@@ -44,8 +47,9 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
       </div>
       <div key={tab} className="tab-in-r space-y-5">
         {tab === "overview" && <Overview z={d} reload={z.reload} home={home} />}
-        {tab !== "overview" && !ready && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">네임서버 변경이 끝나야 이 설정을 쓸 수 있어요. 개요 탭에서 네임서버를 확인해 주세요.</p>}
-        {ready && tab === "dns" && <Dns id={id} name={d.name} />}
+        {tab === "care" && <Care id={id} name={d.name} />}
+        {!["overview", "care", "dns"].includes(tab) && !ready && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">네임서버 변경이 끝나야 이 설정을 쓸 수 있어요. 개요 탭에서 네임서버를 확인해 주세요.</p>}
+        {tab === "dns" && <Dns id={id} name={d.name} live={ready} locked={!!d.extras.protect} />}
         {ready && tab === "security" && <Security z={d} reload={z.reload} />}
         {ready && tab === "speed" && <Speed id={id} />}
         {ready && tab === "redirects" && <Redirects z={d} reload={z.reload} />}
@@ -95,8 +99,9 @@ function Overview({ z, reload, home }: { z: Zone; reload: () => Promise<unknown>
   );
 }
 
-const EMPTY = { type: "A", name: "", content: "", proxied: true, priority: 10 };
-function Dns({ id, name }: { id: string; name: string }) {
+const EMPTY = { type: "A", name: "", content: "", proxied: true, priority: 10, ttl: 1 };
+const HINT: Record<string, string> = { A: "IPv4 주소", AAAA: "IPv6 주소", CNAME: "대상 도메인", MX: "메일 서버", SRV: "0 5 25565 play.example.com", CAA: "0 issue letsencrypt.org", NS: "네임서버" };
+function Dns({ id, name, live, locked }: { id: string; name: string; live: boolean; locked: boolean }) {
   const list = useApi<Rec[]>(`/api/zones/${id}/records`);
   const { busy, run } = useAction();
   const [f, setF] = useState(EMPTY);
@@ -104,20 +109,24 @@ function Dns({ id, name }: { id: string; name: string }) {
   if (!list.data) return <Loading error={list.error} />;
   const proxiable = ["A", "AAAA", "CNAME"].includes(f.type);
   const save = () => run("save", async () => {
-    await api(`/api/zones/${id}/records`, { method: edit ? "PUT" : "POST", body: { ...f, proxied: proxiable ? f.proxied : undefined, priority: f.type === "MX" ? f.priority : undefined, ...(edit ? { recordId: edit } : {}) } });
+    await api(`/api/zones/${id}/records`, { method: edit ? "PUT" : "POST", body: { ...f, ttl: proxiable && f.proxied ? 1 : f.ttl, proxied: proxiable ? f.proxied : undefined, priority: f.type === "MX" ? f.priority : undefined, ...(edit ? { recordId: edit } : {}) } });
     setF(EMPTY); setEdit(null); await list.reload();
   }, edit ? "레코드를 고쳤어요." : "레코드를 넣었어요.");
   const short = (n: string) => (n === name ? "@" : n.replace(`.${name}`, ""));
   return (
+    <>
+    {locked && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">관리 잠금이 켜져 있어서 볼 수만 있어요. 바꾸려면 &apos;등록 · 보호&apos; 탭에서 잠금을 풀어 주세요.</p>}
+    {!locked && <DnsTools id={id} name={name} reload={list.reload} live={live} />}
     <Box title={`DNS 레코드 ${list.data.length}개`} sub="주황 구름(프록시)을 켜면 진짜 서버 IP 가 숨겨지고, 공격 막기 · 캐시 · SSL 이 함께 켜져요.">
       <div className="grid gap-2 rounded-2xl border border-line bg-white/[0.02] p-3 sm:grid-cols-[100px_1fr_2fr_auto]">
         <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className="rounded-xl border border-line bg-[#0d0f18] px-2 py-2 text-sm">{["A", "AAAA", "CNAME", "TXT", "MX", "SRV", "CAA", "NS"].map((t) => <option key={t}>{t}</option>)}</select>
         <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="이름 (@ 는 루트)" />
-        <Input value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} placeholder={f.type === "A" ? "IPv4 주소" : f.type === "CNAME" ? "대상 도메인" : f.type === "MX" ? "메일 서버" : "값"} />
+        <Input value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} placeholder={HINT[f.type] ?? "값"} />
         <Button loading={busy === "save"} disabled={!f.content.trim()} onClick={() => void save()}>{edit ? "고치기" : "넣기"}</Button>
         <div className="flex flex-wrap items-center gap-4 sm:col-span-4">
           {proxiable && <Toggle checked={f.proxied} onChange={(v) => setF({ ...f, proxied: v })} label="프록시 (IP 숨기기 · 공격 막기)" />}
           {f.type === "MX" && <label className="flex items-center gap-2 text-sm text-muted">우선순위 <input type="number" value={f.priority} onChange={(e) => setF({ ...f, priority: Number(e.target.value) })} className="w-20 rounded-lg border border-line bg-[#0d0f18] px-2 py-1 text-white" /></label>}
+          <label className="flex items-center gap-2 text-sm text-muted">반영 시간(TTL) <select value={f.ttl} disabled={proxiable && f.proxied} onChange={(e) => setF({ ...f, ttl: Number(e.target.value) })} className="rounded-lg border border-line bg-[#0d0f18] px-2 py-1 text-white disabled:opacity-50">{[[1, "자동"], [60, "1분"], [300, "5분"], [3600, "1시간"], [86400, "하루"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           {edit && <button className="text-sm text-muted" onClick={() => { setEdit(null); setF(EMPTY); }}>취소</button>}
         </div>
       </div>
@@ -128,12 +137,13 @@ function Dns({ id, name }: { id: string; name: string }) {
             <span className="w-32 shrink-0 truncate font-mono">{short(r.name)}</span>
             <span className="min-w-0 flex-1 truncate font-mono text-muted">{r.type === "MX" ? `${r.priority} ` : ""}{r.content}</span>
             {r.proxiable && <span title={r.proxied ? "프록시 켜짐: IP 숨김" : "DNS 만"} className={cx("text-lg", r.proxied ? "text-[#f6821f]" : "text-white/30")}>☁</span>}
-            <button className="text-xs text-muted hover:text-white" onClick={() => { setEdit(r.id); setF({ type: r.type, name: short(r.name), content: r.content, proxied: r.proxied, priority: r.priority ?? 10 }); }}>고치기</button>
+            <button className="text-xs text-muted hover:text-white" onClick={() => { setEdit(r.id); setF({ type: r.type, name: short(r.name), content: r.content, proxied: r.proxied, priority: r.priority ?? 10, ttl: [60, 300, 3600, 86400].includes(r.ttl) ? r.ttl : 1 }); }}>고치기</button>
             <button className="text-xs text-muted hover:text-bad" onClick={() => void (async () => { if (await ask.confirm(`${r.type} ${short(r.name)} 레코드를 지울까요?`)) await run(`d${r.id}`, async () => { await api(`/api/zones/${id}/records`, { method: "DELETE", body: { recordId: r.id } }); await list.reload(); }, "지웠어요."); })()}>지우기</button>
           </li>
         ))}
       </ul>
     </Box>
+    </>
   );
 }
 
@@ -188,8 +198,8 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
       </Box>
       <Box title="DNSSEC" sub="DNS 응답을 서명해서 가짜 DNS 로 사용자를 빼돌리는 공격을 막아요.">
         <div className="space-y-3">
-          <Toggle checked={s.data.dnssec.status === "active" || s.data.dnssec.status === "pending"} onChange={(v) => void run("dnssec", async () => { await setKind(z.id, { kind: "dnssec", on: v }); await s.reload(); }, v ? "DNSSEC 를 켰어요." : "DNSSEC 를 껐어요.")} label="DNSSEC" />
-          {s.data.dnssec.ds && !z.purchased && <div className="text-sm"><p className="text-muted">도메인을 산 곳에 아래 DS 레코드를 넣어 주세요.</p><div className="mt-1 flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{s.data.dnssec.ds}</span><Copy text={s.data.dnssec.ds} /></div></div>}
+          <Toggle checked={z.extras.dnssec === "on"} onChange={(v) => void run("dnssec", async () => { if (!v && !z.purchased && !(await ask.confirm("도메인을 산 곳에서 DS 레코드를 먼저 지웠나요? 지우지 않고 끄면 이틀 뒤부터 사이트가 안 열려요."))) return; await setKind(z.id, { kind: "dnssec", on: v }); await Promise.all([s.reload(), reload()]); }, v ? "DNSSEC 를 켰어요." : "DNSSEC 를 끄고 있어요. 완전히 꺼지는 데 이틀이 걸려요.")} label="DNSSEC" />
+          {z.extras.dnssec === "on" && s.data.dnssec.ds && !z.purchased && <div className="text-sm"><p className="text-muted">도메인을 산 곳에 아래 DS 레코드를 넣어 주세요.</p><div className="mt-1 flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{s.data.dnssec.ds}</span><Copy text={s.data.dnssec.ds} /></div></div>}
         </div>
       </Box>
     </>

@@ -53,11 +53,27 @@ export async function opRegister(domain: string, years: number, nameServers: str
   return op<{ id: number; status: string; expiration_date?: string }>("POST", "/domains", {
     domain: split(domain), period: Math.max(1, Math.min(10, years)),
     owner_handle: handle, admin_handle: handle, tech_handle: handle, billing_handle: handle,
-    name_servers: nameServers.map((name) => ({ name })), autorenew: "off",
+    name_servers: nameServers.map((name) => ({ name })), autorenew: "off", is_locked: true,
   });
 }
 
 /** 기간 연장 */
 export async function opRenew(domainId: number, years: number) {
   return op<{ status: string }>("POST", `/domains/${domainId}/renew`, { period: years });
+}
+
+/** 이름으로 도메인 번호 찾기 */
+export async function opFind(domain: string): Promise<number | null> {
+  const d = await op<{ results?: { id: number; domain: { name: string; extension: string } }[] }>("GET", `/domains?full_name=${encodeURIComponent(domain)}&limit=5`);
+  return d.results?.find((x) => `${x.domain.name}.${x.domain.extension}` === domain)?.id ?? null;
+}
+/** 네임서버 · 이전 잠금 · 등록자 정보 숨기기 · DNSSEC */
+export const opUpdate = (id: number, patch: Record<string, unknown>) => op<{ status: string }>("PUT", `/domains/${id}`, patch);
+export async function opAuthCode(id: number): Promise<string | null> {
+  return (await op<{ auth_code?: string }>("GET", `/domains/${id}/authcode`)).auth_code || null;
+}
+export async function opInfo(id: number) {
+  const d = await op<{ is_locked?: boolean; is_private_whois_enabled?: boolean; expiration_date?: string; name_servers?: { name: string }[] }>("GET", `/domains/${id}`);
+  const exp = d.expiration_date ? new Date(d.expiration_date.replace(" ", "T") + (/[zZ]|[+-]\d\d:/.test(d.expiration_date) ? "" : "Z")) : null;
+  return { locked: !!d.is_locked, whoisPrivacy: !!d.is_private_whois_enabled, expiresAt: exp && !isNaN(exp.getTime()) ? exp : null, nameServers: (d.name_servers ?? []).map((x) => x.name.toLowerCase()) };
 }

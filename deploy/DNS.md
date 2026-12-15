@@ -5,6 +5,19 @@
 
 예시 값: 게이트웨이 1 = `203.0.113.10`, 게이트웨이 2 = `198.51.100.20`, Tunnel ID = `abcd-1234`.
 
+## 0. 포트포워딩으로 직접 받기 (지금 쓰는 방식)
+
+터널을 만들지 않아요. 2번(Tunnel)과 3번 표의 `cfargotunnel.com` 줄은 건너뛰어요.
+
+1. 공유기에서 **TCP 80 · 443** 을 서버 내부 IP 로 포트포워딩해요. 게임 서버 포트도 같은 방법으로 열어요.
+2. 서버에 Caddy 를 설치하고 `deploy/Caddyfile` 을 넣어요. `sudo apt install caddy` → `sudo cp deploy/Caddyfile /etc/caddy/Caddyfile` → `sudo systemctl reload caddy`
+3. `.env` 에 `WEB_DIRECT=1`, `CF_API_TOKEN`, `CF_ACCOUNT_ID` 를 넣고 `docker compose up -d` 로 켜요.
+   worker 가 서버 IP 를 알아내서 `audest.kr` 에 넣고, IP 가 바뀌면 2분 안에 고쳐요. 고정 IP 면 `SERVER_IP` 에 적어도 돼요.
+4. Cloudflare › SSL/TLS › 모드는 **전체(Full)** 예요.
+
+- 웹 주소는 프록시를 켜 둬서 손님에게 서버 IP 가 보이지 않아요. 게임 · SSH 주소는 프록시를 쓸 수 없어서 IP 가 보여요.
+- 인터넷 회사가 공인 IP 를 주지 않는 회선(CGNAT)이면 포트포워딩이 되지 않아요. 공유기의 WAN IP 와 worker 로그의 IP 가 같은지 확인해 주세요.
+
 ## 1. Cloudflare API 토큰
 
 Cloudflare › 내 프로필 › API 토큰 › 만들기 (사용자 지정). 권한:
@@ -38,7 +51,7 @@ Cloudflare › Zero Trust › 네트워크 › 터널 › 터널 만들기 (Clou
 | --- | --- | --- | --- | --- |
 | `audest.kr` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 (주황) | 점검 › "웹 주소를 Tunnel 로" |
 | `dash` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 |
-| `accounts` · `domain` · `business` · `dash.business` · `docs` · `api` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`ACCOUNTS_URL` · `DOMAIN_URL` · `BUSINESS_URL` · `BUSINESS_DASH_URL` · `DOCS_URL` · `API_URL`, ENTERPRISE.md) |
+| `accounts` · `domain` · `business` · `business-dash` · `docs` · `api` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`ACCOUNTS_URL` · `DOMAIN_URL` · `BUSINESS_URL` · `BUSINESS_DASH_URL` · `DOCS_URL` · `API_URL`, ENTERPRISE.md) |
 | `panel` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`SHIELD_PANEL_ORIGIN` 필요) |
 | `node1` (Wings) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`CF_TUNNEL_EXTRA` 필요) |
 | `proxy` (고객 도메인용) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 직접 (`CF_TUNNEL_EXTRA=proxy.audest.kr=http://localhost:3000`) |

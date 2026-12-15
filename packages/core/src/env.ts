@@ -22,7 +22,7 @@ const at = (base: string | undefined, path: string) => `${(base || process.env.A
 export const accountsUrl = (path = "") => at(process.env.ACCOUNTS_URL, path);
 /** domain.audest.kr: Audest Domains */
 export const domainUrl = (path = "") => at(process.env.DOMAIN_URL, path);
-/** dash.business.audest.kr: 워크스페이스 · 기업 관리 (안 정하면 business 주소에서) */
+/** business-dash.audest.kr: 워크스페이스 · 기업 관리 (안 정하면 business 주소에서) */
 export const businessDashUrl = (path = "") => at(process.env.BUSINESS_DASH_URL || process.env.BUSINESS_URL, path);
 /** docs.audest.kr: 사용 가이드 · 자주 묻는 질문 · API 문서 ("/identity" 처럼 글 이름만) */
 export const docsUrl = (path = "/") => (process.env.DOCS_URL ? at(process.env.DOCS_URL, path) : at(process.env.MARKETING_URL, /^\/faq/.test(path) ? path : `/docs${path === "/" ? "" : path}`));

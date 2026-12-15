@@ -103,7 +103,7 @@ export function AdminShield() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1"><h2 className="text-lg font-bold">Cloudflare (무료 플랜)</h2><p className="mt-1 text-sm text-muted">DNS · 프록시 · DDoS · Bot Fight · Rate Limit 1개 · Tunnel. 고객별 규칙은 웹 Shield 에서 적용해요.</p></div>
           <button disabled={!x.cloudflare.ready || busy === "baseline"} onClick={() => void act({ action: "baseline" }, "권장 설정을 적용했어요.")} className={ghost}>권장 설정 적용</button>
-          <button disabled={!x.cloudflare.tunnel || busy === "tunnel"} onClick={() => void act({ action: "tunnel" }, "Tunnel 경로를 맞췄어요.")} className={ghost}>Tunnel 동기화</button>
+          {x.cloudflare.tunnel && <button disabled={!x.cloudflare.tunnel || busy === "tunnel"} onClick={() => void act({ action: "tunnel" }, "Tunnel 경로를 맞췄어요.")} className={ghost}>Tunnel 동기화</button>}
         </div>
         {!x.cloudflare.ready ? <p className="mt-4 text-sm text-warn">CF_API_TOKEN 을 넣으면 연결돼요.</p> : (
           <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -119,7 +119,7 @@ export function AdminShield() {
             ))}
           </div>
         )}
-        {!x.cloudflare.tunnel && x.cloudflare.ready && <p className="mt-3 text-xs text-muted">Tunnel 을 쓰려면 CF_ACCOUNT_ID · CF_TUNNEL_ID 를 넣어 주세요.</p>}
+        {!x.cloudflare.tunnel && x.cloudflare.ready && <p className="mt-3 text-xs text-muted">웹은 포트포워딩으로 이 서버가 직접 받아요. (.env 의 WEB_DIRECT=1)</p>}
       </section>
 
       {/* 차단 */}

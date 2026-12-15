@@ -33,6 +33,6 @@ open(Number(process.env.MARKETING_PORT ?? 3001), "audest.kr (랜딩)");
 open(3002, "accounts.audest.kr");
 open(3003, "domain.audest.kr");
 open(3004, "business.audest.kr (소개)");
-open(3005, "dash.business.audest.kr");
+open(3005, "business-dash.audest.kr");
 open(3006, "api.audest.kr");
 open(3007, "docs.audest.kr");

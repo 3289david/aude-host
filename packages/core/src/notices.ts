@@ -2,7 +2,7 @@
 // 메일이 늦거나 실패해도 하던 일은 그대로 진행한다 (부르는 쪽은 기다리지 않아도 된다).
 import { db, t, eq } from "@aude/db";
 import { sendMail, button, escapeHtml as esc } from "./mail";
-import { appUrl, accountsUrl } from "./env";
+import { appUrl, accountsUrl, domainUrl } from "./env";
 
 type User = { id: string; email: string; name: string; deletedAt?: Date | null; mailPrefs?: Partial<Record<MailKind, boolean>> | null };
 /** 사용자가 끌 수 있는 메일 종류. 결제 · 보안 · 비밀번호 · 탈퇴 메일은 끌 수 없다 */
@@ -38,6 +38,16 @@ export const notices = {
     `<table cellpadding="0" cellspacing="0" style="margin:8px 0 14px;font-size:14px"><tr><td style="color:#77756d;padding-right:14px">기기</td><td>${esc(info.device)}</td></tr><tr><td style="color:#77756d;padding-right:14px">IP</td><td>${esc(info.ip)}</td></tr><tr><td style="color:#77756d;padding-right:14px">시각</td><td>${esc(info.at.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }))}</td></tr></table>` +
     p("본인이 맞으면 이 메일은 무시해도 돼요. 본인이 아니면 바로 비밀번호를 바꾸고 로그인한 기기를 모두 로그아웃해 주세요.") +
     button(accountsUrl("/account?tab=security"), "보안 설정 열기")),
+
+  domainExpiring: (u: User, i: { name: string; zoneId: string; days: number; price: number; short: number }) => send(u, `${i.name} 도메인이 ${i.days}일 뒤에 만료돼요`,
+    p(`${esc(i.name)} 도메인의 기간이 ${i.days}일 남았어요. 만료되면 사이트와 메일이 멈추고, 시간이 지나면 다른 사람이 살 수 있어요.`) +
+    p(i.short ? `자동 연장을 켜 두셨지만 포인트가 ${i.short.toLocaleString("ko-KR")}점 모자라요. 충전하시면 자동으로 연장돼요.` : `1년 연장은 ${won(i.price)}이에요.`) +
+    button(domainUrl(`/domains/${i.zoneId}?tab=care`), "연장하기"), { title: "도메인 만료 예정", body: `${i.name} 도메인이 ${i.days}일 뒤에 만료돼요.` }, "expiry"),
+  domainRenewed: (u: User, i: { name: string; zoneId: string; until: Date; pending: boolean }) => send(u, `${i.name} 도메인을 연장했어요`,
+    p(i.pending ? `${esc(i.name)} 도메인의 연장 결제를 확인했어요. 담당자가 하루 이틀 안에 처리할게요.` : `${esc(i.name)} 도메인을 연장했어요.`) +
+    p(`새 만료일은 ${esc(i.until.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" }))}이에요.`) + button(domainUrl(`/domains/${i.zoneId}?tab=care`), "도메인 보기"), { title: "도메인 연장", body: `${i.name} 도메인을 연장했어요.` }),
+  domainTransferCode: (u: User, i: { name: string; zoneId: string }) => send(u, `${i.name} 도메인의 인증 코드를 요청했어요`,
+    p(`${esc(i.name)} 도메인을 다른 업체로 옮길 때 쓰는 인증 코드를 요청하셨어요.`) + p("본인이 한 일이 아니면 바로 비밀번호를 바꾸고 이전 잠금을 켜 주세요.") + button(domainUrl(`/domains/${i.zoneId}?tab=care`), "도메인 보호 열기")),
 
   autoRenewed: (u: User, info: { name: string; points: number; until: Date; label?: string }) => send(u, "서버를 자동으로 연장했어요",
     p(`"${esc(info.name)}" 서버를 포인트 ${won(info.points).replace("원", "")}점으로 30일 연장했어요.${info.label ? ` (${esc(info.label)} 적용)` : ""}`) +

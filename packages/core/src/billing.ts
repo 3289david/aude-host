@@ -74,6 +74,7 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
     case "POOL_UPGRADE":
       return (await quotePoolUpgrade(userId, payload.poolId ?? "", { memoryMb: Number(payload.memoryMb), cpuPercent: Number(payload.cpuPercent) })).krw;
     case "DOMAIN": {
+      if (payload.renewZoneId) return (await import("./domainCare")).quoteRenewal(payload.renewZoneId, userId, Math.max(1, Math.min(10, Math.round(payload.years ?? 1))));
       const domain = (payload.domain ?? "").toLowerCase();
       if (!domain) throw new Error("도메인을 골라 주세요.");
       const r = (await searchDomains(domain)).find((x) => x.domain === domain);
@@ -222,7 +223,8 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
         await changePoints(order.userId, p.points ?? 0, "charge", order.id, { dedupe: true });
         break;
       case "DOMAIN":
-        await fulfillDomain({ id: order.id, userId: order.userId, payload: p });
+        if (p.renewZoneId) await (await import("./domainCare")).fulfillRenewal({ id: order.id, payload: p });
+        else await fulfillDomain({ id: order.id, userId: order.userId, payload: p });
         break;
     }
   } catch (e) {

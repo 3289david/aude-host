@@ -17,9 +17,17 @@ type U = { id: string; role?: string };
 export async function zoneAccess(zoneId: string, user: U, write = false): Promise<ZoneRow> {
   const z = await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, zoneId) });
   if (!z) throw new Error("도메인을 찾을 수 없어요.");
-  if (z.ownerId === user.id || user.role === "ADMIN") return z;
-  if (z.workspaceId) { await wsAccess(z.workspaceId, user, write ? "MEMBER" : "VIEWER"); return z; }
-  throw new Error("도메인을 찾을 수 없어요.");
+  const mine = z.ownerId === user.id || user.role === "ADMIN";
+  if (!mine && !z.workspaceId) throw new Error("도메인을 찾을 수 없어요.");
+  if (!mine) await wsAccess(z.workspaceId!, user, write ? "MEMBER" : "VIEWER");
+  if (write && z.extras.protect) throw new Error("관리 잠금이 켜져 있어요. '등록 · 보호' 탭에서 잠금을 풀고 다시 해 주세요.");
+  return z;
+}
+/** 소유자나 워크스페이스 관리자만 할 수 있는 일 (네임서버 · 잠금 · 옮기기). change 면 관리 잠금도 본다 */
+export async function zoneForOwner(zoneId: string, user: U, change = false): Promise<ZoneRow> {
+  const z = await zoneAccess(zoneId, user, change);
+  if (z.ownerId !== user.id && user.role !== "ADMIN") await wsAccess(z.workspaceId!, user, "ADMIN");
+  return z;
 }
 
 export async function listZones(user: U) {
@@ -74,7 +82,7 @@ export async function checkZone(zoneId: string, user: U) {
 export async function removeZone(zoneId: string, user: U) {
   const z = await zoneAccess(zoneId, user, true);
   if (z.ownerId !== user.id && user.role !== "ADMIN") await wsAccess(z.workspaceId!, user, "ADMIN");
-  if (z.purchased) throw new Error("Audest 에서 산 도메인은 지울 수 없어요. 다른 곳으로 옮기려면 고객지원에 알려 주세요.");
+  if (z.purchased) throw new Error("Audest 에서 산 도메인은 지울 수 없어요. 다른 곳으로 옮기려면 '등록 · 보호' 탭을 써 주세요.");
   if (z.cfZoneId) await cf("DELETE", `/zones/${z.cfZoneId}`).catch(() => undefined);
   await db.delete(t.dnsZones).where(eq(t.dnsZones.id, zoneId));
 }
@@ -102,9 +110,20 @@ export async function listRecords(zoneId: string, user: U) {
 function recBody(z: ZoneRow, r: RecInput) {
   if (!TYPES.includes(r.type)) throw new Error("지원하지 않는 레코드 종류예요.");
   const name = r.name.trim() === "@" || !r.name.trim() ? z.name : r.name.trim().endsWith(z.name) ? r.name.trim() : `${r.name.trim()}.${z.name}`;
-  const canProxy = ["A", "AAAA", "CNAME"].includes(r.type);
+  const canProxy = ["A", "AAAA", "CNAME"].includes(r.type), content = r.content.trim();
+  // SRV · CAA 는 값을 나눠서 보내야 한다: "0 5 25565 play.example.com" · '0 issue "letsencrypt.org"'
+  if (r.type === "SRV") {
+    const m = /^(\d+)\s+(\d+)\s+(\d+)\s+(\S+)$/.exec(content);
+    if (!m || +m[1]! > 65535 || +m[2]! > 65535 || +m[3]! > 65535) throw new Error("SRV 값은 '우선순위 가중치 포트 주소' 순서로 적어 주세요. (예: 0 5 25565 play.example.com)");
+    return { type: r.type, name, ttl: r.ttl ?? 1, data: { priority: +m[1]!, weight: +m[2]!, port: +m[3]!, target: m[4] }, comment: r.comment?.slice(0, 100) };
+  }
+  if (r.type === "CAA") {
+    const m = /^(\d+)\s+(issue|issuewild|iodef)\s+"?([^"]+)"?$/i.exec(content);
+    if (!m) throw new Error("CAA 값은 '0 issue letsencrypt.org' 처럼 적어 주세요.");
+    return { type: r.type, name, ttl: r.ttl ?? 1, data: { flags: +m[1]!, tag: m[2]!.toLowerCase(), value: m[3] }, comment: r.comment?.slice(0, 100) };
+  }
   return {
-    type: r.type, name, content: r.content.trim(), ttl: r.ttl ?? 1, proxied: canProxy ? !!r.proxied : undefined,
+    type: r.type, name, content, ttl: r.ttl ?? 1, proxied: canProxy ? !!r.proxied : undefined,
     ...(r.type === "MX" ? { priority: r.priority ?? 10 } : {}), ...(r.data ? { data: r.data } : {}), comment: r.comment?.slice(0, 100),
   };
 }
@@ -148,12 +167,6 @@ export async function setSetting(zoneId: string, user: U, key: SettingKey, value
 export async function setBotFight(zoneId: string, user: U, on: boolean) {
   const z = await zoneAccess(zoneId, user, true);
   await cf("PUT", `/zones/${cfz(z)}/bot_management`, { fight_mode: on });
-}
-
-/** DNSSEC 켜기 · 끄기. 켜면 도메인 등록 업체에 넣을 DS 레코드를 돌려준다 */
-export async function setDnssec(zoneId: string, user: U, on: boolean) {
-  const z = await zoneAccess(zoneId, user, true);
-  return cf<{ status: string; ds?: string }>("PATCH", `/zones/${cfz(z)}/dnssec`, { status: on ? "active" : "disabled" });
 }
 
 export async function purgeCache(zoneId: string, user: U, files?: string[]) {
@@ -235,8 +248,13 @@ export async function setUnderAttack(zoneId: string, user: U, on: boolean) {
   if (z.workspaceId) await audit(z.workspaceId, user.id, "zone.under_attack", { target: zoneId, meta: { on } });
 }
 
-async function saveExtras(z: ZoneRow, patch: Partial<ZoneExtras>) {
-  await db.update(t.dnsZones).set({ extras: { ...z.extras, ...patch } }).where(eq(t.dnsZones.id, z.id));
+/** 값이 undefined 인 것은 지운다. 그 사이 바뀐 다른 설정을 덮어쓰지 않게 최신 값에 합친다 */
+export async function saveExtras(z: ZoneRow, patch: Partial<ZoneExtras>): Promise<ZoneRow> {
+  return db.transaction(async (tx) => {
+    const [cur] = await tx.select().from(t.dnsZones).where(eq(t.dnsZones.id, z.id)).for("update");
+    const [row] = await tx.update(t.dnsZones).set({ extras: JSON.parse(JSON.stringify({ ...cur!.extras, ...patch })) as ZoneExtras }).where(eq(t.dnsZones.id, z.id)).returning();
+    return row!;
+  });
 }
 
 export async function setMonitor(zoneId: string, user: U, on: boolean, path = "/") {
@@ -340,9 +358,9 @@ export async function runZoneMonitors() {
       const owner = await db.query.users.findFirst({ where: eq(t.users.id, z.ownerId) });
       if (owner) {
         const { sendMail, button } = await import("./mail");
-        const { appUrl } = await import("./env");
+        const { domainUrl } = await import("./env");
         await sendMail(owner.email, ok ? `사이트가 다시 열려요: ${z.name}` : `사이트에 접속이 안 돼요: ${z.name}`,
-          `${ok ? "사이트가 다시 정상으로 응답해요." : `사이트가 응답하지 않아요 (상태 ${r?.status ?? "연결 실패"}). 서버가 켜져 있는지 확인해 주세요.`}${button(appUrl(`/domains/${z.id}`), "도메인 열기")}`).catch(() => undefined);
+          `${ok ? "사이트가 다시 정상으로 응답해요." : `사이트가 응답하지 않아요 (상태 ${r?.status ?? "연결 실패"}). 서버가 켜져 있는지 확인해 주세요.`}${button(domainUrl(`/domains/${z.id}`), "도메인 열기")}`).catch(() => undefined);
       }
     }
   }

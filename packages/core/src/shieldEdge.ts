@@ -180,3 +180,38 @@ export async function prepareStart(s: ServerRow) {
   if ((s.features?.proxyProtocol === true) === want) return;
   await setProxyProtocol(s, want);
 }
+
+// ───────── 터널 없이 포트포워딩으로 직접 받을 때 ─────────
+/** WEB_DIRECT=1: 웹은 공유기 포트포워딩(80 · 443)으로 이 서버가 바로 받는다 */
+export const webDirect = () => process.env.WEB_DIRECT === "1" && !process.env.CF_TUNNEL_ID;
+const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+/** 이 서버의 공인 IP. SERVER_IP 로 정하거나, 비우면 밖에서 보이는 IP 를 알아낸다 (집 인터넷은 IP 가 바뀐다) */
+export async function serverPublicIp(): Promise<string | null> {
+  if (process.env.SERVER_IP) return IPV4.test(process.env.SERVER_IP) ? process.env.SERVER_IP : null;
+  const text = await fetch("https://1.1.1.1/cdn-cgi/trace", { signal: AbortSignal.timeout(5000) }).then((r) => r.text()).catch(() => "");
+  const ip = /^ip=(.+)$/m.exec(text)?.[1]?.trim() ?? "";
+  return IPV4.test(ip) ? ip : null;
+}
+/** 대표 주소(audest.kr)의 A 레코드를 서버 IP 로 맞추고, 나머지 웹 주소가 없으면 대표 주소를 따라가게 넣는다. 이미 있는 하위 주소는 바꾸지 않는다 */
+export async function syncWebDns(): Promise<{ ip: string; changed: string[] } | null> {
+  if (!webDirect() || !cfReady()) return null;
+  const { mainHosts } = await import("./cloudflareShield");
+  const apex = (() => { try { return new URL(process.env.MARKETING_URL ?? "").hostname.toLowerCase(); } catch { return ""; } })();
+  const ip = await serverPublicIp();
+  if (!apex.includes(".") || !ip) return null;
+  const z = await zoneOfName(apex), changed: string[] = [];
+  const get = (name: string) => cf<Rec[]>("GET", `/zones/${z}/dns_records?name=${encodeURIComponent(name)}&per_page=100`);
+  const web = (await get(apex)).filter((r) => ["A", "CNAME"].includes(r.type));
+  if (web.length !== 1 || web[0]!.type !== "A" || web[0]!.content !== ip) {
+    if (web.length === 1 && web[0]!.type === "A") await cf("PATCH", `/zones/${z}/dns_records/${web[0]!.id}`, { content: ip });
+    else { for (const r of web) await cf("DELETE", `/zones/${z}/dns_records/${r.id}`); await cf("POST", `/zones/${z}/dns_records`, { type: "A", name: apex, content: ip, proxied: true, ttl: 1, comment: "Audest web (자동)" }); }
+    changed.push(apex);
+  }
+  for (const { hostname } of mainHosts()) {
+    if (hostname === apex || !hostname.endsWith(`.${apex}`)) continue;
+    if ((await get(hostname)).some((r) => ["A", "AAAA", "CNAME"].includes(r.type))) continue;
+    await cf("POST", `/zones/${z}/dns_records`, { type: "CNAME", name: hostname, content: apex, proxied: true, ttl: 1, comment: "Audest web (자동)" }); changed.push(hostname);
+  }
+  if (changed.length) await systemLog("info", "shield", `웹 주소를 서버 IP 에 맞췄어요: ${changed.join(", ")}`);
+  return { ip, changed };
+}

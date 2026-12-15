@@ -19,7 +19,7 @@ MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SP
 
 ## 인증서 로그인
 
-1. DNS: `cert.audest.kr` → Tunnel (다른 웹 주소와 같게)
+1. DNS: `cert.audest.kr` (다른 웹 주소와 같게)
 2. Cloudflare › SSL/TLS › 클라이언트 인증서 › 호스트에 `cert.audest.kr` 추가 (mTLS 켜기)
 3. Cloudflare › 규칙 › 관리형 변환 › **"TLS 클라이언트 인증 헤더 추가"** 켜기
 4. `.env`: `CERT_HOST=cert.audest.kr`, `NEXT_PUBLIC_CERT_LOGIN_URL=https://cert.audest.kr/api/auth/cert`, `APP_HOSTS=cert.audest.kr`
@@ -30,10 +30,10 @@ MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SP
 워크스페이스 › 보안 › 회사 SSO 에서 회사가 직접 설정해요 (OpenID Connect). 돌아올 주소는 `https://accounts.audest.kr/api/auth/sso/callback`.
 
 
-## 서비스별 주소 (accounts · domain · business · dash.business · docs · api)
+## 서비스별 주소 (accounts · domain · business · business-dash · docs · api)
 
-1. `.env`: `ACCOUNTS_URL=https://accounts.audest.kr`, `DOMAIN_URL=https://domain.audest.kr`, `BUSINESS_URL=https://business.audest.kr`, `BUSINESS_DASH_URL=https://dash.business.audest.kr`, `DOCS_URL=https://docs.audest.kr`, `API_URL=https://api.audest.kr`
-2. DNS · Tunnel: 관리자 › Audefend › **Tunnel 동기화** 와 점검의 "웹 주소를 Tunnel 로" 를 누르면 이 주소들도 `dash` 와 같게 들어가요.
+1. `.env`: `ACCOUNTS_URL=https://accounts.audest.kr`, `DOMAIN_URL=https://domain.audest.kr`, `BUSINESS_URL=https://business.audest.kr`, `BUSINESS_DASH_URL=https://business-dash.audest.kr`, `DOCS_URL=https://docs.audest.kr`, `API_URL=https://api.audest.kr`
+2. DNS: `.env` 에 `WEB_DIRECT=1` 을 넣고 worker 를 켜면 자동으로 맞춰져요 (`deploy/DNS.md` 의 '포트포워딩으로 직접 받기').
 3. 소셜 로그인 돌아올 주소를 각 개발자 화면에서 **추가**해요 (예전 dash 주소는 확인이 끝난 뒤 지워요).
    - Discord: `https://accounts.audest.kr/api/auth/discord/callback`
    - Google: `https://accounts.audest.kr/api/auth/google/callback`
@@ -41,12 +41,6 @@ MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SP
    - 카카오 · 네이버: `https://accounts.audest.kr/api/auth/kakao/callback`, `.../naver/callback` · `.env` 에 `KAKAO_CLIENT_ID/SECRET`, `NAVER_CLIENT_ID/SECRET` 을 넣으면 버튼이 나와요.
    - 회사 SSO 를 이미 쓰는 고객이 있으면 `https://accounts.audest.kr/api/auth/sso/callback` 로 바꿔 달라고 알려 주세요.
 4. 주소를 비워 두면 예전처럼 dash 에서 모두 동작해요.
-
-### audest.kr DNS 지금 상태 (2026-12-15)
-
-- `dash` · `accounts` · `domain` · `business` · `dash.business` · `docs` · `api` 는 `audest.kr` 로 가는 CNAME(프록시 켬)으로 넣어 뒀어요.
-- `audest.kr` 자체는 아직 비어 있어요. 터널을 만들고 `CF_TUNNEL_ID` 를 넣은 뒤 위의 버튼을 누르면 모두 터널로 바뀌어요.
-- **`dash.business.audest.kr` 은 인증서가 따로 필요해요.** 무료 인증서는 `*.audest.kr` 한 단계까지만 덮어요. Cloudflare › SSL/TLS › 엣지 인증서에서 Advanced Certificate Manager(유료)로 `*.business.audest.kr` 을 넣거나, `BUSINESS_DASH_URL` 을 `https://business-dash.audest.kr` 처럼 한 단계 주소로 바꿔 주세요.
 
 ## 기업 고객 켜기
 

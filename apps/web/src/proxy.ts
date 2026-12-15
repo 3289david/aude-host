@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
  *  - accounts.audest.kr (ACCOUNTS_URL): 로그인 · 계정 · 다른 서비스의 로그인(Audest Identity)
  *  - domain.audest.kr (DOMAIN_URL): Audest Domains (소개와 관리)
  *  - business.audest.kr (BUSINESS_URL): Audest Business 소개와 도입 문의
- *  - dash.business.audest.kr (BUSINESS_DASH_URL): 워크스페이스 · 기업 관리
+ *  - business-dash.audest.kr (BUSINESS_DASH_URL): 워크스페이스 · 기업 관리
  *  - docs.audest.kr (DOCS_URL): 사용 가이드 · 자주 묻는 질문 · API 문서. 글 주소는 docs.audest.kr/글이름
  *  - api.audest.kr (API_URL): 공개 API 와 밖에서 부르는 웹훅만
  *  - 그 밖의 호스트: 사용자 웹사이트 (/serve)

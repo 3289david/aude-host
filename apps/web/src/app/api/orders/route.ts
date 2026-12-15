@@ -15,7 +15,7 @@ const S = z.object({
     planId: z.string().optional(), serverId: z.string().optional(), serverName: z.string().max(60).optional(),
     eggId: z.string().optional(), presetId: z.string().optional(), newPlanId: z.string().optional(),
     credits: z.number().int().optional(), points: z.number().int().optional(),
-    domain: z.string().max(253).optional(), years: z.number().int().min(1).max(10).optional(), workspaceId: z.string().optional(),
+    domain: z.string().max(253).optional(), renewZoneId: z.string().max(60).optional(), years: z.number().int().min(1).max(10).optional(), workspaceId: z.string().optional(),
     poolId: z.string().optional(), memoryMb: z.number().int().optional(), diskMb: z.number().int().optional(), cpuPercent: z.number().int().optional(),
   }),
   couponCode: z.string().max(40).optional(),

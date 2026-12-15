@@ -2,7 +2,7 @@
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import { mapStep, mcAutoStep } from "@aude/core/mcExtras";
 import { ensurePolicy, syncPorts, endAutoAttacks, gatewaysActive } from "@aude/core/shield";
-import { syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setProxyProtocol } from "@aude/core/shieldEdge";
+import { syncWebDns, syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setProxyProtocol } from "@aude/core/shieldEdge";
 import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
@@ -52,6 +52,9 @@ every("zoneMonitors", 5 * 60_000, () => runZoneMonitors());
 every("autoRenew", 30 * 60_000, () => runAutoRenew());
 
 // ── 만료 / 갱신 알림 ──
+every("domainCare", 60 * 60_000, async () => { await (await import("@aude/core/domainCare")).runDomainCare(); });
+
+// ── 만료 ──
 every("expiry", 10 * 60_000, async () => {
   const now = new Date();
   const expired = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), lt(t.servers.expiresAt, now)));
@@ -173,6 +176,8 @@ every("shieldTunnel", 10 * 60_000, async () => {
   await syncCloudflareBans().catch((e) => systemLog("warn", "shield", String(e)));
 });
 // 엣지 DNS: 살아 있는 게이트웨이만 (게이트웨이가 죽으면 1~2분 안에 빠짐, TTL 60초)
+// 포트포워딩으로 직접 받을 때: IP 가 바뀌면 DNS 도 따라간다
+every("webDns", 2 * 60_000, async () => { await syncWebDns(); });
 every("shieldEdge", 60_000, async () => { await syncEdgeDns(); });
 // 마크 PROXY protocol: 꺼져 있는 서버만 게이트웨이 유무에 맞춰 바꾼다 (켜진 서버는 다음 켜기 때 power 가 맞춤)
 every("shieldProxy", 5 * 60_000, async () => {

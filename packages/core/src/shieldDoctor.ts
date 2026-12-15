@@ -4,7 +4,7 @@ import { Resolver } from "node:dns/promises";
 import { db, t, eq, and } from "@aude/db";
 import { cf } from "./cloudflare";
 import { gateways, gatewayOnline, gatewaysActive } from "./shield";
-import { edgeHost, publicHosts, tunnelTarget, zoneOfName, migrateSubdomains, proxyCapable } from "./shieldEdge";
+import { edgeHost, publicHosts, tunnelTarget, webDirect, serverPublicIp, zoneOfName, migrateSubdomains, proxyCapable } from "./shieldEdge";
 import { mainHosts, cloudflareStatus } from "./cloudflareShield";
 import { pteroClient } from "./pterodactyl";
 
@@ -91,6 +91,11 @@ export async function runDoctor(): Promise<Check[]> {
 
   // 6) Tunnel
   checks.push(safe(async () => {
+    if (webDirect()) {
+      const ip = await serverPublicIp();
+      return ip ? { id: "tunnel", title: "웹 접속 방식", status: "ok", detail: "포트포워딩으로 이 서버가 직접 받아요. IP 가 바뀌면 DNS 도 자동으로 바뀌어요." }
+        : { id: "tunnel", title: "웹 접속 방식", status: "fail", detail: "이 서버의 공인 IP 를 알아내지 못했어요.", fix: ".env 에 SERVER_IP 를 넣어 주세요." };
+    }
     const acc = process.env.CF_ACCOUNT_ID, id = process.env.CF_TUNNEL_ID;
     if (!acc || !id) return { id: "tunnel", title: "Cloudflare Tunnel", status: "fail", detail: "CF_ACCOUNT_ID · CF_TUNNEL_ID 가 없어요. 웹 주소가 집 IP 로 바로 가요.", fix: "집 서버에 cloudflared 를 설치하고 Tunnel 을 만든 뒤 두 값을 넣어 주세요 (deploy/DNS.md)." };
     const tun = await cf<{ status: string; connections?: unknown[] }>("GET", `/accounts/${acc}/cfd_tunnel/${id}`);

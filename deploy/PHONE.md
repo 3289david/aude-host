@@ -28,8 +28,7 @@
 
 ### 통화 서버 켜기
 
-`docker compose up -d voice` (또는 `npm -w @aude/worker run voice`). 3010 포트이고 밖에서는 Tunnel 로만 들어와요.
-관리자 › Audefend › **Tunnel 동기화** 를 누르면 `/phone/stream` 경로가 통화 서버로 이어져요.
+`docker compose up -d voice` (또는 `npm -w @aude/worker run voice`). 3010 포트이고 밖에서는 `deploy/Caddyfile` 의 `api.audest.kr` 블록이 `/phone/stream` 을 통화 서버로 이어 줘요.
 
 ## 2. `.env`
 

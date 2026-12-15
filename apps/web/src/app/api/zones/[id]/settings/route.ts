@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { zoneSettings, setSetting, setBotFight, setDnssec, setUnderAttack, purgeCache, SETTING_KEYS } from "@aude/core/zones";
+import { zoneSettings, setSetting, setBotFight, setUnderAttack, purgeCache, SETTING_KEYS } from "@aude/core/zones";
+import { setDnssec } from "@aude/core/domainCare";
 import { route, requireUser, body, bad, rateLimit } from "@/lib/http";
 
 const wrap = async <T,>(fn: () => Promise<T>) => { try { return await fn(); } catch (e) { throw bad(e instanceof Error ? e.message : "실패했어요."); } };

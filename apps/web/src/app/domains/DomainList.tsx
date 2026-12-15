@@ -102,7 +102,7 @@ export function DomainList() {
                 <li key={z.id}>
                   <Link href={`/domains/${z.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-white/[0.03] p-4 transition hover:-translate-y-0.5 hover:border-accent/50">
                     <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent/20 font-mono text-sm font-black text-[#c4b5fd]">.{z.name.split(".").pop()}</span>
-                    <span className="min-w-0 flex-1"><span className="block truncate font-bold">{z.name}</span><span className="text-xs text-muted">{z.purchased ? "Audest 에서 산 도메인" : "연결한 도메인"}{z.workspaceId ? " · 워크스페이스" : ""}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-bold">{z.name}</span><span className="text-xs text-muted">{z.purchased ? "Audest 에서 산 도메인" : "연결한 도메인"}{z.workspaceId ? " · 워크스페이스" : ""}{z.purchased && z.expiresAt ? ` · ${new Date(z.expiresAt).toLocaleDateString("ko-KR")} 만료` : ""}</span></span>
                     <Badge tone={tone}>{label}</Badge>
                   </Link>
                 </li>

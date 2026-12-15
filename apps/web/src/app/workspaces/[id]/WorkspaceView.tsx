@@ -34,6 +34,7 @@ const ACTION: Record<string, string> = {
   "invite.canceled": "초대를 취소했어요", "server.added": "서버를 넣었어요", "server.removed": "서버를 뺐어요", "policy.updated": "보안 정책을 바꿨어요",
   "app.created": "서비스를 만들었어요", "app.updated": "서비스 설정을 바꿨어요", "app.deleted": "서비스를 지웠어요", "app.secret": "비밀 키를 새로 만들었어요", "app.user": "서비스 역할을 바꿨어요",
   "webhook.added": "기록 웹훅을 넣었어요", "webhook.removed": "기록 웹훅을 지웠어요", "member.signed_out": "멤버를 로그아웃시켰어요", "plan.changed": "요금제가 바뀌었어요",
+  "zone.nameservers": "네임서버를 바꿨어요", "zone.locked": "도메인을 잠갔어요", "zone.unlocked": "도메인 잠금을 풀었어요", "zone.transfer_lock": "이전 잠금을 바꿨어요", "zone.transfer_code": "도메인 인증 코드를 요청했어요", "zone.dnssec": "DNSSEC 를 바꿨어요", "zone.dns_import": "DNS 파일을 넣었어요",
   "sso.updated": "SSO 설정을 바꿨어요", "sso.verified": "회사 도메인을 확인했어요", "sso.login": "SSO 로 로그인했어요", "zone.added": "도메인을 넣었어요",
 };
 type Tab = "members" | "servers" | "apps" | "security" | "audit";

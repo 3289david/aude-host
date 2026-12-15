@@ -20,7 +20,7 @@ services:
     env_file: ../.env
     volumes: [plugins:/var/lib/aude/plugins]
     depends_on: [db, mail]
-  # 대표번호 실시간 통화 (wss://api.audest.kr/phone/stream → Tunnel → 3010)
+  # 대표번호 실시간 통화 (wss://api.audest.kr/phone/stream → Caddy → 3010)
   voice:
     build: { context: .., dockerfile: deploy/Dockerfile }
     command: npm -w @aude/worker run voice

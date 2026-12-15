@@ -1,15 +1,37 @@
-# 대시보드와 사용자 사이트를 한 앱(3000)으로 보내고, 사용자 도메인 인증서는 필요할 때 발급한다
+# 공유기에서 80 · 443 을 이 서버로 포트포워딩하고, Caddy 가 앱(3000)과 통화 서버(3010)로 나눠 보낸다.
+# 설치: sudo apt install caddy → 이 파일을 /etc/caddy/Caddyfile 에 넣고 → sudo systemctl reload caddy
 {
+	servers {
+		# Cloudflare 를 거쳐 온 요청만 손님 IP 헤더를 믿는다 (https://www.cloudflare.com/ips)
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers Cf-Connecting-Ip
+	}
 	on_demand_tls {
 		ask http://127.0.0.1:3000/api/sites/allow
 	}
 }
 
-audest.kr, dash.audest.kr {
+# 앱은 손님 IP 를 X-Real-IP 로 읽는다. 손님이 직접 보낸 같은 이름의 헤더는 믿지 않는다 (로그인 횟수 제한 우회 방지)
+(app) {
 	reverse_proxy 127.0.0.1:3000 {
-		# 앱은 손님 IP 를 이 헤더로 읽는다. 손님이 보낸 같은 이름의 헤더는 믿지 않는다 (로그인 횟수 제한 우회 방지)
-		header_up X-Real-IP {remote_host}
+		header_up X-Real-IP {client_ip}
 		header_up -CF-Connecting-IP
+	}
+}
+
+# 우리 서비스. 손님에게 보이는 인증서는 Cloudflare 가 맡고, Cloudflare 와 이 서버 사이는 Caddy 가 만든 인증서를 쓴다 (SSL 모드: 전체)
+audest.kr, dash.audest.kr, accounts.audest.kr, domain.audest.kr, business.audest.kr, business-dash.audest.kr, docs.audest.kr {
+	tls internal
+	import app
+}
+api.audest.kr {
+	tls internal
+	# 대표번호 실시간 통화 (WebSocket)
+	handle /phone/stream* {
+		reverse_proxy 127.0.0.1:3010
+	}
+	handle {
+		import app
 	}
 }
 
@@ -21,14 +43,10 @@ dash.aude.kr {
 	redir https://dash.audest.kr{uri} permanent
 }
 
-# *.mine.pub 와 *.(SUBDOMAIN_BASES) 는 DNS 와일드카드(*) 를 이 서버로 향하게 한다
+# *.mine.pub 와 *.(SUBDOMAIN_BASES), 손님 도메인. 인증서는 필요할 때 발급한다
 https:// {
 	tls {
 		on_demand
 	}
-	reverse_proxy 127.0.0.1:3000 {
-		# 앱은 손님 IP 를 이 헤더로 읽는다. 손님이 보낸 같은 이름의 헤더는 믿지 않는다 (로그인 횟수 제한 우회 방지)
-		header_up X-Real-IP {remote_host}
-		header_up -CF-Connecting-IP
-	}
+	import app
 }
