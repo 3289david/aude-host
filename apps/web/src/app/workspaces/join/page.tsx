@@ -7,6 +7,6 @@ import { JoinWorkspace } from "./JoinWorkspace";
 export const metadata = { title: "워크스페이스 초대" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token = "" } = await searchParams;
-  if (!(await getUser())) redirect(backTo("/workspaces/join", { token }));
+  if (!(await getUser())) redirect(await backTo("/workspaces/join", { token }));
   return <Shell><JoinWorkspace token={token} /></Shell>;
 }

@@ -1,15 +1,16 @@
 import { Shell } from "@/components/Shell";
+import { apiUrl } from "@aude/core/env";
 
 export const metadata = { title: "API 문서" };
 
-const base = process.env.APP_URL ?? "https://audest.kr";
+const base = apiUrl();
 const EP: { m: string; p: string; scope: string; d: string; ex: string }[] = [
-  { m: "GET", p: "/api/v1/servers", scope: "servers:read", d: "내 서버 목록", ex: `curl ${base}/api/v1/servers -H "Authorization: Bearer $AUDE_TOKEN"` },
-  { m: "GET", p: "/api/v1/servers/{id}", scope: "servers:read", d: "서버 정보와 현재 리소스", ex: `curl ${base}/api/v1/servers/SERVER_ID -H "Authorization: Bearer $AUDE_TOKEN"` },
-  { m: "POST", p: "/api/v1/servers/{id}/power", scope: "servers:power", d: "전원 제어. body: {\"signal\":\"start|stop|restart|kill\"}", ex: `curl -X POST ${base}/api/v1/servers/SERVER_ID/power -H "Authorization: Bearer $AUDE_TOKEN" -H "Content-Type: application/json" -d '{"signal":"restart"}'` },
-  { m: "POST", p: "/api/v1/servers/{id}/deploy", scope: "servers:deploy", d: "Git 배포 트리거. body(선택): {\"sha\":\"커밋\"}", ex: `curl -X POST ${base}/api/v1/servers/SERVER_ID/deploy -H "Authorization: Bearer $AUDE_TOKEN"` },
-  { m: "GET", p: "/api/v1/servers/{id}/usage", scope: "usage:read", d: "최근 24시간 CPU/메모리/디스크 샘플", ex: `curl ${base}/api/v1/servers/SERVER_ID/usage -H "Authorization: Bearer $AUDE_TOKEN"` },
-  { m: "GET", p: "/api/v1/usage", scope: "usage:read", d: "계정 사용량 요약", ex: `curl ${base}/api/v1/usage -H "Authorization: Bearer $AUDE_TOKEN"` },
+  { m: "GET", p: "/v1/servers", scope: "servers:read", d: "내 서버 목록", ex: `curl ${base}/v1/servers -H "Authorization: Bearer $AUDE_TOKEN"` },
+  { m: "GET", p: "/v1/servers/{id}", scope: "servers:read", d: "서버 정보와 현재 리소스", ex: `curl ${base}/v1/servers/SERVER_ID -H "Authorization: Bearer $AUDE_TOKEN"` },
+  { m: "POST", p: "/v1/servers/{id}/power", scope: "servers:power", d: "전원 제어. body: {\"signal\":\"start|stop|restart|kill\"}", ex: `curl -X POST ${base}/v1/servers/SERVER_ID/power -H "Authorization: Bearer $AUDE_TOKEN" -H "Content-Type: application/json" -d '{"signal":"restart"}'` },
+  { m: "POST", p: "/v1/servers/{id}/deploy", scope: "servers:deploy", d: "Git 배포 트리거. body(선택): {\"sha\":\"커밋\"}", ex: `curl -X POST ${base}/v1/servers/SERVER_ID/deploy -H "Authorization: Bearer $AUDE_TOKEN"` },
+  { m: "GET", p: "/v1/servers/{id}/usage", scope: "usage:read", d: "최근 24시간 CPU/메모리/디스크 샘플", ex: `curl ${base}/v1/servers/SERVER_ID/usage -H "Authorization: Bearer $AUDE_TOKEN"` },
+  { m: "GET", p: "/v1/usage", scope: "usage:read", d: "계정 사용량 요약", ex: `curl ${base}/v1/usage -H "Authorization: Bearer $AUDE_TOKEN"` },
 ];
 
 export default function Page() {
@@ -35,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -fsS -X POST ${base}/api/v1/servers/\${{ vars.AUDE_SERVER_ID }}/deploy \\
+          curl -fsS -X POST ${base}/v1/servers/\${{ vars.AUDE_SERVER_ID }}/deploy \\
             -H "Authorization: Bearer \${{ secrets.AUDE_TOKEN }}" \\
             -H "Content-Type: application/json" -d '{"sha":"\${{ github.sha }}"}'`}</pre>
         <p className="mt-3 text-sm text-muted">오류 응답은 <code className="font-mono">{`{"error":"메시지"}`}</code> 형식이며 401(토큰), 403(권한), 404, 429(호출 한도) 상태 코드를 써요.</p>

@@ -37,7 +37,7 @@ export async function runDoctor(): Promise<Check[]> {
   // 1) Cloudflare API
   checks.push(safe(async () => {
     if (!cfOn) return { id: "cf", title: "Cloudflare API", status: "fail", detail: "CF_API_TOKEN 이 없어요.", fix: ".env 에 CF_API_TOKEN (Zone:DNS 편집, Zone 설정, Account:Tunnel 편집 권한)을 넣어 주세요." };
-    const v = await cf<{ status: string }>("GET", "/user/tokens/verify");
+    const v = await cf<{ status: string }>("GET", process.env.CF_API_TOKEN!.startsWith("cfat_") ? `/accounts/${process.env.CF_ACCOUNT_ID}/tokens/verify` : "/user/tokens/verify");
     return { id: "cf", title: "Cloudflare API", status: v.status === "active" ? "ok" : "fail", detail: `토큰 상태: ${v.status}` };
   }, "cf", "Cloudflare API"));
 

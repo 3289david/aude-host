@@ -166,7 +166,7 @@ function Servers({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
         )}
       </Box>
       <Box title="워크스페이스 도메인" sub="도메인 화면에서 도메인을 이 워크스페이스로 옮길 수 있어요.">
-        {w.zones.length === 0 ? <p className="text-sm text-muted">아직 없어요. <a href="/domains" className="text-accent">도메인 관리 →</a></p> : (
+        {w.zones.length === 0 ? <p className="text-sm text-muted">아직 없어요. 도메인 화면의 설정에서 이 워크스페이스를 고르면 여기에 나와요.</p> : (
           <ul className="grid gap-2 sm:grid-cols-2">{w.zones.map((z) => <li key={z.id}><a href={`/domains/${z.id}`} className="flex items-center justify-between rounded-xl border border-line px-4 py-3 transition hover:border-accent/50"><span className="font-semibold">{z.name}</span><Badge tone={z.status === "ACTIVE" ? "ok" : "warn"}>{z.status === "ACTIVE" ? "사용 중" : "연결 대기"}</Badge></a></li>)}</ul>
         )}
       </Box>

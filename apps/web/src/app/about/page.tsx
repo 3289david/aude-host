@@ -9,7 +9,7 @@ export const metadata = {
 
 const PILLARS = [
   { img: "/img/thumb/minecraft.webp", title: "서버", text: "마인크래프트 · 디스코드 봇 · 웹사이트 · 데이터베이스를 버튼 몇 번으로 열고 24시간 켜 둬요. 마크 서버 하나는 무료예요." },
-  { img: "/img/shield/hero.webp", title: "보안", text: "Audefend 가 게임 서버로 오는 공격을 막고, 도메인은 Cloudflare 네트워크 위에서 디도스 · 봇 · 나쁜 IP 를 걸러요." },
+  { img: "/img/shield/hero.webp", title: "보안", text: "Audefend 가 게임 서버로 오는 공격을 막고, 웹사이트로 오는 디도스 · 봇 · 나쁜 IP 도 걸러요." },
   { img: "/img/landing/domain.webp", title: "도메인", text: "도메인을 사고, DNS 를 고치고, 내 도메인 주소로 메일을 받고 보내는 일까지 한 화면에서 해요." },
   { img: "/img/apps.webp", title: "팀 · 회사", text: "워크스페이스로 팀원과 함께 관리해요. 역할과 감사 기록은 누구나 쓰고, 회사 SSO와 접속 IP 제한은 기업 고객이 쓸 수 있어요." },
 ];

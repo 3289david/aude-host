@@ -498,7 +498,7 @@ IP, 나라, 경로로 막거나 확인 화면을 보여 줄 수 있어요.
 
   // 팀 · 회사
   { slug: "workspaces", cat: "business", minutes: 3, title: "워크스페이스 쓰기", desc: "팀원과 서버, 도메인을 함께 관리해요.", body: `
-[Audest Business](https://business.audest.kr/workspaces) 에서 무료로 만들 수 있어요.
+[Audest Business](https://dash.business.audest.kr) 에서 무료로 만들 수 있어요.
 
 ## 역할
 - **소유자**: 모든 일을 해요.

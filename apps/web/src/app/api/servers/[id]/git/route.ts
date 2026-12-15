@@ -3,7 +3,7 @@ import { db, t, eq } from "@aude/db";
 import { listRepos, listBranches, registerRepoWebhook } from "@aude/core/github";
 import { randomToken } from "@aude/core/security";
 import { logActivity } from "@aude/core/activity";
-import { appUrl } from "@aude/core/env";
+import { apiUrl } from "@aude/core/env";
 import { route, requireServer, body, bad } from "@/lib/http";
 
 export const GET = route<{ id: string }>(async (req, { id }) => {
@@ -14,8 +14,8 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
   if (repo) return { branches: (await listBranches(a.server.ownerId, repo)).map((b) => b.name) };
   const repos = owner?.githubToken && req.nextUrl.searchParams.get("repos") ? await listRepos(a.server.ownerId) : null;
   return {
-    connected: !!owner?.githubToken, githubLogin: owner?.githubLogin ?? null,
-    config: cfg ? { repo: cfg.repo, branch: cfg.branch, buildCommand: cfg.buildCommand, deployPath: cfg.deployPath, autoDeploy: cfg.autoDeploy, webhookUrl: appUrl(`/api/webhooks/github/${id}`) } : null,
+    connected: !!owner?.githubToken, githubLogin: owner?.githubLogin ?? null, apiBase: apiUrl(),
+    config: cfg ? { repo: cfg.repo, branch: cfg.branch, buildCommand: cfg.buildCommand, deployPath: cfg.deployPath, autoDeploy: cfg.autoDeploy, webhookUrl: apiUrl(`/webhooks/github/${id}`) } : null,
     repos: repos?.map((r) => ({ fullName: r.full_name, private: r.private, defaultBranch: r.default_branch })) ?? null,
   };
 });

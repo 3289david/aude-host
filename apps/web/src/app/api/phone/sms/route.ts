@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleSms, verifyTwilio } from "@aude/core/phoneIvr";
-import { appUrl } from "@aude/core/env";
+import { apiUrl } from "@aude/core/env";
 import { safeEqual } from "@aude/core/security";
 import { rateLimit } from "@/lib/http";
 
@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const params: Record<string, string> = {};
   form?.forEach((v, k) => { if (typeof v === "string") params[k] = v; });
   const key = req.nextUrl.searchParams.get("key") ?? "";
-  const okTwilio = verifyTwilio(`${appUrl("/api/phone/sms")}${req.nextUrl.search}`, params, req.headers.get("x-twilio-signature") ?? "");
+  const okTwilio = verifyTwilio(`${apiUrl("/phone/sms")}${req.nextUrl.search}`, params, req.headers.get("x-twilio-signature") ?? "");
   const okKey = !!process.env.PHONE_WEBHOOK_KEY && safeEqual(key, process.env.PHONE_WEBHOOK_KEY);
   if (!okTwilio && !okKey) return new Response("forbidden", { status: 403 });
   const from = params.From ?? "";

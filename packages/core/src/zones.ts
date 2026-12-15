@@ -45,7 +45,7 @@ export async function addZone(user: { id: string }, raw: string, workspaceId?: s
   const mine = await db.select({ id: t.dnsZones.id }).from(t.dnsZones).where(eq(t.dnsZones.ownerId, user.id));
   if (mine.length >= 50) throw new Error("도메인은 50개까지 넣을 수 있어요.");
   const z = await cf<{ id: string; name_servers: string[]; status: string }>("POST", "/zones", { name, account: { id: env("CF_ACCOUNT_ID") }, type: "full" })
-    .catch((e: Error) => { throw new Error(/already exists/i.test(e.message) ? "이 도메인은 다른 Cloudflare 계정에 이미 있어요. 거기서 먼저 지워 주세요." : e.message); });
+    .catch((e: Error) => { throw new Error(/already exists/i.test(e.message) ? "이 도메인은 다른 DNS 서비스 계정에 이미 연결돼 있어요. 거기서 먼저 지우거나 고객지원에 알려 주세요." : e.message); });
   const [row] = await db.insert(t.dnsZones).values({ ownerId: user.id, workspaceId: workspaceId ?? null, name, cfZoneId: z.id, status: z.status === "active" ? "ACTIVE" : "PENDING", nameServers: z.name_servers }).returning();
   await applyDefaults(z.id).catch(() => undefined);
   if (workspaceId) await audit(workspaceId, user.id, "zone.added", { target: row!.id, meta: { name } });

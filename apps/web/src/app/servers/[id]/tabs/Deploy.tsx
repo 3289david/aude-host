@@ -5,7 +5,7 @@ import { api, dt } from "@/lib/api";
 import { Button, Card, Input, Field, Select, Loading, useApi, useAction, Toggle, Table, StatusBadge, Modal, Copy, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
-type Git = { connected: boolean; githubLogin: string | null; config: { repo: string; branch: string; buildCommand: string | null; deployPath: string; autoDeploy: boolean; webhookUrl: string } | null; repos: { fullName: string; private: boolean; defaultBranch: string }[] | null };
+type Git = { apiBase: string; connected: boolean; githubLogin: string | null; config: { repo: string; branch: string; buildCommand: string | null; deployPath: string; autoDeploy: boolean; webhookUrl: string } | null; repos: { fullName: string; private: boolean; defaultBranch: string }[] | null };
 type Dep = { id: string; commitSha: string; commitMsg: string | null; trigger: string; status: string; createdAt: string; backupRef: string | null };
 
 export function Deploy({ s }: TabProps) {
@@ -50,7 +50,7 @@ export function Deploy({ s }: TabProps) {
           <span key="a" className="flex justify-end gap-2 text-xs"><button className="text-brand2" onClick={async () => setLogId(d.id)}>로그</button>{d.backupRef && d.status !== "ROLLED_BACK" && <button className="text-warn" onClick={async () => { if (await ask.confirm("이 배포 직전 백업으로 되돌릴까요?")) void run("rb", async () => { await api(`/api/servers/${s.id}/deployments/${d.id}`, { method: "POST" }); await deps.reload(); }, "롤백했어요."); }}>롤백</button>}</span>,
         ])} empty="배포 기록이 없어요." />
       </Card>
-      <ApiTokens serverId={s.id} />
+      <ApiTokens serverId={s.id} apiBase={git.data?.apiBase ?? ""} />
       <Modal open={!!logId} onClose={() => { setLogId(null); void deps.reload(); }} title="배포 로그">{logId && <LogStream serverId={s.id} id={logId} />}</Modal>
     </div>
   );
@@ -71,12 +71,12 @@ function LogStream({ serverId, id }: { serverId: string; id: string }) {
   return <div><pre ref={ref} className="h-96 overflow-auto rounded bg-bg p-3 font-mono text-xs">{text || "대기 중..."}</pre>{done && <div className="mt-2"><StatusBadge s={done} /></div>}</div>;
 }
 
-function ApiTokens({ serverId }: { serverId: string }) {
+function ApiTokens({ serverId, apiBase }: { serverId: string; apiBase: string }) {
   return (
     <Card title="API · CLI">
       <p className="text-sm text-muted">계정 설정에서 이 서버 전용 API 토큰을 만들어 CI 에서 배포를 트리거할 수 있어요.</p>
-      <pre className="mt-3 overflow-auto rounded bg-panel2 p-3 font-mono text-xs">{`curl -X POST ${typeof window !== "undefined" ? location.origin : ""}/api/v1/servers/${serverId}/deploy \\\n  -H "Authorization: Bearer $AUDE_TOKEN"`}</pre>
-      <Link href="/account#tokens" className="mt-2 inline-block text-sm text-brand2">토큰 관리</Link> · <Link href="/docs/api" className="text-sm text-brand2">API 문서</Link>
+      <pre className="mt-3 overflow-auto rounded bg-panel2 p-3 font-mono text-xs">{`curl -X POST ${apiBase}/v1/servers/${serverId}/deploy \\\n  -H "Authorization: Bearer $AUDE_TOKEN"`}</pre>
+      <Link href="/account#tokens" className="mt-2 inline-block text-sm text-brand2">토큰 관리</Link> · <Link href="/docs/api" target="_blank" className="text-sm text-brand2">API 문서</Link>
     </Card>
   );
 }

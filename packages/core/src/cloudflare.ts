@@ -10,7 +10,7 @@ export async function cf<T>(method: string, path: string, body?: unknown): Promi
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json()) as CfResp<T>;
-  if (!data.success) throw new Error(`Cloudflare 오류: ${data.errors.map((e) => e.message).join(", ")}`);
+  if (!data.success) throw new Error(`도메인 설정 오류: ${data.errors.map((e) => e.message).join(", ")}`);
   return data.result;
 }
 

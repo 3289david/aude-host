@@ -57,7 +57,7 @@ function useLiveState(id: string, on: boolean) {
 const day = (d: string) => new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 type Net = { allocations: { ip: string; port: number; is_default: boolean }[]; domains: { hostname: string }[]; connectHost?: string; publicIp: string | null };
 
-export function Panel({ id }: { id: string }) {
+export function Panel({ id, back }: { id: string; back: { href: string; label: string } }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
   const [main, setMain] = useState("console");
@@ -147,7 +147,7 @@ export function Panel({ id }: { id: string }) {
         : <AutoSetup s={s} onStarted={() => { setStartAi(true); setMain("console"); }} />}
       {/* 머리: 이름 · 상태 · 주소 · 전원 */}
       <header className="rounded-[2rem] border border-line bg-[radial-gradient(60%_140%_at_0%_0%,rgba(139,107,255,.2),transparent)] p-6 md:p-8">
-        <Link href="/servers" className="text-sm text-muted transition hover:text-white">← 내 서버</Link>
+        <Link href={back.href} className="text-sm text-muted transition hover:text-white">← {back.label}</Link>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">

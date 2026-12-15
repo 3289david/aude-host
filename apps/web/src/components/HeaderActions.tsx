@@ -1,11 +1,10 @@
 "use client";
-import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { Avatar } from "./Avatar";
 
-export function HeaderActions({ user, locale, labels }: { user: { name: string; points: number; verified: boolean; avatar?: string | null } | null; locale: string; labels: { login: string; register: string; logout: string; account: string } }) {
+export function HeaderActions({ user, locale, labels, accountHref, logoutHref, loginNext }: { accountHref: string; /** 로그아웃하면 갈 곳 (쓰던 서비스의 첫 화면) */ logoutHref: string; loginNext: string; user: { name: string; points: number; verified: boolean; avatar?: string | null } | null; locale: string; labels: { login: string; register: string; logout: string; account: string } }) {
   const router = useRouter();
   const switchLocale = async () => {
     const next = locale === "ko" ? "en" : "ko";
@@ -19,13 +18,13 @@ export function HeaderActions({ user, locale, labels }: { user: { name: string; 
       {user ? (
         <>
           <Link href="/points" className="hidden text-xs text-muted sm:inline">{user.points.toLocaleString()} P</Link>
-          <Link href="/account" className="flex items-center gap-2 hover:text-brand2"><Avatar name={user.name} src={user.avatar} size={28} /><span className="hidden sm:inline">{user.name}</span></Link>
-          <button className="whitespace-nowrap text-muted hover:text-white" onClick={async () => { await api("/api/auth/logout", { method: "POST" }); navTo(router, "/"); router.refresh(); }}>{labels.logout}</button>
+          <a href={accountHref} title={labels.account} className="flex items-center gap-2 hover:text-brand2"><Avatar name={user.name} src={user.avatar} size={28} /><span className="hidden sm:inline">{user.name}</span></a>
+          <button className="whitespace-nowrap text-muted hover:text-white" onClick={async () => { await api("/api/auth/logout", { method: "POST" }); window.location.href = logoutHref; }}>{labels.logout}</button>
         </>
       ) : (
         <>
-          <Link href="/login" className="text-muted hover:text-white">{labels.login}</Link>
-          <Link href="/register" className="rounded-lg bg-brand px-3 py-1.5 font-medium text-white hover:bg-brand2">{labels.register}</Link>
+          <a href={`/login?next=${encodeURIComponent(loginNext)}`} className="text-muted hover:text-white">{labels.login}</a>
+          <a href={`/register?next=${encodeURIComponent(loginNext)}`} className="rounded-lg bg-brand px-3 py-1.5 font-medium text-white hover:bg-brand2">{labels.register}</a>
         </>
       )}
     </div>

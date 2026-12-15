@@ -10,10 +10,12 @@
 | 설정 | 값 |
 | --- | --- |
 | 이벤트 받는 방식 | **Webhook** (WebSocket 아님) |
-| 전화가 오면 | `POST https://dash.audest.kr/api/phone/voice?key=<PHONE_WEBHOOK_KEY>` |
-| 문자가 오면 | `POST https://dash.audest.kr/api/phone/sms?key=<PHONE_WEBHOOK_KEY>` |
+| 전화가 오면 | `POST https://api.audest.kr/phone/voice?key=<PHONE_WEBHOOK_KEY>` |
+| 문자가 오면 | `POST https://api.audest.kr/phone/sms?key=<PHONE_WEBHOOK_KEY>` |
 | 통화 연결음(컬러링) | `marketing/ars-audio/wav-8k/ring.wav` 올리기 |
 | 착신 전환 | **끄기** |
+
+WebSocket 은 통화 소리를 실시간으로 주고받아서 AI 말을 중간에 끊을 수 있어요. 하지만 소리를 싣는 형식이 업체마다 달라서, 업체 문서를 받아 맞춰 만들기 전에는 켜면 전화가 받아지지 않아요. 문자는 그때도 Webhook 이에요.
 
 지금 코드는 **Twilio 형식(TwiML)** 을 써요. 보내는 값은 폼(`From` · `CallSid` · `Digits` · `SpeechResult` · `Body`), 답은 XML 이에요.
 서비스가 이 형식을 지원하지 않으면 AI 전화는 동작하지 않아요. 특히 **음성 인식(`<Gather input="speech">`)** 이 되는지 확인해 주세요.

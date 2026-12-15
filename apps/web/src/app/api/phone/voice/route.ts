@@ -1,13 +1,13 @@
 import type { NextRequest } from "next/server";
 import { arsHandle, arsRecorded } from "@aude/core/ars";
 import { verifyTwilio } from "@aude/core/phoneIvr";
-import { appUrl } from "@aude/core/env";
+import { appUrl, apiUrl } from "@aude/core/env";
 import { safeEqual } from "@aude/core/security";
 import { rateLimit } from "@/lib/http";
 
 /**
  * 대표번호 ARS 웹훅 (TwiML). AI 상담원이 먼저 받고 사람은 받지 않는다 (착신 전환 · 상담원 연결 없음).
- *  - 전화가 오면: POST https://dash.audest.kr/api/phone/voice?key=<PHONE_WEBHOOK_KEY>
+ *  - 전화가 오면: POST https://api.audest.kr/phone/voice?key=<PHONE_WEBHOOK_KEY>
  *  - Twilio 는 ?key= 대신 X-Twilio-Signature 로 확인
  */
 const twiml = (x: string) => new Response(x, { headers: { "content-type": "text/xml; charset=utf-8" } });
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null);
   const params: Record<string, string> = {};
   form?.forEach((v, k) => { if (typeof v === "string") params[k] = v; });
-  const base = appUrl("/api/phone/voice");
+  const base = apiUrl("/phone/voice");
   const key = req.nextUrl.searchParams.get("key") ?? "";
   const okTwilio = verifyTwilio(`${base}${req.nextUrl.search}`, params, req.headers.get("x-twilio-signature") ?? "");
   const okKey = !!process.env.PHONE_WEBHOOK_KEY && safeEqual(key, process.env.PHONE_WEBHOOK_KEY);

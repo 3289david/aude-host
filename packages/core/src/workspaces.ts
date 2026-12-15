@@ -7,7 +7,7 @@ import type { WorkspaceRole } from "@aude/db/schema";
 import { randomToken, sha256, encrypt, decrypt, hmacSha256Hex } from "./security";
 import { assertPublicUrl } from "./netGuard";
 import { sendMail, button, escapeHtml as esc } from "./mail";
-import { businessUrl } from "./env";
+import { businessDashUrl } from "./env";
 import type { MemberRole } from "./permissions";
 
 export type { WorkspaceRole };
@@ -156,7 +156,7 @@ export async function inviteMember(workspaceId: string, actor: { id: string; nam
   const token = randomToken(32);
   await db.insert(t.workspaceInvites).values({ workspaceId, email: addr, role, tokenHash: sha256(token), invitedBy: actor.id, expiresAt: new Date(Date.now() + 7 * 86400_000) });
   await sendMail(addr, `${ws.name} 워크스페이스 초대`,
-    `<p>${esc(actor.name)}님이 Audest 워크스페이스 <b>${esc(ws.name)}</b>에 ${esc(WS_ROLE_KO[role])}(으)로 초대했어요.</p><p>7일 안에 수락해 주세요. 아직 Audest 계정이 없으면 가입한 뒤 들어올 수 있어요.</p>${button(businessUrl(`/workspaces/join?token=${token}`), "초대 수락하기")}`).catch(() => undefined);
+    `<p>${esc(actor.name)}님이 Audest 워크스페이스 <b>${esc(ws.name)}</b>에 ${esc(WS_ROLE_KO[role])}(으)로 초대했어요.</p><p>7일 안에 수락해 주세요. 아직 Audest 계정이 없으면 가입한 뒤 들어올 수 있어요.</p>${button(businessDashUrl(`/workspaces/join?token=${token}`), "초대 수락하기")}`).catch(() => undefined);
   await audit(workspaceId, actor.id, "member.invited", { target: addr, meta: { role }, ip });
 }
 

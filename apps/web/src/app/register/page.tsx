@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { nextUrl } from "@/lib/hosts";
+import { SITES, siteOfUrl } from "@/lib/where";
 import { socialOn } from "@/lib/social";
 import { Shell } from "@/components/Shell";
 import { AuthForm } from "@/components/AuthForm";
@@ -21,9 +22,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const invited = (await searchParams).invited === "1";
   const pct = invited ? (await referralConfig().catch(() => ({ percent: 30 }))).percent : 0;
   return (
-    <Shell>
+    <Shell plain>
       {invited && <div className="mx-auto mb-6 max-w-md rounded-2xl border border-accent/40 bg-accent/10 px-5 py-4 text-center text-sm">친구 초대로 오셨네요! 가입하고 휴대폰 인증 후 첫 서버를 만들면 <b className="text-[#a3e68c]">{pct}% 할인 쿠폰</b>을 드려요.</div>}
-      <AuthForm mode="register" go={nextUrl(next, "/order?mode=free&line=MINECRAFT")} social={{ kakao: socialOn("kakao"), naver: socialOn("naver") }} />
+      <AuthForm mode="register" go={nextUrl(next, "/order?mode=free&line=MINECRAFT")} service={SITES[siteOfUrl(nextUrl(next))].name} social={{ kakao: socialOn("kakao"), naver: socialOn("naver") }} />
     </Shell>
   );
 }

@@ -27,7 +27,7 @@ function Box({ title, sub, actions, children }: { title: string; sub?: string; a
   );
 }
 
-export function DomainView({ id }: { id: string }) {
+export function DomainView({ id, home }: { id: string; /** 목록으로 돌아갈 주소 */ home: string }) {
   const z = useApi<Zone>(`/api/zones/${id}`);
   const [tab, setTab] = useState<Tab>("overview");
   if (!z.data) return <Loading error={z.error} />;
@@ -43,7 +43,7 @@ export function DomainView({ id }: { id: string }) {
         {TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx("shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition", tab === k ? "bg-white text-[#05060a]" : "text-muted hover:bg-white/5 hover:text-white")}>{l}</button>)}
       </div>
       <div key={tab} className="tab-in-r space-y-5">
-        {tab === "overview" && <Overview z={d} reload={z.reload} />}
+        {tab === "overview" && <Overview z={d} reload={z.reload} home={home} />}
         {tab !== "overview" && !ready && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">네임서버 변경이 끝나야 이 설정을 쓸 수 있어요. 개요 탭에서 네임서버를 확인해 주세요.</p>}
         {ready && tab === "dns" && <Dns id={id} name={d.name} />}
         {ready && tab === "security" && <Security z={d} reload={z.reload} />}
@@ -56,7 +56,7 @@ export function DomainView({ id }: { id: string }) {
   );
 }
 
-function Overview({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
+function Overview({ z, reload, home }: { z: Zone; reload: () => Promise<unknown>; home: string }) {
   const router = useRouter();
   const { busy, run } = useAction();
   const wss = useApi<{ id: string; name: string }[]>("/api/workspaces");
@@ -64,7 +64,7 @@ function Overview({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
   return (
     <>
       {z.status === "REGISTERING" && <Box title="도메인 등록 처리 중" sub="결제가 끝났어요. 1~2 영업일 안에 등록하고, 등록이 끝나면 메일로 알려 드려요."><p className="text-sm text-muted">등록과 동시에 아래 네임서버로 연결돼서 따로 할 일은 없어요.</p></Box>}
-      <Box title="네임서버" sub={z.status === "ACTIVE" ? "연결이 끝났어요. DNS 는 Cloudflare 네트워크에서 응답해요." : "도메인을 산 곳(가비아 · 후이즈 · Namecheap 등)에서 네임서버를 아래 두 개로 바꿔 주세요. 반영까지 몇 분에서 하루 정도 걸려요."}
+      <Box title="네임서버" sub={z.status === "ACTIVE" ? "연결이 끝났어요. 이제 여기서 DNS 를 관리할 수 있어요." : "도메인을 산 곳(가비아 · 후이즈 · Namecheap 등)에서 네임서버를 아래 두 개로 바꿔 주세요. 반영까지 몇 분에서 하루 정도 걸려요."}
         actions={z.status !== "ACTIVE" && <Button variant="ghost" loading={busy === "chk"} onClick={() => run("chk", async () => { const r = await api<Zone>(`/api/zones/${z.id}`, { method: "POST" }); await reload(); return r; }, "다시 확인했어요.")}>다시 확인</Button>}>
         <div className="grid gap-2 sm:grid-cols-2">
           {z.nameServers.map((ns) => <div key={ns} className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2.5 font-mono text-sm"><span className="min-w-0 flex-1 truncate">{ns}</span><Copy text={ns} /></div>)}
@@ -88,7 +88,7 @@ function Overview({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
       {!z.purchased && (
         <button className="text-sm text-muted hover:text-bad" onClick={() => void (async () => {
           if (!(await ask.confirm(`${z.name} 을(를) Audest 에서 뺄까요? DNS 레코드도 함께 지워져요. 네임서버를 원래대로 돌려 두세요.`))) return;
-          await run("del", async () => { await api(`/api/zones/${z.id}`, { method: "DELETE" }); navTo(router, "/domains"); }, "뺐어요.");
+          await run("del", async () => { await api(`/api/zones/${z.id}`, { method: "DELETE" }); navTo(router, home); }, "뺐어요.");
         })()}>Audest 에서 이 도메인 빼기</button>
       )}
     </>
@@ -153,7 +153,7 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
   const split = (x: string) => x.split(/[\s,]+/).map((y) => y.trim()).filter(Boolean);
   return (
     <>
-      <Box title="공격 막기 (DDoS)" sub="프록시를 켠 레코드는 Cloudflare 네트워크가 디도스 공격을 자동으로 걸러요. 공격이 심할 때는 아래 모드를 켜 주세요.">
+      <Box title="공격 막기 (DDoS)" sub="프록시를 켠 레코드는 디도스 공격을 자동으로 걸러 줘요. 공격이 심할 때는 아래 모드를 켜 주세요.">
         <div className="space-y-4">
           <Toggle checked={level === "under_attack"} onChange={(v) => void run("ua", async () => { await setKind(z.id, { kind: "underAttack", on: v }); await s.reload(); }, v ? "공격 대응 모드를 켰어요. 방문자는 잠깐 확인 화면을 봐요." : "공격 대응 모드를 껐어요.")} label="공격 대응 모드 (모든 방문자를 잠깐 확인)" />
           <Toggle checked={s.data.botFight} onChange={(v) => void run("bot", async () => { await setKind(z.id, { kind: "botFight", on: v }); await s.reload(); }, v ? "나쁜 봇 막기를 켰어요." : "나쁜 봇 막기를 껐어요.")} label="나쁜 봇 막기" />

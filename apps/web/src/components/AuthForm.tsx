@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
   oauth_disabled: "이 로그인 방법은 아직 준비 중이에요.", oauth_no_email: "인증된 이메일이 있는 계정만 가입할 수 있어요.",
 };
 
-export function AuthForm({ mode, go, social }: { mode: "login" | "register"; /** 로그인 뒤 갈 전체 주소 (서버에서 우리 주소인지 확인한 것) */ go: string; social: { kakao: boolean; naver: boolean } }) {
+export function AuthForm({ mode, go, social, service }: { /** 로그인하면 열리는 서비스 이름 */ service: string; mode: "login" | "register"; /** 로그인 뒤 갈 전체 주소 (서버에서 우리 주소인지 확인한 것) */ go: string; social: { kakao: boolean; naver: boolean } }) {
   const sp = useSearchParams();
   const next = go;
   const keep = sp.get("next") ? `?next=${encodeURIComponent(sp.get("next")!)}` : "";
@@ -76,8 +76,8 @@ export function AuthForm({ mode, go, social }: { mode: "login" | "register"; /**
 
   return (
     <div className="mx-auto grid max-w-4xl items-center gap-14 md:grid-cols-2"><div>
-      <h1 className="text-3xl font-extrabold tracking-tight">{mode === "login" ? "다시 오셨네요" : "Audest 시작하기"}</h1>
-      <p className="mt-2 text-sm text-muted">{mode === "login" ? "로그인하고 서버를 관리하세요." : "1분이면 가입하고 무료 서버까지 만들 수 있어요."}</p>
+      <h1 className="text-3xl font-extrabold tracking-tight">{mode === "login" ? `${service}에 로그인해요` : "계정 만들기"}</h1>
+      <p className="mt-2 text-sm text-muted">{mode === "login" ? "Audest 계정 하나로 모든 서비스를 쓸 수 있어요." : `가입하면 ${service}(으)로 바로 돌아가요.`}</p>
       {err && <p className="mt-4 rounded-lg bg-bad/10 p-3 text-sm text-bad">{ERRORS[err] ?? err}</p>}
       <div className="mt-7 space-y-2.5">
         <Social href={`/api/auth/discord?next=${encodeURIComponent(next)}`} label="Discord" glow="88,101,242" tile="bg-[#5865F2] text-white" icon={<DiscordIcon />} />

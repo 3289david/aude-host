@@ -1,5 +1,6 @@
 import { Shell } from "@/components/Shell";
 import { getUser } from "@/lib/session";
+import { docsUrl } from "@aude/core/env";
 import { Inquiry } from "./Inquiry";
 
 export const metadata = { title: "Audest Business", description: "팀과 회사가 서버, 도메인, 로그인을 함께 관리하는 Audest Business예요." };
@@ -25,7 +26,7 @@ export default async function Page() {
           <a href="/workspaces" className="rounded-full bg-white px-7 py-3.5 font-bold text-[#05060a] transition hover:-translate-y-0.5">{user ? "워크스페이스 열기" : "워크스페이스 만들기"}</a>
           <a href="#contact" className="rounded-full border border-white/20 px-7 py-3.5 font-semibold transition hover:bg-white/10">기업 도입 문의</a>
         </div>
-        <section>
+        <section id="features" className="scroll-mt-24">
           <h2 className="text-center text-3xl font-extrabold tracking-tight">이런 일을 할 수 있어요</h2>
           <div className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(([t, d, biz]) => (
@@ -34,11 +35,11 @@ export default async function Page() {
           </div>
           <p className="mt-5 text-center text-sm text-muted">&apos;누구나&apos; 표시가 있는 기능은 무료예요. 서버 요금은 따로 들어요.</p>
         </section>
-        <section className="grid items-center gap-8 rounded-3xl border border-line bg-white/[0.02] p-8 lg:grid-cols-2">
+        <section id="identity" className="grid scroll-mt-24 items-center gap-8 rounded-3xl border border-line bg-white/[0.02] p-8 lg:grid-cols-2">
           <div>
             <h2 className="text-2xl font-extrabold">서비스에 로그인을 직접 만들지 않아도 돼요</h2>
             <p className="mt-3 text-muted">Audest Identity는 표준 OpenID Connect를 써요. 이미 쓰는 인증 라이브러리에 주소와 키만 넣으면 이메일, 소셜, 패스키, 2단계 인증까지 갖춘 로그인이 붙어요.</p>
-            <a href="/docs/identity" className="mt-5 inline-block text-sm font-semibold text-[#c4b5fd] hover:text-white">개발 문서 보기 →</a>
+            <a href={docsUrl("/identity")} className="mt-5 inline-block text-sm font-semibold text-[#c4b5fd] hover:text-white">개발 문서 보기 →</a>
           </div>
           <pre className="overflow-x-auto rounded-2xl bg-black/50 p-5 font-mono text-xs leading-relaxed text-white/80">{`// Auth.js 예시
 providers: [{

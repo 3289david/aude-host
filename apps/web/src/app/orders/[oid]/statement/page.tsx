@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { db, t, eq, and } from "@aude/db";
+import { backTo } from "@/lib/backTo";
 import { getUser } from "@/lib/session";
 import { eligibility, statementHtml } from "@aude/core/taxDocs";
 import { PrintButton } from "./PrintButton";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params }: { params: Promise<{ oid: string }> }) {
   const { oid } = await params;
   const u = await getUser();
-  if (!u) redirect(`/login?next=/orders/${oid}/statement`);
+  if (!u) redirect(await backTo(`/orders/${oid}/statement`));
   const o = await db.query.orders.findFirst({ where: and(eq(t.orders.id, oid), eq(t.orders.userId, u.id)) });
   if (!o || !eligibility(o).statement) notFound();
   return (

@@ -12,7 +12,9 @@ import { SideNav, type SideItem } from "./SideNav";
 import { MobileMenu } from "./MobileMenu";
 import { DISCORD_URL, DiscordIcon } from "./Discord";
 import { COMPANY_LINE } from "@/lib/company";
-import { appUrl, accountsUrl, domainUrl, businessUrl } from "@aude/core/env";
+import { accountsUrl, domainUrl, businessUrl, docsUrl } from "@aude/core/env";
+import { SITES, siteId, cameFrom } from "@/lib/where";
+import { SiteSwitcher } from "./SiteSwitcher";
 import { LEGAL_DOCS } from "@/lib/legal";
 import { PageHero, type Hero } from "./PageHero";
 
@@ -23,17 +25,10 @@ async function announcements() {
   } catch { return []; }
 }
 
-/** 주소를 따로 쓰는 서비스 */
-const PRODUCT = [
-  { env: "ACCOUNTS_URL", tag: "Accounts", home: "/account" },
-  { env: "DOMAIN_URL", tag: "Domains", home: "/domains" },
-  { env: "BUSINESS_URL", tag: "Business", home: "/workspaces" },
-] as const;
-
 /** 지금 보는 곳이 audest.kr(로그인 없이 보는 곳)인지. MARKETING_URL 이 없으면 한 곳에서 전부 */
 async function site() {
   const mk = process.env.MARKETING_URL, app = process.env.APP_URL ?? "";
-  if (!mk) return { split: false, product: null, pub: false, app: "", home: "/" };
+  if (!mk) return { split: false, pub: false, app: "", home: "/" };
   let mkHost = ""; try { mkHost = new URL(mk).host.toLowerCase(); } catch { /* 잘못된 값 */ }
   const host = ((await headers()).get("host") ?? "").toLowerCase();
   const [h, port] = host.split(":");
@@ -41,58 +36,66 @@ async function site() {
   if (process.env.NODE_ENV !== "production" && /^\d{1,3}(\.\d{1,3}){3}$/.test(h ?? "")) {
     let mkPort = "", appUrl = app; try { mkPort = new URL(mk).port; const u = new URL(app); u.hostname = h!; appUrl = u.toString(); } catch { /* 잘못된 값 */ }
     let home = mk; try { const m = new URL(mk); m.hostname = h!; home = m.toString(); } catch { /* 잘못된 값 */ }
-    return { split: true, product: null, pub: port === mkPort, app: appUrl.replace(/\/$/, ""), home: home.replace(/\/$/, "") || "/" };
+    return { split: true, pub: port === mkPort, app: appUrl.replace(/\/$/, ""), home: home.replace(/\/$/, "") || "/" };
   }
   const h2 = await headers();
-  const product = PRODUCT.find((p) => { try { const u = process.env[p.env]; return !!u && [host, host.split(":")[0]].includes(new URL(u).host.toLowerCase()); } catch { return false; } }) ?? null;
-  return { split: true, product, pub: h2.get("x-aude-pub") === "1" || host === mkHost || host.split(":")[0] === mkHost, app: app.replace(/\/$/, ""), home: mk.replace(/\/$/, "") || "/" };
+  return { split: true, pub: h2.get("x-aude-pub") === "1" || host === mkHost || host.split(":")[0] === mkHost, app: app.replace(/\/$/, ""), home: mk.replace(/\/$/, "") || "/" };
 }
 
-export async function Shell({ children, wide, bare, dark = true, stars = false, hero }: { children: React.ReactNode; wide?: boolean; bare?: boolean; dark?: boolean; stars?: boolean; hero?: Hero }) {
-  const [user, locale, ann, where] = await Promise.all([getUser().catch(() => null), getLocale(), announcements(), site()]);
+export async function Shell({ children, plain, wide, bare, dark = true, stars = false, hero }: { children: React.ReactNode; /** 로그인처럼 메뉴가 필요 없는 화면 */ plain?: boolean; wide?: boolean; bare?: boolean; dark?: boolean; stars?: boolean; hero?: Hero }) {
+  const [user, locale, ann, where, id, from] = await Promise.all([getUser().catch(() => null), getLocale(), announcements(), site(), siteId(), cameFrom()]);
+  const here = SITES[id], own = id === "domains" || id === "business" || id === "docs";
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
   // 위 메뉴는 6개. 자주 묻는 질문 · 블로그 · 서비스 상태는 아래(footer)에
-  const pubNav = [{ href: "/shield", label: "Audefend" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: "/docs", label: "가이드" }, { href: "/reviews", label: "후기" }];
-  const actions = <HeaderActions user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
+  const pubNav = id === "domains" ? [{ href: "/#features", label: "기능" }, { href: "/#connect", label: "연결 방법" }, { href: docsUrl("/domains"), label: "가이드" }]
+    : id === "business" ? [{ href: "/#features", label: "기능" }, { href: "/#identity", label: "서비스 로그인" }, { href: "/#contact", label: "도입 문의" }, { href: docsUrl("/workspaces"), label: "가이드" }]
+    : id === "docs" ? [{ href: "/", label: "사용 가이드" }, { href: "/faq", label: "자주 묻는 질문" }, { href: docsUrl("/api"), label: "API" }]
+    : [{ href: "/shield", label: "Audefend" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }];
+  const actions = <HeaderActions accountHref={where.split ? accountsUrl("/account") : "/account"} logoutHref={id === "servers" ? where.home : here.landing()} loginNext={where.split ? here.url(here.home) : here.home} user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
-  // dash.audest.kr: 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
-  if (where.split && !where.pub && user) {
-    // 지금 서비스의 화면은 상대 주소(메뉴 표시가 켜지게), 다른 서비스는 전체 주소로
-    const here = where.product?.env;
-    const dash = (p: string) => (here ? appUrl(p) : p);
-    const account: SideItem = { href: here === "ACCOUNTS_URL" ? "/account" : accountsUrl("/account"), label: L("nav.account"), icon: "user" };
-    const domains: SideItem = { href: here === "DOMAIN_URL" ? "/domains" : domainUrl("/domains"), label: "도메인", icon: "dns" };
-    const team: SideItem = { href: here === "BUSINESS_URL" ? "/workspaces" : businessUrl("/workspaces"), label: "워크스페이스", icon: "team" };
-    const servers: SideItem = { href: dash("/dashboard"), label: here ? "서버 대시보드" : L("nav.dashboard"), icon: "home" };
-    const help: SideItem = { href: dash("/support"), label: L("nav.support"), icon: "help" };
-    const items: SideItem[] = here === "ACCOUNTS_URL" ? [account, servers, domains, team, help] : here === "DOMAIN_URL" ? [domains, servers, team, account, help] : here === "BUSINESS_URL" ? [team, domains, servers, account, help] : [
-      servers,
+  const login = (p: "login" | "register") => accountsUrl(`/${p}${id === "domains" || id === "business" ? `?next=${encodeURIComponent(here.url(here.home))}` : ""}`);
+  if (plain) return (
+    <div className="theme-dark relative flex min-h-screen flex-col">
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center px-5"><a href={where.home} className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={26} />Audest</a></header>
+      {hero && <div className="relative"><PageHero {...hero} /></div>}
+      <main className="page-in relative mx-auto w-full max-w-6xl flex-1 px-5 py-10">{children}</main>
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap gap-5 px-5 py-6 text-xs text-muted"><span>© {new Date().getFullYear()} Lab Audest</span>{LEGAL_DOCS.map((d) => <a key={d.slug} href={`/legal/${d.slug}`}>{d.title}</a>)}</footer>
+    </div>
+  );
+
+  // 관리 화면. 위에는 로고 · 계정만, 메뉴는 왼쪽 세로로
+  if (where.split && !where.pub && user && id !== "docs") {
+    // 메뉴에는 지금 서비스의 것만. 다른 서비스로는 로고 옆 전환 버튼으로만 간다
+    const help: SideItem = { href: "/support", label: L("nav.support"), icon: "help" }, points: SideItem = { href: "/points", label: L("nav.points"), icon: "coin" };
+    const items: SideItem[] = id === "account" ? [
+      { href: SITES[from].url(SITES[from].home), label: `${SITES[from].tag}${from === "domains" ? "으로" : from === "business" ? " 화면으로" : "로"} 돌아가기`, icon: "back" },
+      { href: "/account", label: L("nav.account"), icon: "user" }, help,
+    ] : id === "domains" ? [{ href: "/domains", label: "내 도메인", icon: "dns" }, points, help]
+      : id === "business" ? [{ href: "/workspaces", label: "워크스페이스", icon: "team" }, points, help] : [
+      { href: "/dashboard", label: L("nav.dashboard"), icon: "home" },
       { href: "/servers", label: "내 서버", icon: "servers" },
       { href: "/order", label: L("nav.order"), icon: "cart" },
-      domains,
       { href: "/sites", label: L("nav.sites"), icon: "globe" },
-      team,
-      { href: "/points", label: L("nav.points"), icon: "coin" },
+      points,
       { href: "/event", label: "이벤트", icon: "gift" },
-      { href: "/advisor", label: "AI 서버 상담", icon: "sparkles" },
       help,
-      account,
       ...(user.role === "ADMIN" ? [{ href: "/admin", label: L("nav.admin"), icon: "admin" as const, warn: true }] : []),
     ];
+    const sites = (["servers", "domains", "business"] as const).map((k) => ({ id: k, name: SITES[k].name, desc: SITES[k].desc, href: SITES[k].url(SITES[k].home) }));
     return (
       <div className={`relative flex min-h-screen flex-col ${dark ? "theme-dark" : ""}`}>
         {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
         <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
           <div className="flex h-14 items-center gap-4 px-5">
-            <Link href={where.product?.home ?? "/dashboard"} className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={24} />Audest <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-muted">{where.product?.tag ?? "Dash"}</span></Link>
+            <SiteSwitcher items={sites} here={id} tag={here.tag} home={here.home} />
             <div className="ml-auto flex items-center gap-3">
-              <QuickSearch />
+              {id === "servers" && <QuickSearch />}
               <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
               {actions}
             </div>
           </div>
         </header>
-        {!user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요해요. <Link href="/account" className="underline">다시 보내기</Link></div>}
+        {!user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요해요. <a href={where.split ? accountsUrl("/account") : "/account"} className="underline">다시 보내기</a></div>}
         <div className="flex flex-1 flex-col md:flex-row">
           <aside className="sticky top-14 z-30 border-b border-line bg-bg/90 px-3 py-2 backdrop-blur md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r md:bg-transparent md:px-3 md:py-5 lg:w-64 lg:px-4">
             <SideNav items={items} discord={DISCORD_URL} />
@@ -113,7 +116,7 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
       <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 md:gap-8">
           {/* 로그인 전 dash 화면에서는 로고가 audest.kr 로 */}
-          <a href={where.pub || user ? "/" : where.home} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />Audest</a>
+          <a href={where.pub || user ? "/" : where.home} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-tight"><Logo size={26} />{own ? here.name : "Audest"}</a>
           {where.pub ? (
             // audest.kr: 소개 메뉴만. 관리는 dash 로
             <>
@@ -123,10 +126,10 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
               <div className="ml-auto flex items-center gap-2 text-sm">
                 <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
                 {user ? (
-                  <a href={`${where.app}/dashboard`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">대시보드</a>
+                  <a href={id === "docs" ? SITES[from].url(SITES[from].home) : own ? here.url(here.home) : `${where.app}/dashboard`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">{id === "docs" ? `${SITES[from].tag} 화면으로` : id === "domains" ? "내 도메인" : id === "business" ? "워크스페이스" : "대시보드"}</a>
                 ) : (<>
-                  <a href={`${where.app}/login`} className="whitespace-nowrap rounded-full px-3 py-2 font-semibold text-muted hover:text-white sm:px-4">{L("nav.login")}</a>
-                  <a href={`${where.app}/register`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">무료로 시작</a>
+                  <a href={login("login")} className="whitespace-nowrap rounded-full px-3 py-2 font-semibold text-muted hover:text-white sm:px-4">{L("nav.login")}</a>
+                  <a href={login("register")} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">무료로 시작</a>
                 </>)}
                 <MobileMenu items={[...pubNav, { href: DISCORD_URL, label: "디스코드" }]} />
               </div>
@@ -147,14 +150,14 @@ export async function Shell({ children, wide, bare, dark = true, stars = false, 
           </>)}
         </div>
       </header>
-      {user && !user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요해요. <Link href="/account" className="underline">다시 보내기</Link></div>}
+      {user && !user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요해요. <a href={where.split ? accountsUrl("/account") : "/account"} className="underline">다시 보내기</a></div>}
       {hero && <div className="relative"><PageHero {...hero} /></div>}
       <main className={`page-in relative ${bare ? "flex-1" : `mx-auto w-full max-w-6xl flex-1 px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
       <footer className="relative border-t border-line py-8 text-sm text-muted">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
           <span>© {new Date().getFullYear()} Lab Audest</span>
           <div className="flex flex-wrap gap-5">
-            <Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/reviews">이용 후기</a><a href="/about">Audest 소개</a><a href={businessUrl("/")}>Audest Business</a><a href={domainUrl("/")}>Audest Domains</a><a href="/about/cloudflare">Cloudflare vs Audest</a><a href="/advisor">AI 서버 상담</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
+            {own || id === "account" ? <a href={where.home}>Audest 홈</a> : <><Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/reviews">이용 후기</a><a href="/about">Audest 소개</a><a href={businessUrl("/")}>Audest Business</a><a href={domainUrl("/")}>Audest Domains</a><a href="/about/cloudflare">Cloudflare vs Audest</a><a href="/advisor">AI 서버 상담</a><a href={docsUrl("/faq")}>자주 묻는 질문</a><a href={docsUrl("/")}>사용 가이드</a></>}{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
           </div>
         </div>
         <p className="mx-auto mt-4 max-w-6xl px-5 text-xs leading-relaxed text-muted/80">{COMPANY_LINE}</p>

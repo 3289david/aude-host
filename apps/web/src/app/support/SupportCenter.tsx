@@ -163,23 +163,23 @@ function Help() {
   return (
     <div className="mt-12 space-y-8">
       <div className="grid grid-cols-2 gap-3">
-        <a href="/faq" className="group rounded-2xl border border-line bg-white/[0.04] px-5 py-5 transition hover:-translate-y-0.5 hover:border-accent/60">
+        <a href="/faq" target="_blank" className="group rounded-2xl border border-line bg-white/[0.04] px-5 py-5 transition hover:-translate-y-0.5 hover:border-accent/60">
           <div className="text-xs font-semibold text-muted">{FAQ.reduce((n, g) => n + g.items.length, 0)}개 질문</div>
           <div className="mt-1 text-lg font-extrabold">자주 묻는 질문 <span className="inline-block transition group-hover:translate-x-1">→</span></div>
         </a>
-        <a href="/docs" className="group rounded-2xl border border-line bg-white/[0.04] px-5 py-5 transition hover:-translate-y-0.5 hover:border-accent/60">
+        <a href="/docs" target="_blank" className="group rounded-2xl border border-line bg-white/[0.04] px-5 py-5 transition hover:-translate-y-0.5 hover:border-accent/60">
           <div className="text-xs font-semibold text-muted">{DOCS.length}개 가이드</div>
           <div className="mt-1 text-lg font-extrabold">사용 가이드 <span className="inline-block transition group-hover:translate-x-1">→</span></div>
         </a>
       </div>
 
       <section>
-        <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-muted">많이 묻는 질문</span><a href="/faq" className="text-muted hover:text-white">전체 보기</a></div>
+        <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-muted">많이 묻는 질문</span><a href="/faq" target="_blank" className="text-muted hover:text-white">전체 보기</a></div>
         <div className="overflow-hidden rounded-2xl border border-line bg-white/[0.03]">{TOP_FAQ.map((i) => <FaqItem key={i.q} q={i.q} a={i.a} />)}</div>
       </section>
 
       <section>
-        <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-muted">많이 보는 가이드</span><a href="/docs" className="text-muted hover:text-white">전체 보기</a></div>
+        <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-muted">많이 보는 가이드</span><a href="/docs" target="_blank" className="text-muted hover:text-white">전체 보기</a></div>
         <div className="grid gap-2 sm:grid-cols-2">
           {TOP_DOCS.map((d) => (
             <a key={d.slug} href={`/docs/${d.slug}`} className="group flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] p-2.5 pr-4 transition hover:border-accent/60">

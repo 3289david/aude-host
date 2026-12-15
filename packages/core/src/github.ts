@@ -1,6 +1,6 @@
 // GitHub OAuth 연결, 레포 목록, Git 배포 파이프라인
 import { db, t, eq, desc, sql } from "@aude/db";
-import { env, appUrl, accountsUrl } from "./env";
+import { env, accountsUrl, apiUrl } from "./env";
 import { decrypt, encrypt } from "./security";
 import { ops, type ServerRow } from "./serverOps";
 import { lxc } from "./lxc";
@@ -62,7 +62,7 @@ export async function registerRepoWebhook(userId: string, serverId: string, repo
   await gh(token, `/repos/${repo}/hooks`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "web", active: true, events: ["push"], config: { url: appUrl(`/api/webhooks/github/${serverId}`), content_type: "json", secret } }),
+    body: JSON.stringify({ name: "web", active: true, events: ["push"], config: { url: apiUrl(`/webhooks/github/${serverId}`), content_type: "json", secret } }),
   });
 }
 

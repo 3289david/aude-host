@@ -5,7 +5,7 @@ import { domainPrices } from "@aude/core/registrar";
 export const metadata = { title: "Audest Domains", description: "도메인을 사고, DNS와 메일과 보안을 한 화면에서 관리하는 Audest Domains예요." };
 
 const FEATURES = [
-  ["DNS 관리", "레코드를 바로 넣고 고쳐요. Cloudflare 네트워크가 전 세계에서 응답해요."],
+  ["DNS 관리", "레코드를 바로 넣고 고쳐요. 바꾼 내용은 보통 몇 분 안에 반영돼요."],
   ["서버 IP 숨기기", "프록시를 켜면 방문자에게 진짜 서버 주소가 보이지 않아요."],
   ["디도스 공격 막기", "공격을 자동으로 걸러요. 심할 때는 공격 대응 모드를 켤 수 있어요."],
   ["방화벽", "IP, 나라, 경로로 막거나 확인 화면을 보여 줘요."],
@@ -32,11 +32,11 @@ export default async function Page() {
           <p className="mt-2 text-center text-xs text-muted">1년 가격이에요. 이미 가진 도메인은 무료로 연결할 수 있어요.</p>
           <div className="mt-6 text-center"><a href="/domains" className="text-sm font-semibold text-[#c4b5fd] hover:text-white">{user ? "내 도메인 관리하기 →" : "가진 도메인 연결하기 →"}</a></div>
         </section>
-        <section>
+        <section id="features" className="scroll-mt-24">
           <h2 className="text-center text-3xl font-extrabold tracking-tight">연결하면 이런 기능을 쓸 수 있어요</h2>
           <div className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{FEATURES.map(([t, d]) => <div key={t} className="rounded-3xl border border-line bg-white/[0.03] p-6"><h3 className="text-lg font-bold">{t}</h3><p className="mt-1 text-sm text-muted">{d}</p></div>)}</div>
         </section>
-        <section className="mx-auto max-w-3xl">
+        <section id="connect" className="mx-auto max-w-3xl scroll-mt-24">
           <h2 className="text-center text-2xl font-extrabold">다른 곳에서 산 도메인도 쓸 수 있어요</h2>
           <ol className="mt-6 space-y-3 text-sm">{["Audest Domains에 도메인 이름을 넣어요.", "도메인을 산 곳에서 네임서버를 화면에 나온 두 주소로 바꿔요.", "연결이 끝나면 메일로 쓰던 레코드(MX)까지 들어 있는지 확인해요."].map((x, i) => <li key={x} className="flex gap-3 rounded-2xl border border-line p-4"><b className="text-[#c4b5fd]">{i + 1}</b>{x}</li>)}</ol>
         </section>

@@ -3,7 +3,7 @@ import { Shell } from "@/components/Shell";
 
 export const metadata = {
   title: "Cloudflare vs Audest",
-  description: "Cloudflare 와 Audest 는 무엇이 같고 무엇이 다른지, 어떤 경우에 어느 쪽이 맞는지 정리했어요. Audest 의 도메인 기능은 Cloudflare 네트워크 위에서 돌아가요.",
+  description: "Cloudflare 와 Audest 는 무엇이 같고 무엇이 다른지, 어떤 경우에 어느 쪽이 맞는지 정리했어요.",
 };
 
 type Cell = { v: "yes" | "part" | "no"; note?: string };
@@ -13,14 +13,14 @@ const N = (note?: string): Cell => ({ v: "no", note });
 
 const ROWS: { group: string; items: [string, Cell, Cell][] }[] = [
   { group: "도메인 · DNS", items: [
-    ["DNS 관리", Y("무료"), Y("Cloudflare DNS 를 그대로 써요")],
-    ["도메인 사기", P("Cloudflare Registrar. 지원하는 도메인 끝(TLD)이 정해져 있어요"), Y("OpenProvider 로 등록, 원화로 결제")],
+    ["DNS 관리", Y("무료"), Y("무료")],
+    ["도메인 사기", P("Cloudflare Registrar. 지원하는 도메인 끝(TLD)이 정해져 있어요"), Y("원화로 결제해요")],
     ["DNSSEC", Y(), Y("버튼 하나로 켜요")],
     ["리디렉션 규칙", Y(), Y("10개까지 만들 수 있어요")],
   ] },
   { group: "보안", items: [
-    ["웹사이트 디도스 막기 · IP 숨기기", Y("프록시(주황 구름)"), Y("같은 Cloudflare 프록시")],
-    ["방화벽 (IP · 나라 · 경로)", Y("WAF 사용자 규칙"), Y("Cloudflare 규칙을 대신 만들어 줘요")],
+    ["웹사이트 디도스 막기 · IP 숨기기", Y("프록시(주황 구름)"), Y("프록시를 켜면 돼요")],
+    ["방화벽 (IP · 나라 · 경로)", Y("WAF 사용자 규칙"), Y("규칙을 쉬운 화면에서 만들어요")],
     ["요청 속도 제한 · 봇 막기", Y(), Y()],
     ["게임 서버(마인크래프트 등) 공격 막기", P("Spectrum: 유료 플랜부터"), Y("Audefend, 모든 서버에 추가 요금 없이 들어 있어요")],
   ] },
@@ -31,7 +31,7 @@ const ROWS: { group: string; items: [string, Cell, Cell][] }[] = [
     ["디스코드에서 서버 관리하기", N(), Y("콘솔 명령 · 로그 · 백업")],
   ] },
   { group: "메일", items: [
-    ["내 도메인으로 메일 받기 (전달)", Y("Email Routing"), Y("Cloudflare Email Routing 을 그대로 써요")],
+    ["내 도메인으로 메일 받기 (전달)", Y("Email Routing"), Y("주소를 만들고 받을 메일만 적으면 돼요")],
     ["내 도메인으로 메일 보내기", P("받기 전달이 중심"), Y("DKIM · SPF · DMARC 자동, 하루 200통")],
   ] },
   { group: "팀 · 기업", items: [
@@ -62,8 +62,7 @@ export default function Page() {
       <div className="mx-auto max-w-5xl space-y-14">
         <section className="reveal mx-auto max-w-3xl rounded-3xl border border-accent/40 bg-accent/10 p-6 text-center">
           <p className="text-[15px] leading-relaxed text-white/85">
-            먼저 알려 드릴게요. <b>Audest 의 도메인 · DNS · 웹 보안 기능은 Cloudflare 네트워크 위에서 돌아가요.</b>
-            그래서 웹사이트를 지키는 힘은 같고, 다른 점은 <b>무엇을 한곳에서 하느냐</b>와 <b>얼마나 쉽게 하느냐</b>예요.
+            Cloudflare 는 웹사이트를 빠르고 안전하게 만드는 세계적인 네트워크 서비스예요. Audest 는 서버를 열고 도메인을 사고 팀과 관리하는 일까지 <b>한국어 화면 하나에서</b> 할 수 있는 서비스예요.
           </p>
         </section>
 
@@ -112,7 +111,7 @@ export default function Page() {
           </div>
           <p className="mx-auto mt-6 max-w-2xl text-xs text-white/40">
             2026년 12월 기준으로 정리했어요. Cloudflare 의 기능 · 플랜 · 가격은 바뀔 수 있으니 정확한 내용은 Cloudflare 공식 사이트에서 확인해 주세요.
-            Cloudflare 는 Cloudflare, Inc. 의 상표이고, Audest 는 Cloudflare 와 제휴 · 보증 관계가 아니에요.
+            Cloudflare 는 Cloudflare, Inc. 의 상표예요.
           </p>
         </section>
       </div>
