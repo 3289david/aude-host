@@ -25,21 +25,29 @@ export function tldOf(domain: string) {
 }
 
 export function priceOf(domain: string, years = 1) {
-  const p = domainPrices()[tldOf(domain)];
+  const tld = tldOf(domain), p = domainPrices()[tld];
+  // "이름.끝" 만 판다 (mail.naver.com 같은 하위 주소는 살 수 없다)
+  if (domain.slice(0, -(tld.length + 1)).includes(".")) throw new Error("www 같은 앞부분을 빼고 '이름.com' 처럼 적어 주세요.");
   if (!p) throw new Error("이 도메인 끝(TLD)은 아직 팔지 않아요.");
   return p * Math.max(1, Math.min(10, Math.round(years)));
 }
 
-/** RDAP 로 확인: 등록된 기록이 없으면 살 수 있다 */
-async function rdap(domain: string): Promise<"available" | "taken" | "unknown"> {
-  const urls = [`https://rdap.org/domain/${domain}`, ...(domain.endsWith(".kr") ? [`https://rdap.kisa.or.kr/rdap/domain/${domain}`] : [])];
-  for (const u of urls) {
-    const r = await fetch(u, { headers: { accept: "application/rdap+json" }, signal: AbortSignal.timeout(6000) }).catch(() => null);
-    if (!r) continue;
-    if (r.status === 404) return "available";
-    if (r.ok) return "taken";
+/** 도메인 끝(TLD)마다 공식 등록 기관의 RDAP 주소 (IANA 목록, 하루에 한 번 새로) */
+let boot: { at: number; map: Map<string, string> } | null = null;
+async function registryOf(tld: string): Promise<string | null> {
+  if (!boot || Date.now() - boot.at > 86400_000) {
+    const j = await fetch("https://data.iana.org/rdap/dns.json", { signal: AbortSignal.timeout(6000) }).then((r) => r.json() as Promise<{ services: [string[], string[]][] }>).catch(() => null);
+    if (j) boot = { at: Date.now(), map: new Map(j.services.flatMap(([tlds, urls]) => tlds.map((x) => [x, urls[0]!] as const))) };
   }
-  return "unknown";
+  return boot?.map.get(tld) ?? null;
+}
+
+/** 등록 기관이 "없다(404)" 고 할 때만 살 수 있는 것으로 본다. 모르는 끝이나 오류는 unknown */
+async function rdap(domain: string): Promise<"available" | "taken" | "unknown"> {
+  const base = await registryOf(domain.split(".").pop()!);
+  if (!base) return "unknown";
+  const r = await fetch(`${base.replace(/\/?$/, "/")}domain/${domain}`, { headers: { accept: "application/rdap+json" }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return r?.status === 404 ? "available" : r?.ok ? "taken" : "unknown";
 }
 
 export type DomainCheck = { domain: string; status: "available" | "taken" | "unknown" | "added"; priceKrw: number | null };
@@ -67,7 +75,12 @@ export async function searchDomains(raw: string): Promise<DomainCheck[]> {
 export async function fulfillDomain(order: { id: string; userId: string; payload: { domain?: string; years?: number; workspaceId?: string } }) {
   const domain = order.payload.domain!;
   let z = await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.name, domain) });
-  if (!z) {
+  if (z) {
+    // 같은 도메인을 두 번 결제했거나 그 사이 다른 사람이 샀다: 다시 등록하지 않고 관리자가 환불한다
+    await notify("payment", "도메인 중복 결제: 환불 필요", `${domain} 은 이미 Audest 에 있어요. 등록하지 않았으니 이 주문을 환불해 주세요.`, [{ name: "주문", value: order.id }]).catch(() => undefined);
+    return z;
+  }
+  {
     const cz = await cf<{ id: string; name_servers: string[] }>("POST", "/zones", { name: domain, account: { id: env("CF_ACCOUNT_ID") }, type: "full" }).catch(() => null);
     [z] = await db.insert(t.dnsZones).values({
       ownerId: order.userId, workspaceId: order.payload.workspaceId ?? null, name: domain, cfZoneId: cz?.id ?? null,

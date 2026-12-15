@@ -1,50 +1,58 @@
-# 대표번호(070-5237-0764): 문자로 서버 관리 · ARS 자동 안내
+# 대표번호(070-5237-0764): AI 전화 상담 · AI 문자 상담 · 문자로 서버 관리
 
-손님은 휴대폰 인증한 번호로 대표번호에 **문자**를 보내서 서버를 켜고, 끄고, 다시 시작하고, 상태를 볼 수 있어요.
-Audest 는 문자가 올 때마다 **웹훅(Webhook)** 을 받아서 답장해요. **WebSocket 이 아니라 Webhook 을 고르세요.**
+- **전화**: AI 상담원이 받아요. 손님이 말하면 글자로 바꿔 AI 가 답하고, 답을 음성으로 읽어 줘요. 별표(*)를 누르면 버튼 안내로 가요.
+- **문자**: 궁금한 점을 보내면 AI 가 답장해요. 전화에서 하던 얘기를 30분 안에 같은 번호로 이어 갈 수 있어요.
+- **서버 관리**: 비밀번호를 등록한 손님은 문자로 서버를 켜고 끌 수 있어요.
+- 사람에게 돌려주는 기능이 없어서 **운영자의 목소리와 개인 번호가 드러나지 않아요.** 070 서비스에서 착신 전환을 켜지 마세요.
 
-## 1. 070 문자 서비스 설정
+## 1. 070 서비스에 넣을 것
 
 | 설정 | 값 |
 | --- | --- |
 | 이벤트 받는 방식 | **Webhook** (WebSocket 아님) |
-| 전화가 오면 (수신 전화 · Incoming call) | `POST https://dash.audest.kr/api/phone/voice?key=<PHONE_WEBHOOK_KEY>` (ARS) |
-| 문자가 오면 (수신 문자 · Incoming message) | `POST https://dash.audest.kr/api/phone/sms?key=<PHONE_WEBHOOK_KEY>` |
-| 보내는 형식 | 폼(`application/x-www-form-urlencoded`). 필드: `From`(보낸 번호), `Body`(문자 내용), `MessageSid`(선택) |
-| 답장 | 응답 본문의 TwiML `<Response><Message>…</Message></Response>` 를 문자로 보내요 |
+| 전화가 오면 | `POST https://dash.audest.kr/api/phone/voice?key=<PHONE_WEBHOOK_KEY>` |
+| 문자가 오면 | `POST https://dash.audest.kr/api/phone/sms?key=<PHONE_WEBHOOK_KEY>` |
+| 통화 연결음(컬러링) | `marketing/ars-audio/wav-8k/ring.wav` 올리기 |
+| 착신 전환 | **끄기** |
 
-- Twilio · SignalWire 처럼 TwiML 을 지원하는 서비스면 위 주소만 넣으면 돼요. Twilio 는 서명(`X-Twilio-Signature`)으로 확인하니 `TWILIO_AUTH_TOKEN` 을 넣어요.
-- 지금 쓰는 070 서비스의 웹훅 형식이 다르면(JSON, 답장을 따로 API 로 보내는 방식 등) 서비스 이름을 알려 주세요. `apps/web/src/app/api/phone/sms/route.ts` 를 그 형식에 맞춰요.
+지금 코드는 **Twilio 형식(TwiML)** 을 써요. 보내는 값은 폼(`From` · `CallSid` · `Digits` · `SpeechResult` · `Body`), 답은 XML 이에요.
+서비스가 이 형식을 지원하지 않으면 AI 전화는 동작하지 않아요. 특히 **음성 인식(`<Gather input="speech">`)** 이 되는지 확인해 주세요.
+다른 형식이면 서비스 이름(과 API 문서)을 알려 주세요. 안 되면 070 번호를 SIP 로 Twilio · SignalWire 같은 서비스에 연결하는 방법이 있어요.
 
 ## 2. `.env`
 
 ```
-PHONE_IVR_NUMBER=070-5237-0764     # 화면에 보여 줄 번호 (안 넣어도 이 번호)
-PHONE_WEBHOOK_KEY=<무작위 값>        # 웹훅 주소의 ?key= 값. openssl rand -hex 24
-TWILIO_AUTH_TOKEN=                  # Twilio 를 쓰면 (서명 확인)
+OPENROUTER_API_KEY=<OpenRouter 키>    # AI 답변. 없으면 전화는 버튼 안내만, 문자는 "지금은 어려워요"
+PHONE_WEBHOOK_KEY=<무작위 값>          # openssl rand -hex 24
+PHONE_IVR_NUMBER=070-5237-0764
+PHONE_VOICE=Polly.Seoyeon             # AI 답을 읽는 목소리 (음성 서비스가 지원하는 한국어 음성)
+TWILIO_AUTH_TOKEN=                    # Twilio 를 쓰면 (서명 확인)
+TWILIO_ACCOUNT_SID=                   # 통화 중 8번을 누른 손님에게 문자를 보내려면 (선택)
+TWILIO_SMS_FROM=
 ```
 
-## 3. 손님이 쓰는 법
+## 3. 전화 메뉴 (별표 뒤)
 
-- 계정 › 문자 관리 탭에서 **휴대폰 인증한 번호**와 **비밀번호 6자리**를 등록해요. 다른 번호는 등록이 안 돼요.
-- 대표번호로 문자를 보내요. 끝에는 늘 비밀번호를 붙여요.
-  - `목록 123456` → 서버 번호와 켜짐 · 꺼짐
-  - `켜기 1 123456` · `끄기 1 123456` · `재시작 1 123456` · `상태 1 123456`
-  - `도움말` → 사용법
-- 비밀번호를 5번 틀리면 30분 잠겨요. IP 제한을 건 워크스페이스 서버는 문자로 다룰 수 없어요.
-- 기록은 계정 › 문자 관리 탭에 남아요.
+1 서비스 · 2 결제와 환불 · 3 장애와 공지(관리자 공지를 읽음) · 4 문자로 서버 관리 · 5 메시지 남기기(1분 녹음) · 7 AI 상담 · 8 문자로 이어 가기 · 9 다시 듣기
 
-## 4. 확인
+- 환불 · 결제 확인 · 장애처럼 사람이 봐야 하는 문의와 5번 녹음은 디스코드 관리자 채널로 와요. 번호는 끝 4자리만 와요.
 
-```bash
-curl -s -X POST "https://dash.audest.kr/api/phone/sms?key=$PHONE_WEBHOOK_KEY" -d "From=01000000000" -d "Body=도움말"
-```
+## 4. AI 가 하지 않는 것
 
-## 5. ARS (전화 자동 안내)
+- 계정 · 결제 · 서버 정보를 보거나 바꾸지 않아요. 발신번호는 속일 수 있어서예요.
+- 5자리가 넘는 숫자(카드번호 · 비밀번호 등)는 가린 뒤 AI 에 보내요. 대화는 메모리에 30분만 두고 DB 에 남기지 않아요.
+- 한 번호가 1시간에 30번, 전체 600번까지만 답해요 (요금이 갑자기 늘지 않게).
 
-대표번호로 전화가 오면 사람이 받지 않고 **음성 합성(TTS)** 으로만 안내해요. 착신 전환 · 상담원 연결이 없어서 **운영자 목소리와 개인 번호가 전혀 드러나지 않아요.**
+## 5. 서버 관리 문자
 
-- 1번 서비스 안내 · 2번 결제 · 환불 · 3번 장애 · 공지(관리자 › 공지에 켜 둔 것을 읽어 줌) · 4번 문자로 서버 관리 방법 · 5번 메시지 남기기(1분 녹음) · 0번 문의 방법 · 9번 다시 듣기
-- 5번으로 남긴 음성 메시지는 디스코드 관리자 채널에 녹음 주소와 번호 끝 4자리만 알려요.
-- 070 서비스에 **착신 전환 · 돌려주기를 켜지 마세요.** 켜면 전화가 개인 휴대폰으로 갈 수 있어요.
-- 음성은 `PHONE_VOICE` 로 바꿀 수 있어요 (기본 `Polly.Seoyeon`, 한국어 여성 음성). 서비스가 지원하는 한국어 음성 이름을 넣어요.
+계정 › 문자 관리에서 휴대폰 인증한 번호와 비밀번호 6자리를 등록한 뒤:
+`목록 123456` · `켜기 1 123456` · `끄기 1 123456` · `재시작 1 123456` · `상태 1 123456` · `도움말`
+
+비밀번호를 5번 틀리면 30분 잠겨요. IP 제한을 건 워크스페이스 서버는 문자로 다룰 수 없어요.
+
+## 6. 음원
+
+- 사이트가 재생하는 것: `apps/web/public/audio/ars/*.mp3`
+- 070 서비스에 직접 올리는 것(8kHz 모노 WAV): `marketing/ars-audio/wav-8k/*.wav`
+- 멘트 바꾸기: `marketing/ars-audio/make-ars.py` 의 `LINES` 를 고치고 `GEMINI_API_KEY=... python make-ars.py 이름`. `check-ars.py` 로 대본대로 읽었는지 확인해요.
+- 연결음은 직접 만든 가락을 합성한 것이라 다른 곡의 저작권과 상관없어요.

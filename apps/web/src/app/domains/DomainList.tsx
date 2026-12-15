@@ -50,7 +50,7 @@ export function DomainList() {
       <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
         <div className="flex rounded-full border border-line bg-white/[0.03] p-1 text-sm sm:w-fit">
           {([["buy", "새 도메인 사기"], ["add", "가진 도메인 연결"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => { setTab(k); setFound(null); }} className={cx("flex-1 rounded-full px-5 py-2 font-semibold transition", tab === k ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{l}</button>
+            <button key={k} onClick={() => { setTab(k); setFound(null); }} className={cx("flex-1 whitespace-nowrap rounded-full px-4 py-2 font-semibold transition", tab === k ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{l}</button>
           ))}
         </div>
         <p className="mt-4 text-sm text-muted">{tab === "buy" ? "원하는 이름을 적으면 .com · .kr · .co.kr 등 살 수 있는 도메인을 찾아 드려요. 산 도메인은 DNS 와 공격 막기가 바로 켜져 있어요." : "다른 곳에서 산 도메인을 연결해요. 네임서버만 바꾸면 DNS · 공격 막기 · 메일 전달을 Audest 에서 관리할 수 있어요."}</p>

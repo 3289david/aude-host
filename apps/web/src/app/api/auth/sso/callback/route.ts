@@ -14,7 +14,7 @@ export const GET = route(async (req) => {
   const code = req.nextUrl.searchParams.get("code") ?? "", state = req.nextUrl.searchParams.get("state") ?? "";
   try {
     const userId = await finishSso(code, state, cookie, await clientIp());
-    await createSession(userId);
+    await createSession(userId, "sso");
     await recordLogin(userId);
     return NextResponse.redirect(appUrl("/dashboard"));
   } catch (e) {

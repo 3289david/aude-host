@@ -1,6 +1,7 @@
 // 워크스페이스: 팀 · 회사가 서버 · 도메인을 함께 관리하는 곳.
 // 역할: OWNER(모든 것) · ADMIN(멤버 · 서버 · 설정) · MEMBER(서버 관리) · BILLING(결제 · 보기) · VIEWER(보기만)
 // 보안 정책: IP 허용 목록, 2단계 인증 필수, SSO 필수 (sso.ts). 모든 중요한 일은 감사 기록(workspace_audit)에 남는다.
+import { isIP } from "node:net";
 import { db, t, eq, and, inArray, desc } from "@aude/db";
 import type { WorkspaceRole } from "@aude/db/schema";
 import { randomToken, sha256 } from "./security";
@@ -173,7 +174,9 @@ export function ipAllowed(ip: string, list: string[]) {
   });
 }
 export function validRule(rule: string) {
-  return /^(\d{1,3}\.){3}\d{1,3}(\/(\d|[12]\d|3[0-2]))?$/.test(rule) || /^[0-9a-f:]+$/i.test(rule);
+  const [ip = "", bits] = rule.split("/");
+  if (bits === undefined) return isIP(ip) !== 0;
+  return isIP(ip) === 4 && /^\d{1,2}$/.test(bits) && Number(bits) <= 32;
 }
 
 export async function setPolicy(workspaceId: string, actor: { id: string }, p: { ipAllowlist?: string[]; require2fa?: boolean; ssoEnforced?: boolean }, ip?: string) {

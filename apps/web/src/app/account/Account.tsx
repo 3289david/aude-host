@@ -255,10 +255,11 @@ function PhoneAccess({ phoneVerified }: { phoneVerified: boolean }) {
         <div className="rounded-2xl border border-line bg-white/[0.02] p-4">
           <div className="text-xs text-muted">보낼 번호 (Audest 대표번호)</div>
           <div className="mt-1 text-2xl font-extrabold tracking-wide">{d.data.number ?? "준비 중이에요"}</div>
-          <p className="mt-3 text-sm text-muted">아래에 등록한 내 휴대폰으로 이 번호에 문자를 보내요. 끝에는 늘 비밀번호 6자리를 붙여요.</p>
+          <p className="mt-3 text-sm text-muted">궁금한 점은 등록하지 않아도 그냥 문자로 보내거나 전화하면 AI 상담원이 답해요.</p>
+          <p className="mt-1 text-sm text-muted">서버를 켜고 끄려면 아래에 등록한 내 휴대폰으로 이 번호에 문자를 보내요. 끝에는 늘 비밀번호 6자리를 붙여요.</p>
           <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2">
             {[["목록 123456", "내 서버 번호와 켜짐 · 꺼짐"], ["켜기 1 123456", "1번 서버 켜기"], ["끄기 1 123456", "1번 서버 끄기"], ["재시작 1 123456", "1번 서버 다시 시작"], ["상태 1 123456", "1번 서버 메모리 · CPU"], ["도움말", "사용법"]].map(([c, d]) => (
-              <li key={c} className="flex items-center gap-2"><code className="rounded-md bg-black/40 px-2 py-0.5 font-mono text-xs">{c}</code><span className="text-muted">{d}</span></li>
+              <li key={c} className="flex items-center gap-2"><code className="rounded-md bg-black/40 px-2 py-0.5 font-sans text-xs font-semibold">{c}</code><span className="text-muted">{d}</span></li>
             ))}
           </ul>
         </div>

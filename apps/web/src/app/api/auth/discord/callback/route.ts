@@ -7,6 +7,8 @@ import { safeEqual } from "@aude/core/security";
 import { safeNext } from "@aude/core/safeNext";
 import { route } from "@/lib/http";
 import { getUser, createSession } from "@/lib/session";
+import { SSO_ONLY } from "@/lib/session";
+import { ssoRequiredFor } from "@aude/core/sso";
 import { recordLogin } from "@/lib/auth";
 import { rememberAvatar } from "@/lib/oauth";
 
@@ -76,6 +78,7 @@ export const GET = route(async (req) => {
   await rememberAvatar(user.id, "discord", pic);
   if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));
   if (user.totpEnabled) return NextResponse.redirect(appUrl("/login?error=totp_required"));
+  if (await ssoRequiredFor(user.email)) return NextResponse.redirect(appUrl(`/login?error=${encodeURIComponent(SSO_ONLY)}`));
   await createSession(user.id);
   await recordLogin(user.id, null);
   return NextResponse.redirect(appUrl(next));

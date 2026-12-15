@@ -7,6 +7,7 @@ import { cf } from "./cloudflare";
 import { env } from "./env";
 import { wsAccess, audit } from "./workspaces";
 import { HOST_RE } from "./hostnames";
+import { assertPublicUrl } from "./netGuard";
 
 export type ZoneRow = typeof t.dnsZones.$inferSelect;
 type U = { id: string; role?: string };
@@ -72,6 +73,7 @@ export async function checkZone(zoneId: string, user: U) {
 
 export async function removeZone(zoneId: string, user: U) {
   const z = await zoneAccess(zoneId, user, true);
+  if (z.ownerId !== user.id && user.role !== "ADMIN") await wsAccess(z.workspaceId!, user, "ADMIN");
   if (z.purchased) throw new Error("Audest 에서 산 도메인은 지울 수 없어요. 다른 곳으로 옮기려면 고객지원에 알려 주세요.");
   if (z.cfZoneId) await cf("DELETE", `/zones/${z.cfZoneId}`).catch(() => undefined);
   await db.delete(t.dnsZones).where(eq(t.dnsZones.id, zoneId));
@@ -278,7 +280,8 @@ export async function mailRouting(zoneId: string, user: U) {
     enabled: status.enabled,
     forwards: rules.filter((r) => r.matchers.some((m) => m.type === "literal") && r.actions.some((a) => a.type === "forward"))
       .map((r) => ({ id: r.id, from: r.matchers.find((m) => m.type === "literal")?.value ?? "", to: r.actions.find((a) => a.type === "forward")?.value?.[0] ?? "", enabled: r.enabled })),
-    verified: dests.filter((d) => d.verified).map((d) => d.email),
+    // 확인된 주소 목록은 계정 전체 것이라, 이 도메인이 전달하는 주소만 골라 준다 (다른 손님 이메일이 보이지 않게)
+    verified: dests.filter((d) => d.verified && rules.some((r) => r.actions.some((a) => a.value?.includes(d.email)))).map((d) => d.email),
   };
 }
 
@@ -326,7 +329,9 @@ export async function runZoneMonitors() {
     const m = z.extras.monitor;
     if (!m?.on) continue;
     const started = Date.now();
-    const r = await fetch(`https://${z.name}${m.path ?? "/"}`, { redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    // 손님 도메인이 우리 내부 주소를 가리켜도 들어가지 않게 먼저 확인한다
+    const url = await assertPublicUrl(`https://${z.name}${m.path ?? "/"}`).catch(() => null);
+    const r = url && await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch(() => null);
     const ok = !!r && r.status < 500;
     const next = { ...m, lastOk: ok, lastAt: new Date().toISOString(), lastMs: Date.now() - started, lastStatus: r?.status ?? 0, downSince: ok ? undefined : m.downSince ?? new Date().toISOString() };
     await db.update(t.dnsZones).set({ extras: { ...z.extras, monitor: next } }).where(eq(t.dnsZones.id, z.id));

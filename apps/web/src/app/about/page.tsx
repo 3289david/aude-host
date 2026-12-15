@@ -18,7 +18,7 @@ const PRINCIPLES = [
   ["쉬운 말로", "개발자가 아니어도 알아듣게 써요. 램 · CPU 대신 \"친구 몇 명이 같이 놀 수 있는지\"로 설명해요."],
   ["원화로, 숨은 돈 없이", "모든 가격은 원화로 보여 주고, 자동 결제는 사용자가 켤 때만 해요. 공격 막기에 돈을 더 받지 않아요."],
   ["내 데이터는 내 것", "내 정보를 언제든 파일로 받고, 대시보드에서 바로 탈퇴할 수 있어요."],
-  ["사람 목소리 없이도 답하기", "대표번호는 자동 안내(ARS)와 문자로 답하고, 고객지원은 채팅으로 순서대로 답해요."],
+  ["언제 물어봐도 답하기", "대표번호로 전화하거나 문자를 보내면 AI 상담원이 바로 답하고, 사람이 봐야 하는 일은 고객지원 채팅에서 이어 가요."],
 ];
 
 export default function Page() {
@@ -72,7 +72,7 @@ export default function Page() {
         <section className="reveal rounded-3xl border border-line bg-white/[0.02] p-6 text-sm">
           <h2 className="text-lg font-bold">연락하기</h2>
           <ul className="mt-3 space-y-1.5 text-muted">
-            <li>대표번호 <b className="text-white">070-5237-0764</b> · 자동 안내(ARS)와 문자로 답해요</li>
+            <li>대표번호 <b className="text-white">070-5237-0764</b> · AI 상담원이 전화와 문자로 답해요</li>
             <li>고객지원 채팅 · 문의: <Link href="/support" className="text-[#c4b5fd]">대시보드 › 고객지원</Link></li>
             <li>디스코드: <a href={COMPANY.discord} className="text-[#c4b5fd]" target="_blank" rel="noopener noreferrer">Audest 커뮤니티</a></li>
           </ul>

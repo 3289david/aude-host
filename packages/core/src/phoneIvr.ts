@@ -7,6 +7,7 @@ import { sha256, hashPassword, verifyPassword, safeEqual } from "./security";
 import { getServerAccess, can } from "./permissions";
 import { ops } from "./serverOps";
 import { logActivity } from "./activity";
+import { smsAnswer } from "./phoneAi";
 /** 문자로 서버를 관리하는 대표번호 */
 export const PHONE_NUMBER = "070-5237-0764";
 
@@ -73,27 +74,38 @@ async function serversOf(userId: string) {
 //   켜기 1 123456        → 1번 서버 켜기   (끄기 · 재시작 · 상태 도 같음)
 //   도움말               → 사용법
 const msg = (s: string) => `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${esc(s)}</Message></Response>`;
-const HELP = "Audest 문자 관리\n목록 비밀번호\n켜기 번호 비밀번호\n끄기 번호 비밀번호\n재시작 번호 비밀번호\n상태 번호 비밀번호\n예) 켜기 1 123456";
+const HELP = "Audest 문자 관리\n목록 비밀번호\n켜기 번호 비밀번호\n끄기 번호 비밀번호\n재시작 번호 비밀번호\n상태 번호 비밀번호\n예) 켜기 1 123456\n궁금한 점은 그냥 보내 주세요. AI 가 답해요.";
+
+const ACT: Record<string, "start" | "stop" | "restart" | "status"> = { 켜기: "start", 켜: "start", 시작: "start", 끄기: "stop", 꺼: "stop", 정지: "stop", 재시작: "restart", 다시시작: "restart", 리붓: "restart", 상태: "status" };
+const LIST = ["목록", "리스트", "list"];
+const isCommand = (cmd: string, words: string[]) => (Object.hasOwn(ACT, cmd) || LIST.includes(cmd.toLowerCase())) && (words.length === 1 || /^\d+$/.test(words[1]!));
 
 export async function handleSms(from: string, text: string, messageId?: string): Promise<string> {
+  const words = text.trim().split(/\s+/);
+  const cmd = (words[0] ?? "").replace(/[.!?]$/, "");
+  if (!cmd || (words.length === 1 && ["도움말", "help", "?", "사용법"].includes(cmd.toLowerCase()))) return msg(HELP);
+  // 서버 관리 명령이 아니면 AI 가 답한다 (가입하지 않은 사람도). "상태 어때요?" 같은 말은 명령이 아니다
+  if (!isCommand(cmd, words)) {
+    const a = await smsAnswer(from, text);
+    return msg(a.ok ? a.text : "Audest: 지금은 AI 상담이 어려워요. 잠시 뒤 다시 보내 주시거나 대시보드의 고객지원 채팅에 남겨 주세요.");
+  }
   const access = await db.query.phoneAccess.findFirst({ where: eq(t.phoneAccess.phoneHash, phoneHashOf(from)) });
   if (!access?.enabled) return msg("Audest: 문자 관리를 켠 번호가 아니에요. 계정 > 문자 관리에서 먼저 켜 주세요.");
   if (access.lockedUntil && access.lockedUntil > new Date()) return msg("Audest: 비밀번호를 여러 번 틀려서 30분 동안 잠겼어요.");
-  const words = text.trim().split(/\s+/);
-  const cmd = (words[0] ?? "").replace(/[.!?]$/, "");
-  if (!cmd || ["도움말", "help", "?", "사용법"].includes(cmd.toLowerCase())) return msg(HELP);
   const pin = words[words.length - 1] ?? "";
-  if (!/^\d{6}$/.test(pin) || !verifyPassword(pin, access.pinHash)) {
+  // 비밀번호를 빠뜨린 것은 틀린 횟수로 세지 않는다
+  if (words.length === 1 || !/^\d{6}$/.test(pin)) return msg("Audest: 끝에 비밀번호 6자리를 붙여 주세요. '도움말' 을 보내면 사용법을 알려 드려요.");
+  if (!verifyPassword(pin, access.pinHash)) {
     const failed = access.failed + 1;
     await db.update(t.phoneAccess).set({ failed, lockedUntil: failed >= 5 ? new Date(Date.now() + 30 * 60_000) : null }).where(eq(t.phoneAccess.userId, access.userId));
     await log(access.userId, messageId, "sms", "wrong");
-    return msg(failed >= 5 ? "Audest: 비밀번호를 다섯 번 틀려서 30분 동안 잠겼어요." : "Audest: 끝에 비밀번호 6자리를 붙여 주세요. '도움말' 을 보내면 사용법을 알려 드려요.");
+    return msg(failed >= 5 ? "Audest: 비밀번호를 다섯 번 틀려서 30분 동안 잠겼어요." : "Audest: 비밀번호가 맞지 않아요. 5번 틀리면 30분 동안 잠겨요.");
   }
   await db.update(t.phoneAccess).set({ failed: 0, lockedUntil: null }).where(eq(t.phoneAccess.userId, access.userId));
   const user = await db.query.users.findFirst({ where: eq(t.users.id, access.userId) });
   if (!user || user.banned || user.deletedAt) return msg("Audest: 이용할 수 없는 계정이에요.");
   const list = await serversOf(user.id);
-  if (["목록", "리스트", "list"].includes(cmd.toLowerCase())) {
+  if (LIST.includes(cmd.toLowerCase())) {
     if (!list.length) return msg("Audest: 관리할 수 있는 켜진 서버가 없어요.");
     const lines = await Promise.all(list.map(async (x, i) => {
       const sv = await db.query.servers.findFirst({ where: eq(t.servers.id, x.id) });
@@ -103,7 +115,6 @@ export async function handleSms(from: string, text: string, messageId?: string):
     await log(user.id, messageId, "list", "ok");
     return msg(`Audest 내 서버\n${lines.join("\n")}`);
   }
-  const ACT: Record<string, "start" | "stop" | "restart" | "status"> = { 켜기: "start", 켜: "start", 시작: "start", 끄기: "stop", 꺼: "stop", 정지: "stop", 재시작: "restart", 다시시작: "restart", 리붓: "restart", 상태: "status" };
   const act = ACT[cmd];
   if (!act) return msg(HELP);
   const n = Number(words[1]);

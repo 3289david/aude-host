@@ -6,7 +6,7 @@ import { safeEqual } from "@aude/core/security";
 import { rateLimit } from "@/lib/http";
 
 /**
- * 대표번호 ARS 웹훅 (TwiML). 사람이 받지 않고 음성 합성으로만 안내한다 (착신 전환 · 상담원 연결 없음).
+ * 대표번호 ARS 웹훅 (TwiML). AI 상담원이 먼저 받고 사람은 받지 않는다 (착신 전환 · 상담원 연결 없음).
  *  - 전화가 오면: POST https://dash.audest.kr/api/phone/voice?key=<PHONE_WEBHOOK_KEY>
  *  - Twilio 는 ?key= 대신 X-Twilio-Signature 로 확인
  */
@@ -26,5 +26,5 @@ export async function POST(req: NextRequest) {
   const step = req.nextUrl.searchParams.get("step");
   const url = (s: string) => `${base}?${okKey ? `key=${encodeURIComponent(key)}&` : ""}step=${s}`;
   if (step === "recorded" && params.RecordingUrl) await arsRecorded(from, params.RecordingUrl, params.RecordingDuration ?? "?");
-  return twiml(await arsHandle(step, params.Digits, url));
+  return twiml(await arsHandle({ step, digit: params.Digits, speech: params.SpeechResult, from, callId: params.CallSid ?? from, url, audio: (n) => appUrl(`/audio/ars/${n}.mp3`) }));
 }

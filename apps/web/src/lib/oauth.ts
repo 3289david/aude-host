@@ -6,7 +6,8 @@ import { db, t, eq, and, ne } from "@aude/db";
 import { appUrl } from "@aude/core/env";
 import { randomToken, safeEqual } from "@aude/core/security";
 import { safeNext } from "@aude/core/safeNext";
-import { createSession, getUser } from "./session";
+import { createSession, getUser, SSO_ONLY } from "./session";
+import { ssoRequiredFor } from "@aude/core/sso";
 import { recordLogin } from "./auth";
 
 /** 소셜 로그인 시작: state/next 쿠키를 심고 제공자 로그인 화면으로 보낸다 */
@@ -66,6 +67,7 @@ export async function finishOAuthLogin(id: Ident, next: string) {
   await rememberAvatar(user.id, id.provider, id.avatar);
   if (user.banned) return NextResponse.redirect(appUrl("/login?error=banned"));
   if (user.totpEnabled) return NextResponse.redirect(appUrl("/login?error=totp_required"));
+  if (await ssoRequiredFor(user.email)) return NextResponse.redirect(appUrl(`/login?error=${encodeURIComponent(SSO_ONLY)}`));
   await createSession(user.id);
   await recordLogin(user.id, null);
   return NextResponse.redirect(appUrl(next));

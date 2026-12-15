@@ -2,7 +2,8 @@ import { z } from "zod";
 import { db, t, eq } from "@aude/db";
 import { hashPassword } from "@aude/core/security";
 import { route, body, bad, rateLimit, ok } from "@/lib/http";
-import { createSession, clientIp } from "@/lib/session";
+import { createSession, clientIp, SSO_ONLY } from "@/lib/session";
+import { ssoRequiredFor } from "@aude/core/sso";
 import { sendVerifyEmail, recordLogin } from "@/lib/auth";
 import { attachReferralFromCookie } from "@/lib/referral";
 import { requireCaptcha } from "@/lib/captcha";
@@ -21,6 +22,7 @@ export const POST = route(async (req) => {
   const b = await body(req, Schema);
   await requireCaptcha(b.altcha);
   const email = b.email.toLowerCase().trim();
+  if (await ssoRequiredFor(email)) throw bad(SSO_ONLY);
   if (await db.query.users.findFirst({ where: eq(t.users.email, email) })) throw bad("이미 가입된 이메일이에요.");
   const [user] = await db
     .insert(t.users)

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { db, t, eq } from "@aude/db";
-import { certLogin } from "@aude/core/sso";
+import { certLogin, ssoRequiredFor } from "@aude/core/sso";
 import { appUrl } from "@aude/core/env";
 import { safeEqual } from "@aude/core/security";
 import { route, rateLimit } from "@/lib/http";
-import { createSession, clientIp } from "@/lib/session";
+import { createSession, clientIp, SSO_ONLY } from "@/lib/session";
 import { recordLogin } from "@/lib/auth";
 
 /**
@@ -31,6 +31,7 @@ export const GET = route(async (req) => {
   if (!userId) return fail("등록되지 않은 인증서예요. 계정 › 보안에서 만든 인증서인지 확인해 주세요.");
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId) });
   if (!u || u.banned || u.deletedAt) return fail("이용할 수 없는 계정이에요.");
+  if (await ssoRequiredFor(u.email)) return fail(SSO_ONLY);
   await createSession(userId);
   await recordLogin(userId);
   return NextResponse.redirect(appUrl("/dashboard"));

@@ -16,7 +16,7 @@ const PAGES: Item[] = [
   { label: "이벤트 · 쿠폰", href: "/event", group: "화면" },
   { label: "AI 서버 상담", href: "/advisor", group: "화면" },
   { label: "고객지원", sub: "채팅 · 문의", href: "/support", group: "화면" },
-  { label: "웹사이트", href: "/sites", group: "화면" },
+  { label: "서버 주소", sub: "무료 주소 · 웹사이트 연결", href: "/sites", group: "화면" },
   { label: "도메인", sub: "사기 · DNS · 공격 막기 · 메일", href: "/domains", group: "화면" },
   { label: "워크스페이스", sub: "팀 · 회사 · SSO", href: "/workspaces", group: "화면" },
   { label: "문자로 서버 관리", sub: "070 대표번호로 문자", href: "/account?tab=phone", group: "화면" },

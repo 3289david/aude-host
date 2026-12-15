@@ -2,6 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { db, t, eq, and, gt } from "@aude/db";
 import { randomToken, sha256 } from "@aude/core/security";
+import { ssoRequiredFor } from "@aude/core/sso";
 
 export const SESSION_COOKIE = "aude_session";
 const SESSION_DAYS = 30;
@@ -26,7 +27,13 @@ export function cookieDomain(): string | undefined {
   return undefined;
 }
 
-export async function createSession(userId: string) {
+export const SSO_ONLY = "회사 정책으로 SSO 로만 로그인할 수 있어요. '회사 계정(SSO)으로 로그인'을 눌러 주세요.";
+/** via: 회사 SSO 로 들어온 것이면 "sso". 회사가 SSO 필수를 켠 이메일은 다른 길(비밀번호 · 소셜 · 패스키 · 인증서)로 로그인할 수 없다 */
+export async function createSession(userId: string, via?: "sso") {
+  if (via !== "sso") {
+    const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { email: true } });
+    if (u && (await ssoRequiredFor(u.email))) throw new Error(SSO_ONLY);
+  }
   const token = randomToken(32);
   const h = await headers();
   await db.insert(t.sessions).values({

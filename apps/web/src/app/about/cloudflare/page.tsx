@@ -41,7 +41,7 @@ const ROWS: { group: string; items: [string, Cell, Cell][] }[] = [
   ] },
   { group: "쓰기 편함", items: [
     ["결제 통화", P("주로 달러 · 카드"), Y("원화 · 카드 · 무통장 · 포인트")],
-    ["대표번호 문자로 서버 켜고 끄기 · ARS", N(), Y("070-5237-0764")],
+    ["대표번호로 AI 전화 · 문자 상담, 문자로 서버 켜고 끄기", N(), Y("070-5237-0764")],
     ["한국어 채팅 고객지원", P("플랜에 따라 달라요"), Y()],
   ] },
 ];
@@ -65,7 +65,7 @@ export default function Page() {
         </section>
 
         <section className="reveal overflow-hidden rounded-3xl border border-line">
-          <div className="grid grid-cols-[1.3fr_1fr_1fr] bg-white/[0.04] px-5 py-3 text-sm font-bold">
+          <div className="hidden grid-cols-[1.3fr_1fr_1fr] gap-4 bg-white/[0.04] px-5 py-3 text-sm font-bold sm:grid">
             <span>기능</span><span>Cloudflare</span><span className="text-[#c4b5fd]">Audest</span>
           </div>
           {ROWS.map((g) => (
