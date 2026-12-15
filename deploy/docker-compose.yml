@@ -19,7 +19,7 @@ services:
     command: npm -w @aude/worker run start
     restart: unless-stopped
     env_file: ../.env
-    volumes: [plugins:/var/lib/aude/plugins]
+    volumes: [plugins:/var/lib/aude/plugins, cloud:/var/lib/aude/cloud]
     depends_on: [db, mail]
   # 대표번호 실시간 통화 (wss://api.audest.kr/phone/stream → Caddy → 3010)
   voice:

@@ -37,21 +37,26 @@ export async function setupSending(zoneId: string, user: U) {
   await db.update(t.mailDomains).set({ sendEnabled: true }).where(eq(t.mailDomains.zoneId, zoneId));
 }
 
-/** 보내기 (사람마다 하루 200통) */
-export async function sendFromDomain(zoneId: string, user: U, input: { fromLocal: string; fromName?: string; to: string; subject: string; text: string; replyTo?: string }) {
-  const z = await zoneAccess(zoneId, user, true);
-  const m = await db.query.mailDomains.findFirst({ where: eq(t.mailDomains.zoneId, zoneId) });
+export type Outgoing = { local: string; name?: string; to: string[]; cc?: string[]; subject: string; text: string; html?: string; replyTo?: string; inReplyTo?: string; references?: string; headers?: Record<string, string>; attachments?: { filename: string; contentType: string; content: Buffer }[] };
+const ADDR = /^[^@\s<>,;"]+@[^@\s<>,;"]+\.[^@\s<>,;"]+$/;
+/** 실제로 보낸다 (받는 사람 한 명을 한 통으로 세어 사람마다 하루 200통). 권한은 부르는 쪽에서 확인한다 */
+export async function deliver(z: { id: string; name: string }, userId: string, o: Outgoing): Promise<string> {
+  const m = await db.query.mailDomains.findFirst({ where: eq(t.mailDomains.zoneId, z.id) });
   if (!m?.sendEnabled) throw new Error("먼저 메일 보내기를 켜 주세요.");
-  const local = input.fromLocal.trim().toLowerCase();
+  const local = o.local.trim().toLowerCase(), all = [...o.to, ...(o.cc ?? [])];
   if (!/^[a-z0-9._+-]{1,64}$/.test(local)) throw new Error("보내는 주소 앞부분을 확인해 주세요.");
-  const to = input.to.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
-  if (!to.length || to.length > 20 || to.some((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) throw new Error("받는 사람 이메일을 확인해 주세요. (한 번에 20명까지)");
-  const [today] = await db.select({ id: t.mailSends.id }).from(t.mailSends)
-    .where(and(eq(t.mailSends.userId, user.id), gt(t.mailSends.createdAt, new Date(Date.now() - 86400_000)))).offset(199).limit(1);
-  if (today) throw new Error("하루에 200통까지 보낼 수 있어요.");
-  const from = input.fromName?.trim() ? `"${input.fromName.trim().replace(/"/g, "")}" <${local}@${z.name}>` : `${local}@${z.name}`;
-  for (const addr of to) {
-    await sendAsDomain({ from, to: addr, subject: input.subject.slice(0, 200), text: input.text.slice(0, 50_000), replyTo: input.replyTo, dkim: { domainName: z.name, keySelector: m.dkimSelector, privateKey: decrypt(m.dkimPrivate) } });
-    await db.insert(t.mailSends).values({ zoneId, userId: user.id, fromAddr: `${local}@${z.name}`, toAddr: addr, subject: input.subject.slice(0, 200) });
-  }
+  if (!o.to.length || all.length > 20 || all.some((x) => !ADDR.test(x))) throw new Error("받는 사람 이메일을 확인해 주세요. (한 번에 20명까지)");
+  const today = await db.select({ id: t.mailSends.id }).from(t.mailSends).where(and(eq(t.mailSends.userId, userId), gt(t.mailSends.createdAt, new Date(Date.now() - 86400_000)))).limit(200);
+  if (today.length + all.length > 200) throw new Error("하루에 200통까지 보낼 수 있어요.");
+  const addr = `${local}@${z.name}`, name = o.name?.replace(/["\r\n]/g, "").trim(), subject = o.subject.replace(/[\r\n]+/g, " ").slice(0, 200);
+  const id = await sendAsDomain({ from: name ? `"${name}" <${addr}>` : addr, to: o.to, cc: o.cc?.length ? o.cc : undefined, subject, text: o.text, html: o.html, replyTo: o.replyTo, inReplyTo: o.inReplyTo, references: o.references, headers: o.headers, attachments: o.attachments, dkim: { domainName: z.name, keySelector: m.dkimSelector, privateKey: decrypt(m.dkimPrivate) } });
+  await db.insert(t.mailSends).values(all.map((x) => ({ zoneId: z.id, userId, fromAddr: addr, toAddr: x, subject })));
+  return id;
+}
+
+/** 도메인 화면에서 한 통 보내기. 받는 사람끼리 주소가 보이지 않게 따로 보낸다 */
+export async function sendFromDomain(zoneId: string, user: U, input: { fromLocal: string; fromName?: string; to: string; subject: string; text: string; replyTo?: string }) {
+  const z = await zoneAccess(zoneId, user, true), to = input.to.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
+  if (!to.length || to.length > 20 || to.some((x) => !ADDR.test(x))) throw new Error("받는 사람 이메일을 확인해 주세요. (한 번에 20명까지)");
+  for (const x of to) await deliver(z, user.id, { local: input.fromLocal, name: input.fromName, to: [x], subject: input.subject, text: input.text.slice(0, 50_000), replyTo: input.replyTo });
 }

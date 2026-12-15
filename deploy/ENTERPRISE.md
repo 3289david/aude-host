@@ -5,7 +5,7 @@
 `.env`
 ```
 CF_API_TOKEN=          # 권한: Zone 편집 · DNS 편집 · Zone 설정 편집 · 방화벽 서비스 편집 · 캐시 비우기 · Email Routing 규칙 편집 · Analytics 읽기
-                       #       계정: Email Routing 주소 편집 · Zone 만들기(계정 › 존 편집)
+                       #       계정: Email Routing 주소 편집 · Workers 스크립트 편집(메일함) · Zone 만들기(계정 › 존 편집)
 CF_ACCOUNT_ID=
 OPENPROVIDER_USERNAME=
 OPENPROVIDER_PASSWORD=
@@ -16,6 +16,12 @@ MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SP
 - OpenProvider › 설정 › API 에서 **우리 서버 IP 를 허용**해야 로그인돼요.
 - OpenProvider 가 없거나 등록이 실패하면 결제한 도메인은 **관리자 › 도메인 대기열** 에 들어가요 (`GET/POST /api/admin/zones`).
 - .kr · .co.kr 은 OpenProvider 에서 한국 등록자 정보가 필요할 수 있어요. 핸들에 국내 주소를 넣어 두세요.
+
+## 메일함
+
+- 손님이 메일함을 만들면 Cloudflare 에 `audest-mail` Worker 를 올리고, 받은 메일을 `https://api.audest.kr/mail/inbound` 로 넘겨요. 토큰에 **Workers 스크립트 편집** 권한이 있어야 해요.
+- Worker 와 우리 서버는 `ENCRYPTION_KEY` 로 만든 키로 서로 확인해요. `ENCRYPTION_KEY` 나 `API_URL` 을 바꾸면 메일함을 하나 새로 만들어 Worker 를 다시 올려 주세요.
+- 첨부 파일은 `CLOUD_DIR/mail` 에 쌓여요. 백업할 때 이 폴더도 함께 해 주세요.
 
 ## 인증서 로그인
 

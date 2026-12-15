@@ -35,6 +35,7 @@ export async function deleteAccount(userId: string) {
   for (const s of sites) await deleteSite(s.id, userId, false).catch(() => undefined);
   await db.delete(t.tunnels).where(eq(t.tunnels.userId, userId));
   await (await import("./cloud")).deleteCloudOf(userId);
+  await (await import("./mailbox")).deleteMailOf(userId);
   await db.update(t.resourcePools).set({ autoRenew: false, expiresAt: new Date() }).where(eq(t.resourcePools.ownerId, userId));
 
   // 2) 로그인 수단 · 공유 · 기록

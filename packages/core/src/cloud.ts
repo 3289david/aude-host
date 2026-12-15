@@ -12,7 +12,7 @@ import { assertPublicUrl } from "./netGuard";
 import { nextRun, parseCron } from "./cron";
 import { notices } from "./notices";
 
-export const SCOPES = ["storage", "queue", "data", "secrets", "logs"] as const;
+export const SCOPES = ["storage", "queue", "data", "secrets", "logs", "mail"] as const;
 export type Scope = (typeof SCOPES)[number];
 /** 계정마다 쓸 수 있는 양 (모두 무료) */
 export const LIMITS = { keys: 10, buckets: 10, storageMb: 1024, fileMb: 25, crons: 20, queues: 10, messages: 10_000, messageKb: 64, secrets: 100, secretKb: 16, monitors: 20, logs: 50_000, logDays: 7, kv: 10_000, kvKb: 64 } as const;

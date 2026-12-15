@@ -132,7 +132,7 @@ function parentDomain(): string | undefined {
 /** api.audest.kr: 토큰으로 부르는 공개 API(/v1)와 밖에서 오는 웹훅만. 로그인 쿠키를 쓰는 화면용 API 는 열지 않는다 */
 function apiHost(req: NextRequest, path: string) {
   const p = path.replace(/^\/api(?=\/)/, "");
-  if (/^\/(v1|webhooks|files)\//.test(p) || /^\/phone\/(voice|sms)$/.test(p)) {
+  if (/^\/(v1|webhooks|files)\//.test(p) || /^\/(phone\/(voice|sms)|mail\/inbound)$/.test(p)) {
     const u = req.nextUrl.clone(); u.pathname = `/api${p}`;
     const h = new Headers(req.headers); h.delete("cookie");
     return NextResponse.rewrite(u, { request: { headers: h } });

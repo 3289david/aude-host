@@ -1187,6 +1187,17 @@ export const mailDomains = pgTable("mail_domains", {
   createdAt: createdAt(),
 });
 
+export const mailBoxes = pgTable("mail_boxes", {
+  id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }),
+  /** "*" 은 나머지 주소 모두 */
+  local: text("local").notNull(), name: text("name").notNull(), signature: text("signature").notNull().default(""), autoReply: text("auto_reply"), ruleId: text("rule_id"), createdAt: createdAt(),
+}, (tb) => [uniqueIndex("mail_boxes_addr").on(tb.zoneId, tb.local)]);
+export const mailMessages = pgTable("mail_messages", {
+  id: id(), boxId: text("box_id").notNull().references(() => mailBoxes.id, { onDelete: "cascade" }), folder: text("folder").$type<"inbox" | "sent" | "spam" | "trash">().notNull().default("inbox"),
+  fromAddr: text("from_addr").notNull(), fromName: text("from_name"), toAddr: text("to_addr").notNull(), cc: text("cc"), replyTo: text("reply_to"), subject: text("subject").notNull(), text: text("text").notNull(), html: text("html"), messageId: text("message_id"), refs: text("refs"),
+  files: jsonb("files").$type<{ id: string; name: string; type: string; size: number; cid?: string }[]>().notNull().default([]), size: integer("size").notNull().default(0), read: boolean("read").notNull().default(false), star: boolean("star").notNull().default(false), trashedAt: ts("trashed_at"), createdAt: createdAt(),
+}, (tb) => [index("mail_messages_list").on(tb.boxId, tb.folder, tb.createdAt)]);
+
 export const mailSends = pgTable("mail_sends", {
   id: id(),
   zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }),

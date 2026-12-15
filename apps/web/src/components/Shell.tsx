@@ -72,7 +72,7 @@ export async function Shell({ children, plain, wide, bare, dark = true, stars = 
     const items: SideItem[] = id === "account" ? [
       { href: SITES[from].url(SITES[from].home), label: `${SITES[from].tag}${from === "domains" ? "으로" : from === "business" ? " 화면으로" : "로"} 돌아가기`, icon: "back" },
       { href: "/account", label: L("nav.account"), icon: "user" }, help,
-    ] : id === "domains" ? [{ href: "/domains", label: "내 도메인", icon: "dns" }, points, help]
+    ] : id === "domains" ? [{ href: "/domains", label: "내 도메인", icon: "dns", not: "/domains/mail" }, { href: "/domains/mail", label: "메일", icon: "mail" }, points, help]
       : id === "cloud" ? [{ href: "/cloud", label: "홈", icon: "home", exact: true }, ...SERVICES.map((x) => ({ href: `/cloud/${x.id}`, label: x.name, icon: x.icon })), help]
       : id === "business" ? [{ href: "/workspaces", label: "워크스페이스", icon: "team" }, points, help] : [
       { href: "/dashboard", label: L("nav.dashboard"), icon: "home" },

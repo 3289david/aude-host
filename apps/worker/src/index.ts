@@ -214,6 +214,7 @@ every("cleanup", 6 * 3600_000, async () => {
   await db.delete(t.systemLogs).where(lt(t.systemLogs.createdAt, new Date(Date.now() - 60 * DAY)));
   await (await import("@aude/core/identity")).cleanIdentity();
   await (await import("@aude/core/cloud")).cleanCloud();
+  await (await import("@aude/core/mailbox")).cleanMail();
   await db.delete(t.discordRewardKeys).where(lt(t.discordRewardKeys.createdAt, new Date(Date.now() - 40 * DAY)));
 });
 

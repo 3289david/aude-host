@@ -18,7 +18,7 @@ export function Secrets() {
   );
 }
 
-const SC: [string, string][] = [["storage", "저장소"], ["data", "데이터"], ["queue", "대기열"], ["secrets", "비밀 보관함"], ["logs", "로그"]];
+const SC: [string, string][] = [["storage", "저장소"], ["data", "데이터"], ["queue", "대기열"], ["secrets", "비밀 보관함"], ["logs", "로그"], ["mail", "메일 보내기"]];
 type K = { id: string; name: string; hint: string; scopes: string[]; ips: string[]; lastUsedAt: string | null; createdAt: string };
 export function Keys({ api }: { api: string }) {
   const d = useCloud<K[]>("s=keys"), [mk, setMk] = useState(false), [f, setF] = useState({ name: "", scopes: ["storage"], ips: "" }), [key, setKey] = useState("");

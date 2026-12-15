@@ -1,0 +1,5 @@
+-- 내 도메인 메일함
+CREATE TABLE "mail_boxes" ("id" text PRIMARY KEY NOT NULL, "zone_id" text NOT NULL REFERENCES "dns_zones"("id") ON DELETE cascade, "local" text NOT NULL, "name" text NOT NULL, "signature" text DEFAULT '' NOT NULL, "auto_reply" text, "rule_id" text, "created_at" timestamp with time zone DEFAULT now() NOT NULL);--> statement-breakpoint
+CREATE UNIQUE INDEX "mail_boxes_addr" ON "mail_boxes" ("zone_id","local");--> statement-breakpoint
+CREATE TABLE "mail_messages" ("id" text PRIMARY KEY NOT NULL, "box_id" text NOT NULL REFERENCES "mail_boxes"("id") ON DELETE cascade, "folder" text DEFAULT 'inbox' NOT NULL, "from_addr" text NOT NULL, "from_name" text, "to_addr" text NOT NULL, "cc" text, "reply_to" text, "subject" text NOT NULL, "text" text NOT NULL, "html" text, "message_id" text, "refs" text, "files" jsonb DEFAULT '[]' NOT NULL, "size" integer DEFAULT 0 NOT NULL, "read" boolean DEFAULT false NOT NULL, "star" boolean DEFAULT false NOT NULL, "trashed_at" timestamp with time zone, "created_at" timestamp with time zone DEFAULT now() NOT NULL);--> statement-breakpoint
+CREATE INDEX "mail_messages_list" ON "mail_messages" ("box_id","folder","created_at");
