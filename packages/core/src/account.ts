@@ -34,7 +34,7 @@ export async function deleteAccount(userId: string) {
   const sites = await db.select({ id: t.sites.id }).from(t.sites).where(eq(t.sites.userId, userId));
   for (const s of sites) await deleteSite(s.id, userId, false).catch(() => undefined);
   await db.delete(t.tunnels).where(eq(t.tunnels.userId, userId));
-  await (await import("./cloud")).deleteCloudOf(userId);
+  await (await import("./s3/store")).deleteStorageOf(userId);
   await (await import("./mailbox")).deleteMailOf(userId);
   await db.update(t.resourcePools).set({ autoRenew: false, expiresAt: new Date() }).where(eq(t.resourcePools.ownerId, userId));
 

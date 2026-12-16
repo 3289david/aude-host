@@ -1,7 +1,7 @@
 import { z } from "zod";
 import * as M from "@aude/core/mailbox";
 import { route, requireUser, requireVerifiedUser, body, rateLimit } from "@/lib/http";
-import { run } from "@/lib/cloudHttp";
+import { run } from "@/lib/run";
 
 const FOLDERS = ["inbox", "sent", "spam", "trash", "star"] as const;
 export const GET = route(async (req) => {

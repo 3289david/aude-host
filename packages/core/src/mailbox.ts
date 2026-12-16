@@ -18,7 +18,7 @@ type U = { id: string; role?: string };
 export type Folder = "inbox" | "sent" | "spam" | "trash";
 export const MAIL_LIMITS = { boxes: 20, zoneMb: 500, inMb: 20, outMb: 15 } as const;
 const WORKER = "audest-mail", MB = 1048576;
-const dir = () => path.join(path.resolve(process.env.CLOUD_DIR ?? "data/cloud"), "mail");
+const dir = () => path.join(path.resolve(process.env.STORAGE_DIR ?? "data/storage"), "mail");
 const fileOf = (id: string) => path.join(dir(), id.slice(0, 2), id);
 const gone = () => new Error("찾을 수 없어요.");
 

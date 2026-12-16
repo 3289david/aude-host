@@ -33,7 +33,7 @@ export default async function Page() {
               <div key={t} className="rounded-3xl border border-line bg-white/[0.03] p-6"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${biz ? "bg-accent/20 text-[#c4b5fd]" : "bg-ok/15 text-ok"}`}>{biz ? "기업" : "누구나"}</span><h3 className="mt-3 text-lg font-bold">{t}</h3><p className="mt-1 text-sm text-muted">{d}</p></div>
             ))}
           </div>
-          <p className="mt-5 text-center text-sm text-muted">&apos;누구나&apos; 표시가 있는 기능은 무료예요. 서버 요금은 따로 들어요.</p>
+          <p className="mt-5 text-center text-sm text-muted">&apos;누구나&apos; 기능은 무료예요.</p>
         </section>
         <section id="identity" className="grid scroll-mt-24 items-center gap-8 rounded-3xl border border-line bg-white/[0.02] p-8 lg:grid-cols-2">
           <div>

@@ -31,7 +31,7 @@ export function DnsTool() {
       </section>
       <section className="rounded-3xl border border-line bg-white/[0.03] p-6">
         <h2 className="text-xl font-extrabold">포트 열림 확인</h2>
-        <p className="mt-1 text-sm text-muted">친구가 접속을 못 할 때, 바깥에서 그 포트로 들어올 수 있는지 봐요. (마크 기본 25565)</p>
+        <p className="mt-1 text-sm text-muted">바깥에서 들어올 수 있는지 봐요. (마크는 25565)</p>
         <form onSubmit={(e) => { e.preventDefault(); void check(); }} className="mt-4 flex gap-2">
           <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="주소 또는 IP" className={inp} />
           <input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" className={cx(inp, "w-24 flex-none text-center")} />

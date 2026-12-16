@@ -16,7 +16,7 @@ import { LEGAL_DOCS } from "@/lib/legal";
 import type { Preset } from "@/lib/voxels";
 import { publicReviews, reviewStats } from "@aude/core/reviews";
 import { publicSiteStats } from "@aude/core/siteStats";
-import { domainUrl, businessUrl, cloudUrl } from "@aude/core/env";
+import { domainUrl, businessUrl } from "@aude/core/env";
 
 export const dynamic = "force-dynamic";
 
@@ -147,7 +147,7 @@ export default async function Home() {
           <div className="mt-5 grid gap-3 md:mt-8 md:grid-cols-4 md:gap-4">
             {[
               { img: "/img/landing/domain.webp", title: "Audest Domains", text: "도메인을 사고 DNS, 메일, 보안을 한 화면에서 관리해요.", href: domainUrl("/about/domains"), go: "도메인 알아보기" },
-              { img: "/img/database.webp", title: "Audest Cloud", text: "저장소, 예약 실행, 대기열을 API로 써요.", href: cloudUrl("/about/cloud"), go: "클라우드 알아보기" },
+              { img: "/img/database.webp", title: "저장소", text: "S3와 호환되는 파일 저장소예요.", href: "/about/storage", go: "저장소 알아보기" },
               { img: "/img/apps.webp", title: "Audest Business", text: "팀원과 서버를 함께 관리해요. 회사는 SSO와 접속 제한도 쓸 수 있어요.", href: businessUrl("/about/business"), go: "기업 기능 알아보기" },
               { img: "/img/discord-bot.webp", title: "디스코드에서 관리", text: "디스코드 채팅창에서 서버를 켜고 끄고, 콘솔 명령과 백업까지 할 수 있어요.", href: "/docs/discord-manage", go: "사용 방법 보기" },
             ].map((x) => (

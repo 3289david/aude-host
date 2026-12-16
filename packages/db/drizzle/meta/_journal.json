@@ -281,6 +281,27 @@
       "when": 1797500000000,
       "tag": "0039_mailbox",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797530000000,
+      "tag": "0040_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797540000000,
+      "tag": "0041_storage_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797550000000,
+      "tag": "0042_domain_edge",
+      "breakpoints": true
     }
   ]
 }

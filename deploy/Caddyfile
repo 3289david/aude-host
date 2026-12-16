@@ -20,7 +20,7 @@
 }
 
 # 우리 서비스. 손님에게 보이는 인증서는 Cloudflare 가 맡고, Cloudflare 와 이 서버 사이는 Caddy 가 만든 인증서를 쓴다 (SSL 모드: 전체)
-audest.kr, dash.audest.kr, accounts.audest.kr, domain.audest.kr, business.audest.kr, business-dash.audest.kr, docs.audest.kr, cloud.audest.kr {
+audest.kr, dash.audest.kr, accounts.audest.kr, domain.audest.kr, business.audest.kr, business-dash.audest.kr, docs.audest.kr {
 	tls internal
 	import app
 }
@@ -35,6 +35,14 @@ api.audest.kr {
 	}
 }
 
+# S3 호환 저장소: 큰 파일을 모으지 않고 바로 흘려보낸다
+s3.audest.kr {
+	tls internal
+	reverse_proxy 127.0.0.1:3011 {
+		flush_interval -1
+	}
+}
+
 # 예전 도메인(aude.kr): 북마크 · 공유된 링크가 끊기지 않게 같은 경로로 새 도메인에 넘긴다 (DNS 는 이 서버로)
 aude.kr, www.aude.kr {
 	redir https://audest.kr{uri} permanent
@@ -43,10 +51,12 @@ dash.aude.kr {
 	redir https://dash.audest.kr{uri} permanent
 }
 
-# *.mine.pub 와 *.(SUBDOMAIN_BASES), 손님 도메인. 인증서는 필요할 때 발급한다
+# *.mine.pub 와 *.(SUBDOMAIN_BASES), 손님 도메인. 인증서는 필요할 때 발급하고, 못 받으면 직접 만든 것을 쓴다 (프록시가 켜진 주소는 그것으로도 된다)
 https:// {
 	tls {
 		on_demand
+		issuer acme
+		issuer internal
 	}
 	import app
 }

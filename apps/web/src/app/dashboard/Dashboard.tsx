@@ -40,7 +40,7 @@ const MAKE: { href: string; img: string; label: string; from?: number }[] = [
   { href: "/sites", img: "sites", label: "주소 달기" },
 ];
 
-export function Dashboard() {
+export function Dashboard({ name }: { name: string }) {
   const servers = useApi<Srv[]>("/api/servers");
   const me = useApi<Me>("/api/me");
   const pools = useApi<Pool[]>("/api/pools");
@@ -78,12 +78,13 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4"><h1 className="text-3xl font-extrabold tracking-tight">안녕하세요, {name}님</h1><Link href="/order" className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">서버 받기</Link></div>
       {due.length > 0 && (
         <div className="pop-in flex flex-wrap items-center gap-4 rounded-3xl border border-warn/40 bg-warn/10 px-5 py-4">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-warn/20 text-lg text-warn">⏰</span>
           <div className="min-w-0 flex-1">
             <div className="font-bold">{due[0]!.servers?.[0]?.name ? `"${due[0]!.servers[0].name}" 서버` : "설치 전 유료 서버"}{due.length > 1 ? ` 외 ${due.length - 1}개` : ""}가 {daysLeft(due[0]!.expiresAt) <= 0 ? "기간이 끝났어요" : `${daysLeft(due[0]!.expiresAt)}일 뒤에 끝나요`}</div>
-            <div className="text-sm text-muted">지금 연장하거나, 포인트로 자동 연장을 켜 두면 다음부터 알아서 연장돼요.</div>
+            <div className="text-sm text-muted">자동 연장을 켜 두면 알아서 연장돼요.</div>
           </div>
           <Link href={`/servers?renew=${due[0]!.id}`} className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">연장 · 자동 연장</Link>
         </div>
@@ -91,9 +92,9 @@ export function Dashboard() {
       {fresh && (
         <div className="grid gap-3 md:grid-cols-3">
           {[
-            ["1", "서버 받기", "무료 · 유료 중에 골라요.", "/order", "서버 받기"],
-            ["2", "관리하기", "웹에서 켜고 끄고 파일도 올려요.", "/servers", "내 서버 보기"],
-            ["3", "접속하기", "주소로 접속하거나 웹에서 관리해요.", "/order?mode=free", "무료 서버 받기"],
+            ["1", "서버 받기", "무료로 시작해요.", "/order", "서버 받기"],
+            ["2", "관리하기", "웹에서 켜고 꺼요.", "/servers", "내 서버 보기"],
+            ["3", "접속하기", "주소로 들어가요.", "/order?mode=free", "무료 서버 받기"],
           ].map(([n, t, d, href, cta]) => (
             <Link key={n} href={href!} className="group rounded-3xl border border-line bg-white/[0.02] p-6 transition hover:border-accent/50">
               <div className="text-4xl font-extrabold text-accent/40">{n}</div>
@@ -105,19 +106,10 @@ export function Dashboard() {
         </div>
       )}
 
-      <div className="rounded-3xl border border-line bg-[radial-gradient(60%_120%_at_0%_0%,rgba(139,107,255,.18),transparent)] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-semibold tracking-widest text-muted">보유 포인트</div>
-            <div className="mt-1 text-3xl font-extrabold tracking-tight">{me.data?.points.toLocaleString() ?? "-"}<span className="text-lg text-muted"> P</span></div>
-            <div className={cx("mt-1 text-sm", soonest !== undefined && soonest <= 3 ? "text-warn" : "text-muted")}>
-              서버 {list.length + waiting}개 · 켜짐 {on}개{soonest !== undefined && ` · ${soonest <= 0 ? "기간이 끝난 서버가 있어요" : `가장 빨리 끝나는 서버 ${soonest}일 뒤`}`}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 text-sm">
-            <Link href="/points" className="rounded-full border border-line px-4 py-2 font-semibold transition hover:border-white/40">충전</Link>
-          </div>
-        </div>
+      <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {([["서버", `${list.length + waiting}개`, "/servers", `${on}개 켜짐`], ["가장 빨리 끝나는 서버", soonest === undefined ? "-" : soonest <= 0 ? "만료" : `${soonest}일`, "/servers", "", soonest !== undefined && soonest <= 3], ["포인트", `${me.data?.points.toLocaleString() ?? "-"}P`, "/points", "충전"], ["이번 달 결제", krw(thisMonth), "/account?tab=pay", "내역"]] as [string, string, string, string, boolean?][]).map(([l, v, href, sub, warn]) => (
+          <Link key={l} href={href} className="rounded-3xl border border-line bg-white/[0.03] p-5 transition hover:border-accent/50"><div className="text-sm text-muted">{l}</div><div className={cx("mt-1 truncate text-2xl font-extrabold tracking-tight", warn && "text-warn")}>{v}</div><div className="mt-0.5 h-5 text-sm text-muted">{sub}</div></Link>
+        ))}
       </div>
 
       {todo.length > 0 && (
@@ -137,8 +129,6 @@ export function Dashboard() {
           ))}
         </div>
       )}
-
-      <InviteBanner />
 
       <section>
         <div className="mb-3 flex items-end justify-between"><h2 className="text-sm font-semibold tracking-widest text-muted">내 서버</h2>{list.length > 0 && <Link href="/servers" className="text-sm text-accent hover:underline">전체 →</Link>}</div>
@@ -179,6 +169,8 @@ export function Dashboard() {
         )}
       </section>
 
+      <InviteBanner />
+
       {onlyFree && <AdBanner />}
 
       <div id="review" className="scroll-mt-20"><ReviewBox /></div>
@@ -201,27 +193,12 @@ export function Dashboard() {
         </div>
       </section>
 
-      <div className="grid items-start gap-5">
-        <section className="overflow-hidden rounded-3xl border border-line bg-white/[0.02]">
-          <div className="bg-[radial-gradient(80%_140%_at_100%_0%,rgba(139,107,255,.16),transparent)] p-6">
-            <div className="flex items-center justify-between"><h2 className="font-bold">결제</h2><Link href="/account?tab=pay" className="text-sm text-accent hover:underline">내역 →</Link></div>
-            <div className="mt-4 text-xs font-semibold tracking-widest text-muted">이번 달 쓴 돈</div>
-            <div className="mt-1 text-3xl font-extrabold tracking-tight">{krw(thisMonth)}</div>
-          </div>
-          {paid.length === 0 ? <p className="px-6 pb-6 text-sm text-muted">아직 없어요.</p> : (
-            <div className="divide-y divide-line border-t border-line px-6">
-              {/* 끝난 결제만 최근 3개. 나머지(대기 · 취소 포함)는 내역에서 */}
-              {paid.slice(0, 3).map((o) => (
-                <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center gap-3 py-3 text-sm transition hover:text-accent">
-                  <div className="min-w-0 flex-1"><div className="truncate font-semibold">{ORDER_TYPE[o.type] ?? o.type}</div><div className="text-xs text-muted">{dayLabel(o.createdAt)}</div></div>
-                  <b className="whitespace-nowrap tabular-nums">{krw(o.amountKrw)}</b>
-                  <StatusBadge s={o.status} />
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+      {paid.length > 0 && <section>
+        <div className="mb-3 flex items-end justify-between"><h2 className="text-sm font-semibold text-muted">최근 결제</h2><a href="/account?tab=pay" className="text-sm text-accent hover:underline">내역 →</a></div>
+        <div className="divide-y divide-line rounded-3xl border border-line bg-white/[0.02] px-6">{paid.slice(0, 3).map((o) => (
+          <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center gap-3 py-3.5 text-sm transition hover:text-accent"><span className="min-w-0 flex-1 truncate font-semibold">{ORDER_TYPE[o.type] ?? o.type}</span><span className="text-xs text-muted">{dayLabel(o.createdAt)}</span><b className="whitespace-nowrap tabular-nums">{krw(o.amountKrw)}</b><StatusBadge s={o.status} /></Link>
+        ))}</div>
+      </section>}
     </div>
   );
 }

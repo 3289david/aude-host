@@ -27,7 +27,7 @@ async function owned(siteId: string, userId: string, isAdmin = false): Promise<S
 }
 
 /** 우리 서비스 도메인: MARKETING_URL · APP_URL 의 호스트와 그 상위 도메인, 예전 도메인 */
-function ownDomains(): string[] {
+export function ownDomains(): string[] {
   const out = new Set(["audest.kr", "aude.kr"]);
   for (const u of [process.env.MARKETING_URL, process.env.APP_URL, process.env.COOKIE_DOMAIN && `https://${process.env.COOKIE_DOMAIN.replace(/^\./, "")}`]) {
     try { if (u) { const h = new URL(u).hostname.toLowerCase(); if (h.includes(".")) out.add(h); } } catch { /* 설정 없음 */ }

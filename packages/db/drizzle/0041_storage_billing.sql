@@ -1,0 +1,1 @@
+CREATE TABLE "storage_accounts" ("user_id" text PRIMARY KEY NOT NULL REFERENCES "users"("id") ON DELETE cascade, "owed" double precision DEFAULT 0 NOT NULL, "measured_at" timestamp with time zone DEFAULT now() NOT NULL, "paid_at" timestamp with time zone DEFAULT now() NOT NULL, "unpaid_since" timestamp with time zone);

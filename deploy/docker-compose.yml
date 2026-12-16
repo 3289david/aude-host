@@ -12,15 +12,24 @@ services:
     env_file: ../.env
     # 이 컴퓨터 안(cloudflared · Caddy)에서만 연결: 바깥에서 3000 으로 바로 들어와 Cloudflare 를 건너뛰지 못하게
     ports: ["127.0.0.1:3000:3000"]
-    volumes: [cloud:/var/lib/aude/cloud]
+    volumes: [storage:/var/lib/aude/storage]
     depends_on: [db, mail]
   worker:
     build: { context: .., dockerfile: deploy/Dockerfile }
     command: npm -w @aude/worker run start
     restart: unless-stopped
     env_file: ../.env
-    volumes: [plugins:/var/lib/aude/plugins, cloud:/var/lib/aude/cloud]
+    volumes: [plugins:/var/lib/aude/plugins, storage:/var/lib/aude/storage]
     depends_on: [db, mail]
+  # S3 호환 저장소 (https://s3.audest.kr → Caddy → 3011)
+  s3:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: npm -w @aude/worker run s3
+    restart: unless-stopped
+    env_file: ../.env
+    ports: ["127.0.0.1:3011:3011"]
+    volumes: [storage:/var/lib/aude/storage]
+    depends_on: [db]
   # 대표번호 실시간 통화 (wss://api.audest.kr/phone/stream → Caddy → 3010)
   voice:
     build: { context: .., dockerfile: deploy/Dockerfile }
@@ -67,4 +76,4 @@ services:
       POSTFIX_message_size_limit: "26214400"
       INBOUND_DEBUGGING: "0"
     volumes: [dkim:/etc/opendkim/keys, mailspool:/var/spool/postfix]
-volumes: { pgdata: {}, plugins: {}, cloud: {}, dkim: {}, mailspool: {} }
+volumes: { pgdata: {}, plugins: {}, storage: {}, dkim: {}, mailspool: {} }

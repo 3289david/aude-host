@@ -1,6 +1,6 @@
 // Audest - 전체 데이터 모델 (Drizzle ORM / PostgreSQL)
 import {
-  pgTable, pgEnum, text, integer, boolean, timestamp, jsonb, bigserial, bigint,
+  pgTable, pgEnum, text, integer, boolean, timestamp, jsonb, bigserial, bigint, doublePrecision,
   numeric, real, uniqueIndex, index, primaryKey,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
@@ -1162,6 +1162,10 @@ export type ZoneExtras = {
   rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge" };
   redirects?: { from: string; to: string; code: 301 | 302 }[];
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number; downSince?: string };
+  /** 캐시(ttl 0 은 캐시하지 않기) · 응답 헤더 · 주소 바꾸기 */
+  rules?: { cache?: { path: string; ttl: number }[]; headers?: { name: string; value: string }[]; secure?: boolean; rewrites?: { from: string; to: string }[] };
+  /** 예비 서버. active 면 지금 예비 서버로 가고 있다. count 는 바꿔야 할 결과가 이어진 횟수 */
+  failover?: { primary: string; backup: string; active: boolean; count: number };
   /** 등록 업체의 도메인 번호 */
   registrarId?: number;
   /** 관리 잠금: 켜져 있으면 설정을 바꿀 수 없다 */
@@ -1376,23 +1380,23 @@ export const identityEvents = pgTable("identity_events", {
   createdAt: createdAt(),
 }, (tb) => [index("identity_events_app").on(tb.appId, tb.createdAt)]);
 
-// ───────────── Audest Cloud ─────────────
-export const cloudKeys = pgTable("cloud_keys", { id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), hash: text("hash").notNull(), hint: text("hint").notNull(), scopes: text("scopes").array().notNull().default([]), ips: text("ips").array().notNull().default([]), lastUsedAt: ts("last_used_at"), createdAt: createdAt() }, (tb) => [uniqueIndex("cloud_keys_hash").on(tb.hash), index("cloud_keys_user").on(tb.userId)]);
-export const cloudBuckets = pgTable("cloud_buckets", { id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), public: boolean("public").notNull().default(false), createdAt: createdAt() }, (tb) => [uniqueIndex("cloud_buckets_name").on(tb.name)]);
-export const cloudObjects = pgTable("cloud_objects", { id: id(), bucketId: text("bucket_id").notNull().references(() => cloudBuckets.id, { onDelete: "cascade" }), key: text("key").notNull(), size: bigint("size", { mode: "number" }).notNull(), type: text("type").notNull(), createdAt: createdAt() }, (tb) => [uniqueIndex("cloud_objects_key").on(tb.bucketId, tb.key)]);
-export const cloudCrons = pgTable("cloud_crons", {
-  id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), cron: text("cron").notNull(), url: text("url").notNull(), method: text("method").notNull().default("POST"),
-  /** Authorization 헤더 값 (암호화) */
-  secret: text("secret"), body: text("body"), enabled: boolean("enabled").notNull().default(true), nextAt: ts("next_at"), lastAt: ts("last_at"), lastStatus: integer("last_status"), fails: integer("fails").notNull().default(0), createdAt: createdAt(),
-}, (tb) => [index("cloud_crons_next").on(tb.enabled, tb.nextAt)]);
-export const cloudCronRuns = pgTable("cloud_cron_runs", { id: id(), cronId: text("cron_id").notNull().references(() => cloudCrons.id, { onDelete: "cascade" }), status: integer("status").notNull(), ms: integer("ms").notNull(), error: text("error"), createdAt: createdAt() }, (tb) => [index("cloud_cron_runs_cron").on(tb.cronId, tb.createdAt)]);
-export const cloudQueues = pgTable("cloud_queues", { id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), hideSec: integer("hide_sec").notNull().default(30), maxTries: integer("max_tries").notNull().default(5), createdAt: createdAt() }, (tb) => [uniqueIndex("cloud_queues_name").on(tb.userId, tb.name)]);
-export const cloudMessages = pgTable("cloud_messages", { id: id(), queueId: text("queue_id").notNull().references(() => cloudQueues.id, { onDelete: "cascade" }), body: text("body").notNull(), tries: integer("tries").notNull().default(0), visibleAt: ts("visible_at").notNull().defaultNow(), receipt: text("receipt"), dead: boolean("dead").notNull().default(false), createdAt: createdAt() }, (tb) => [index("cloud_messages_next").on(tb.queueId, tb.dead, tb.visibleAt)]);
-export const cloudSecrets = pgTable("cloud_secrets", { id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), /** 암호화해서 저장 */ value: text("value").notNull(), version: integer("version").notNull().default(1), readAt: ts("read_at"), updatedAt: ts("updated_at").notNull().defaultNow() }, (tb) => [uniqueIndex("cloud_secrets_name").on(tb.userId, tb.name)]);
-export const cloudMonitors = pgTable("cloud_monitors", {
-  id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), url: text("url").notNull(), everyMin: integer("every_min").notNull().default(5), enabled: boolean("enabled").notNull().default(true), up: boolean("up"), fails: integer("fails").notNull().default(0),
-  lastMs: integer("last_ms"), lastStatus: integer("last_status"), lastAt: ts("last_at"), downSince: ts("down_since"), nextAt: ts("next_at").notNull().defaultNow(), createdAt: createdAt(),
-}, (tb) => [index("cloud_monitors_next").on(tb.enabled, tb.nextAt)]);
-export const cloudChecks = pgTable("cloud_checks", { id: id(), monitorId: text("monitor_id").notNull().references(() => cloudMonitors.id, { onDelete: "cascade" }), ok: boolean("ok").notNull(), ms: integer("ms").notNull(), status: integer("status").notNull(), createdAt: createdAt() }, (tb) => [index("cloud_checks_monitor").on(tb.monitorId, tb.createdAt)]);
-export const cloudLogs = pgTable("cloud_logs", { id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), stream: text("stream").notNull(), level: text("level").notNull().default("info"), message: text("message").notNull(), createdAt: createdAt() }, (tb) => [index("cloud_logs_user").on(tb.userId, tb.createdAt)]);
-export const cloudKv = pgTable("cloud_kv", { userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), tbl: text("tbl").notNull(), key: text("key").notNull(), value: jsonb("value").$type<unknown>().notNull(), expiresAt: ts("expires_at"), updatedAt: ts("updated_at").notNull().defaultNow() }, (tb) => [primaryKey({ columns: [tb.userId, tb.tbl, tb.key] })]);
+// ───────────── Audest Storage (S3 호환) ─────────────
+const fileMeta = { type: text("type").notNull(), meta: jsonb("meta").$type<Record<string, string>>().notNull().default({}), headers: jsonb("headers").$type<Record<string, string>>().notNull().default({}) };
+export const storageKeys = pgTable("storage_keys", {
+  id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), accessKey: text("access_key").notNull(),
+  /** 서명을 확인하려면 원래 값이 있어야 해서 암호화해 둔다 */
+  secret: text("secret").notNull(), readOnly: boolean("read_only").notNull().default(false), buckets: text("buckets").array().notNull().default([]), lastUsedAt: ts("last_used_at"), createdAt: createdAt(),
+}, (tb) => [uniqueIndex("storage_keys_access").on(tb.accessKey), index("storage_keys_user").on(tb.userId)]);
+export const storageBuckets = pgTable("storage_buckets", {
+  id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), public: boolean("public").notNull().default(false),
+  cors: jsonb("cors").$type<{ origins: string[]; methods: string[] }[]>().notNull().default([]), expireDays: integer("expire_days"), createdAt: createdAt(),
+}, (tb) => [uniqueIndex("storage_buckets_name").on(tb.name), index("storage_buckets_user").on(tb.userId)]);
+/** 이름 순서는 S3 처럼 바이트 순서 (마이그레이션에서 COLLATE "C" 로 색인을 만든다) */
+export const storageObjects = pgTable("storage_objects", { id: id(), bucketId: text("bucket_id").notNull().references(() => storageBuckets.id, { onDelete: "cascade" }), key: text("key").notNull(), size: bigint("size", { mode: "number" }).notNull(), etag: text("etag").notNull(), ...fileMeta, createdAt: createdAt() });
+export const storageUploads = pgTable("storage_uploads", { id: id(), bucketId: text("bucket_id").notNull().references(() => storageBuckets.id, { onDelete: "cascade" }), key: text("key").notNull(), ...fileMeta, createdAt: createdAt() }, (tb) => [index("storage_uploads_bucket").on(tb.bucketId)]);
+export const storageParts = pgTable("storage_parts", { id: id(), uploadId: text("upload_id").notNull().references(() => storageUploads.id, { onDelete: "cascade" }), n: integer("n").notNull(), size: bigint("size", { mode: "number" }).notNull(), etag: text("etag").notNull(), createdAt: createdAt() }, (tb) => [uniqueIndex("storage_parts_n").on(tb.uploadId, tb.n)]);
+/** 저장 요금: 쌓인 값(owed)과 마지막으로 잰 때. 무료 용량을 한 번이라도 넘긴 사람만 있다 */
+export const storageAccounts = pgTable("storage_accounts", { userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), owed: doublePrecision("owed").notNull().default(0), measuredAt: ts("measured_at").notNull().defaultNow(), paidAt: ts("paid_at").notNull().defaultNow(), unpaidSince: ts("unpaid_since") });
+/** 저장소의 파일을 손님 도메인으로 여는 사이트 */
+export const bucketSites = pgTable("bucket_sites", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), bucketId: text("bucket_id").notNull().references(() => storageBuckets.id, { onDelete: "cascade" }), hostname: text("hostname").notNull(), /** 이 폴더만 연다 ("" 또는 "site/") */ prefix: text("prefix").notNull().default(""), spa: boolean("spa").notNull().default(false), recordId: text("record_id"), createdAt: createdAt() }, (tb) => [uniqueIndex("bucket_sites_host").on(tb.hostname), index("bucket_sites_bucket").on(tb.bucketId)]);
+export const zoneDdns = pgTable("zone_ddns", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), hostname: text("hostname").notNull(), keyHash: text("key_hash").notNull(), lastIp: text("last_ip"), lastAt: ts("last_at"), createdAt: createdAt() }, (tb) => [uniqueIndex("zone_ddns_host").on(tb.hostname), uniqueIndex("zone_ddns_key").on(tb.keyHash)]);

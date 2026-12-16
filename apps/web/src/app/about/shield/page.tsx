@@ -6,7 +6,7 @@ import { LEGAL_DOCS } from "@/lib/legal";
 
 export const metadata = {
   title: "Audefend · 서버 공격 차단",
-  description: "서버를 멈추게 하는 공격, 가짜 접속, 해외 공격을 자동으로 막아요. 모든 Audest 서버에 추가 요금 없이 기본 포함.",
+  description: "서버를 멈추게 하는 공격, 가짜 접속, 해외 공격을 자동으로 막아요. 모든 Audest 서버에 추가 요금 없이 들어 있어요.",
 };
 
 const GREEN = "#6ee7a0";
@@ -17,14 +17,14 @@ const ROWS: { img: string; title: React.ReactNode; body: string; points: string[
   {
     img: "/img/shield/gate.webp",
     title: <>진짜 플레이어만<br />들어와요.</>,
-    body: "봇 수백 개가 한꺼번에 몰려와도 서버는 멀쩡해요. 사람은 평소처럼 바로 접속해요.",
-    points: ["가짜 접속 · 봇 폭주 자동 차단", "서버 목록을 마구 새로고침하는 공격 차단", "계속 공격하는 사람은 알아서 차단"],
+    body: "봇이 몰려와도 서버는 멀쩡해요.",
+    points: ["가짜 접속을 자동으로 막아요", "새로고침 공격을 막아요", "반복하는 사람은 차단해요"],
   },
   {
     img: "/img/shield/globe.webp",
     title: <>원하는 곳만<br />열어 두세요.</>,
-    body: "나라 하나, 대륙 전체도 버튼 몇 번이면 끝나요.",
-    points: ["170개 넘는 나라를 지역별로", "아시아 · 유럽처럼 지역 통째로 막기", "특정 사람만 따로 막기도 가능"],
+    body: "버튼 몇 번으로 정해요.",
+    points: ["170개 넘는 나라를 고를 수 있어요", "지역을 통째로 막을 수 있어요", "한 사람만 막을 수도 있어요"],
   },
 ];
 
@@ -36,9 +36,9 @@ const STEPS = [
 
 const KINDS = [
   { name: "마인크래프트", head: "봇 공격을 막아요" },
-  { name: "게임 서버", head: "렉 없이 계속 플레이" },
-  { name: "웹사이트", head: "해킹 시도는 문 앞에서" },
-  { name: "디스코드 봇", head: "조용히, 24시간" },
+  { name: "게임 서버", head: "렉 없이 계속해요" },
+  { name: "웹사이트", head: "해킹 시도를 막아요" },
+  { name: "디스코드 봇", head: "24시간 지켜요" },
 ];
 
 function Cta({ main = "무료로 시작" }: { main?: string }) {
@@ -62,12 +62,12 @@ export default function ShieldLanding() {
                 <span className="text-grad block">공격은 막고</span>
                 <span className="text-grad-accent block">게임은 계속돼요.</span>
               </h1>
-              <p className="mt-4 whitespace-nowrap fp-lead text-muted md:mt-7">모든 공격을 알아서, 모든 서버에 기본으로.</p>
+              <p className="mt-4 whitespace-nowrap fp-lead text-muted md:mt-7">모든 서버에 기본으로 들어 있어요.</p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:mt-9 lg:justify-start">
                 <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-[#05060a] transition hover:-translate-y-0.5 hover:bg-white/90">무료 서버로 써보기</Link>
               </div>
               <div className="mx-auto mt-6 grid max-w-lg grid-cols-4 gap-3 text-center md:mt-12 md:gap-4 lg:mx-0 lg:text-left">
-                {[["0원", "추가 요금"], ["24시간", "항상 켜짐"], ["자동", "공격 감지"], ["전부", "기본 포함"]].map(([a, b]) => (
+                {[["0원", "추가 요금"], ["24시간", "항상 켜짐"], ["자동", "공격 감지"], ["100%", "기본 포함"]].map(([a, b]) => (
                   <div key={b}><div className="text-xl font-extrabold sm:text-2xl">{a}</div><div className="mt-1 text-xs text-muted">{b}</div></div>
                 ))}
               </div>
@@ -117,7 +117,7 @@ export default function ShieldLanding() {
           <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_100%,rgba(139,92,246,.14),transparent)]" />
           <div className="relative mx-auto max-w-7xl px-5 py-3 text-center md:py-12">
             <h2 className="reveal fp-h font-extrabold tracking-tight">어떤 서버든<br /><span className="text-grad-accent">똑같이 지켜요.</span></h2>
-            <p className="reveal mx-auto mt-3 max-w-2xl fp-lead text-muted md:mt-6">설정도, 추가 요금도 없어요.</p>
+            <p className="reveal mx-auto mt-3 max-w-2xl fp-lead text-muted md:mt-6">따로 설정하지 않아도 돼요.</p>
             <div className="mt-5 grid grid-cols-2 gap-2.5 text-left md:mt-12 md:gap-4 lg:grid-cols-4">
               {KINDS.map((k) => (
                 <div key={k.name} className="reveal rounded-3xl border border-white/10 bg-white/[0.03] p-4 transition hover:-translate-y-1 hover:border-accent/50 md:p-7">

@@ -52,13 +52,16 @@ async function rdap(domain: string): Promise<"available" | "taken" | "unknown"> 
 
 export type DomainCheck = { domain: string; status: "available" | "taken" | "unknown" | "added"; priceKrw: number | null };
 
+/** 화면이 나눠서 부르는 묶음. 하나가 느려도 나머지는 먼저 보인다 */
+export const SEARCH_SETS = { main: ["com", "kr", "co.kr", "net"], tech: ["io", "dev", "app", "cloud", "gg", "me"], shop: ["shop", "store", "site", "online", "xyz", "org"], ideas: [] as string[] };
+export type SearchSet = keyof typeof SEARCH_SETS;
+const ideas = (l: string) => [`get${l}.com`, `${l}lab.com`, `my${l}.kr`, `${l}studio.com`, `${l}korea.com`, `the${l}.kr`, `${l}-official.com`, `${l}app.com`];
 /** "mybrand" 이나 "mybrand.com" 을 넣으면 여러 끝(TLD)으로 확인 */
-export async function searchDomains(raw: string): Promise<DomainCheck[]> {
+export async function searchDomains(raw: string, set: SearchSet = "main"): Promise<DomainCheck[]> {
   const q = raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
   const label = q.split(".")[0]!.replace(/[^a-z0-9-]/g, "");
   if (label.length < 2 || label.length > 63) throw new Error("이름을 2~63자 영문 · 숫자 · - 로 적어 주세요.");
-  const want = q.includes(".") ? [q] : [];
-  const names = [...new Set([...want, ...["com", "kr", "co.kr", "net", "io", "dev", "app", "xyz"].map((x) => `${label}.${x}`)])].filter((d) => HOST_RE.test(d)).slice(0, 9);
+  const want = set === "main" && q.includes(".") ? [q] : [], names = [...new Set([...want, ...(set === "ideas" ? ideas(label) : SEARCH_SETS[set].map((x) => `${label}.${x}`))])].filter((d) => HOST_RE.test(d)).slice(0, 9);
   // OpenProvider 가 있으면 한 번에 정확하게, 없으면 RDAP 로
   const op = openproviderReady() ? await opCheck(names).catch(() => null) : null;
   return Promise.all(names.map(async (domain) => {

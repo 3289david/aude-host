@@ -21,9 +21,10 @@ export default async function Page() {
             <div className="flex-1 p-5"><h2 className="text-xl font-extrabold group-hover:text-accent">{x.title}</h2><p className="mt-1.5 text-sm text-muted">{x.desc}</p></div>
           </Link>
         ))}
-        <Link href={user ? "/servers" : "/register"} className="group flex flex-col justify-between rounded-3xl border border-dashed border-line p-6 transition hover:border-accent/60">
-          <div><div className="text-xs font-bold text-accent">회원 전용</div><h2 className="mt-1 text-xl font-extrabold">마크 서버 아이콘 · MOTD</h2><p className="mt-1.5 text-sm text-muted">서버 화면 → 월드 → MOTD · 아이콘에서 색깔 소개 문구와 아이콘(AI 로 그리기 포함)을 바로 넣어요.</p></div>
-          <span className="mt-4 text-sm font-semibold text-accent">{user ? "내 서버로 →" : "무료로 가입하기 →"}</span>
+        <Link href={user ? "/servers" : "/register"} className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-1 hover:border-accent/60">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/img/apps.webp" alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
+          <div className="flex-1 p-5"><h2 className="text-xl font-extrabold group-hover:text-accent">서버 아이콘 · MOTD</h2><p className="mt-1.5 text-sm text-muted">서버를 만들면 쓸 수 있어요.</p></div>
         </Link>
       </div>
     </Shell>

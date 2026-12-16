@@ -1,24 +1,26 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Care, DnsTools } from "./Care";
+import { BlockLog, Ddns, Failover, Rules, type RuleSet } from "./Edge";
 import { api, dt } from "@/lib/api";
-import { navTo } from "@/components/TopLoader";
 import { Button, Input, Loading, useApi, useAction, Badge, Toggle, Copy, cx, ask, Select } from "@/components/ui";
 import { STATUS } from "../DomainList";
+import { Name, Tile } from "../Tile";
+import { Overview } from "./Overview";
 
 type Extras = {
   firewall?: { blockIps?: string[]; allowIps?: string[]; blockCountries?: string[]; challengeCountries?: string[]; blockPaths?: string[] };
   rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge" };
   redirects?: { from: string; to: string; code: 301 | 302 }[];
-  protect?: boolean; dnssec?: "on";
+  protect?: boolean; dnssec?: "on"; rules?: RuleSet; failover?: { primary: string; backup: string; active: boolean };
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number };
 };
-type Zone = { id: string; name: string; status: string; nameServers: string[]; purchased: boolean; workspaceId: string | null; ownerId: string; expiresAt: string | null; extras: Extras };
+export type Zone = { id: string; name: string; status: string; nameServers: string[]; purchased: boolean; workspaceId: string | null; ownerId: string; expiresAt: string | null; extras: Extras };
 type Rec = { id: string; type: string; name: string; content: string; proxied: boolean; proxiable: boolean; ttl: number; priority?: number };
-type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics";
+type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "ddns";
 
-const TABS: [Tab, string][] = [["overview", "개요"], ["care", "등록 · 보호"], ["dns", "DNS"], ["security", "보안"], ["speed", "속도 · SSL"], ["redirects", "리디렉션"], ["mail", "메일"], ["analytics", "통계"]];
+const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "ddns", "mail", "analytics"];
 
 function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -31,71 +33,32 @@ function Box({ title, sub, actions, children }: { title: string; sub?: string; a
 
 export function DomainView({ id, home }: { id: string; /** 목록으로 돌아갈 주소 */ home: string }) {
   const z = useApi<Zone>(`/api/zones/${id}`);
-  const want = useSearchParams().get("tab");
-  const [tab, setTab] = useState<Tab>(TABS.find(([k]) => k === want)?.[0] ?? "overview");
+  const want = useSearchParams().get("tab"), tab = TABS.find((k) => k === want) ?? "overview"; // 왼쪽 메뉴가 주소를 바꾼다
   if (!z.data) return <Loading error={z.error} />;
   const d = z.data;
   const [label, tone] = STATUS[d.status] ?? [d.status, "warn"];
   const ready = d.status === "ACTIVE";
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1"><div className="truncate font-mono text-2xl font-extrabold">{d.name}</div><div className="mt-1"><Badge tone={tone}>{label}</Badge></div></div>
-      </div>
-      <div className="no-bar -mx-1 flex gap-1 overflow-x-auto px-1">
-        {TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx("shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition", tab === k ? "bg-white text-[#05060a]" : "text-muted hover:bg-white/5 hover:text-white")}>{l}</button>)}
+      <div className="flex flex-wrap items-center gap-4">
+        <Tile name={d.name} big />
+        <div className="min-w-0 flex-1"><h1 className="truncate text-2xl md:text-3xl"><Name d={d.name} /></h1><div className="mt-1"><Badge tone={tone}>{label}</Badge></div></div>
+        {ready && <a href={`https://${d.name}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">사이트 열기 ↗</a>}
       </div>
       <div key={tab} className="tab-in-r space-y-5">
         {tab === "overview" && <Overview z={d} reload={z.reload} home={home} />}
+        {ready && tab === "backup" && <Failover id={id} now={d.extras.failover} reload={z.reload} />}
         {tab === "care" && <Care id={id} name={d.name} />}
         {!["overview", "care", "dns"].includes(tab) && !ready && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">네임서버를 바꾼 뒤에 쓸 수 있어요.</p>}
         {tab === "dns" && <Dns id={id} name={d.name} live={ready} locked={!!d.extras.protect} />}
-        {ready && tab === "security" && <Security z={d} reload={z.reload} />}
+        {ready && tab === "ddns" && <Ddns id={id} name={d.name} />}
+        {ready && tab === "security" && <><Security z={d} reload={z.reload} /><BlockLog id={id} blocked={d.extras.firewall?.blockIps ?? []} block={async (ip) => { await api(`/api/zones/${id}/security`, { method: "PUT", body: { kind: "firewall", ...d.extras.firewall, blockIps: [...(d.extras.firewall?.blockIps ?? []), ip] } }); await z.reload(); }} /></>}
         {ready && tab === "speed" && <Speed id={id} />}
-        {ready && tab === "redirects" && <Redirects z={d} reload={z.reload} />}
+        {ready && tab === "redirects" && <><Redirects z={d} reload={z.reload} /><Rules id={id} now={d.extras.rules} reload={z.reload} /></>}
         {ready && tab === "mail" && <Mail id={id} name={d.name} />}
         {ready && tab === "analytics" && <Analytics id={id} />}
       </div>
     </div>
-  );
-}
-
-function Overview({ z, reload, home }: { z: Zone; reload: () => Promise<unknown>; home: string }) {
-  const router = useRouter();
-  const { busy, run } = useAction();
-  const wss = useApi<{ id: string; name: string }[]>("/api/workspaces");
-  const m = z.extras.monitor;
-  return (
-    <>
-      {z.status === "REGISTERING" && <Box title="도메인 등록 처리 중" sub="1~2 영업일 안에 끝나고, 메일로 알려 드려요.">{null}</Box>}
-      <Box title="네임서버" sub={z.status === "ACTIVE" ? "연결됐어요." : "도메인을 산 곳에서 아래 두 개로 바꿔 주세요. 하루까지 걸려요."}
-        actions={z.status !== "ACTIVE" && <Button variant="ghost" loading={busy === "chk"} onClick={() => run("chk", async () => { const r = await api<Zone>(`/api/zones/${z.id}`, { method: "POST" }); await reload(); return r; }, "다시 확인했어요.")}>다시 확인</Button>}>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {z.nameServers.map((ns) => <div key={ns} className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2.5 font-mono text-sm"><span className="min-w-0 flex-1 truncate">{ns}</span><Copy text={ns} /></div>)}
-          {z.nameServers.length === 0 && <p className="text-sm text-muted">네임서버를 준비하고 있어요.</p>}
-        </div>
-      </Box>
-      <Box title="상태 확인" sub="5분마다 확인하고, 멈추면 메일로 알려 드려요.">
-        <div className="flex flex-wrap items-center gap-4">
-          <Toggle checked={!!m?.on} onChange={(v) => void run("mon", async () => { await api(`/api/zones/${z.id}/security`, { method: "PUT", body: { kind: "monitor", on: v, path: m?.path ?? "/" } }); await reload(); }, v ? "상태 확인을 켰어요." : "상태 확인을 껐어요.")} label="사이트 상태 확인" />
-          {m?.lastAt && <span className="text-sm text-muted">마지막 확인 {dt(m.lastAt)} · {m.lastOk ? <span className="text-ok">정상 ({m.lastMs}ms)</span> : <span className="text-bad">응답 없음 ({m.lastStatus || "연결 실패"})</span>}</span>}
-        </div>
-      </Box>
-      {(wss.data ?? []).length > 0 && (
-        <Box title="워크스페이스" sub="옮기면 멤버도 관리할 수 있어요.">
-          <Select aria-label="워크스페이스" className="!w-64" value={z.workspaceId ?? ""} onChange={(e) => void run("ws", async () => { await api(`/api/zones/${z.id}`, { method: "PATCH", body: { workspaceId: e.target.value || null } }); await reload(); }, "옮겼어요.")}>
-            <option value="">내 개인 도메인</option>
-            {wss.data!.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </Select>
-        </Box>
-      )}
-      {!z.purchased && (
-        <button className="text-sm text-muted hover:text-bad" onClick={() => void (async () => {
-          if (!(await ask.confirm(`${z.name} 을(를) Audest 에서 뺄까요? DNS 레코드도 함께 지워져요. 네임서버를 원래대로 돌려 두세요.`))) return;
-          await run("del", async () => { await api(`/api/zones/${z.id}`, { method: "DELETE" }); navTo(router, home); }, "뺐어요.");
-        })()}>Audest 에서 이 도메인 빼기</button>
-      )}
-    </>
   );
 }
 

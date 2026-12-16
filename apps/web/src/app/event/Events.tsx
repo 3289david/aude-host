@@ -56,21 +56,21 @@ export function Events() {
         <section className="relative overflow-hidden rounded-3xl border border-[#f87171]/40 bg-[radial-gradient(120%_120%_at_0%_0%,rgba(248,113,113,.25),transparent_60%),radial-gradient(80%_120%_at_100%_100%,rgba(110,231,160,.18),transparent)] p-6 md:p-8">
           <div className="text-sm font-bold text-[#fca5a5]">{day(new Date(d.xmas.until).getTime() - 1)}까지</div>
           <h2 className="mt-2 text-2xl font-extrabold md:text-3xl">크리스마스 특가로 유료 서버가 {d.xmas.percent}% 싸요</h2>
-          <p className="mt-2 text-white/75">새 서버, 연장, 업그레이드 모두 결제할 때 자동으로 할인돼요.</p>
+          <p className="mt-2 text-white/75">결제할 때 자동으로 할인돼요.</p>
           <Link href="/order?mode=pool" className={cx(btn, "mt-5")}>유료 서버 보기</Link>
         </section>
       )}
 
       <section className="stagger space-y-3">
         <Card title={`첫 유료 서버 ${d.firstServer.percent}% 할인`} percent={d.firstServer.percent} done={d.firstServer.state === "used"}
-          desc={d.firstServer.state === "phone" ? "휴대폰 인증을 하면 처음 사는 유료 서버가 반값이 돼요." : "처음 사는 유료 서버는 결제할 때 자동으로 반값이 돼요."}
+          desc={d.firstServer.state === "phone" ? "휴대폰 인증을 하면 받을 수 있어요." : "결제할 때 자동으로 할인돼요."}
           right={d.firstServer.state === "phone" ? <Link href="/account" className={ghost}>휴대폰 인증</Link> : <Link href="/order?mode=pool" className={btn}>서버 고르기</Link>} />
         <Card title={`후기 쓰고 ${r.review.percent}% 쿠폰 받기`} percent={r.review.percent} done={r.review.done}
-          desc="써 본 느낌을 남겨 주세요. 확인한 뒤 공개되면 쿠폰이 들어와요." right={<Link href="/dashboard#review" className={btn}>후기 쓰기</Link>} />
+          desc="후기가 공개되면 쿠폰이 들어와요." right={<Link href="/dashboard#review" className={btn}>후기 쓰기</Link>} />
         <Card title={`서버 자랑하고 ${r.showcase.percent}% 쿠폰 받기`} percent={r.showcase.percent} done={r.showcase.done}
-          desc="내 마크 서버를 '서버 둘러보기'에 올리면 쿠폰이 들어와요. 서버의 설정 탭에서 올릴 수 있어요." right={<Link href="/servers" className={btn}>내 서버</Link>} />
+          desc="서버 둘러보기에 올리면 쿠폰이 들어와요." right={<Link href="/servers" className={btn}>내 서버</Link>} />
         <Card title={`디스코드 들어오고 ${r.discord.percent}% 쿠폰 받기`} percent={r.discord.percent} done={r.discord.done}
-          desc={d.discordLinked ? "공식 디스코드에 들어온 다음 '쿠폰 받기'를 눌러 주세요." : "계정 설정에서 디스코드를 연결하고 공식 디스코드에 들어오면 받을 수 있어요."}
+          desc={d.discordLinked ? "디스코드에 들어온 다음 눌러 주세요." : "디스코드를 연결하고 들어오면 받아요."}
           right={<div className="flex flex-wrap gap-2">
             <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className={ghost}>들어가기</a>
             {d.discordLinked ? <button onClick={claimDiscord} disabled={busy} className={btn}>쿠폰 받기</button> : <Link href="/account" className={btn}>연결하기</Link>}
@@ -91,7 +91,7 @@ export function Events() {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-muted">결제할 때 가장 큰 할인 하나가 자동으로 붙어요. 쿠폰과 이벤트 할인은 함께 쓸 수 없고, 쿠폰은 서버 하나에 한 번만 쓸 수 있어요.</p>
+        <p className="mt-3 text-xs text-muted">가장 큰 할인 하나가 자동으로 붙어요. 쿠폰은 서버마다 한 번 쓸 수 있어요.</p>
       </section>
     </div>
   );

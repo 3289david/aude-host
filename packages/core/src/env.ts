@@ -26,8 +26,8 @@ export const domainUrl = (path = "") => at(process.env.DOMAIN_URL, path);
 export const businessDashUrl = (path = "") => at(process.env.BUSINESS_DASH_URL || process.env.BUSINESS_URL, path);
 /** docs.audest.kr: 사용 가이드 · 자주 묻는 질문 · API 문서 ("/identity" 처럼 글 이름만) */
 export const docsUrl = (path = "/") => (process.env.DOCS_URL ? at(process.env.DOCS_URL, path) : at(process.env.MARKETING_URL, /^\/faq/.test(path) ? path : `/docs${path === "/" ? "" : path}`));
-/** cloud.audest.kr: Audest Cloud */
-export const cloudUrl = (path = "") => at(process.env.CLOUD_URL, path);
+/** s3.audest.kr: S3 호환 API */
+export const s3Url = () => (process.env.S3_URL || "http://localhost:3011").replace(/\/$/, "");
 /** api.audest.kr: 공개 API 와 밖에서 부르는 웹훅 ("/v1/servers", "/phone/voice") */
 export const apiUrl = (path = "") => (process.env.API_URL ? at(process.env.API_URL, path) : appUrl(`/api${path}`));
 /** business.audest.kr: 기업 소개 · 도입 문의 */

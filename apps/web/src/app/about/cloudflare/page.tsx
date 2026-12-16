@@ -58,14 +58,8 @@ const mark = (c: Cell) => (
 
 export default function Page() {
   return (
-    <Shell hero={{ title: "Cloudflare vs Audest", accent: "무엇이 같고 무엇이 다른지 알려 드려요" }}>
+    <Shell hero={{ title: "Cloudflare vs Audest", accent: "기능을 비교해 보세요" }}>
       <div className="mx-auto max-w-5xl space-y-14">
-        <section className="reveal mx-auto max-w-3xl rounded-3xl border border-accent/40 bg-accent/10 p-6 text-center">
-          <p className="text-[15px] leading-relaxed text-white/85">
-            Cloudflare 는 웹사이트를 빠르고 안전하게 만드는 세계적인 네트워크 서비스예요. Audest 는 서버를 열고 도메인을 사고 팀과 관리하는 일까지 <b>한국어 화면 하나에서</b> 할 수 있는 서비스예요.
-          </p>
-        </section>
-
         <section className="reveal overflow-hidden rounded-3xl border border-line">
           <div className="hidden grid-cols-[1.3fr_1fr_1fr] gap-4 bg-white/[0.04] px-5 py-3 text-sm font-bold sm:grid">
             <span>기능</span><span>Cloudflare</span><span className="text-[#c4b5fd]">Audest</span>

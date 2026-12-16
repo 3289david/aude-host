@@ -13,13 +13,13 @@ export function Databases({ s }: TabProps) {
   const [name, setName] = useState("");
   const [show, setShow] = useState<Record<string, boolean>>({});
   if (!d.data) return <Loading error={d.error} />;
-  if (!d.data.supported) return <Card title="데이터베이스"><p className="text-sm text-muted">이 서버(VPS)에서는 직접 설치해서 쓰세요. 따로 쓰는 DB 가 필요하면 주문에서 데이터베이스 요금제를 고르면 돼요.</p></Card>;
+  if (!d.data.supported) return <Card title="데이터베이스"><p className="text-sm text-muted">VPS에서는 직접 설치해 주세요.</p></Card>;
   if ((d.data as { preparing?: boolean }).preparing) return <Card title="데이터베이스"><p className="text-sm text-muted">서버를 준비하는 중이에요. 준비가 끝나면 여기서 바로 만들 수 있어요.</p></Card>;
   const post = (body: Record<string, unknown>) => api(`/api/servers/${s.id}/databases`, { body });
   return (
     <div className="space-y-5">
       <Card title="데이터베이스 만들기">
-        <p className="mb-3 text-sm text-muted">플러그인 · 봇 · 웹사이트에서 쓸 MySQL 데이터베이스예요. 몇 개든 만들 수 있어요.</p>
+        <p className="mb-3 text-sm text-muted">MySQL을 몇 개든 만들 수 있어요.</p>
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void run("c", async () => { await post({ action: "create", name: name.trim() }); setName(""); await d.reload(); }, "만들었어요."); }}>
           <input value={name} onChange={(e) => setName(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} maxLength={32} placeholder="이름 (영문 · 숫자 · _)"
             className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.03] px-5 py-2.5 font-mono text-sm outline-none focus:border-accent" />

@@ -1,0 +1,1 @@
+export const size = (b: number) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(2).replace(/\.?0+$/, "")}GB` : b >= 1048576 ? `${(b / 1048576).toFixed(1).replace(/\.0$/, "")}MB` : b >= 1024 ? `${Math.round(b / 1024)}KB` : `${b}B`);

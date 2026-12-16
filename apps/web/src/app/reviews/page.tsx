@@ -72,14 +72,13 @@ export default async function Page() {
         <div className="mx-auto max-w-xl rounded-3xl border border-line bg-white/[0.03] px-6 py-12 text-center">
           <div className="text-3xl text-white/20">★★★★★</div>
           <p className="mt-4 text-lg font-bold">아직 올라온 후기가 없어요.</p>
-          <p className="mt-2 text-muted">서버를 써 보셨다면 대시보드에서 첫 후기를 남겨 주세요.</p>
         </div>
       )}
 
       <div className="mx-auto mt-14 max-w-3xl text-center">
-        <p className="text-sm text-muted">후기는 서버를 실제로 만든 회원만 쓸 수 있고, 운영자가 확인한 뒤 올라가요. 욕설 · 광고 · 개인정보가 담긴 글만 빼고 그대로 올려요.</p>
+        <p className="text-sm text-muted">서버를 만든 회원만 쓸 수 있어요. 욕설, 광고, 개인정보가 담긴 글은 올리지 않아요.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/dashboard" className="rounded-full bg-white px-6 py-3 font-bold text-[#05060a]">후기 남기기</Link>
+          <Link href="/dashboard#review" className="rounded-full bg-white px-6 py-3 font-bold text-[#05060a]">후기 남기기</Link>
           <Link href="/register" className="rounded-full border border-line px-6 py-3 font-bold hover:border-accent">무료로 시작하기</Link>
         </div>
         <ShareButtons url="/reviews" text="Audest 이용 후기" className="mt-6 justify-center" />

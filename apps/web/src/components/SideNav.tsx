@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { DiscordIcon } from "./Discord";
 
 export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "gift" | "tools" | "help" | "user" | "admin" | "sparkles" | "team" | "dns" | "phone" | "back" | "box" | "db" | "lock" | "key" | "clock" | "queue" | "pulse" | "list" | "mail";
-export type SideItem = { href: string; label: string; icon: IconName; warn?: boolean; /** 이 주소에서만 켜짐 */ exact?: boolean; /** 이 주소 아래에서는 꺼짐 */ not?: string };
+export type SideItem = { href: string; label: string; icon: IconName; warn?: boolean; /** 이 주소에서만 켜짐 */ exact?: boolean; /** 주소에 tab 이 없을 때만 켜짐 */ tabs?: boolean; /** 이 주소 아래에서는 꺼짐 */ not?: string | string[] };
 
 const P: Record<IconName, React.ReactNode> = {
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>,
@@ -41,8 +41,9 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 
 /** dash 메뉴: 데스크탑은 왼쪽 세로, 모바일은 위쪽 가로 (넘겨 보기) */
 export function SideNav({ items, discord }: { items: SideItem[]; discord?: string }) {
-  const path = usePathname();
-  const on = (x: SideItem) => path === x.href || (!x.exact && !(x.not && path.startsWith(x.not)) && path.startsWith(`${x.href}/`));
+  const path = usePathname(), tab = useSearchParams().get("tab");
+  // "?tab=dns" 처럼 한 화면의 칸을 여는 메뉴는 주소의 tab 으로 켠다
+  const on = (x: SideItem) => x.href.includes("?tab=") ? x.href === `${path}?tab=${tab}` : x.tabs ? path === x.href && !tab : path === x.href || (!x.exact && ![x.not ?? []].flat().some((n) => path.startsWith(n)) && path.startsWith(`${x.href}/`));
   return (
     <nav className="-mx-1 flex gap-1 overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
       {items.map((x) => {

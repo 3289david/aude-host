@@ -344,6 +344,14 @@ export async function removeForward(zoneId: string, user: U, ruleId: string) {
 export async function runZoneMonitors() {
   const rows = await db.select().from(t.dnsZones).where(and(eq(t.dnsZones.status, "ACTIVE")));
   for (const z of rows) {
+    if (z.extras.failover) {
+      const { runFailover } = await import("./edge"), moved = await runFailover(z).catch((e) => { console.error("[failover]", z.name, e); return null; });
+      const owner = moved && await db.query.users.findFirst({ where: eq(t.users.id, z.ownerId) });
+      if (owner) {
+        const { sendMail, button } = await import("./mail"), { domainUrl } = await import("./env");
+        await sendMail(owner.email, moved === "backup" ? `예비 서버로 넘겼어요: ${z.name}` : `원래 서버로 돌아왔어요: ${z.name}`, `${moved === "backup" ? `원래 서버가 응답하지 않아서 ${z.name} 을(를) 예비 서버로 넘겼어요. 원래 서버가 돌아오면 자동으로 되돌려요.` : "원래 서버가 다시 응답해서 되돌렸어요."}${button(domainUrl(`/domains/${z.id}`), "도메인 열기")}`).catch(() => undefined);
+      }
+    }
     const m = z.extras.monitor;
     if (!m?.on) continue;
     const started = Date.now();
@@ -352,7 +360,7 @@ export async function runZoneMonitors() {
     const r = url && await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch(() => null);
     const ok = !!r && r.status < 500;
     const next = { ...m, lastOk: ok, lastAt: new Date().toISOString(), lastMs: Date.now() - started, lastStatus: r?.status ?? 0, downSince: ok ? undefined : m.downSince ?? new Date().toISOString() };
-    await db.update(t.dnsZones).set({ extras: { ...z.extras, monitor: next } }).where(eq(t.dnsZones.id, z.id));
+    await saveExtras(z, { monitor: next });
     // 방금 내려갔을 때 · 다시 올라왔을 때만 알린다
     if (m.lastOk !== undefined && m.lastOk !== ok) {
       const owner = await db.query.users.findFirst({ where: eq(t.users.id, z.ownerId) });

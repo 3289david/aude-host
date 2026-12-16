@@ -21,7 +21,7 @@ MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SP
 
 - 손님이 메일함을 만들면 Cloudflare 에 `audest-mail` Worker 를 올리고, 받은 메일을 `https://api.audest.kr/mail/inbound` 로 넘겨요. 토큰에 **Workers 스크립트 편집** 권한이 있어야 해요.
 - Worker 와 우리 서버는 `ENCRYPTION_KEY` 로 만든 키로 서로 확인해요. `ENCRYPTION_KEY` 나 `API_URL` 을 바꾸면 메일함을 하나 새로 만들어 Worker 를 다시 올려 주세요.
-- 첨부 파일은 `CLOUD_DIR/mail` 에 쌓여요. 백업할 때 이 폴더도 함께 해 주세요.
+- 첨부 파일은 `STORAGE_DIR/mail` 에 쌓여요. 백업할 때 이 폴더도 함께 해 주세요.
 
 ## 인증서 로그인
 
@@ -38,7 +38,7 @@ MAIL_SPF=a:mail.audest.kr          # 손님 도메인 메일 보내기에 쓸 SP
 
 ## 서비스별 주소 (accounts · domain · business · business-dash · docs · api)
 
-1. `.env`: `ACCOUNTS_URL=https://accounts.audest.kr`, `DOMAIN_URL=https://domain.audest.kr`, `BUSINESS_URL=https://business.audest.kr`, `BUSINESS_DASH_URL=https://business-dash.audest.kr`, `DOCS_URL=https://docs.audest.kr`, `CLOUD_URL=https://cloud.audest.kr`, `API_URL=https://api.audest.kr`
+1. `.env`: `ACCOUNTS_URL=https://accounts.audest.kr`, `DOMAIN_URL=https://domain.audest.kr`, `BUSINESS_URL=https://business.audest.kr`, `BUSINESS_DASH_URL=https://business-dash.audest.kr`, `DOCS_URL=https://docs.audest.kr`, `S3_URL=https://s3.audest.kr`, `API_URL=https://api.audest.kr`
 2. DNS: `.env` 에 `WEB_DIRECT=1` 을 넣고 worker 를 켜면 자동으로 맞춰져요 (`deploy/DNS.md` 의 '포트포워딩으로 직접 받기').
 3. 소셜 로그인 돌아올 주소를 각 개발자 화면에서 **추가**해요 (예전 dash 주소는 확인이 끝난 뒤 지워요).
    - Discord: `https://accounts.audest.kr/api/auth/discord/callback`

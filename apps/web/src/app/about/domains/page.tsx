@@ -26,7 +26,7 @@ export default async function Page() {
     <Shell hero={{ title: "Audest Domains", accent: "도메인을 쉽게 관리해요" }}>
       <div className="mx-auto max-w-5xl space-y-16">
         <section className="mx-auto max-w-2xl">
-          <form action="/domains" className="flex gap-2">
+          <form action="/domains/new" className="flex gap-2">
             <label htmlFor="q" className="sr-only">찾을 도메인 이름</label>
             <input id="q" name="q" required minLength={2} placeholder="찾고 싶은 이름을 적어 주세요" className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.04] px-6 py-4 outline-none transition focus:border-accent" />
             <button className="shrink-0 rounded-full bg-white px-7 font-bold text-[#05060a] transition hover:-translate-y-px">찾기</button>

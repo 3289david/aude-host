@@ -35,7 +35,7 @@ export function Points() {
   );
 }
 
-const REASON: Record<string, string> = { charge: "충전", refund: "환불", "order.points": "결제", AI_USAGE: "AI" };
+const REASON: Record<string, string> = { charge: "충전", refund: "환불", "order.points": "결제", AI_USAGE: "AI", STORAGE: "저장소" };
 
 function History({ logs }: { logs: P["logs"] }) {
   if (!logs.length) return <div className="rounded-3xl border border-line py-20 text-center text-muted">아직 내역이 없어요.</div>;

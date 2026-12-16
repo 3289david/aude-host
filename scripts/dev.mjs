@@ -42,7 +42,7 @@ if (!existsSync(envFile)) {
   const sites = resolve(root, ".sites"); mkdirSync(sites, { recursive: true });
   writeFileSync(envFile, [
     `DATABASE_URL=${dbUrl}`, "APP_URL=http://localhost:3000", "MARKETING_URL=http://localhost:3001",
-    "ACCOUNTS_URL=http://localhost:3002", "DOMAIN_URL=http://localhost:3003", "BUSINESS_URL=http://localhost:3004", "BUSINESS_DASH_URL=http://localhost:3005", "API_URL=http://localhost:3006", "DOCS_URL=http://localhost:3007", "CLOUD_URL=http://localhost:3008",
+    "ACCOUNTS_URL=http://localhost:3002", "DOMAIN_URL=http://localhost:3003", "BUSINESS_URL=http://localhost:3004", "BUSINESS_DASH_URL=http://localhost:3005", "API_URL=http://localhost:3006", "DOCS_URL=http://localhost:3007", "S3_URL=http://localhost:3011", `STORAGE_DIR=${resolve(root, ".sites/storage")}`,
     `ENCRYPTION_KEY=${randomBytes(32).toString("hex")}`,
     "SUBDOMAIN_BASES=krl.kr,mine.pub", `SITES_DIR=${sites}`, "SITES_CNAME_TARGET=sites.audest.kr",
     "SMTP_HOST=127.0.0.1", `SMTP_PORT=${SMTP_PORT}`, "SMTP_SECURE=false", "SMTP_USER=dev", "SMTP_PASS=dev",
@@ -56,6 +56,8 @@ console.log("[dev] open http://localhost:3000 (dash) · http://localhost:3001 (a
 const web = spawn("npm run dev:web", { cwd: root, shell: true, stdio: "inherit" });
 // 3001: 로그인 없이 보는 쪽 (MARKETING_URL=http://localhost:3001 일 때 나뉜다)
 const mk = spawn("node scripts/marketing-port.mjs", { cwd: root, shell: true, stdio: "inherit" });
-const stop = async () => { web.kill(); mk.kill(); await pg.stop(); process.exit(0); };
+// 3011: S3 호환 저장소
+const s3 = spawn("npx tsx --env-file=../web/.env.local src/s3.ts", { cwd: resolve(root, "apps/worker"), shell: true, stdio: "inherit" });
+const stop = async () => { web.kill(); mk.kill(); s3.kill(); await pg.stop(); process.exit(0); };
 process.on("SIGINT", stop); process.on("SIGTERM", stop);
 web.on("exit", stop);

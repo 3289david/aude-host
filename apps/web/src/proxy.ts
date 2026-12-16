@@ -3,12 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * 호스트 나누기. 원칙: 한 서비스를 쓰는 동안에는 주소가 바뀌지 않는다.
  *  - audest.kr (MARKETING_URL): 로그인 없이 보는 곳. 랜딩, Audefend 소개, 블로그, 약관, 상태
- *  - dash.audest.kr (APP_URL): 서버 관리
+ *  - dash.audest.kr (APP_URL): 서버와 저장소 관리 (S3 API 는 s3.audest.kr 의 다른 서버)
  *  - accounts.audest.kr (ACCOUNTS_URL): 로그인 · 계정 · 다른 서비스의 로그인(Audest Identity)
- *  - domain.audest.kr (DOMAIN_URL): Audest Domains (소개와 관리)
+ *  - domain.audest.kr (DOMAIN_URL): 도메인 (소개와 관리)
  *  - business.audest.kr (BUSINESS_URL): Audest Business 소개와 도입 문의
- *  - business-dash.audest.kr (BUSINESS_DASH_URL): 워크스페이스 · 기업 관리
- *  - cloud.audest.kr (CLOUD_URL): Audest Cloud 소개와 콘솔
+ *  - business-dash.audest.kr (BUSINESS_DASH_URL): 문의해서 계약한 회사의 관리 화면. 보통 팀의 워크스페이스는 dash 에서
  *  - docs.audest.kr (DOCS_URL): 사용 가이드 · 자주 묻는 질문 · API 문서. 글 주소는 docs.audest.kr/글이름
  *  - api.audest.kr (API_URL): 공개 API 와 밖에서 부르는 웹훅만
  *  - 그 밖의 호스트: 사용자 웹사이트 (/serve)
@@ -16,7 +15,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * MARKETING_URL 이 없으면 한 호스트에서 전부 보여준다.
  */
 const hostOf = (u: string | undefined) => { try { return u ? new URL(u).hostname.toLowerCase() : ""; } catch { return ""; } };
-// 포트까지 포함한 호스트 (로컬에서 3000 ~ 3008 으로 나눠 볼 때)
+// 포트까지 포함한 호스트 (로컬에서 3000 ~ 3007 으로 나눠 볼 때)
 const hostPortOf = (u: string | undefined) => { try { return u ? new URL(u).host.toLowerCase() : ""; } catch { return ""; } };
 
 // 개발 중에는 같은 와이파이의 다른 기기가 이 PC 의 IP(예: 192.168.0.5:3001)로 들어와도 보이게 한다
@@ -27,7 +26,7 @@ const portOf = (u: string | undefined) => { try { return u ? new URL(u).port : "
 function ownHosts(): Set<string> {
   const set = new Set(["localhost", "127.0.0.1", "[::1]"]);
   const e = process.env;
-  for (const u of [e.APP_URL ?? "http://localhost:3000", e.MARKETING_URL, e.ACCOUNTS_URL, e.DOMAIN_URL, e.BUSINESS_URL, e.BUSINESS_DASH_URL, e.API_URL, e.DOCS_URL, e.CLOUD_URL]) { const h = hostOf(u); if (h) set.add(h); }
+  for (const u of [e.APP_URL ?? "http://localhost:3000", e.MARKETING_URL, e.ACCOUNTS_URL, e.DOMAIN_URL, e.BUSINESS_URL, e.BUSINESS_DASH_URL, e.API_URL, e.DOCS_URL]) { const h = hostOf(u); if (h) set.add(h); }
   for (const h of (e.APP_HOSTS ?? "").split(",")) if (h.trim()) set.add(h.trim().toLowerCase());
   return set;
 }
@@ -42,16 +41,15 @@ const COMMON = /^\/(orders|points|support|legal)(\/|$)/;
 /** docs 주소에서 열면 안 되는 관리 화면 (글 이름과 겹치는 points · order 는 글로 본다) */
 const APP_PAGE = /^\/(dashboard|servers|support|admin|event|sites)$/;
 
-type Product = { id: string; url: () => string | undefined; own: RegExp; more?: RegExp; home?: string; start?: string };
+type Product = { id: string; url: () => string | undefined; own: RegExp; more?: RegExp; home?: string; start?: string; /** 같은 화면이 dash 에도 있어서, 다른 주소에서 이쪽으로 보내지 않는다 */ only?: boolean };
 const WS = /^\/workspaces(\/|$)/, NONE = /^$/;
 const products = (): Product[] => [
   { id: "account", url: () => process.env.ACCOUNTS_URL, own: /^\/(login|register|forgot-password|reset-password|account|oauth|qr|\.well-known)(\/|$)/, start: "/account" },
   { id: "domains", url: () => process.env.DOMAIN_URL, own: /^\/domains(\/|$)/, home: "/about/domains" },
-  { id: "business", url: () => process.env.BUSINESS_URL, own: process.env.BUSINESS_DASH_URL ? NONE : WS, home: "/about/business" },
-  { id: "cloud", url: () => process.env.CLOUD_URL, own: /^\/cloud(\/|$)/, home: "/about/cloud" },
+  { id: "business", url: () => process.env.BUSINESS_URL, own: NONE, home: "/about/business" },
   { id: "docs", url: () => process.env.DOCS_URL, own: /^\/(docs|faq)(\/|$)/, home: "/docs" },
   // 워크스페이스의 서버와 도메인도 기업 화면 안에서 연다
-  { id: "business", url: () => process.env.BUSINESS_DASH_URL, own: WS, more: /^\/(servers|domains)\/[^/]+/, start: "/workspaces" },
+  { id: "business", url: () => process.env.BUSINESS_DASH_URL, own: WS, more: /^\/(servers|domains)\/[^/]+/, start: "/workspaces", only: true },
 ];
 /** 소셜 로그인은 쿠키를 심은 주소로 돌아와야 해서 늘 accounts 에서 한다 */
 const SOCIAL = /^\/api\/auth\/(discord|google|github|kakao|naver|sso\/callback)(\/|$)/;
@@ -88,7 +86,7 @@ export function proxy(req: NextRequest) {
     // docs.audest.kr/글이름 으로 짧게 보여 준다. 예전 주소(/docs/글이름)는 짧은 주소로
     if (/^\/docs(\/|$)/.test(path)) return go(new URL((path.slice(5) || "/") + req.nextUrl.search, here.url()), 307);
     if (path === "/faq" || /^\/legal(\/|$)/.test(path)) return pass(undefined, true);
-    if (path === "/" || /^\/[a-z0-9-]+$/.test(path) && (path === "/cloud" || !all.some((p) => p.own.test(path))) && !PUBLIC.some((r) => r.test(path)) && !APP_PAGE.test(path)) {
+    if (path === "/" || /^\/[a-z0-9-]+$/.test(path) && (/^\/(storage|domains)$/.test(path) || !all.some((p) => p.own.test(path))) && !PUBLIC.some((r) => r.test(path)) && !APP_PAGE.test(path)) {
       const u = req.nextUrl.clone(); u.pathname = path === "/" ? "/docs" : `/docs${path}`;
       return pass(undefined, true, u);
     }
@@ -101,7 +99,7 @@ export function proxy(req: NextRequest) {
       return pass(from, true, u);
     }
   }
-  const owner = lan ? undefined : all.find((p) => p.url() && p.own.test(path));
+  const owner = lan ? undefined : all.find((p) => p.url() && !p.only && p.own.test(path));
   if (owner) return go(new URL((owner.id === "docs" ? path.replace(/^\/docs(?=\/|$)/, "") || "/" : path) + req.nextUrl.search, owner.url()), 307);
   // 서비스 소개는 그 서비스의 첫 화면에서만 보여 준다 (/about/domains → domain.audest.kr/)
   const intro = lan ? undefined : all.find((p) => p.url() && p.home === path);
@@ -132,7 +130,7 @@ function parentDomain(): string | undefined {
 /** api.audest.kr: 토큰으로 부르는 공개 API(/v1)와 밖에서 오는 웹훅만. 로그인 쿠키를 쓰는 화면용 API 는 열지 않는다 */
 function apiHost(req: NextRequest, path: string) {
   const p = path.replace(/^\/api(?=\/)/, "");
-  if (/^\/(v1|webhooks|files)\//.test(p) || /^\/(phone\/(voice|sms)|mail\/inbound)$/.test(p)) {
+  if (/^\/(v1|webhooks)\//.test(p) || /^\/(phone\/(voice|sms)|mail\/inbound)$/.test(p)) {
     const u = req.nextUrl.clone(); u.pathname = `/api${p}`;
     const h = new Headers(req.headers); h.delete("cookie");
     return NextResponse.rewrite(u, { request: { headers: h } });

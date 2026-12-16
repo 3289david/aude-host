@@ -1,6 +1,8 @@
 // 고객지원 도움말: 자주 묻는 질문(FAQ)과 사용 가이드(Docs)
 // 쉬운 말로 짧게. 메뉴 이름은 화면에 나오는 그대로 쓴다.
 
+import { STORAGE_DOCS } from "./helpStorage";
+
 export type Faq = { q: string; a: string };
 export type FaqGroup = { id: string; name: string; items: Faq[] };
 
@@ -85,7 +87,7 @@ export const DOC_CATS: DocCat[] = [
   { id: "db", name: "데이터베이스", img: "/img/database.webp" },
   { id: "manage", name: "서버 관리", img: "/img/apps.webp" },
   { id: "domains", name: "도메인", img: "/img/landing/domain.webp" },
-  { id: "cloud", name: "클라우드", img: "/img/database.webp" },
+  { id: "storage", name: "저장소", img: "/img/database.webp" },
   { id: "security", name: "보안 · 계정", img: "/img/vps.webp" },
   { id: "business", name: "팀 · 회사", img: "/img/apps.webp" },
 ];
@@ -366,7 +368,7 @@ AI 화면 위의 스위치로 언제든 바꿀 수 있어요.
 ## 어디에 쓰나요?
 음성 채팅, 지도 플러그인, 웹 대시보드처럼 따로 열어야 하는 기능에 써요. 플러그인 설정에 받은 포트 번호를 넣으면 돼요.
 ` },
-  { slug: "storage", cat: "manage", minutes: 1, title: "저장공간 늘리기", desc: "저장공간을 100GB 까지 무료로 늘려요.", body: `
+  { slug: "disk", cat: "manage", minutes: 1, title: "저장공간 늘리기", desc: "저장공간을 100GB 까지 무료로 늘려요.", body: `
 ## 기본
 모든 요금제는 저장공간 20GB 로 시작해요. 데이터베이스 요금제는 더 커요.
 
@@ -514,7 +516,7 @@ Audest 에서 산 도메인은 '다른 네임서버로 바꾸기'로 원하는 �
 도메인의 '메일' 탭에서 '메일 전달'을 쓰면 Gmail이나 네이버로 받아요. 구글 워크스페이스, Microsoft 365, 네이버웍스, Zoho를 쓴다면 같은 탭에서 버튼을 눌러요. 그 서비스에서 도메인 확인은 따로 해야 해요.
 
 ## API로 보내기
-[액세스 키](https://cloud.audest.kr/cloud/keys)를 만들 때 '메일 보내기'를 골라요.
+[API 토큰](https://accounts.audest.kr/account?tab=dev)을 만들 때 '메일 보내기'를 고르고 \`Authorization: Bearer 토큰\` 을 붙여요.
 
 \`POST https://api.audest.kr/v1/mail\` 에 \`{"from": "hello@내도메인", "to": "a@example.com", "subject": "제목", "text": "내용"}\`
 
@@ -533,49 +535,12 @@ IP, 나라, 경로로 막거나 확인 화면을 보여 줄 수 있어요.
 > 프록시는 웹사이트용이에요. 마인크래프트 주소에는 켜지 마세요. 게임 서버는 Audefend 가 따로 막아요.
 ` },
 
-  // 클라우드
-  { slug: "cloud", cat: "cloud", minutes: 6, title: "Audest Cloud API", desc: "저장소, 데이터, 대기열, 비밀 값, 로그를 API로 써요.", body: `
-## 시작하기
-[콘솔](https://cloud.audest.kr/cloud/keys)에서 액세스 키를 만들고 모든 요청에 넣어요.
-
-\`Authorization: Bearer adk_...\`
-
-주소는 \`https://api.audest.kr\` 로 시작해요. 한 계정이 1분에 1,200번까지 부를 수 있어요.
-
-## 저장소
-- 올리기: \`PUT /v1/storage/저장소/파일\` (내용을 그대로 보내요. 하나에 25MB)
-- 받기: \`GET /v1/storage/저장소/파일\`
-- 지우기: \`DELETE /v1/storage/저장소/파일\`
-- 목록: \`GET /v1/storage/저장소?prefix=img/\`
-
-공개 저장소의 파일은 \`https://api.audest.kr/files/저장소/파일\` 로 누구나 볼 수 있어요. HTML과 SVG는 안전을 위해 바로 열리지 않고 내려받아져요.
-
-## 데이터
-- 저장: \`PUT /v1/data/표/키\` 에 \`{"value": ..., "ttl": 3600}\` (ttl은 초, 없으면 계속 보관)
-- 읽기: \`GET /v1/data/표/키\`
-- 지우기: \`DELETE /v1/data/표/키\`
-- 목록: \`GET /v1/data/표?prefix=user:&after=마지막키\`
-
-## 대기열
-- 보내기: \`POST /v1/queues/이름/messages\` 에 \`{"body": "할 일", "delay": 10}\`
-- 받기: \`GET /v1/queues/이름/messages?max=10\`
-- 끝냄: \`DELETE /v1/queues/이름/messages?receipt=받은값\`
-
-받은 메시지는 처리 시간 동안 숨겨져요. 그 안에 '끝냄'을 부르지 않으면 다시 나와요. 정한 횟수만큼 실패하면 실패함으로 가요. 같은 메시지가 두 번 올 수 있으니, 두 번 처리해도 괜찮게 만들어 주세요.
-
-## 비밀 값
-- 읽기: \`GET /v1/secrets/이름\`
-
-## 로그
-- 보내기: \`POST /v1/logs/묶음\` 에 \`{"level": "error", "message": "..."}\` 또는 \`{"lines": [...]}\`
-
-## 예약 실행
-콘솔에서 만들어요. 시간은 한국 시간이고, 30초 안에 200번대나 300번대로 답하면 성공이에요. 20번 이어서 실패하면 멈추고 메일로 알려 드려요.
-` },
+  // 저장소
+  ...STORAGE_DOCS,
 
   // 팀 · 회사
   { slug: "workspaces", cat: "business", minutes: 3, title: "워크스페이스 쓰기", desc: "팀원과 서버, 도메인을 함께 관리해요.", body: `
-[Audest Business](https://business-dash.audest.kr) 에서 무료로 만들 수 있어요.
+[워크스페이스](https://dash.audest.kr/workspaces)에서 무료로 만들 수 있어요.
 
 ## 역할
 - **소유자**: 모든 일을 해요.

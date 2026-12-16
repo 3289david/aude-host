@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { sendByApi } from "@aude/core/mailbox";
-import { route, body } from "@/lib/http";
-import { keyUser, run } from "@/lib/cloudHttp";
+import { route, body, apiTokenUser } from "@/lib/http";
+import { run } from "@/lib/run";
 
 export const POST = route(async (req) => {
-  const u = await keyUser(req, "mail"), to = z.string().email().max(320);
+  const { user } = await apiTokenUser(req, "mail:send"), to = z.string().email().max(320);
   const b = await body(req, z.object({ from: z.string().max(320), name: z.string().max(60).optional(), to: z.union([to, z.array(to).min(1).max(20)]), subject: z.string().min(1).max(200), text: z.string().max(200_000).optional(), html: z.string().max(500_000).optional(), replyTo: to.optional() }));
-  return run(() => sendByApi(u, { ...b, to: Array.isArray(b.to) ? b.to : [b.to] }));
+  return run(() => sendByApi(user.id, { ...b, to: Array.isArray(b.to) ? b.to : [b.to] }));
 });

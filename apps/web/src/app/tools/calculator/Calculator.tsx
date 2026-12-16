@@ -56,7 +56,7 @@ export function Calculator() {
             <label className="flex items-center gap-2"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />웹사이트 · 대시보드도 같이</label>
           </>
         )}
-        <p className="text-xs text-muted">대략적인 값이에요. 플러그인 · 모드 종류, 시야 거리, 월드 크기에 따라 달라져요. 모자라면 나중에 버튼으로 올릴 수 있어요.</p>
+        <p className="text-xs text-muted">대략적인 값이에요. 나중에 올릴 수 있어요.</p>
       </section>
       <section className="flex flex-col rounded-3xl border border-accent/40 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(139,92,246,.25),transparent)] p-6">
         <div className="text-sm font-semibold text-muted">필요한 램</div>
