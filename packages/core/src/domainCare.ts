@@ -10,7 +10,7 @@ import { zoneAccess, zoneForOwner, saveExtras, createRecord, deleteRecord, type 
 import { openproviderReady, opFind, opUpdate, opRenew, opAuthCode, opInfo } from "./openprovider";
 import { getServerAccess, can } from "./permissions";
 import { addCustomDomain, removeDomain } from "./domains";
-import { priceOf } from "./registrar";
+import { renewalPrice } from "./registrar";
 import { notify } from "./discord";
 import { notices, once } from "./notices";
 import { systemLog } from "./activity";
@@ -125,7 +125,7 @@ export async function careOf(zoneId: string, user: U) {
     { id: "spoof", ok: txt("v=spf1") && txt("v=dmarc1", `_dmarc.${z.name}`), title: "내 도메인을 사칭한 메일을 막아요", fix: "메일을 안 쓰더라도 사칭 메일 막기를 켜는 게 좋아요." },
   ];
   return {
-    purchased: z.purchased, registering: z.status === "REGISTERING", expiresAt: z.expiresAt, days, autoRenew: z.autoRenew, pricePerYear: z.purchased ? priceOf(z.name) : null,
+    purchased: z.purchased, registering: z.status === "REGISTERING", expiresAt: z.expiresAt, days, autoRenew: z.autoRenew, pricePerYear: z.purchased ? await renewalPrice(z.name).catch(() => null) : null,
     protect: !!e.protect, transferLock: e.transferLock !== false, whoisPrivacy: !!e.whoisPrivacy, ours: z.nameServers, customNs: e.customNs ?? null, live, pointed, checks,
   };
 }
@@ -232,7 +232,7 @@ export async function quoteRenewal(zoneId: string, userId: string, years: number
   if (!z?.purchased || z.status === "REGISTERING") throw new Error("연장할 수 있는 도메인이 아니에요.");
   if (z.ownerId !== userId) { if (!z.workspaceId) throw new Error("도메인을 찾을 수 없어요."); await wsAccess(z.workspaceId, { id: userId }, "BILLING"); }
   if ((z.expiresAt?.getTime() ?? Date.now()) + years * 365 * DAY > Date.now() + 10 * 365 * DAY) throw new Error("도메인은 앞으로 10년까지만 가질 수 있어요.");
-  return priceOf(z.name, years);
+  return (await renewalPrice(z.name)) * Math.max(1, Math.min(10, Math.round(years)));
 }
 export async function fulfillRenewal(order: { id: string; payload: { renewZoneId?: string; years?: number } }) {
   const z = await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, order.payload.renewZoneId!) });
@@ -256,7 +256,7 @@ export async function runDomainCare(now = new Date()) {
   for (const z of rows) try {
     const owner = await db.query.users.findFirst({ where: eq(t.users.id, z.ownerId) });
     if (!owner || owner.deletedAt || z.status === "REGISTERING") continue;
-    const days = Math.ceil((z.expiresAt!.getTime() - now.getTime()) / DAY), price = priceOf(z.name), stamp = z.expiresAt!.toISOString().slice(0, 10);
+    const days = Math.ceil((z.expiresAt!.getTime() - now.getTime()) / DAY), price = await renewalPrice(z.name), stamp = z.expiresAt!.toISOString().slice(0, 10);
     if (z.autoRenew && days <= 15 && owner.points >= price && !owner.banned) {
       const key = `domain-autorenew:${z.id}:${stamp}`;
       if (await once(key)) {

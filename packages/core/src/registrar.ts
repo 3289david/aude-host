@@ -5,35 +5,67 @@ import { db, t, eq } from "@aude/db";
 import { cf } from "./cloudflare";
 import { env } from "./env";
 import { notify } from "./discord";
-import { listPrice, MAX_DOMAINS, planOf, type Margin, type Plan } from "./domainPrice";
+import { MAX_DOMAINS, planOf, priceFrom, type Cost, type Margin, type Plan, type Price } from "./domainPrice";
 import { HOST_RE } from "./hostnames";
-import { openproviderReady, opCheck, opRegister } from "./openprovider";
+import { openproviderReady, opCheck, opRegister, opRenewCost, type Money, type OpCheck } from "./openprovider";
 
-/** 1년 가격 (원). DOMAIN_PRICES="com=19000,kr=23000" 으로 바꿀 수 있다 */
-const BASE: Record<string, number> = {
-  com: 19000, net: 21000, org: 21000, kr: 23000, "co.kr": 23000, "or.kr": 23000, io: 75000, dev: 22000, app: 26000,
-  xyz: 6000, me: 30000, gg: 95000, "한국": 23000, shop: 9000, site: 6000, store: 9000, online: 9000, cloud: 12000,
+/**
+ * 파는 도메인 끝과 원가 [첫해, 연장] (달러). 등록 업체에서 실제 원가를 받지 못했을 때만 쓴다.
+ * 2026-12-16 등록 업체의 공개 가격(회원 할인 전). me · gg 는 공개 가격이 없어서 다른 업체의 1.5배로 넉넉히 잡았다.
+ */
+const REF: Record<string, [number, number]> = {
+  com: [12.17, 12.17], net: [15.53, 19.99], org: [19.99, 20.9], kr: [60, 72], "co.kr": [60, 72], "or.kr": [60, 72], io: [74.98, 89.98], dev: [23.98, 23.98], app: [26.98, 26.98],
+  xyz: [22.1, 22.1], me: [26, 26], gg: [78, 78], "한국": [60, 72], shop: [31.98, 55.98], site: [34.98, 34.98], store: [53, 53], online: [29.98, 29.98], cloud: [25.98, 35.98],
 };
-export function domainPrices(): Record<string, number> {
-  const over = Object.fromEntries((process.env.DOMAIN_PRICES ?? "").split(",").map((x) => x.split("=").map((y) => y.trim())).filter((x) => x.length === 2 && Number(x[1]) > 0).map(([k, v]) => [k, Number(v)]));
-  return { ...BASE, ...over };
-}
+/** 운영자가 직접 정한 값: DOMAIN_PRICES="com=19000,net=25000" (첫해와 연장에 같이 쓴다) */
+const fixedPrices = (): Record<string, number> => Object.fromEntries((process.env.DOMAIN_PRICES ?? "").split(",").map((x) => x.split("=").map((y) => y.trim())).filter((x) => x.length === 2 && Number(x[1]) > 0).map(([k, v]) => [k, Number(v)]));
 
 export function tldOf(domain: string) {
-  const parts = domain.split(".");
-  const two = parts.slice(-2).join(".");
-  return domainPrices()[two] !== undefined && parts.length > 2 ? two : parts[parts.length - 1]!;
+  const parts = domain.split("."), two = parts.slice(-2).join(".");
+  return REF[two] !== undefined && parts.length > 2 ? two : parts[parts.length - 1]!;
 }
-
-/** 마진. 원가는 등록 업체에서 바로 받아 오고, 못 받으면 가격표를 쓴다 */
-const num = (k: string, d: number) => { const n = Number(process.env[k]); return Number.isFinite(n) && n > 0 ? n : d; };
-export const margin = (): Margin => ({ pct: num("DOMAIN_MARGIN_PCT", 25), min: num("DOMAIN_MARGIN_MIN_PCT", 10), eur: num("DOMAIN_EUR_KRW", 1750) });
-export function priceOf(domain: string, years = 1) {
-  const tld = tldOf(domain), p = domainPrices()[tld];
+/** 파는 도메인인지 보고 끝(TLD)을 돌려준다 */
+function sellable(domain: string): string {
+  const tld = tldOf(domain);
   // "이름.끝" 만 판다 (mail.naver.com 같은 하위 주소는 살 수 없다)
   if (domain.slice(0, -(tld.length + 1)).includes(".")) throw new Error("www 같은 앞부분을 빼고 '이름.com' 처럼 적어 주세요.");
-  if (!p) throw new Error("이 도메인 끝(TLD)은 아직 팔지 않아요.");
-  return p * Math.max(1, Math.min(10, Math.round(years)));
+  if (!REF[tld]) throw new Error("이 도메인 끝(TLD)은 아직 팔지 않아요.");
+  return tld;
+}
+
+const num = (k: string, d: number) => { const n = Number(process.env[k]); return Number.isFinite(n) && n > 0 ? n : d; };
+/** 환율은 실제보다 조금 높게 잡아서 환율이 올라도 손해 보지 않게 한다 */
+export const margin = (): Margin => ({ pct: num("DOMAIN_MARGIN_PCT", 25), min: num("DOMAIN_MARGIN_MIN_PCT", 10), won: num("DOMAIN_MARGIN_WON", 3000), eur: num("DOMAIN_EUR_KRW", 1500), usd: num("DOMAIN_USD_KRW", 1400) });
+const toKrw = (x: Money | null | undefined, m: Margin): number | null => { const r = x && x.price > 0 ? { EUR: m.eur, USD: m.usd, KRW: 1 }[x.currency.toUpperCase()] : undefined; return r ? x!.price * r : null; };
+
+/** 연장 원가. 같은 끝은 값이 같아서 6시간 동안 기억한다 (프리미엄은 이름마다 다르다) */
+const kept = new Map<string, { at: number; cost: Money | null }>();
+async function renewCost(domain: string, premium: boolean): Promise<Money | null> {
+  if (!openproviderReady()) return null;
+  const key = premium ? domain : tldOf(domain), hit = kept.get(key);
+  if (hit && Date.now() - hit.at < (hit.cost ? 6 * 3600_000 : 600_000)) return hit.cost;
+  const cost = await opRenewCost(domain).catch((e) => { console.error("[domain price]", key, e instanceof Error ? e.message : e); return null; });
+  kept.set(key, { at: Date.now(), cost }); return cost;
+}
+/** 파는 값. 원가를 받지 못하면 비싼 쪽으로 잡는다 */
+async function priceOf(domain: string, hit?: OpCheck): Promise<{ price: Price; live: boolean }> {
+  const m = margin(), tld = sellable(domain), ref = REF[tld]!, first = toKrw(hit?.cost, m), next = first === null ? null : toKrw(await renewCost(domain, !!hit?.premium), m);
+  const cost: Cost = { first: first ?? ref[0] * m.usd, next: next ?? Math.max(ref[1] * m.usd, first ?? 0) };
+  return { price: priceFrom(cost, m, fixedPrices()[tld]), live: first !== null && next !== null };
+}
+/** 이미 산 도메인의 1년 연장 값 */
+export async function renewalPrice(domain: string): Promise<number> {
+  const m = margin(), tld = sellable(domain), next = toKrw(await renewCost(domain, true), m) ?? REF[tld]![1] * m.usd;
+  return priceFrom({ first: next, next }, m, fixedPrices()[tld]).next;
+}
+/** 끝(TLD)마다의 가격표. 원가가 들어 있으니 손님 화면에는 first · next 만 보낸다 */
+let listed: { at: number; rows: { tld: string; price: Price; live: boolean }[] } | null = null;
+export async function priceTable() {
+  if (listed && Date.now() - listed.at < 3600_000) return listed.rows;
+  const tlds = Object.keys(REF), probe = (x: string) => `audest-price-check.${x}`;
+  const op = openproviderReady() ? await opCheck(tlds.filter((x) => /^[a-z.]+$/.test(x)).map(probe)).catch(() => null) : null;
+  const rows = await Promise.all(tlds.map(async (tld) => ({ tld, ...(await priceOf(probe(tld), op?.find((x) => x.domain === probe(tld)))) })));
+  listed = { at: Date.now(), rows }; return rows;
 }
 
 /** 도메인 끝(TLD)마다 공식 등록 기관의 RDAP 주소 (IANA 목록, 하루에 한 번 새로) */
@@ -54,7 +86,7 @@ async function rdap(domain: string): Promise<"available" | "taken" | "unknown"> 
   return r?.status === 404 ? "available" : r?.ok ? "taken" : "unknown";
 }
 
-export type DomainCheck = { domain: string; status: "available" | "taken" | "unknown" | "added"; priceKrw: number | null; /** 원가. 손님에게 보내지 않는다 */ costEur?: number | null };
+export type DomainCheck = { domain: string; status: "available" | "taken" | "unknown" | "added"; priceKrw: number | null; /** 1년 연장 값 */ renewKrw: number | null };
 
 /** 화면이 나눠서 부르는 묶음. 하나가 느려도 나머지는 먼저 보인다 */
 export const SEARCH_SETS = { main: ["com", "kr", "co.kr", "net"], tech: ["io", "dev", "app", "cloud", "gg", "me"], shop: ["shop", "store", "site", "online", "xyz", "org"], ideas: [] as string[] };
@@ -69,21 +101,19 @@ export async function searchDomains(raw: string, set: SearchSet = "main"): Promi
   // OpenProvider 가 있으면 한 번에 정확하게, 없으면 RDAP 로
   const op = openproviderReady() ? await opCheck(names).catch(() => null) : null;
   return Promise.all(names.map(async (domain) => {
-    let priceKrw: number | null = null;
-    try { priceKrw = priceOf(domain); } catch { priceKrw = null; }
-    if (await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.name, domain) })) return { domain, status: "added" as const, priceKrw };
-    if (priceKrw === null) return { domain, status: "unknown" as const, priceKrw };
-    const hit = op?.find((x) => x.domain === domain), viaOp = hit?.status, costEur = hit?.costEur ?? null; priceKrw = listPrice(priceKrw, costEur, margin());
-    return { domain, status: viaOp && viaOp !== "unknown" ? viaOp : await rdap(domain), priceKrw, costEur };
+    const hit = op?.find((x) => x.domain === domain), p = await priceOf(domain, hit).catch(() => null), priceKrw = p?.price.first ?? null, renewKrw = p?.price.next ?? null;
+    if (await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.name, domain) })) return { domain, status: "added" as const, priceKrw, renewKrw };
+    if (!p) return { domain, status: "unknown" as const, priceKrw, renewKrw };
+    return { domain, status: hit && hit.status !== "unknown" ? hit.status : await rdap(domain), priceKrw, renewKrw };
   }));
 }
 
 export const cleanNames = (l: (string | undefined)[]) => [...new Set(l.map((x) => (x ?? "").trim().toLowerCase()).filter(Boolean))];
 /** 담은 도메인의 기간별 가격. 살 수 있는지는 주문할 때 다시 본다 */
-export async function quoteDomains(raw: string[]): Promise<{ items: { domain: string; price: number }[]; plans: Plan[] }> {
+export async function quoteDomains(raw: string[]): Promise<{ items: { domain: string; price: number; renew: number }[]; plans: Plan[] }> {
   const names = cleanNames(raw); if (!names.length) throw new Error("도메인을 골라 주세요."); if (names.length > MAX_DOMAINS) throw new Error(`한 번에 ${MAX_DOMAINS}개까지 살 수 있어요.`);
-  const op = openproviderReady() ? await opCheck(names).catch(() => null) : null, m = margin(), items = names.map((domain) => { const costEur = op?.find((x) => x.domain === domain)?.costEur ?? null; return { domain, costEur, price: listPrice(priceOf(domain), costEur, m) }; });
-  return { items: items.map(({ domain, price }) => ({ domain, price })), plans: [1, 2, 3, 5].map((y) => planOf(items, y, m)) };
+  const op = openproviderReady() ? await opCheck(names).catch(() => null) : null, prices = await Promise.all(names.map(async (d) => (await priceOf(d, op?.find((x) => x.domain === d))).price)), m = margin();
+  return { items: names.map((domain, i) => ({ domain, price: prices[i]!.first, renew: prices[i]!.next })), plans: [1, 2, 3, 5].map((y) => planOf(prices, y, m)) };
 }
 /** 주문할 값. 하나라도 살 수 없으면 무엇 때문인지 알려 준다 */
 export async function orderDomains(raw: string[], years: number): Promise<Plan> {

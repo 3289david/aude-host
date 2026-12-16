@@ -6,14 +6,14 @@ import { COUNT_OFF, MAX_DOMAINS, nextCount, type Plan } from "@aude/core/domainP
 import { Button, toast, cx } from "@/components/ui";
 import { Name } from "../Tile";
 
-type Check = { domain: string; status: "available" | "taken" | "unknown" | "added"; priceKrw: number | null };
+type Check = { domain: string; status: "available" | "taken" | "unknown" | "added"; priceKrw: number | null; renewKrw: number | null };
 const SETS = [["main", "가장 많이 써요"], ["ideas", "이런 이름은 어때요"], ["tech", "개발과 게임"], ["shop", "가게와 저렴한 도메인"]] as const;
 type SetId = (typeof SETS)[number][0];
 const WHY = { taken: "이미 쓰는 사람이 있어요", added: "Audest에 있는 도메인이에요", unknown: "확인하지 못했어요", available: "" };
 const free = (c?: Check) => c?.status === "available" && c.priceKrw !== null;
 
 /** 새 도메인 사기: 찾기 → 담기 → 기간. 여러 이름을 찾아 가며 담을 수 있다. 산 뒤의 관리는 /domains 에서 */
-export function Buy({ prices }: { prices: [string, number][] }) {
+export function Buy({ prices }: { prices: [string, number, number][] }) {
   const router = useRouter(), first = useSearchParams().get("q") ?? "";
   const [q, setQ] = useState(first), [asked, setAsked] = useState(""), [res, setRes] = useState<Partial<Record<SetId, Check[] | "error">>>({}), [cart, setCart] = useState<Check[]>([]), [quote, setQuote] = useState<Plan[] | null>(null), [years, setYears] = useState(1), [busy, setBusy] = useState(false), turn = useRef(0);
   const search = async (text: string) => {
@@ -49,8 +49,8 @@ export function Buy({ prices }: { prices: [string, number][] }) {
         <img src="/img/domains/buy.webp" alt="" className="pointer-events-none absolute -right-10 top-1/2 hidden h-[125%] -translate-y-1/2 opacity-90 lg:block" />
         <div className="relative max-w-xl"><h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">어떤 이름을<br />갖고 싶나요?</h1><div className="mt-8">{bar}</div></div>
       </div>
-      <div className="mb-3 mt-10 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold">1년 가격</h2><span className="text-sm text-[#a3e68c]">오래 사거나 여러 개 사면 {COUNT_OFF[0]![1]}%까지 할인돼요</span></div>
-      <ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{prices.map(([x, p]) => <li key={x} className="flex items-baseline justify-between rounded-2xl border border-line bg-white/[0.02] px-5 py-4"><span className="text-xl font-extrabold text-[#b9a5ff]">.{x}</span><span className="text-sm tabular-nums text-muted">{krw(p)}</span></li>)}</ul>
+      <div className="mb-3 mt-10 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold">첫해 가격</h2><span className="text-sm text-[#a3e68c]">오래 사거나 여러 개 사면 {COUNT_OFF[0]![1]}%까지 할인돼요</span></div>
+      <ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{prices.map(([x, p, next]) => <li key={x} className="flex items-baseline justify-between rounded-2xl border border-line bg-white/[0.02] px-5 py-4"><span className="text-xl font-extrabold text-[#b9a5ff]">.{x}</span><span className="text-right text-sm tabular-nums">{krw(p)}{next !== p && <span className="block text-xs text-muted">연장 {krw(next)}</span>}</span></li>)}</ul>
     </div>
   );
 
@@ -61,7 +61,7 @@ export function Buy({ prices }: { prices: [string, number][] }) {
         <button type="button" disabled={!ok} aria-pressed={on} onClick={() => toggle(c)} className={cx("flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 text-left transition", on ? "border-accent bg-accent/15" : ok ? "border-line bg-white/[0.03] hover:border-white/30" : "cursor-default border-transparent opacity-45")}>
           <span aria-hidden="true" className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition", on ? "border-accent bg-accent" : "border-white/25", !ok && "invisible")}>{on && <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>}</span>
           <Name d={c.domain} className="min-w-0 flex-1 text-lg" />
-          {ok ? <span className="shrink-0 font-semibold tabular-nums">{krw(c.priceKrw!)}<span className="text-xs font-normal text-muted"> / 년</span></span> : <span className="shrink-0 text-xs text-muted">{WHY[c.status]}</span>}
+          {ok ? <span className="shrink-0 font-semibold tabular-nums">{krw(c.priceKrw!)}{c.renewKrw !== c.priceKrw && <span className="block text-right text-xs font-normal text-muted">연장 {krw(c.renewKrw!)}</span>}</span> : <span className="shrink-0 text-xs text-muted">{WHY[c.status]}</span>}
         </button>
       </li>
     );
@@ -76,7 +76,7 @@ export function Buy({ prices }: { prices: [string, number][] }) {
               <div className={cx("text-sm font-bold", free(top) ? "text-ok" : "text-muted")}>{free(top) ? "살 수 있어요" : WHY[top.status]}</div>
               <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
                 <Name d={top.domain} className="min-w-0 max-w-full text-3xl md:text-4xl" />
-                {free(top) && <div className="flex items-center gap-4"><span className="text-xl font-extrabold tabular-nums">{krw(top.priceKrw!)}</span><Button variant={has(top.domain) ? "ghost" : "primary"} onClick={() => toggle(top)}>{has(top.domain) ? "빼기" : "담기"}</Button></div>}
+                {free(top) && <div className="flex items-center gap-4"><span className="text-xl font-extrabold tabular-nums">{krw(top.priceKrw!)}{top.renewKrw !== top.priceKrw && <span className="block text-right text-xs font-normal text-muted">연장 {krw(top.renewKrw!)}</span>}</span><Button variant={has(top.domain) ? "ghost" : "primary"} onClick={() => toggle(top)}>{has(top.domain) ? "빼기" : "담기"}</Button></div>}
               </div>
               {!free(top) && <p className="mt-2 text-sm text-muted">비슷한 이름을 아래에서 골라 보세요.</p>}
             </section>
@@ -106,7 +106,7 @@ export function Buy({ prices }: { prices: [string, number][] }) {
                 </div>
                 <Button className="!py-3 lg:mt-4 lg:w-full" loading={busy} disabled={!plan} onClick={() => void buy()}>결제하기</Button>
               </div>
-              <p className="mt-3 hidden text-xs text-muted lg:block">연장할 때는 1년 정가로 내요.</p>
+              <p className="mt-3 hidden text-xs text-muted lg:block">부가세가 들어 있어요. 지금 연장하면 1년에 {krw(cart.reduce((a, c) => a + (c.renewKrw ?? 0), 0))}이에요.</p>
             </>
           )}
         </aside>

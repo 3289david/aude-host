@@ -26,7 +26,7 @@ const recordsOf = (cfId: string, name: string) => cf<DnsRec[]>("GET", `/zones/${
 // ───── 사이트: 저장소의 파일을 내 도메인으로 ─────
 export type BucketSite = typeof t.bucketSites.$inferSelect;
 /** 손님 사이트가 가리킬 우리 서버 이름. 서버 IP 가 바뀌어도 따라가게 이름으로 잇는다 */
-function siteTarget(): string {
+export function siteTarget(): string {
   const c = siteDnsTarget().cname; if (c) return c;
   const own = (() => { try { return new URL(process.env.MARKETING_URL ?? "").hostname; } catch { return ""; } })();
   if (webDirect() && own.includes(".")) return own; throw new Error("사이트 서버 주소가 아직 준비되지 않았어요. 고객지원에 알려 주세요.");

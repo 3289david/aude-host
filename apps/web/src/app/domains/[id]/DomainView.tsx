@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Forms, Inspect, Links, Maintenance } from "./Apps";
 import { Care } from "./Care";
 import { Dns } from "./Dns";
 import { BlockLog, Failover, Rules, type RuleSet } from "./Edge";
@@ -16,12 +17,13 @@ type Extras = {
   rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge" };
   redirects?: { from: string; to: string; code: 301 | 302 }[];
   protect?: boolean; dnssec?: "on"; rules?: RuleSet; failover?: { primary: string; backup: string; active: boolean };
+  maintenance?: { title: string; text: string; allowIps: string[] };
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number };
 };
 export type Zone = { id: string; name: string; status: string; nameServers: string[]; purchased: boolean; verifiedAt: string | null; workspaceId: string | null; ownerId: string; expiresAt: string | null; extras: Extras };
-type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "log";
+type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "log" | "links" | "forms" | "check";
 
-const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "log", "mail", "analytics"];
+const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "log", "mail", "analytics", "links", "forms", "check"];
 
 function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -55,7 +57,10 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
         {ready && tab === "security" && <Security z={d} reload={z.reload} />}
         {ready && tab === "log" && <BlockLog id={id} blocked={d.extras.firewall?.blockIps ?? []} block={async (ip) => { await api(`/api/zones/${id}/security`, { method: "PUT", body: { kind: "firewall", ...d.extras.firewall, blockIps: [...(d.extras.firewall?.blockIps ?? []), ip] } }); await z.reload(); }} />}
         {ready && tab === "speed" && <Speed id={id} />}
-        {ready && tab === "redirects" && <><Redirects z={d} reload={z.reload} /><Rules id={id} now={d.extras.rules} reload={z.reload} /></>}
+        {ready && tab === "links" && <Links id={id} name={d.name} />}
+        {ready && tab === "forms" && <Forms id={id} name={d.name} />}
+        {ready && tab === "check" && <Inspect id={id} name={d.name} />}
+        {ready && tab === "redirects" && <><Maintenance id={id} now={d.extras.maintenance} reload={z.reload} /><Redirects z={d} reload={z.reload} /><Rules id={id} now={d.extras.rules} reload={z.reload} /></>}
         {ready && tab === "mail" && <Mail id={id} name={d.name} />}
         {ready && tab === "analytics" && <Analytics id={id} />}
       </div>
@@ -63,7 +68,7 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
   );
 }
 
-type Settings = { settings: Record<string, unknown>; botFight: boolean; dnssec: { status: string; ds?: string } };
+type Settings = { settings: Record<string, unknown>; botFight: boolean; aiBots: boolean; dnssec: { status: string; ds?: string } };
 function useSettings(id: string) { return useApi<Settings>(`/api/zones/${id}/settings`); }
 const setKind = (id: string, body: Record<string, unknown>) => api(`/api/zones/${id}/settings`, { method: "PATCH", body });
 
@@ -90,6 +95,7 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
           </div>
         </div>
       </Fold>
+      <Fold title="AI 로봇 막기" sub="AI 학습용으로 글과 그림을 가져가는 로봇을 막아요." actions={<Toggle checked={s.data.aiBots} onChange={(v) => void run("ai", async () => { await setKind(z.id, { kind: "aiBots", on: v }); await s.reload(); }, v ? "AI 로봇을 막아요." : "AI 로봇을 허용해요.")} label="" />} />
       <Fold title="방화벽" sub="IP, 나라, 경로로 막아요." value={`규칙 ${Object.values(fw).reduce((a, x) => a + (x?.length ?? 0), 0)}개`}>
         <div className="grid gap-3 sm:grid-cols-2">
           {([["blockIps", "막을 IP (한 줄에 하나, 대역 가능)"], ["allowIps", "항상 허용할 IP"], ["blockCountries", "막을 나라 코드 (예: CN, RU)"], ["challengeCountries", "확인 화면을 보여 줄 나라 코드"], ["blockPaths", "막을 경로 (예: /wp-admin)"]] as const).map(([k, l]) => (

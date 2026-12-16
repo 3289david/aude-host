@@ -6,5 +6,5 @@ export const GET = route(async (req) => {
   const u = await requireUser();
   await rateLimit(`zone-search:${u.id}`, 160, 600);
   const q = req.nextUrl.searchParams.get("q") ?? "", set = (req.nextUrl.searchParams.get("set") ?? "main") as SearchSet; if (!Object.hasOwn(SEARCH_SETS, set)) throw bad("찾지 못했어요.");
-  try { return { results: (await searchDomains(q, set)).map(({ domain, status, priceKrw }) => ({ domain, status, priceKrw })) }; } catch (e) { throw bad(e instanceof Error ? e.message : "찾지 못했어요."); }
+  try { return { results: await searchDomains(q, set) }; } catch (e) { throw bad(e instanceof Error ? e.message : "찾지 못했어요."); }
 });

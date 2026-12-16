@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { registeringQueue, markRegistered } from "@aude/core/registrar";
+import { margin, markRegistered, priceTable, registeringQueue } from "@aude/core/registrar";
 import { route, requireAdminArea, body, bad } from "@/lib/http";
 
 /** 등록을 기다리는 도메인 (결제 끝, 등록 업체에서 등록할 것) */
-export const GET = route(async () => {
+export const GET = route(async (req) => {
   await requireAdminArea("billing");
+  if (req.nextUrl.searchParams.get("s") === "prices") return { rows: await priceTable(), margin: margin() };
   return registeringQueue();
 });
 

@@ -4,7 +4,7 @@
 import { db, t, eq, and, or, inArray } from "@aude/db";
 import type { ZoneExtras } from "@aude/db/schema";
 import { cf } from "./cloudflare";
-import { env } from "./env";
+import { env, domainUrl } from "./env";
 import { wsAccess, workspaceTarget, audit } from "./workspaces";
 import { HOST_RE } from "./hostnames";
 import { assertPublicUrl } from "./netGuard";
@@ -154,9 +154,9 @@ export async function zoneSettings(zoneId: string, user: U) {
   const z = await zoneAccess(zoneId, user);
   const all = await cf<{ id: string; value: unknown; editable: boolean }[]>("GET", `/zones/${cfz(z)}/settings`);
   const pick = Object.fromEntries(all.filter((s) => (SETTING_KEYS as readonly string[]).includes(s.id)).map((s) => [s.id, s.value]));
-  const bots = await cf<{ fight_mode?: boolean }>("GET", `/zones/${cfz(z)}/bot_management`).catch(() => ({ fight_mode: undefined }));
+  const bots = await cf<{ fight_mode?: boolean; ai_bots_protection?: string }>("GET", `/zones/${cfz(z)}/bot_management`).catch(() => ({ fight_mode: undefined, ai_bots_protection: undefined }));
   const dnssec = await cf<{ status: string; ds?: string }>("GET", `/zones/${cfz(z)}/dnssec`).catch(() => ({ status: "unknown" }));
-  return { settings: pick, botFight: !!bots.fight_mode, dnssec };
+  return { settings: pick, botFight: !!bots.fight_mode, aiBots: bots.ai_bots_protection === "block", dnssec };
 }
 
 export async function setSetting(zoneId: string, user: U, key: SettingKey, value: string | number) {
@@ -229,18 +229,41 @@ export async function setRateLimit(zoneId: string, user: U, r: NonNullable<ZoneE
 
 export async function setRedirects(zoneId: string, user: U, list: NonNullable<ZoneExtras["redirects"]>) {
   const z = await zoneAccess(zoneId, user, true);
+  if (z.extras.maintenance && list.length > 9) throw new Error("점검 화면을 켠 동안에는 리디렉션을 9개까지 쓸 수 있어요.");
   const clean = list.slice(0, 10).map((x) => ({ from: x.from.trim(), to: x.to.trim(), code: x.code === 302 ? 302 : 301 } as const));
   for (const x of clean) {
     if (!x.from.startsWith("/")) throw new Error(`'${x.from}': 원래 주소는 / 로 시작하는 경로로 적어 주세요.`);
     if (!/^https?:\/\//.test(x.to)) throw new Error(`'${x.to}': 보낼 주소는 https:// 로 시작해야 해요.`);
   }
-  const rules = clean.map((x) => ({
-    action: "redirect", description: `Audest: ${x.from} → ${x.to}`, enabled: true,
-    expression: `(http.host eq ${quote(z.name)} or http.host eq ${quote(`www.${z.name}`)}) and http.request.uri.path eq ${quote(x.from)}`,
-    action_parameters: { from_value: { status_code: x.code, target_url: { value: x.to }, preserve_query_string: true } },
-  }));
-  await putPhase(cfz(z), "http_request_dynamic_redirect", rules);
+  await putPhase(cfz(z), "http_request_dynamic_redirect", redirectRules(z.id, z.name, clean, z.extras.maintenance));
   await saveExtras(z, { redirects: clean });
+}
+/** 점검 화면과 리디렉션은 한 묶음이라 늘 함께 보낸다. 점검이 맨 앞에서 먼저 걸린다 */
+export function redirectRules(id: string, name: string, list: NonNullable<ZoneExtras["redirects"]>, m: ZoneExtras["maintenance"]) {
+  const hosts = `(http.host eq ${quote(name)} or http.host eq ${quote(`www.${name}`)})`;
+  const go = (description: string, expression: string, code: number, to: string, keep: boolean) => ({ action: "redirect", description, enabled: true, expression, action_parameters: { from_value: { status_code: code, target_url: { value: to }, preserve_query_string: keep } } });
+  return [
+    ...(m ? [go("Audest: 점검 화면", `${hosts}${m.allowIps.length ? ` and not ip.src in {${m.allowIps.join(" ")}}` : ""}`, 302, domainUrl(`/m/${id}`), false)] : []),
+    ...list.map((x) => go(`Audest: ${x.from} → ${x.to}`, `${hosts} and http.request.uri.path eq ${quote(x.from)}`, x.code, x.to, true)),
+  ];
+}
+/** 점검 화면 켜고 끄기. null 이면 끈다 */
+export async function setMaintenance(zoneId: string, user: U, m: { title: string; text: string; allowIps: string[] } | null) {
+  const z = await zoneAccess(zoneId, user, true), id = cfz(z), list = z.extras.redirects ?? [];
+  const next = m && { title: m.title.trim().slice(0, 60) || "잠시 점검하고 있어요", text: m.text.trim().slice(0, 500), allowIps: [...new Set(m.allowIps.map((x) => x.trim()).filter(Boolean))].slice(0, 20) };
+  if (next) {
+    const bad = next.allowIps.find((x) => !IP_RE.test(x)); if (bad) throw new Error(`IP 형식이 맞지 않아요: ${bad}`);
+    if (list.length > 9) throw new Error("리디렉션이 10개면 점검 화면을 켤 수 없어요. 하나를 지운 뒤 다시 켜 주세요.");
+    const root = (await cf<DnsRec[]>("GET", `/zones/${id}/dns_records?name=${encodeURIComponent(z.name)}&per_page=100`)).filter((r) => ["A", "AAAA", "CNAME"].includes(r.type));
+    if (!root.length || root.some((r) => !r.proxied)) throw new Error("DNS에서 웹사이트 레코드(@)의 프록시를 켜야 쓸 수 있어요.");
+  }
+  await putPhase(id, "http_request_dynamic_redirect", redirectRules(z.id, z.name, list, next ?? undefined));
+  await saveExtras(z, { maintenance: next ?? undefined });
+  if (z.workspaceId) await audit(z.workspaceId, user.id, "zone.maintenance", { target: zoneId, meta: { name: z.name, on: !!next } });
+}
+/** AI 학습용으로 글과 그림을 모아 가는 로봇 막기 */
+export async function setAiBots(zoneId: string, user: U, block: boolean) {
+  const z = await zoneAccess(zoneId, user, true); await cf("PUT", `/zones/${cfz(z)}/bot_management`, { ai_bots_protection: block ? "block" : "disabled" });
 }
 
 /** 공격받을 때: 모든 방문자를 잠깐 확인하는 모드 (Under Attack) */

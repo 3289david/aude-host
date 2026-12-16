@@ -33,17 +33,24 @@ async function op<T>(method: string, path: string, body?: unknown): Promise<T> {
 /** example.co.kr → { name: "example", extension: "co.kr" } */
 const split = (domain: string) => { const i = domain.indexOf("."); return { name: domain.slice(0, i), extension: domain.slice(i + 1) }; };
 
-export type OpCheck = { domain: string; status: "available" | "taken" | "unknown"; costEur: number | null };
+export type Money = { price: number; currency: string };
+export type OpCheck = { domain: string; status: "available" | "taken" | "unknown"; /** 첫해 원가 */ cost: Money | null; premium: boolean };
+type OpPrice = { reseller?: Money };
 
 /** 여러 도메인을 한 번에 확인 (값은 우리 원가: 리셀러 가격) */
 export async function opCheck(domains: string[]): Promise<OpCheck[]> {
-  const d = await op<{ results: { domain: string; status: string; price?: { reseller?: { price: number; currency: string } } }[] }>("POST", "/domains/check", {
+  const d = await op<{ results: { domain: string; status: string; is_premium?: boolean; price?: OpPrice }[] }>("POST", "/domains/check", {
     domains: domains.map(split), with_price: true,
   });
   return domains.map((name) => {
     const r = d.results.find((x) => x.domain === name);
-    return { domain: name, status: !r ? "unknown" : r.status === "free" ? "available" : r.status === "active" ? "taken" : "unknown", costEur: r?.price?.reseller?.price ?? null };
+    return { domain: name, status: !r ? "unknown" : r.status === "free" ? "available" : r.status === "active" ? "taken" : "unknown", cost: r?.price?.reseller ?? null, premium: !!r?.is_premium };
   });
+}
+/** 1년 연장 원가 */
+export async function opRenewCost(domain: string): Promise<Money | null> {
+  const x = split(domain), q = new URLSearchParams({ "domain.name": x.name, "domain.extension": x.extension, operation: "renew", period: "1" });
+  return (await op<{ price?: OpPrice }>("GET", `/domains/prices?${q}`)).price?.reseller ?? null;
 }
 
 /** 등록. 네임서버는 Cloudflare 것으로 바로 넣는다 */
