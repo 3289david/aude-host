@@ -10,7 +10,7 @@ import type { Zone } from "./DomainView";
 type Day = { requests: number; cached: number; threats: number; visitors: number };
 const card = "rounded-3xl border border-line bg-white/[0.02] p-6";
 /** 점검에서 빠진 것을 고치는 곳 */
-const FIX: Record<string, string> = { dnssec: "security", https: "speed", ip: "dns" };
+const FIX: Record<string, string> = { dnssec: "security", https: "https", ip: "dns" };
 const Step = ({ n, title, text, children }: { n: number; title: string; text: string; children: React.ReactNode }) => (
   <li className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/25 text-sm font-extrabold text-[#cbbcff]">{n}</span><div className="min-w-0 flex-1"><h3 className="font-bold">{title}</h3><p className="mb-3 mt-0.5 text-sm text-muted">{text}</p>{children}</div></li>
 );

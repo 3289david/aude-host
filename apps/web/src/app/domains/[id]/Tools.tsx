@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, dt } from "@/lib/api";
 import { Fold } from "@/components/Fold";
-import { ask, Badge, Button, cx, Input, Loading, Modal, Select, toast, Toggle, useAction, useApi } from "@/components/ui";
+import { ask, Badge, Button, cx, Loading, Modal, toast, Toggle, useAction, useApi } from "@/components/ui";
 
 const post = <T,>(id: string, b: Record<string, unknown>) => api<T>(`/api/zones/${id}/tools`, { body: b });
 /** 창을 열면 바로 한 번 실행하고, 다시 누르면 새로 한다 */
@@ -36,20 +36,6 @@ function MailCheck({ id }: { id: string }) {
   if (err) return <Fail text={err} go={() => void go()} />; if (!r || busy) return <Wait text="메일 설정을 읽고 있어요." />;
   const n = r.checks.filter((c) => !c.ok).length; return <Result id={id} checks={r.checks} head={<b>{n ? `고치면 좋은 것이 ${n}개 있어요` : "메일 설정이 모두 좋아요"}</b>} />;
 }
-function Spread({ id, name }: { id: string; name: string }) {
-  const [f, setF] = useState({ name: "", type: "A" }), [r, setR] = useState<{ name: string; type: string; same: boolean; rows: { label: string; values: string[] | null }[] } | null>(null), { busy, run } = useAction();
-  return (
-    <div className="space-y-5">
-      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void run("go", async () => setR(await post(id, { do: "spread", ...f }))); }}>
-        <Select aria-label="종류" className="!w-28" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{["A", "AAAA", "CNAME", "MX", "TXT", "NS"].map((x) => <option key={x}>{x}</option>)}</Select>
-        <Input aria-label="이름" className="!w-40" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="www (비우면 그대로)" maxLength={200} autoCapitalize="none" /><span className="min-w-0 flex-1 truncate text-sm text-muted">.{name}</span>
-        <Button loading={busy === "go"}>확인</Button>
-      </form>
-      {r && <><p className="text-sm font-semibold">{r.rows.every((x) => !x.values?.length) ? "어디에서도 값을 찾지 못했어요." : r.same ? "모든 곳에서 같은 값을 줘요." : "아직 퍼지는 중이에요. 곳마다 값이 달라요."}</p>
-        <ul className="divide-y divide-line rounded-2xl border border-line text-sm">{r.rows.map((x) => <li key={x.label} className="flex gap-4 px-4 py-3"><span className="w-28 shrink-0 font-semibold">{x.label}</span><span className={cx("min-w-0 flex-1 break-all font-mono", !x.values?.length && "text-muted")}>{x.values === null ? "답이 없어요" : x.values.length ? x.values.join(", ") : "값이 없어요"}</span></li>)}</ul></>}
-    </div>
-  );
-}
 function Alike({ id }: { id: string }) {
   const { r, err, busy, go } = useRun<{ taken: { domain: string; site: boolean; mail: boolean }[]; free: string[]; failed: number }>(id, { do: "alike" });
   if (err) return <Fail text={err} go={() => void go()} />; if (!r || busy) return <Wait text="비슷한 이름을 찾고 있어요. 10초쯤 걸려요." />;
@@ -64,13 +50,12 @@ function Alike({ id }: { id: string }) {
   );
 }
 /** 점검 탭: 한 줄에 하나, 누르면 창에서 결과를 보여 준다 */
-export function Tools({ id, name, watching, reload }: { id: string; name: string; watching: boolean; reload: () => Promise<unknown> }) {
+export function Tools({ id, watching, reload }: { id: string; watching: boolean; reload: () => Promise<unknown> }) {
   const { busy, run } = useAction();
   return (
     <>
       <Fold title="사이트 검사" sub="보안, 속도, 검색 설정을 점수로 봐요." button="검사하기"><Site id={id} /></Fold>
       <Fold title="메일 점검" sub="보낸 메일이 스팸함에 가지 않게 확인해요." button="점검하기"><MailCheck id={id} /></Fold>
-      <Fold title="DNS 전파 확인" sub="바꾼 주소가 통신사마다 반영됐는지 봐요." button="확인하기"><Spread id={id} name={name} /></Fold>
       <Fold title="비슷한 도메인 찾기" sub="내 이름을 흉내 낸 도메인이 있는지 봐요." button="찾기"><Alike id={id} /></Fold>
       <Fold title="이상하면 알려 주기" sub="네임서버가 바뀌거나, 인증서가 끝나 가거나, 비슷한 도메인이 생기면 메일로 알려 드려요." actions={<Toggle checked={watching} disabled={busy === "w"} onChange={(on) => void run("w", async () => { await post(id, { do: "watch", on }); await reload(); }, on ? "이상하면 메일로 알려 드려요." : "알림을 껐어요.")} label="" />} />
     </>

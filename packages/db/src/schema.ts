@@ -1164,11 +1164,13 @@ export const dnsZones = pgTable("dns_zones", {
 }, (tb) => [uniqueIndex("dns_zones_name").on(tb.name)]);
 export type ZoneExtras = {
   firewall?: { blockIps?: string[]; allowIps?: string[]; blockCountries?: string[]; challengeCountries?: string[]; blockPaths?: string[] };
-  rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge" };
+  rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge"; /** 로봇에게만 */ bots?: boolean };
+  /** 막은 로봇 (crawlers.ts 의 id) */
+  crawlers?: string[];
   redirects?: { from: string; to: string; code: 301 | 302 }[];
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number; downSince?: string };
   /** 캐시(ttl 0 은 캐시하지 않기) · 응답 헤더 · 주소 바꾸기 */
-  rules?: { cache?: { path: string; ttl: number }[]; headers?: { name: string; value: string }[]; secure?: boolean; rewrites?: { from: string; to: string }[] };
+  rules?: { cache?: { path: string; ttl: number }[]; headers?: { name: string; value: string }[]; secure?: boolean; rewrites?: { from: string; to: string }[]; /** 검색에 나오지 않게 할 경로 */ noindex?: string[]; /** 이름마다 이을 서버 포트 */ ports?: { host: string; port: number }[] };
   /** 예비 서버. active 면 지금 예비 서버로 가고 있다. count 는 바꿔야 할 결과가 이어진 횟수 */
   failover?: { primary: string; backup: string; active: boolean; count: number };
   /** 이상하면 메일로 알리기. seen 은 이미 알고 있는 비슷한 도메인 */

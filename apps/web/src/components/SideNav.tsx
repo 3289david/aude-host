@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { DiscordIcon } from "./Discord";
 
 export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "gift" | "tools" | "help" | "user" | "admin" | "sparkles" | "team" | "dns" | "phone" | "back" | "box" | "db" | "lock" | "key" | "clock" | "queue" | "pulse" | "list" | "mail";
-export type SideItem = { href: string; label: string; icon: IconName; warn?: boolean; /** 이 주소에서만 켜짐 */ exact?: boolean; /** 주소에 tab 이 없을 때만 켜짐 */ tabs?: boolean; /** 이 주소 아래에서는 꺼짐 */ not?: string | string[] };
+export type SideItem = { /** 이 항목 위에 붙일 묶음 이름 (데스크탑) */ group?: string; href: string; label: string; icon: IconName; warn?: boolean; /** 이 주소에서만 켜짐 */ exact?: boolean; /** 주소에 tab 이 없을 때만 켜짐 */ tabs?: boolean; /** 이 주소 아래에서는 꺼짐 */ not?: string | string[] };
 
 const P: Record<IconName, React.ReactNode> = {
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>,
@@ -45,19 +45,20 @@ export function SideNav({ items, discord }: { items: SideItem[]; discord?: strin
   const path = usePathname(), tab = useSearchParams().get("tab");
   // "?tab=dns" 처럼 한 화면의 칸을 여는 메뉴는 주소의 tab 으로 켠다
   const on = (x: SideItem) => x.href.includes("?tab=") ? x.href === `${path}?tab=${tab}` : x.tabs ? path === x.href && !tab : path === x.href || (!x.exact && ![x.not ?? []].flat().some((n) => path.startsWith(n)) && path.startsWith(`${x.href}/`));
-  const nav = useRef<HTMLElement>(null);
+  const nav = useRef<HTMLElement>(null), dense = items.some((x) => x.group);
   useEffect(() => { const n = nav.current, a = n?.querySelector<HTMLElement>("[aria-current]"); if (n && a && n.scrollWidth > n.clientWidth) n.scrollTo({ left: a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2, behavior: "smooth" }); }, [path, tab]);
   return (
     <nav ref={nav} aria-label="메뉴" className="relative -mx-1 flex gap-1 overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
       {items.map((x) => {
         const active = on(x);
         return (
-          <Link key={x.href} href={x.href} aria-current={active ? "page" : undefined}
-            className={`group flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition md:gap-3 md:rounded-xl md:px-3.5 md:py-3 md:text-[15px] lg:py-3.5 ${
+          <Fragment key={x.href}>{x.group && <span className="hidden px-3.5 pb-1 pt-4 text-xs font-semibold text-white/35 md:block">{x.group}</span>}
+          <Link href={x.href} aria-current={active ? "page" : undefined}
+            className={`group flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition md:gap-3 md:rounded-xl md:px-3.5 md:text-[15px] ${dense ? "md:py-2.5" : "md:py-3 lg:py-3.5"} ${
               active ? "bg-accent/20 text-white" : x.warn ? "text-warn hover:bg-white/[0.05]" : "text-muted hover:bg-white/[0.05] hover:text-white"}`}>
             <Icon name={x.icon} className={`h-4 w-4 shrink-0 md:h-5 md:w-5 ${active ? "text-accent" : ""}`} />
             {x.label}
-          </Link>
+          </Link></Fragment>
         );
       })}
       {discord && (

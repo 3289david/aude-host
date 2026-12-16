@@ -1,4 +1,4 @@
-// 도메인 점검과 보호: DNS 백업 · 전파 확인 · 메일 점검 · 비슷한 도메인 · 이상 알림 · 사이트 검사.
+// 도메인 점검과 보호: DNS 백업 · 메일 점검 · 비슷한 도메인 · 이상 알림 · 사이트 검사.
 // 손님의 사이트나 파일은 건드리지 않는다. 밖에서 보이는 것만 읽고, DNS 는 손님이 되돌리기를 누를 때만 바꾼다.
 import { createHash } from "node:crypto";
 import { Resolver } from "node:dns/promises";
@@ -18,6 +18,7 @@ import { audit } from "./workspaces";
 import { saveExtras, zoneAccess, type DnsRec, type ZoneRow } from "./zones";
 
 type U = { id: string; role?: string };
+const none = (e: unknown) => ["ENOTFOUND", "ENODATA"].includes((e as { code?: string }).code ?? "");
 const pub = new Resolver({ timeout: 3000, tries: 1 }); pub.setServers(["1.1.1.1", "8.8.8.8"]);
 
 // ───── DNS 백업 ─────
@@ -66,24 +67,6 @@ export async function restoreSnapshot(zoneId: string, user: U, id: string): Prom
   await cf("POST", `/zones/${z.cfZoneId}/dns_records/batch`, { deletes: remove.map((r) => ({ id: r.id })), posts: add.map(({ content, data, ...r }) => ({ ...r, ...(data ? { data } : { content }) })) });
   if (z.workspaceId) await audit(z.workspaceId, user.id, "zone.dns_restore", { target: z.id, meta: { name: z.name, added: add.length, removed: remove.length } });
   return { added: add.length, removed: remove.length };
-}
-
-// ───── 전파 확인 ─────
-const RESOLVERS: [string, string][] = [["KT", "168.126.63.1"], ["SK브로드밴드", "219.250.36.130"], ["LG유플러스", "164.124.101.2"], ["구글", "8.8.8.8"], ["1.1.1.1", "1.1.1.1"], ["Quad9", "9.9.9.9"], ["OpenDNS", "208.67.222.222"], ["AdGuard", "94.140.14.14"]];
-export const SPREAD_TYPES = ["A", "AAAA", "CNAME", "MX", "TXT", "NS"] as const;
-type SpreadType = (typeof SPREAD_TYPES)[number];
-const none = (e: unknown) => ["ENOTFOUND", "ENODATA"].includes((e as { code?: string }).code ?? "");
-async function askOne(server: string, name: string, type: SpreadType): Promise<string[] | null> {
-  const r = new Resolver({ timeout: 3000, tries: 2 }); r.setServers([server]);
-  try { const a = (await r.resolve(name, type)) as unknown[]; return a.map((x) => (Array.isArray(x) ? x.join("") : typeof x === "string" ? x : `${(x as { priority: number }).priority} ${(x as { exchange: string }).exchange}`)).sort(); }
-  catch (e) { return none(e) ? [] : null; }
-}
-/** 통신사와 공개 DNS 여러 곳에 같은 이름을 물어본다. null 은 답을 받지 못한 곳 */
-export async function spread(zoneId: string, user: U, raw: string, type: SpreadType) {
-  const z = await zoneAccess(zoneId, user), n = raw.trim().toLowerCase().replace(/\.$/, ""), name = !n || n === "@" || n === z.name ? z.name : n.endsWith(`.${z.name}`) ? n : `${n}.${z.name}`;
-  if (name.length > 253 || !/^[a-z0-9_*.-]+$/.test(name)) throw new Error("이름을 확인해 주세요.");
-  const rows = await Promise.all(RESOLVERS.map(async ([label, ip]) => ({ label, values: await askOne(ip, name, type) })));
-  return { name, type, rows, same: new Set(rows.filter((r) => r.values).map((r) => JSON.stringify(r.values))).size <= 1 };
 }
 
 // ───── 메일 점검 ─────
@@ -173,8 +156,8 @@ export function pageChecks(html: string, h: Headers, ms: number): Check[] {
   const title = /<title[^>]*>([^<]*)/i.exec(html)?.[1]?.trim(), size = Math.round(Buffer.byteLength(html) / 1024), hsts = h.get("strict-transport-security"), noindex = /noindex/i.test(`${meta("robots") ?? ""} ${h.get("x-robots-tag") ?? ""}`);
   return [
     { group: "보안", ok: h.get("x-content-type-options")?.toLowerCase() === "nosniff" && (!!h.get("x-frame-options") || /frame-ancestors/i.test(h.get("content-security-policy") ?? "")), title: "보안 헤더가 있어요", fix: "보안 헤더를 켜면 화면 끼워 넣기 같은 공격을 막아요.", tab: "redirects" },
-    { group: "보안", ok: !!hsts && !/max-age=0\b/.test(hsts), title: "브라우저가 HTTPS를 기억해요", fix: "응답 헤더에 Strict-Transport-Security 를 넣어 주세요. 값은 max-age=15552000 이면 돼요.", tab: "redirects" },
-    { group: "속도", ok: ms < 800, title: "첫 응답이 빨라요", detail: `${ms}ms`, fix: "서버가 느리게 답해요. 캐시 규칙을 넣거나 서버 사양을 확인해 주세요.", tab: "redirects" },
+    { group: "보안", ok: !!hsts && !/max-age=0\b/.test(hsts), title: "브라우저가 HTTPS를 기억해요", fix: "HTTPS 메뉴에서 'HTTPS 기억시키기'를 켜 주세요.", tab: "https" },
+    { group: "속도", ok: ms < 800, title: "첫 응답이 빨라요", detail: `${ms}ms`, fix: "서버가 느리게 답해요. 캐시 규칙을 넣거나 서버 사양을 확인해 주세요.", tab: "cache" },
     { group: "속도", ok: /br|gzip|zstd|deflate/i.test(h.get("content-encoding") ?? ""), title: "압축해서 보내요", fix: "Brotli 압축을 켜 주세요.", tab: "speed" },
     { group: "속도", ok: size < 200, title: "첫 화면 문서가 가벼워요", detail: `${size}KB`, fix: "HTML 문서가 커요. 긴 스크립트와 그림을 파일로 나눠 주세요." },
     { group: "검색과 공유", ok: !!title, title: "제목이 있어요", detail: title?.slice(0, 60), fix: "<title>에 사이트 이름을 적어 주세요." },
@@ -203,7 +186,7 @@ export async function inspect(zoneId: string, user: U): Promise<{ url: string; s
   const ip = ips.find((x) => !x.includes(":")) ?? ips[0]!, [cert, up] = await Promise.all([certOf(ip, z.name), toHttps(ip, z.name)]);
   const checks: Check[] = [
     { group: "보안", ok: cert.ok && (cert.days ?? 0) > 7, title: "보안 인증서가 올바르요", detail: cert.days === null ? undefined : `${cert.days}일 남음`, fix: "인증서를 믿을 수 없거나 곧 끝나요. 웹사이트 레코드의 프록시를 켜면 자동으로 발급돼요.", tab: "dns" },
-    { group: "보안", ok: up, title: "http로 와도 https로 열려요", fix: "'항상 HTTPS로 보내기'를 켜 주세요.", tab: "speed" },
+    { group: "보안", ok: up, title: "http로 와도 https로 열려요", fix: "'항상 HTTPS로 보내기'를 켜 주세요.", tab: "https" },
   ];
   let url = new URL(`https://${z.name}/`), res: Response | null = null, ms = 0;
   for (let i = 0; i < 5; i++) {

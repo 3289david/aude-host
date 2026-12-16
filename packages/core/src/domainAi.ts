@@ -6,8 +6,9 @@ import { chat, llmReady, type OrMessage, type OrTool } from "./llm";
 import { assertAiQuota, recordAiUse, usageUnits } from "./ai";
 import { careOf, connectServer } from "./domainCare";
 import { setFailover, setRules } from "./edge";
+import { setCrawlerGroup } from "./domainSpeed";
 import { searchDomains } from "./registrar";
-import { createRecord, deleteRecord, listRecords, listZones, purgeCache, setAiBots, setFirewall, setMonitor, setRedirects, setSetting, setUnderAttack, updateRecord, zoneAccess, zoneSettings, type DnsRec, type ZoneRow } from "./zones";
+import { createRecord, deleteRecord, listRecords, listZones, purgeCache, setFirewall, setMonitor, setRedirects, setSetting, setUnderAttack, updateRecord, zoneAccess, zoneSettings, type DnsRec, type ZoneRow } from "./zones";
 
 type U = { id: string; role: "USER" | "ADMIN" };
 const s = (n: number) => z.string().trim().min(1).max(n), path = s(200).regex(/^\//, "경로는 / 로 시작해야 해요.");
@@ -111,7 +112,7 @@ export async function runDomainAction(user: U, a: DomainAction): Promise<void> {
     case "add_cache_rule": { const l = (z.extras.rules?.cache ?? []).filter((x) => x.path !== a.path); if (l.length >= 10) throw new Error("캐시 규칙은 10개까지예요."); await setRules(z.id, user, { cache: [...l, { path: a.path, ttl: a.ttl }] }); return; }
     case "block": return setFirewall(z.id, user, a.kind === "ip" ? { ...fw, blockIps: add(fw.blockIps, a.value) } : a.kind === "country" ? { ...fw, blockCountries: add(fw.blockCountries, a.value.toUpperCase()) } : { ...fw, blockPaths: add(fw.blockPaths, a.value) });
     case "under_attack": return setUnderAttack(z.id, user, a.on); case "always_https": return setSetting(z.id, user, "always_use_https", a.on ? "on" : "off"); case "security_headers": await setRules(z.id, user, { secure: a.on }); return;
-    case "ai_bots": return setAiBots(z.id, user, a.block);
+    case "ai_bots": return setCrawlerGroup(z.id, user, "train", a.block);
     case "purge_cache": return purgeCache(z.id, user); case "monitor": return setMonitor(z.id, user, a.on); case "failover": return setFailover(z.id, user, { on: true, backup: a.backup_ip });
   }
 }

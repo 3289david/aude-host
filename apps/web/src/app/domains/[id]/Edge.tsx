@@ -4,7 +4,7 @@ import { api, dt } from "@/lib/api";
 import { Fold } from "@/components/Fold";
 import { Badge, Button, Input, Select, Toggle, useApi, useAction } from "@/components/ui";
 
-export type RuleSet = { cache?: { path: string; ttl: number }[]; headers?: { name: string; value: string }[]; secure?: boolean; rewrites?: { from: string; to: string }[] };
+export type RuleSet = { cache?: { path: string; ttl: number }[]; headers?: { name: string; value: string }[]; secure?: boolean; rewrites?: { from: string; to: string }[]; ports?: { host: string; port: number }[] };
 function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children?: React.ReactNode }) {
   return <section className="rounded-3xl border border-line bg-white/[0.02] p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{title}</h2>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}</div>{actions}</div>{children && <div className="mt-5">{children}</div>}</section>;
 }
@@ -20,14 +20,20 @@ function Rows<T>({ list, set, blank, max, children, save, busy }: { list: T[]; s
     </>
   );
 }
+export function CacheRules({ id, now, reload }: { id: string; now?: RuleSet; reload: () => Promise<unknown> }) {
+  const { busy, run } = useAction(), [cache, setCache] = useState(now?.cache ?? []);
+  const save = (k: string, b: Record<string, unknown>) => void run(k, async () => { await post(id, { do: "rules", ...b }); await reload(); }, "적용했어요.");
+  return (
+      <Fold title="캐시 규칙" sub="경로마다 저장할 시간을 정해요." value={`${now?.cache?.length ?? 0}개`}><p className="mb-4 text-sm text-muted">*는 아무 글자나 뜻해요.</p>
+        <Rows list={cache} set={setCache} blank={{ path: "/images/*", ttl: 86_400 }} max={10} busy={busy === "cache"} save={() => save("cache", { cache })}>{(x, edit) => <><Input aria-label="경로" value={x.path} onChange={(e) => edit({ path: e.target.value })} placeholder="/images/*" /><Select aria-label="저장 기간" className="!w-44 shrink-0" value={x.ttl} onChange={(e) => edit({ ttl: Number(e.target.value) })}>{TTL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></>}</Rows>
+      </Fold>
+  );
+}
 export function Rules({ id, now, reload }: { id: string; now?: RuleSet; reload: () => Promise<unknown> }) {
-  const { busy, run } = useAction(), [cache, setCache] = useState(now?.cache ?? []), [heads, setHeads] = useState(now?.headers ?? []), [rw, setRw] = useState(now?.rewrites ?? []);
+  const { busy, run } = useAction(), [heads, setHeads] = useState(now?.headers ?? []), [rw, setRw] = useState(now?.rewrites ?? []);
   const save = (k: string, b: Record<string, unknown>) => void run(k, async () => { await post(id, { do: "rules", ...b }); await reload(); }, "적용했어요.");
   return (
     <>
-      <Fold title="캐시" sub="파일을 방문자 가까이에 저장해서 빨리 보여 줘요." value={`${now?.cache?.length ?? 0}개`}><p className="mb-4 text-sm text-muted">*는 아무 글자나 뜻해요.</p>
-        <Rows list={cache} set={setCache} blank={{ path: "/images/*", ttl: 86_400 }} max={10} busy={busy === "cache"} save={() => save("cache", { cache })}>{(x, edit) => <><Input aria-label="경로" value={x.path} onChange={(e) => edit({ path: e.target.value })} placeholder="/images/*" /><Select aria-label="저장 기간" className="!w-44 shrink-0" value={x.ttl} onChange={(e) => edit({ ttl: Number(e.target.value) })}>{TTL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></>}</Rows>
-      </Fold>
       <Fold title="주소 바꿔 열기" sub="보이는 주소는 그대로 두고 다른 경로를 열어요." value={`${now?.rewrites?.length ?? 0}개`}>
         <Rows list={rw} set={setRw} blank={{ from: "/", to: "/" }} max={10} busy={busy === "rw"} save={() => save("rw", { rewrites: rw })}>{(x, edit) => <><Input aria-label="들어온 경로" value={x.from} onChange={(e) => edit({ from: e.target.value })} placeholder="/shop" /><span className="text-muted">→</span><Input aria-label="열 경로" value={x.to} onChange={(e) => edit({ to: e.target.value })} placeholder="/pages/shop.html" /></>}</Rows>
       </Fold>

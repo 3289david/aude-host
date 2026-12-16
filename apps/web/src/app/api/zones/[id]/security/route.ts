@@ -11,7 +11,7 @@ export const PUT = route<{ id: string }>(async (req, { id }) => {
   await rateLimit(`zone-sec:${u.id}`, 60, 600);
   const b = await body(req, z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("firewall"), blockIps: list(200), allowIps: list(200), blockCountries: list(250), challengeCountries: list(250), blockPaths: list(20) }),
-    z.object({ kind: z.literal("rateLimit"), on: z.boolean(), path: z.string().max(200), requests: z.number().int(), action: z.enum(["block", "managed_challenge"]) }),
+    z.object({ kind: z.literal("rateLimit"), on: z.boolean(), path: z.string().max(200), requests: z.number().int(), action: z.enum(["block", "managed_challenge"]), bots: z.boolean().optional() }),
     z.object({ kind: z.literal("redirects"), list: z.array(z.object({ from: z.string().max(300), to: z.string().max(500), code: z.union([z.literal(301), z.literal(302)]) })).max(10) }),
     z.object({ kind: z.literal("monitor"), on: z.boolean(), path: z.string().max(200).optional() }),
   ]));

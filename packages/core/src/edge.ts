@@ -85,11 +85,12 @@ export async function setRules(zoneId: string, user: U, p: Partial<Rules>) {
     next.cache = p.cache.slice(0, 10).map((r) => ({ path: pathOk(r.path), ttl: r.ttl && CACHE_TTLS.includes(r.ttl) ? r.ttl : 0 }));
     await phase(cfId, "http_request_cache_settings", next.cache.map((r) => ({ action: "set_cache_settings", enabled: true, description: `Audest: 캐시 ${r.path}`, expression: `http.request.uri.path wildcard ${q(r.path)}`, action_parameters: r.ttl ? { cache: true, edge_ttl: { mode: "override_origin", default: r.ttl }, browser_ttl: { mode: "override_origin", default: Math.min(r.ttl, 86_400) } } : { cache: false } })));
   }
-  if (p.headers || p.secure !== undefined) {
+  if (p.headers || p.secure !== undefined || p.noindex) {
+    next.noindex = (p.noindex ?? next.noindex ?? []).slice(0, 20).map(pathOk);
     next.headers = (p.headers ?? next.headers ?? []).slice(0, 20).map((h) => ({ name: h.name.trim(), value: h.value.trim() })).filter((h) => h.name); next.secure = p.secure ?? next.secure ?? false;
     for (const h of next.headers) if (!/^[A-Za-z0-9-]{1,64}$/.test(h.name) || /^(set-cookie|content-length|content-encoding|transfer-encoding|connection|server|date|cf-.*)$/i.test(h.name) || !h.value || h.value.length > 1000 || /[\r\n]/.test(h.value)) throw new Error(`'${h.name}' 헤더는 넣을 수 없어요. 이름과 값을 확인해 주세요.`);
     const all = Object.fromEntries([...(next.secure ? Object.entries(SECURE) : []), ...next.headers.map((h) => [h.name, h.value])].map(([n, value]) => [n, { operation: "set", value }]));
-    await phase(cfId, "http_response_headers_transform", Object.keys(all).length ? [{ action: "rewrite", enabled: true, description: "Audest: 응답 헤더", expression: "true", action_parameters: { headers: all } }] : []);
+    await phase(cfId, "http_response_headers_transform", [...(Object.keys(all).length ? [{ action: "rewrite", enabled: true, description: "Audest: 응답 헤더", expression: "true", action_parameters: { headers: all } }] : []), ...(next.noindex.length ? [{ action: "rewrite", enabled: true, description: "Audest: 검색에 안 나오게", expression: `(${next.noindex.map((x) => `starts_with(http.request.uri.path, ${q(x)})`).join(" or ")})`, action_parameters: { headers: { "X-Robots-Tag": { operation: "set", value: "noindex, nofollow" } } } }] : [])]);
   }
   if (p.rewrites) {
     next.rewrites = p.rewrites.slice(0, 10).map((r) => ({ from: pathOk(r.from), to: pathOk(r.to) }));

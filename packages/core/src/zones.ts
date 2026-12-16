@@ -6,6 +6,7 @@ import type { ZoneExtras } from "@aude/db/schema";
 import { cf } from "./cloudflare";
 import { env } from "./env";
 import { wsAccess, workspaceTarget, audit } from "./workspaces";
+import { botExpr } from "./crawlers";
 import { HOST_RE } from "./hostnames";
 import { assertPublicUrl } from "./netGuard";
 
@@ -147,7 +148,7 @@ export async function deleteRecord(zoneId: string, user: U, recordId: string) {
 
 // ───── 설정 (SSL · 보안 단계 · 캐시 · 속도) ─────
 export const SETTING_KEYS = [
-  "ssl", "always_use_https", "min_tls_version", "automatic_https_rewrites", "tls_1_3", "security_level", "browser_check",
+  "ssl", "cache_level", "browser_cache_ttl", "always_use_https", "min_tls_version", "automatic_https_rewrites", "tls_1_3", "security_level", "browser_check",
   "development_mode", "brotli", "http3", "0rtt", "ipv6", "websockets", "email_obfuscation", "hotlink_protection", "always_online", "early_hints", "rocket_loader",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -156,9 +157,9 @@ export async function zoneSettings(zoneId: string, user: U) {
   const z = await zoneAccess(zoneId, user);
   const all = await cf<{ id: string; value: unknown; editable: boolean }[]>("GET", `/zones/${cfz(z)}/settings`);
   const pick = Object.fromEntries(all.filter((s) => (SETTING_KEYS as readonly string[]).includes(s.id)).map((s) => [s.id, s.value]));
-  const bots = await cf<{ fight_mode?: boolean; ai_bots_protection?: string }>("GET", `/zones/${cfz(z)}/bot_management`).catch(() => ({ fight_mode: undefined, ai_bots_protection: undefined }));
+  const bots = await cf<{ fight_mode?: boolean }>("GET", `/zones/${cfz(z)}/bot_management`).catch(() => ({ fight_mode: undefined }));
   const dnssec = await cf<{ status: string; ds?: string }>("GET", `/zones/${cfz(z)}/dnssec`).catch(() => ({ status: "unknown" }));
-  return { settings: pick, botFight: !!bots.fight_mode, aiBots: bots.ai_bots_protection === "block", dnssec };
+  return { settings: pick, botFight: !!bots.fight_mode, dnssec };
 }
 
 export async function setSetting(zoneId: string, user: U, key: SettingKey, value: string | number) {
@@ -173,11 +174,6 @@ export async function setBotFight(zoneId: string, user: U, on: boolean) {
   await cf("PUT", `/zones/${cfz(z)}/bot_management`, { fight_mode: on });
 }
 
-/** AI 학습용으로 글과 그림을 모아 가는 로봇 막기 */
-export async function setAiBots(zoneId: string, user: U, block: boolean) {
-  const z = await zoneAccess(zoneId, user, true); await cf("PUT", `/zones/${cfz(z)}/bot_management`, { ai_bots_protection: block ? "block" : "disabled" });
-}
-
 export async function purgeCache(zoneId: string, user: U, files?: string[]) {
   const z = await zoneAccess(zoneId, user, true);
   await cf("POST", `/zones/${cfz(z)}/purge_cache`, files?.length ? { files: files.slice(0, 30) } : { purge_everything: true });
@@ -188,21 +184,24 @@ const IP_RE = /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$|^[0-9a-f:]+(\/\d{1,3})?$/i;
 const CC_RE = /^[A-Z]{2}$/;
 const quote = (s: string) => `"${s.replace(/["\\]/g, "")}"`;
 
-function firewallRules(f: NonNullable<ZoneExtras["firewall"]>) {
+function firewallRules(f: NonNullable<ZoneExtras["firewall"]>, crawlers: string[]) {
   const rules: { action: string; expression: string; description: string; enabled: boolean; action_parameters?: Record<string, unknown> }[] = [];
   // 허용 IP 는 맨 앞에서 나머지 방화벽 규칙을 건너뛴다
   if (f.allowIps?.length) rules.push({ action: "skip", action_parameters: { ruleset: "current" }, expression: `(ip.src in {${f.allowIps.join(" ")}})`, description: "Audest: 허용 IP", enabled: true });
   if (f.blockIps?.length) rules.push({ action: "block", expression: `(ip.src in {${f.blockIps.join(" ")}})`, description: "Audest: 막은 IP", enabled: true });
   if (f.blockCountries?.length) rules.push({ action: "block", expression: `(ip.geoip.country in {${f.blockCountries.map(quote).join(" ")}})`, description: "Audest: 막은 나라", enabled: true });
   if (f.challengeCountries?.length) rules.push({ action: "managed_challenge", expression: `(ip.geoip.country in {${f.challengeCountries.map(quote).join(" ")}})`, description: "Audest: 확인할 나라", enabled: true });
-  if (f.blockPaths?.length) rules.push({ action: "block", expression: `(${f.blockPaths.map((p) => `starts_with(http.request.uri.path, ${quote(p)})`).join(" or ")})`, description: "Audest: 막은 경로", enabled: true });
+  // 규칙은 다섯 개까지라서 경로와 로봇은 하나로 묶는다
+  const last = [...(f.blockPaths ?? []).map((p) => `starts_with(http.request.uri.path, ${quote(p)})`), ...(crawlers.length ? [botExpr(crawlers)] : [])];
+  if (last.length) rules.push({ action: "block", expression: `(${last.join(" or ")})`, description: "Audest: 막은 경로와 로봇", enabled: true });
   return rules;
 }
 
-async function putPhase(cfZoneId: string, phase: string, rules: unknown[]) {
+export async function putPhase(cfZoneId: string, phase: string, rules: unknown[]) {
   await cf("PUT", `/zones/${cfZoneId}/rulesets/phases/${phase}/entrypoint`, { rules });
 }
 
+export const writeFirewall = (z: ZoneRow, f: NonNullable<ZoneExtras["firewall"]>, crawlers: string[]) => putPhase(cfz(z), "http_request_firewall_custom", firewallRules(f, crawlers));
 export async function setFirewall(zoneId: string, user: U, f: NonNullable<ZoneExtras["firewall"]>) {
   const z = await zoneAccess(zoneId, user, true);
   const clean = {
@@ -216,7 +215,7 @@ export async function setFirewall(zoneId: string, user: U, f: NonNullable<ZoneEx
   if (badIp) throw new Error(`IP 형식이 맞지 않아요: ${badIp}`);
   const badCc = [...clean.blockCountries, ...clean.challengeCountries].find((x) => !CC_RE.test(x));
   if (badCc) throw new Error(`나라 코드는 영문 두 글자예요 (예: CN, RU): ${badCc}`);
-  await putPhase(cfz(z), "http_request_firewall_custom", firewallRules(clean));
+  await writeFirewall(z, clean, z.extras.crawlers ?? []);
   await saveExtras(z, { firewall: clean });
   if (z.workspaceId) await audit(z.workspaceId, user.id, "zone.firewall", { target: zoneId, meta: { name: z.name } });
 }
@@ -227,7 +226,8 @@ export async function setRateLimit(zoneId: string, user: U, r: NonNullable<ZoneE
   const requests = Math.max(5, Math.min(10_000, Math.round(r.requests)));
   const rules = r.on ? [{
     action: r.action, description: "Audest: 속도 제한", enabled: true,
-    expression: `starts_with(http.request.uri.path, ${quote(r.path)})`,
+    // 무료 요금제의 속도 제한은 경로와 '확인된 로봇'으로만 고를 수 있다
+    expression: r.bots ? "cf.client.bot" : `starts_with(http.request.uri.path, ${quote(r.path)})`,
     ratelimit: { characteristics: ["ip.src", "cf.colo.id"], period: 10, requests_per_period: requests, mitigation_timeout: 10 },
   }] : [];
   await putPhase(cfz(z), "http_ratelimit", rules);

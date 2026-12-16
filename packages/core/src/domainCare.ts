@@ -120,7 +120,7 @@ export async function careOf(zoneId: string, user: U) {
       { id: "renew", ok: z.autoRenew || (days ?? 999) > 60, title: "기간이 넉넉하거나 자동 연장이 켜져 있어요", fix: "만료되면 다른 사람이 살 수 있어요. 연장하거나 자동 연장을 켜 주세요." },
     ] : []),
     { id: "dnssec", ok: e.dnssec === "on", title: "DNSSEC 가 켜져 있어요", fix: "보안 탭에서 DNSSEC 를 켜면 가짜 주소로 빼돌리는 공격을 막아요." },
-    { id: "https", ok: set.some((s) => s.id === "always_use_https" && s.value === "on"), title: "늘 HTTPS 로 열려요", fix: "속도 · SSL 탭에서 '항상 HTTPS 로 보내기'를 켜 주세요." },
+    { id: "https", ok: set.some((s) => s.id === "always_use_https" && s.value === "on"), title: "늘 HTTPS 로 열려요", fix: "HTTPS 메뉴에서 '항상 HTTPS로 보내기'를 켜 주세요." },
     { id: "ip", ok: !recs.some((r) => ["A", "AAAA"].includes(r.type) && [z.name, `www.${z.name}`].includes(r.name) && !r.proxied), title: "웹사이트의 서버 IP 가 숨겨져 있어요", fix: "DNS 탭에서 @ 와 www 의 프록시를 켜 주세요. 게임 서버 주소라면 그대로 두세요." },
     { id: "spoof", ok: txt("v=spf1") && txt("v=dmarc1", `_dmarc.${z.name}`), title: "내 도메인을 사칭한 메일을 막아요", fix: "메일을 안 쓰더라도 사칭 메일 막기를 켜는 게 좋아요." },
   ];
