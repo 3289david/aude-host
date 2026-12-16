@@ -34,5 +34,5 @@ export const GET = route(async (req) => {
   if (await ssoRequiredFor(u.email)) return fail(SSO_ONLY);
   await createSession(userId);
   await recordLogin(userId, null, "cert");
-  return NextResponse.redirect(appUrl("/dashboard"));
+  return NextResponse.redirect(appUrl("/workspaces"));
 });

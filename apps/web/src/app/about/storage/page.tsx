@@ -5,14 +5,14 @@ import { docsUrl } from "@aude/core/env";
 import { Price } from "./Price";
 import { Samples } from "./Samples";
 
-export const metadata = { title: "저장소", description: `AWS S3와 호환되는 파일 저장소예요. ${P.freeGb}GB까지 무료이고 그다음은 1GB에 한 달 ${P.perGb}원이에요.` };
+export const metadata = { title: "S3 Storage", description: `AWS S3와 호환되는 파일 저장소예요. ${P.freeGb}GB까지 무료이고 그다음은 1GB에 한 달 ${P.perGb}원이에요.` };
 
 const FILES = [["photos", "", "폴더"], ["intro.mp4", "1.2GB", "78"], ["menu.webp", "214KB", ""], ["backup-12-16.tar.gz", "8.4GB", ""], ["index.html", "6KB", ""]] as const;
 
 export default function Page() {
   return (
     <Shell bare>
-      <LandHero title="파일을 담아 두는" accent="S3 호환 저장소" text="쓰던 도구와 코드를 주소만 바꿔서 그대로 써요." img="/img/database.webp">
+      <LandHero title="파일을 담아 두는" accent="S3 호환 저장소" text="쓰던 도구와 코드를 주소만 바꿔서 그대로 써요." img="/img/domains/bucket.webp">
         <div className="flex flex-wrap gap-3"><a href="/storage" className={solid}>무료로 시작</a><a href={docsUrl("/storage")} className={line}>개발 문서</a></div>
         <p className="mt-5 text-sm text-muted">{P.freeGb}GB 무료, 그다음은 1GB에 한 달 {P.perGb}원</p>
       </LandHero>

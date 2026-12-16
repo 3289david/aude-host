@@ -6,7 +6,7 @@ import { changePoints } from "./points";
 import { quotePool, createPool, createPoolServer, extendPool, poolAccess, poolCategory, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
-import { searchDomains, priceOf, fulfillDomain } from "./registrar";
+import { fulfillDomain, orderDomains } from "./registrar";
 import { wsAccess } from "./workspaces";
 import { bestDiscount, couponUsedOn, couponsInPendingOrders, SERVER_ORDER_TYPES } from "./events";
 
@@ -75,12 +75,10 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
       return (await quotePoolUpgrade(userId, payload.poolId ?? "", { memoryMb: Number(payload.memoryMb), cpuPercent: Number(payload.cpuPercent) })).krw;
     case "DOMAIN": {
       if (payload.renewZoneId) return (await import("./domainCare")).quoteRenewal(payload.renewZoneId, userId, Math.max(1, Math.min(10, Math.round(payload.years ?? 1))));
-      const domain = (payload.domain ?? "").toLowerCase();
-      if (!domain) throw new Error("도메인을 골라 주세요.");
-      const r = (await searchDomains(domain)).find((x) => x.domain === domain);
-      if (!r || r.status !== "available") throw new Error(r?.status === "taken" ? "이미 누가 쓰고 있는 도메인이에요." : r?.status === "added" ? "이미 Audest 에 있는 도메인이에요." : "지금은 이 도메인을 확인할 수 없어요. 잠시 뒤 다시 해 주세요.");
+      const plan = await orderDomains(payload.domains?.length ? payload.domains : [payload.domain ?? ""], payload.years ?? 1);
       if (payload.workspaceId) await wsAccess(payload.workspaceId, { id: userId }, "BILLING");
-      return priceOf(domain, payload.years ?? 1);
+      if (plan.label) payload.discountLabel = `${plan.label} ${plan.pct}%`;
+      return plan.total;
     }
     case "AI_CREDIT":
       throw new Error("AI 는 무료예요. 따로 살 필요가 없어요.");
@@ -186,7 +184,7 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
       case "NEW_SERVER": {
         const pre = await db.query.preorders.findFirst({ where: eq(t.preorders.orderId, order.id) });
         if (pre && pre.status === "WAITING" && !(await hasCapacity(pre.planId))) return order;
-        const server = await provisionServer({ userId: order.userId, planId: p.planId!, name: p.serverName ?? "My Server", eggId: p.eggId, presetId: p.presetId, nodeId: p.nodeId });
+        const server = await provisionServer({ userId: order.userId, planId: p.planId!, name: p.serverName ?? "My Server", eggId: p.eggId, presetId: p.presetId, nodeId: p.nodeId, workspaceId: p.workspaceId });
         if (pre) await db.update(t.preorders).set({ status: "FULFILLED", fulfilledAt: new Date() }).where(eq(t.preorders.id, pre.id));
         await db.update(t.orders).set({ payload: { ...p, serverId: server.id } }).where(eq(t.orders.id, order.id));
         break;
@@ -204,7 +202,7 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
         let serverId: string | undefined;
         if (p.serverName && egg) {
           try {
-            if (egg) serverId = (await createPoolServer({ userId: order.userId, poolId: pool.id, name: p.serverName, category: egg.category, eggId: egg.id, presetId: p.presetId, memoryMb: pool.memoryMb, diskMb: pool.diskMb, cpuPercent: pool.cpuPercent })).id;
+            if (egg) serverId = (await createPoolServer({ userId: order.userId, poolId: pool.id, name: p.serverName, category: egg.category, eggId: egg.id, presetId: p.presetId, workspaceId: p.workspaceId, memoryMb: pool.memoryMb, diskMb: pool.diskMb, cpuPercent: pool.cpuPercent })).id;
           } catch (e) {
             // 결제는 끝났으니 서버만 못 만든 것: 내 서버 화면에서 다시 만들 수 있다
             await systemLog("error", "billing", `유료 서버 자동 생성 실패 (주문 ${order.id})`, { error: e instanceof Error ? e.message : String(e) }).catch(() => {});

@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { Loading, useApi, cx, toast } from "@/components/ui";
+import { Loading, Modal, useApi, cx, toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { DISCORD_URL } from "@/components/Discord";
 import { InviteFriends } from "./InviteFriends";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ReviewBox } from "@/components/ReviewBox";
 
 type Ev = {
   xmas: { percent: number; until: string } | null;
@@ -38,7 +39,8 @@ const ghost = "inline-block rounded-full border border-white/20 px-5 py-2.5 text
 
 export function Events() {
   const q = useApi<Ev>("/api/me/events");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [review, setReview] = useState(false);
+  useEffect(() => { if (window.location.hash === "#review") setReview(true); }, []);
   if (!q.data) return <Loading error={q.error} />;
   const d = q.data;
   const r = Object.fromEntries(d.rewards.map((x) => [x.kind, x])) as Record<Ev["rewards"][number]["kind"], Ev["rewards"][number]>;
@@ -66,7 +68,7 @@ export function Events() {
           desc={d.firstServer.state === "phone" ? "휴대폰 인증을 하면 받을 수 있어요." : "결제할 때 자동으로 할인돼요."}
           right={d.firstServer.state === "phone" ? <Link href="/account" className={ghost}>휴대폰 인증</Link> : <Link href="/order?mode=pool" className={btn}>서버 고르기</Link>} />
         <Card title={`후기 쓰고 ${r.review.percent}% 쿠폰 받기`} percent={r.review.percent} done={r.review.done}
-          desc="후기가 공개되면 쿠폰이 들어와요." right={<Link href="/dashboard#review" className={btn}>후기 쓰기</Link>} />
+          desc="후기가 공개되면 쿠폰이 들어와요." right={<button className={btn} onClick={() => setReview(true)}>후기 쓰기</button>} />
         <Card title={`서버 자랑하고 ${r.showcase.percent}% 쿠폰 받기`} percent={r.showcase.percent} done={r.showcase.done}
           desc="서버 둘러보기에 올리면 쿠폰이 들어와요." right={<Link href="/servers" className={btn}>내 서버</Link>} />
         <Card title={`디스코드 들어오고 ${r.discord.percent}% 쿠폰 받기`} percent={r.discord.percent} done={r.discord.done}
@@ -93,6 +95,7 @@ export function Events() {
         )}
         <p className="mt-3 text-xs text-muted">가장 큰 할인 하나가 자동으로 붙어요. 쿠폰은 서버마다 한 번 쓸 수 있어요.</p>
       </section>
+      <Modal open={review} onClose={() => setReview(false)} title="후기 쓰기"><ReviewBox /></Modal>
     </div>
   );
 }

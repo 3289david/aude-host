@@ -1,17 +1,18 @@
 import { db, t, eq, and, ne, desc, inArray, or } from "@aude/db";
 import { poolUsage, poolCategory, poolDiskUsedMb, quotePool, storageState, STORAGE_MAX_MB } from "@aude/core/pools";
 import { route, requireUser } from "@/lib/http";
+import { workspaces } from "@/lib/ws";
 
 /** 내 사양 + 공유받은 사양 */
-export const GET = route(async () => {
-  const u = await requireUser();
+export const GET = route(async (req) => {
+  const u = await requireUser(), now = req.nextUrl.searchParams.get("ws") ? (await workspaces(u.id)).now : null;
   const memberOf = await db.select({ poolId: t.poolMembers.poolId }).from(t.poolMembers).where(eq(t.poolMembers.userId, u.id));
   const ids = memberOf.map((m) => m.poolId);
   const pools = await db.select().from(t.resourcePools)
     .where(ids.length ? or(eq(t.resourcePools.ownerId, u.id), inArray(t.resourcePools.id, ids)) : eq(t.resourcePools.ownerId, u.id))
     .orderBy(desc(t.resourcePools.createdAt));
   const pending = await storageState(pools.map((p) => p.id));
-  return Promise.all(pools.map(async (p) => {
+  const all = await Promise.all(pools.map(async (p) => {
     const isOwner = p.ownerId === u.id;
     // 서로 상관없는 조회는 한꺼번에
     const [servers, members, owner, diskUsedMb, used] = await Promise.all([
@@ -33,10 +34,12 @@ export const GET = route(async () => {
       members: members.map((m) => ({ id: m.id, name: m.name, email: isOwner ? m.email : null, me: m.id === u.id })),
       used,
       servers: servers.map((s) => ({
-        id: s.id, name: s.name, status: s.status, category: s.category, egg: s.egg?.name ?? null,
+        id: s.id, name: s.name, status: s.status, category: s.category, workspaceId: s.workspaceId, egg: s.egg?.name ?? null,
         memoryMb: s.plan.memoryMb, diskMb: s.plan.diskMb, cpuPercent: s.plan.cpuPercent,
         ownerName: s.owner.name, mine: s.ownerId === u.id, canResize: s.ownerId === u.id || isOwner,
       })),
     };
   }));
+  // 아직 설치하지 않은 것은 개인용에 둔다
+  return all.filter((p) => !now || (now.personal ? !p.servers.length || p.servers.some((s) => !s.workspaceId) : p.servers.some((s) => s.workspaceId === now.id)));
 });

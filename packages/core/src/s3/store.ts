@@ -36,7 +36,7 @@ export async function whoIs(accessKey: string): Promise<{ who: Who; secret: stri
 export const listKeys = (userId: string) => db.select({ id: t.storageKeys.id, name: t.storageKeys.name, accessKey: t.storageKeys.accessKey, readOnly: t.storageKeys.readOnly, buckets: t.storageKeys.buckets, lastUsedAt: t.storageKeys.lastUsedAt, createdAt: t.storageKeys.createdAt }).from(t.storageKeys).where(eq(t.storageKeys.userId, userId)).orderBy(desc(t.storageKeys.createdAt));
 export async function createKey(userId: string, b: { name: string; readOnly: boolean; buckets: string[] }) {
   if ((await listKeys(userId)).length >= STORAGE.keys) throw new Error(`키는 ${STORAGE.keys}개까지 만들 수 있어요.`);
-  const mine = (await listBuckets(userId)).map((x) => x.name), buckets = b.buckets.filter((x) => mine.includes(x)); if (b.buckets.length !== buckets.length) throw new Error("저장소를 확인해 주세요.");
+  const mine = (await listBuckets(userId)).map((x) => x.name), buckets = b.buckets.filter((x) => mine.includes(x)); if (b.buckets.length !== buckets.length) throw new Error("버킷을 확인해 주세요.");
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", accessKey = `AD${Array.from({ length: 18 }, () => A[randomInt(32)]).join("")}`, secret = randomBytes(30).toString("base64url");
   await db.insert(t.storageKeys).values({ userId, name: b.name.trim().slice(0, 60) || "키", accessKey, secret: encrypt(secret), readOnly: b.readOnly, buckets }); return { accessKey, secret };
 }
@@ -56,8 +56,8 @@ export async function listBuckets(userId: string) {
 export async function createBucket(userId: string, name: string, isPublic = false) {
   if (!/^(?!xn--)(?!.*\.\.)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(name) || /^\d+\.\d+\.\d+\.\d+$/.test(name)) throw new S3Error("InvalidBucketName", "이름은 영문 소문자, 숫자, - 로 3~63자예요.");
   const old = await db.query.storageBuckets.findFirst({ where: eq(t.storageBuckets.name, name) });
-  if (old) throw old.userId === userId ? new S3Error("BucketAlreadyOwnedByYou", "이미 만든 저장소예요.", 409) : new S3Error("BucketAlreadyExists", "다른 사람이 쓰는 이름이에요.", 409);
-  if ((await db.select({ n: count() }).from(t.storageBuckets).where(eq(t.storageBuckets.userId, userId)))[0]!.n >= STORAGE.buckets) throw new S3Error("TooManyBuckets", `저장소는 ${STORAGE.buckets}개까지 만들 수 있어요.`);
+  if (old) throw old.userId === userId ? new S3Error("BucketAlreadyOwnedByYou", "이미 만든 버킷이에요.", 409) : new S3Error("BucketAlreadyExists", "다른 사람이 쓰는 이름이에요.", 409);
+  if ((await db.select({ n: count() }).from(t.storageBuckets).where(eq(t.storageBuckets.userId, userId)))[0]!.n >= STORAGE.buckets) throw new S3Error("TooManyBuckets", `버킷은 ${STORAGE.buckets}개까지 만들 수 있어요.`);
   const [b] = await db.insert(t.storageBuckets).values({ userId, name, public: isPublic }).onConflictDoNothing().returning(); if (!b) throw new S3Error("BucketAlreadyExists", "다른 사람이 쓰는 이름이에요.", 409); return b;
 }
 export async function bucketBy(name: string, userId?: string): Promise<Bucket> {

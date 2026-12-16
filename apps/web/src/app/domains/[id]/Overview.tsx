@@ -26,7 +26,8 @@ export function Overview({ z, reload, home }: { z: Zone; reload: () => Promise<u
   return (
     <>
       {z.status === "REGISTERING" && <section className="rounded-3xl border border-accent/40 bg-accent/10 p-6"><h2 className="text-lg font-bold">도메인을 등록하고 있어요</h2><p className="mt-1 text-sm text-white/75">1~2 영업일 안에 끝나고, 메일로 알려 드려요.</p></section>}
-      {!live && z.status !== "REGISTERING" && (
+      {!live && !z.purchased && !z.verifiedAt && <section className={cx(card, "flex flex-wrap items-center justify-between gap-5 border-warn/40")}><div><h2 className="text-xl font-extrabold">먼저 도메인의 주인인지 확인해 주세요</h2><p className="mt-1 text-muted">확인해야 DNS와 네임서버를 연결할 수 있어요.</p></div><Button loading={busy === "vf"} onClick={() => void run("vf", async () => { const r = await api<{ claimId: string }>("/api/zones", { body: { name: z.name, workspaceId: z.workspaceId } }); navTo(router, `/domains/connect/${r.claimId}`); })}>소유 확인하기</Button></section>}
+      {!live && z.status !== "REGISTERING" && (z.purchased || z.verifiedAt) && (
         <section className={card}>
           <h2 className="text-xl font-extrabold">{z.purchased ? "주소가 퍼지고 있어요" : "세 단계면 연결돼요"}</h2>
           <ol className="mt-6 space-y-6">
@@ -84,7 +85,7 @@ export function Overview({ z, reload, home }: { z: Zone; reload: () => Promise<u
         <section className={cx(card, "flex flex-wrap items-center justify-between gap-4")}>
           {(wss.data ?? []).length > 0 && (
             <div className="flex items-center gap-3 text-sm font-semibold">워크스페이스
-              <Select aria-label="워크스페이스" className="!w-56" value={z.workspaceId ?? ""} onChange={(e) => void run("ws", async () => { await api(base, { method: "PATCH", body: { workspaceId: e.target.value || null } }); await reload(); }, "옮겼어요.")}><option value="">내 개인 도메인</option>{wss.data!.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select>
+              <Select aria-label="워크스페이스" className="!w-56" value={z.workspaceId ?? ""} onChange={(e) => void run("ws", async () => { await api(base, { method: "PATCH", body: { workspaceId: e.target.value || null } }); await reload(); }, "옮겼어요.")}><option value="">개인용</option>{wss.data!.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select>
             </div>
           )}
           {!z.purchased && <button className="ml-auto text-sm text-muted hover:text-bad" onClick={() => void (async () => {

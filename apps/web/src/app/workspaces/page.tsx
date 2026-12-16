@@ -1,14 +1,17 @@
 import { redirect } from "next/navigation";
 import { appUrl } from "@aude/core/env";
-import { myWorkspaces } from "@aude/core/workspaces";
+import { myWorkspaces, workspaceCounts } from "@aude/core/workspaces";
 import { Shell } from "@/components/Shell";
 import { backTo } from "@/lib/backTo";
 import { getUser } from "@/lib/session";
 import { siteId } from "@/lib/where";
+import { workspaces } from "@/lib/ws";
+import { nextUrl } from "@/lib/hosts";
+import { Choose } from "./Choose";
 import { WorkspaceList } from "./WorkspaceList";
 
 export const metadata = { title: "워크스페이스" };
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const u = await getUser();
   if (!u) redirect(await backTo("/workspaces"));
   if ((await siteId()) === "business") {
@@ -18,5 +21,6 @@ export default async function Page() {
     if (mine.length === 1) redirect(`/workspaces/${mine[0]!.id}`);
     return <Shell><WorkspaceList company /></Shell>;
   }
-  return <Shell><WorkspaceList company={process.env.BUSINESS_DASH_URL ? false : undefined} /></Shell>;
+  const { list } = await workspaces(u.id), n = new Map((await workspaceCounts(u.id, list)).map((x) => [x.id, x])), { next } = await searchParams;
+  return <Shell root><Choose list={list.map((w) => ({ ...w, ...n.get(w.id)! }))} next={next ? nextUrl(next) : null} /></Shell>;
 }

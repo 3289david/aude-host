@@ -247,7 +247,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     if (!box.current?.contains(document.activeElement)) box.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       // 위에 확인 창이나 고르는 목록이 떠 있으면 그쪽이 먼저
-      if (e.defaultPrevented || document.querySelector("[role=alertdialog],[role=listbox]")) return;
+      const dialogs = document.querySelectorAll("[role=dialog]"); if (e.defaultPrevented || document.querySelector("[role=alertdialog],[role=listbox]") || dialogs[dialogs.length - 1] !== box.current) return;
       if (e.key === "Escape") { close.current(); return; }
       if (e.key !== "Tab" || !box.current) return;
       const f = [...box.current.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex='-1'])")].filter((x) => x.offsetParent), a = document.activeElement;
@@ -367,7 +367,7 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
     try { const d = await api<T>(path); if (mine()) { setData(d); setError(null); } } catch (e) { if (mine()) setError(e instanceof Error ? e.message : String(e)); } finally { if (mine()) setLoading(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, ...deps]);
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { void reload(); const f = () => void reload(); window.addEventListener("aude:refresh", f); return () => window.removeEventListener("aude:refresh", f); }, [reload]);
   return { data, error, loading, reload, setData };
 }
 

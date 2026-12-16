@@ -9,7 +9,7 @@ import { Button, Input, Loading, useApi, toast } from "@/components/ui";
 type Ws = { id: string; name: string; slug: string; plan: string; role: string };
 const ROLE: Record<string, string> = { OWNER: "소유자", ADMIN: "관리자", MEMBER: "멤버", BILLING: "결제 담당", VIEWER: "보기만" };
 
-/** company: 기업 화면이면 회사만, dash 면 팀만 보여 준다. 주소를 나누지 않았으면 모두 */
+/** 기업 화면에서 회사가 둘 이상일 때 고르는 목록 */
 export function WorkspaceList({ company }: { company?: boolean }) {
   const list = useApi<Ws[]>("/api/workspaces");
   const router = useRouter();

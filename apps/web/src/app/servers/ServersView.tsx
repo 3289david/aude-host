@@ -83,8 +83,8 @@ export function ServersView() {
   const router = useRouter();
   const sp = useSearchParams();
   const want = sp.get("new");
-  const pools = useApi<Pool[]>("/api/pools");
-  const all = useApi<Solo[]>("/api/servers");
+  const pools = useApi<Pool[]>("/api/pools?ws=1");
+  const all = useApi<Solo[]>("/api/servers?ws=1");
   const addrOf = (sid: string) => all.data?.find((x) => x.id === sid)?.address ?? null;
   const { busy, run } = useAction();
   const [renewing, setRenewing] = useState<Pool | null>(null);
@@ -98,7 +98,8 @@ export function ServersView() {
   useEffect(() => { if (renewId && pools.data) { const p = pools.data.find((x) => x.id === renewId); if (p) setRenewing(p); } }, [renewId, pools.data]);
 
   if (!pools.data || !all.data) return <Loading error={pools.error ?? all.error} />;
-  const solos = all.data.filter((s) => !s.poolId);
+  // 팀원이 산 서버는 내 구매 목록에 없으니 여기서 보여 준다
+  const pooled = new Set(pools.data.flatMap((p) => (p.servers ?? []).map((x) => x.id))), solos = all.data.filter((s) => !pooled.has(s.id));
   const empty = pools.data.length === 0 && solos.length === 0;
   const reload = async () => { await Promise.all([pools.reload(), all.reload()]); };
 

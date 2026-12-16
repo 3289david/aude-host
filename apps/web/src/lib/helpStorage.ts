@@ -12,19 +12,19 @@ export const STORAGE_DOCS: Doc[] = [
 ## 알아둘 말
 | 말 | 뜻 |
 |---|---|
-| 저장소 (버킷) | 파일을 담는 가장 큰 단위예요. 이름은 모든 사용자 사이에서 하나뿐이에요. |
-| 파일 이름 (키) | \`2026/12/photo.png\` 처럼 폴더까지 포함한 이름이에요. |
+| 버킷 | 파일을 담는 가장 큰 단위예요. 이름은 모든 사용자 사이에서 하나뿐이에요. |
+| 객체와 키 | 객체는 올린 파일이고, 키는 \`2026/12/photo.png\` 처럼 폴더까지 포함한 이름이에요. |
 | 액세스 키 | 프로그램이 쓰는 아이디와 비밀번호예요. |
 
-## 1. 저장소 만들기
-[저장소](https://dash.audest.kr/storage)에서 '저장소 만들기'를 누르고 이름을 정해요.
+## 1. 버킷 만들기
+[저장소](https://dash.audest.kr/storage)에서 '버킷 만들기'를 누르고 이름을 정해요.
 
 - 영문 소문자, 숫자, \`-\`, \`.\` 으로 3자에서 63자까지 써요.
 - 첫 글자와 마지막 글자는 영문이나 숫자여야 해요.
 - 다른 사람이 쓰는 이름은 쓸 수 없고, 만든 뒤에는 이름을 바꿀 수 없어요.
 
 ## 2. 파일 올리기
-저장소를 열고 파일을 끌어다 놓거나 '올리기'를 눌러요. 폴더째 올릴 수도 있어요. 큰 파일은 알아서 나눠 올리고, 잠깐 끊기면 다시 이어서 보내요.
+버킷을 열고 파일을 끌어다 놓거나 '올리기'를 눌러요. 폴더째 올릴 수도 있어요. 큰 파일은 알아서 나눠 올리고, 잠깐 끊기면 다시 이어서 보내요.
 
 같은 이름으로 올리면 전에 있던 파일은 바로 바뀌어요. 되돌릴 수 없으니 주의해 주세요.
 
@@ -38,7 +38,7 @@ export const STORAGE_DOCS: Doc[] = [
 | 주소 방식 | path style |
 | 서명 | Signature V4 |
 
-path style은 \`https://s3.audest.kr/저장소/파일\` 처럼 저장소 이름이 주소 뒤에 붙는 방식이에요. \`저장소.s3.audest.kr\` 형식은 쓸 수 없어요.
+path style은 \`https://s3.audest.kr/버킷/파일\` 처럼 버킷 이름이 주소 뒤에 붙는 방식이에요. \`버킷.s3.audest.kr\` 형식은 쓸 수 없어요.
 
 ## 다음에 볼 것
 - [프로그램으로 쓰기](/docs/storage-tools)
@@ -55,7 +55,7 @@ path style은 \`https://s3.audest.kr/저장소/파일\` 처럼 저장소 이름�
 | 받기 (트래픽) | 무료 |
 | 올리기, 목록 같은 요청 | 무료 |
 
-용량에는 제한이 없어요. 요금은 계정에 있는 모든 저장소를 더해서 계산해요.
+용량에는 제한이 없어요. 요금은 계정에 있는 모든 버킷을 더해서 계산해요.
 
 ## 예시
 | 저장한 크기 | 한 달 요금 |
@@ -81,7 +81,7 @@ ${EXAMPLES}
 카드에서 자동으로 빠져나가지 않아요. 충전한 포인트 안에서만 내요.
 
 ## 요금을 줄이려면
-- 저장소 설정에서 [자동 삭제](/docs/storage-backup)를 켜면 오래된 파일을 알아서 지워요.
+- 버킷의 '속성' 탭에서 [수명 주기 규칙](/docs/storage-backup)을 켜면 오래된 파일을 알아서 지워요.
 - 로그와 백업은 압축해서 올려요.
 ` },
 
@@ -92,11 +92,11 @@ ${EXAMPLES}
 ## 권한 고르기
 | 설정 | 할 수 있는 일 |
 |---|---|
-| 읽기 · 쓰기 | 올리기, 받기, 목록, 지우기, 저장소 설정 |
+| 읽기 · 쓰기 | 올리기, 받기, 목록, 지우기, 버킷 설정 |
 | 읽기만 | 받기, 목록 |
-| 저장소 고르기 | 고른 저장소에만 쓸 수 있어요. 이 키로는 새 저장소를 만들 수 없어요. |
+| 버킷 고르기 | 고른 버킷에만 쓸 수 있어요. 이 키로는 새 버킷을 만들 수 없어요. |
 
-백업 프로그램에는 백업 저장소만, 사이트에는 사진 저장소만 허용한 키를 따로 만들어 주세요. 키 하나가 새어 나가도 다른 파일은 안전해요.
+백업 프로그램에는 백업 버킷만, 사이트에는 사진 버킷만 허용한 키를 따로 만들어 주세요. 키 하나가 새어 나가도 다른 파일은 안전해요.
 
 ## 안전하게 보관하기
 - 비밀 키를 GitHub에 올리거나 웹 페이지의 JavaScript에 넣지 마세요.
@@ -135,7 +135,7 @@ aws configure set endpoint_url https://s3.audest.kr
 자주 쓰는 명령이에요.
 
 \`\`\`bash
-# 저장소 만들기, 목록 보기
+# 버킷 만들기, 목록 보기
 aws s3 mb s3://my-files
 aws s3 ls
 aws s3 ls s3://my-files/ --recursive --human-readable --summarize
@@ -397,7 +397,7 @@ const up = await getSignedUrl(s3, new PutObjectCommand({ Bucket: "my-files", Key
 ## 브라우저에서 바로 올리기
 사용자의 파일이 내 서버를 거치지 않아서 빠르고 가벼워요.
 
-1. 저장소 설정의 '다른 사이트에서 쓰기'에 내 사이트 주소를 넣어요. 예: \`https://example.com\`
+1. 버킷의 '권한' 탭에 있는 CORS에 내 사이트 주소를 넣어요. 예: \`https://example.com\`
 2. 서버에서 올리는 링크를 만들어 브라우저에 줘요.
 3. 브라우저가 그 링크로 파일을 보내요.
 
@@ -429,21 +429,21 @@ aws s3api put-bucket-cors --bucket my-files --cors-configuration '{
 ` },
 
   { slug: "storage-public", cat: "storage", minutes: 4, title: "사진을 공개하고 사이트에 넣기", desc: "누구나 볼 수 있는 파일 주소를 만들어요.", body: `
-## 저장소 공개하기
-저장소 설정에서 '누구나 링크로 보기'를 켜요. 코드로도 켤 수 있어요.
+## 버킷 공개하기
+버킷의 '권한' 탭에서 '공개 접근'을 켜요. 코드로도 켤 수 있어요.
 
 \`\`\`bash
 aws s3api put-bucket-acl --bucket my-files --acl public-read
 aws s3api put-bucket-acl --bucket my-files --acl private
 \`\`\`
 
-주소는 \`https://s3.audest.kr/저장소/파일\` 이에요.
+주소는 \`https://s3.audest.kr/버킷/파일\` 이에요.
 
 \`\`\`html
 <img src="https://s3.audest.kr/my-files/photo.webp" alt="" />
 \`\`\`
 
-> 공개는 저장소 전체에 적용돼요. 공개할 파일과 숨길 파일은 저장소를 나눠 주세요. 파일 목록은 공개되지 않아요.
+> 공개는 버킷 전체에 적용돼요. 공개할 파일과 숨길 파일은 버킷을 나눠 주세요. 파일 목록은 공개되지 않아요.
 
 ## 바로 열리는 파일
 | 종류 | 열었을 때 |
@@ -467,20 +467,20 @@ aws s3 cp logo.png s3://my-files/logo.png --cache-control "public, max-age=31536
   { slug: "storage-sites", cat: "storage", minutes: 4, title: "저장소로 사이트 열기", desc: "올린 파일을 내 도메인으로 보여 줘요.", body: `
 ## 준비하기
 1. [도메인](https://domain.audest.kr/domains)을 사거나 가진 도메인을 연결해요. 네임서버 연결이 끝나야 해요.
-2. 저장소를 만들고 \`index.html\` 을 올려요.
+2. 버킷을 만들고 \`index.html\` 을 올려요.
 
 ## 연결하기
-[저장소](https://dash.audest.kr/storage)에서 '내 도메인으로 열기'를 누르고 '사이트 만들기'를 골라요.
+[저장소](https://dash.audest.kr/storage)의 '사이트' 탭에서 '사이트 만들기'를 눌러요.
 
 | 항목 | 뜻 |
 |---|---|
 | 앞에 붙일 이름 | \`www\`, \`blog\` 처럼 적어요. 비우면 도메인 그대로 열려요. |
-| 폴더 | 저장소의 한 폴더만 열 때 적어요. |
+| 폴더 | 버킷의 한 폴더만 열 때 적어요. |
 | 모든 주소를 index.html로 | React, Vue처럼 주소를 화면에서 바꾸는 사이트에서 켜요. |
 
 DNS 레코드와 HTTPS 인증서는 자동으로 만들어져요. 몇 분 안에 열려요.
 
-> 고른 저장소나 폴더의 파일은 누구나 볼 수 있어요. 숨길 파일은 다른 저장소에 두세요.
+> 고른 버킷이나 폴더의 파일은 누구나 볼 수 있어요. 숨길 파일은 다른 버킷에 두세요.
 
 ## 주소와 파일
 | 주소 | 여는 파일 |
@@ -500,12 +500,12 @@ HTML은 올리면 바로 바뀌고, 사진과 스타일은 5분까지 예전 것
 
 ## 안 될 때
 - **이미 DNS 레코드가 있다고 나와요**: 도메인의 DNS 메뉴에서 같은 이름의 A, AAAA, CNAME 레코드를 지우고 다시 연결해요.
-- **화면이 비어 보여요**: 저장소의 맨 위에 \`index.html\` 이 있는지 봐요. 폴더 안에 있다면 '폴더'에 그 이름을 적어요.
+- **화면이 비어 보여요**: 버킷의 맨 위에 \`index.html\` 이 있는지 봐요. 폴더 안에 있다면 '폴더'에 그 이름을 적어요.
 ` },
 
   { slug: "storage-backup", cat: "storage", minutes: 5, title: "백업하고 자동으로 지우기", desc: "매일 백업하고 오래된 파일을 정리해요.", body: `
 ## 오래된 파일 자동으로 지우기
-저장소 설정의 '자동 삭제'에 날수를 넣어요. 올린 지 그만큼 지난 파일을 하루에 몇 번씩 찾아 지워요. 저장소 전체에 적용되니 백업용 저장소를 따로 만들어 주세요.
+버킷의 '속성' 탭에서 '수명 주기 규칙'을 골라요. 올린 지 그만큼 지난 파일을 하루에 몇 번씩 찾아 지워요. 버킷 전체에 적용되니 백업용 버킷을 따로 만들어 주세요.
 
 \`\`\`bash
 aws s3api put-bucket-lifecycle-configuration --bucket my-backup --lifecycle-configuration '{
@@ -513,7 +513,7 @@ aws s3api put-bucket-lifecycle-configuration --bucket my-backup --lifecycle-conf
 }'
 \`\`\`
 
-규칙은 저장소마다 하나이고 1일에서 3,650일까지 정할 수 있어요. 폴더마다 다르게 하거나 다른 등급으로 옮기는 규칙은 쓸 수 없어요.
+규칙은 버킷마다 하나이고 1일에서 3,650일까지 정할 수 있어요. 폴더마다 다르게 하거나 다른 등급으로 옮기는 규칙은 쓸 수 없어요.
 
 ## 리눅스 서버 매일 백업하기
 \`/root/backup.sh\` 로 저장해요.
@@ -548,13 +548,13 @@ aws s3 cp s3://my-backup/db-2026-12-16.sql.gz - | gunzip | mysql 내DB
 ` },
 
   { slug: "storage-api", cat: "storage", minutes: 6, title: "S3 API 지원 목록과 오류", desc: "쓸 수 있는 동작, 한도, 오류를 정리했어요.", body: `
-## 저장소 동작
+## 버킷 동작
 | 동작 | 지원 | 참고 |
 |---|---|---|
 | ListBuckets, HeadBucket, CreateBucket, DeleteBucket | 돼요 | 비어 있어야 지울 수 있어요 |
 | GetBucketLocation | 돼요 | \`auto\` |
 | Get · Put · DeleteBucketCors | 돼요 | 규칙 20개까지 |
-| Get · Put · DeleteBucketLifecycle | 일부 | 저장소 전체를 날수로 지우는 규칙 하나 |
+| Get · Put · DeleteBucketLifecycle | 일부 | 버킷 전체를 날수로 지우는 규칙 하나 |
 | GetBucketAcl, PutBucketAcl | 일부 | \`private\`, \`public-read\` |
 | ListMultipartUploads | 돼요 | |
 | 정책, 버전 관리, 태그, 암호화 설정, 복제, 알림, 웹사이트 | 안 돼요 | |
@@ -575,7 +575,7 @@ aws s3 cp s3://my-backup/db-2026-12-16.sql.gz - | gunzip | mysql 내DB
 | 항목 | 값 |
 |---|---|
 | 저장 용량, 파일 개수 | 제한 없음 |
-| 저장소 | 20개 |
+| 버킷 | 20개 |
 | 액세스 키 | 20개 |
 | 파일 이름 | 1,024바이트 (한글은 한 글자에 3바이트) |
 | 사용자 메타데이터 | 4KB |
@@ -586,9 +586,9 @@ aws s3 cp s3://my-backup/db-2026-12-16.sql.gz - | gunzip | mysql 내DB
 | \`InvalidAccessKeyId\` 403 | 없는 키예요 | 액세스 키를 다시 복사해요 |
 | \`SignatureDoesNotMatch\` 403 | 비밀 키나 서명이 달라요 | 비밀 키 앞뒤의 빈칸을 지우고, path style인지 확인해요 |
 | \`RequestTimeTooSkewed\` 403 | 컴퓨터 시계가 틀려요 | 시각을 자동으로 맞춰요 |
-| \`AccessDenied\` 403 | 키에 권한이 없어요 | 읽기만 되는 키인지, 저장소가 허용됐는지 봐요 |
+| \`AccessDenied\` 403 | 키에 권한이 없어요 | 읽기만 되는 키인지, 버킷이 허용됐는지 봐요 |
 | \`PaymentRequired\` 402 | 요금이 밀렸어요 | 포인트를 충전해요 |
-| \`NoSuchBucket\` 404 | 없는 저장소예요 | 이름과 path style을 확인해요 |
+| \`NoSuchBucket\` 404 | 없는 버킷이에요 | 이름과 path style을 확인해요 |
 | \`NoSuchKey\` 404 | 없는 파일이에요 | 이름은 대문자와 소문자를 구분해요 |
 | \`BucketAlreadyExists\` 409 | 다른 사람이 쓰는 이름이에요 | 다른 이름을 써요 |
 | \`BucketNotEmpty\` 409 | 파일이 남아 있어요 | 파일을 먼저 지워요 |

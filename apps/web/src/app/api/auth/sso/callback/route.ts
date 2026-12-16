@@ -16,7 +16,7 @@ export const GET = route(async (req) => {
     const userId = await finishSso(code, state, cookie, await clientIp());
     await createSession(userId, "sso");
     await recordLogin(userId, null, "sso");
-    return NextResponse.redirect(appUrl("/dashboard"));
+    return NextResponse.redirect(appUrl("/workspaces"));
   } catch (e) {
     return NextResponse.redirect(accountsUrl(`/login?error=${encodeURIComponent(e instanceof Error ? e.message : "SSO 로그인 실패")}`));
   }

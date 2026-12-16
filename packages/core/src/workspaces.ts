@@ -2,7 +2,7 @@
 // 역할: OWNER(모든 것) · ADMIN(멤버 · 서버 · 설정) · MEMBER(서버 관리) · BILLING(결제 · 보기) · VIEWER(보기만)
 // 보안 정책: IP 허용 목록, 2단계 인증 필수, SSO 필수 (sso.ts). 모든 중요한 일은 감사 기록(workspace_audit)에 남는다.
 import { isIP } from "node:net";
-import { db, t, eq, and, gt, inArray, desc } from "@aude/db";
+import { isNull, db, t, eq, and, gt, inArray, desc, count, ne } from "@aude/db";
 import type { WorkspaceRole } from "@aude/db/schema";
 import { randomToken, sha256, encrypt, decrypt, hmacSha256Hex } from "./security";
 import { assertPublicUrl } from "./netGuard";
@@ -91,7 +91,7 @@ const slugify = (name: string) => (name.toLowerCase().replace(/[^a-z0-9]+/g, "-"
 export async function createWorkspace(userId: string, name: string) {
   const n = name.trim();
   if (n.length < 2 || n.length > 40) throw new Error("이름은 2~40자로 적어 주세요.");
-  const mine = await db.select({ id: t.workspaces.id }).from(t.workspaces).where(eq(t.workspaces.ownerId, userId));
+  const mine = await db.select({ id: t.workspaces.id }).from(t.workspaces).where(and(eq(t.workspaces.ownerId, userId), eq(t.workspaces.personal, false)));
   if (mine.length >= 10) throw new Error("워크스페이스는 10개까지 만들 수 있어요.");
   const [ws] = await db.insert(t.workspaces).values({ name: n, slug: slugify(n), ownerId: userId }).returning();
   await db.insert(t.workspaceMembers).values({ workspaceId: ws!.id, userId, role: "OWNER" });
@@ -99,10 +99,34 @@ export async function createWorkspace(userId: string, name: string) {
   return ws!;
 }
 
+/** 개인용 워크스페이스. 없으면 만든다 (가입한 뒤 처음 화면을 열 때) */
+export async function personalWorkspace(userId: string): Promise<typeof t.workspaces.$inferSelect> {
+  const find = () => db.query.workspaces.findFirst({ where: and(eq(t.workspaces.ownerId, userId), eq(t.workspaces.personal, true)) });
+  const old = await find(); if (old) return old;
+  const [ws] = await db.insert(t.workspaces).values({ name: "개인용", slug: `me-${randomToken(9).toLowerCase().replace(/[^a-z0-9]/g, "")}`, ownerId: userId, personal: true }).onConflictDoNothing().returning();
+  if (!ws) return (await find())!; // 두 화면이 동시에 만들었다
+  await db.insert(t.workspaceMembers).values({ workspaceId: ws.id, userId, role: "OWNER" }).onConflictDoNothing(); return ws;
+}
+/** 고르는 화면에 보여 줄 개수 */
+export async function workspaceCounts(userId: string, ids: { id: string; personal: boolean }[]) {
+  return Promise.all(ids.map(async (w) => {
+    const [[a], [b], [c]] = await Promise.all([
+      db.select({ n: count() }).from(t.servers).where(and(ne(t.servers.status, "DELETED"), w.personal ? and(eq(t.servers.ownerId, userId), isNull(t.servers.workspaceId)) : eq(t.servers.workspaceId, w.id))),
+      db.select({ n: count() }).from(t.dnsZones).where(w.personal ? and(eq(t.dnsZones.ownerId, userId), isNull(t.dnsZones.workspaceId)) : eq(t.dnsZones.workspaceId, w.id)),
+      db.select({ n: count() }).from(t.workspaceMembers).where(eq(t.workspaceMembers.workspaceId, w.id)),
+    ]);
+    return { id: w.id, servers: a!.n, domains: b!.n, members: c!.n };
+  }));
+}
+/** 서버와 도메인에 적을 값. 개인용은 비워 둔다 */
+export async function workspaceTarget(workspaceId: string | null | undefined, user: { id: string }, min: WorkspaceRole = "MEMBER"): Promise<string | null> {
+  if (!workspaceId) return null; const { ws } = await wsAccess(workspaceId, user, min); return ws.personal ? null : ws.id;
+}
+/** 내가 함께 쓰는 워크스페이스 (개인용은 빼고) */
 export async function myWorkspaces(userId: string) {
   const rows = await db.select({ ws: t.workspaces, role: t.workspaceMembers.role })
     .from(t.workspaceMembers).innerJoin(t.workspaces, eq(t.workspaces.id, t.workspaceMembers.workspaceId))
-    .where(eq(t.workspaceMembers.userId, userId)).orderBy(desc(t.workspaces.createdAt));
+    .where(and(eq(t.workspaceMembers.userId, userId), eq(t.workspaces.personal, false))).orderBy(desc(t.workspaces.createdAt));
   return rows.map((r) => ({ ...r.ws, role: r.role }));
 }
 
@@ -124,10 +148,10 @@ export async function workspaceDetail(workspaceId: string, user: { id: string; r
   const invites = atLeast(role, "ADMIN") ? await db.select({ id: t.workspaceInvites.id, email: t.workspaceInvites.email, role: t.workspaceInvites.role, expiresAt: t.workspaceInvites.expiresAt })
     .from(t.workspaceInvites).where(and(eq(t.workspaceInvites.workspaceId, workspaceId))) : [];
   const servers = await db.select({ id: t.servers.id, name: t.servers.name, category: t.servers.category, status: t.servers.status, ownerId: t.servers.ownerId, expiresAt: t.servers.expiresAt })
-    .from(t.servers).where(and(eq(t.servers.workspaceId, workspaceId)));
-  const zones = await db.select({ id: t.dnsZones.id, name: t.dnsZones.name, status: t.dnsZones.status }).from(t.dnsZones).where(eq(t.dnsZones.workspaceId, workspaceId));
+    .from(t.servers).where(ws.personal ? and(eq(t.servers.ownerId, ws.ownerId), isNull(t.servers.workspaceId)) : eq(t.servers.workspaceId, workspaceId));
+  const zones = await db.select({ id: t.dnsZones.id, name: t.dnsZones.name, status: t.dnsZones.status }).from(t.dnsZones).where(ws.personal ? and(eq(t.dnsZones.ownerId, ws.ownerId), isNull(t.dnsZones.workspaceId)) : eq(t.dnsZones.workspaceId, workspaceId));
   return {
-    id: ws.id, name: ws.name, slug: ws.slug, plan: ws.plan, role,
+    id: ws.id, name: ws.name, slug: ws.slug, plan: ws.plan, personal: ws.personal, role,
     policy: { ipAllowlist: ws.ipAllowlist, require2fa: ws.require2fa, ssoEnforced: ws.ssoEnforced },
     members: members.map((m) => ({ ...m, email: atLeast(role, "ADMIN") || m.id === user.id ? m.email : null })),
     invites: invites.filter((i) => i.expiresAt > new Date()),
@@ -147,6 +171,7 @@ export async function renameWorkspace(workspaceId: string, user: { id: string },
 /** 초대 메일. 이미 가입한 사람이면 링크로 바로 들어오고, 아니면 가입 뒤 들어온다 */
 export async function inviteMember(workspaceId: string, actor: { id: string; name: string }, email: string, role: WorkspaceRole, ip?: string) {
   const { ws, role: mine } = await wsAccess(workspaceId, actor, "ADMIN");
+  if (ws.personal) throw new Error("개인용은 혼자 쓰는 곳이에요. 함께 쓰려면 새 워크스페이스를 만들어 주세요.");
   if (role === "OWNER") throw new Error("소유자는 초대할 수 없어요. 들어온 뒤 소유권을 넘겨 주세요.");
   if (role === "ADMIN" && mine !== "OWNER") throw new Error("관리자는 소유자만 초대할 수 있어요.");
   const addr = email.trim().toLowerCase();
@@ -206,8 +231,8 @@ export async function moveServer(serverId: string, user: { id: string }, workspa
   const s = await db.query.servers.findFirst({ where: eq(t.servers.id, serverId) });
   if (!s || s.status === "DELETED") throw new Error("서버를 찾을 수 없어요.");
   if (s.ownerId !== user.id) throw new Error("서버 소유자만 옮길 수 있어요.");
-  if (workspaceId) await wsAccess(workspaceId, user, "MEMBER");
-  const from = s.workspaceId;
+  workspaceId = await workspaceTarget(workspaceId, user);
+  const from = s.workspaceId; if (from === workspaceId) return;
   await db.update(t.servers).set({ workspaceId }).where(eq(t.servers.id, serverId));
   if (from) await audit(from, user.id, "server.removed", { target: serverId, meta: { name: s.name }, ip });
   if (workspaceId) await audit(workspaceId, user.id, "server.added", { target: serverId, meta: { name: s.name }, ip });

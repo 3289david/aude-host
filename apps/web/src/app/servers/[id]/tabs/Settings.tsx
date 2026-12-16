@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
-import { api, dt } from "@/lib/api";
-import { Button, Card, Input, Toggle, useApi, useAction, Copy, Badge, cx } from "@/components/ui";
+import { api } from "@/lib/api";
+import { Fold, Folds } from "@/components/Fold";
+import { Button, Input, Toggle, useApi, useAction, Copy, cx } from "@/components/ui";
 import type { TabProps } from "../types";
 import { Schedules } from "./Schedules";
 import { ShowcaseCard } from "./ShowcaseCard";
@@ -22,20 +23,20 @@ export function General(p: TabProps) {
   const [name, setName] = useState(s.name);
   const [mmsg, setMmsg] = useState(s.maintenanceMsg ?? "");
   return (
-    <div className="space-y-5">
-      <Card title="서버 이름">
+    <Folds>
+      <Fold title="서버 이름" value={s.name} button="바꾸기">
         <div className="flex gap-2"><Input value={name} onChange={(e) => setName(e.target.value)} /><Button disabled={!name.trim() || name === s.name} onClick={() => patch({ name })}>저장</Button></div>
-      </Card>
-      <Card title="유지보수 모드">
+      </Fold>
+      <Fold title="유지보수 모드" sub="상태 페이지에 안내를 띄워요." value={s.maintenance ? "켜짐" : "꺼짐"}>
         <Toggle checked={s.maintenance} onChange={(v) => patch({ maintenance: v }, v ? "유지보수 모드를 켰어요." : "유지보수 모드를 껐어요.")} label="켜면 상태 페이지에 안내가 떠요" />
         <div className="mt-4 flex gap-2"><Input value={mmsg} onChange={(e) => setMmsg(e.target.value)} placeholder="안내 문구 (예: 업데이트 중)" /><Button variant="subtle" onClick={() => patch({ maintenanceMsg: mmsg || null })}>저장</Button></div>
-      </Card>
+      </Fold>
       {(s.category === "APP" || s.category === "GENERAL") && (
-        <Card title="정적 파일 서버">
+        <Fold title="정적 파일 서버" sub="HTML 파일을 그대로 보여 줘요." value={s.staticMode ? "켜짐" : "꺼짐"}>
           <Toggle checked={s.staticMode} onChange={(v) => patch({ staticMode: v })} label="HTML 파일을 그대로 보여 줘요" />
-        </Card>
+        </Fold>
       )}
-    </div>
+    </Folds>
   );
 }
 
@@ -43,31 +44,22 @@ export function General(p: TabProps) {
 export function Automation(p: TabProps) {
   const { s } = p;
   const { patch } = usePatch(p);
-  const canSet = s.permissions.settings;
-  const canSchedule = s.permissions.schedules && s.backend === "PTERODACTYL";
   return (
-    <div className="space-y-5">
-      {canSet && <>
+    <Folds>
       {/* 멈추면 다시 켜기: 갑자기 꺼짐 + 1분마다 응답 확인, 둘 다 한 스위치로 */}
-      <Card title="서버가 멈췄을 때" actions={s.healthcheck.lastAt ? <span className="text-xs text-muted">마지막 확인 {dt(s.healthcheck.lastAt)} · {s.healthcheck.lastOk ? <Badge tone="ok">정상</Badge> : <Badge tone="bad">응답 없음</Badge>}</span> : undefined}>
+      <Fold title="서버가 멈췄을 때" sub="다시 켜고 이유를 메일로 알려 드려요." value={s.autoRestartCrash || s.healthcheck.autoRestart ? "자동으로 켜기" : "꺼짐"}>
         <p className="mb-4 text-sm text-muted">서버가 멈추면 다시 켜고, 이유를 메일로 알려 드려요.</p>
         <div className="flex flex-col gap-3">
         <Toggle checked={s.autoRestartCrash || s.healthcheck.autoRestart} onChange={(v) => patch({ autoRestartCrash: v, healthcheck: { autoRestart: v } }, v ? "멈추면 자동으로 다시 켜요." : "자동으로 다시 켜기를 껐어요.")} label="멈추면 자동으로 다시 켜기" />
         <Toggle checked={s.crashExplain} onChange={(v) => patch({ crashExplain: v }, v ? "멈추면 AI 가 이유를 메일로 알려 드려요." : "멈춤 이유 메일을 껐어요.")} label="멈추면 AI 가 이유를 메일로 알려 주기" />
         </div>
-      </Card>
+      </Fold>
       <Webhooks serverId={s.id} />
-      </>}
-      {canSchedule && (
-        <div className={cx(canSet && "border-t border-line pt-8")}>
-          <h2 className="mb-1 text-xl font-bold">예약 작업</h2>
-          <p className="mb-5 text-sm text-muted">정한 시간에 자동으로 실행해요.</p>
-          <Schedules {...p} />
-        </div>
-      )}
-    </div>
+    </Folds>
   );
 }
+/** 예약 작업 */
+export const ScheduleTab = (p: TabProps) => <Schedules {...p} />;
 
 /** 상태 페이지: 공개 · 배지 · 디스코드 초대 */
 export function StatusPage(p: TabProps) {
@@ -77,9 +69,9 @@ export function StatusPage(p: TabProps) {
   const origin = typeof window !== "undefined" ? location.origin : "";
   const url = s.statusSlug ? `${origin}/status/${s.statusSlug}` : "";
   return (
-    <div className="space-y-5">
+    <Folds>
       {s.category === "MINECRAFT" && <ShowcaseCard serverId={s.id} />}
-      <Card title="공개 상태 페이지">
+      <Fold title="공개 상태 페이지" sub="서버가 켜져 있는지 누구나 볼 수 있어요." value={s.statusPublic ? "공개" : "비공개"}>
         <Toggle checked={s.statusPublic} onChange={(v) => patch({ statusPublic: v }, v ? "상태 페이지를 공개했어요." : "상태 페이지를 닫았어요.")} label="누구나 볼 수 있게 공개" />
         {s.statusPublic && s.statusSlug && (
           <div className="mt-5 space-y-3 text-sm">
@@ -91,11 +83,11 @@ export function StatusPage(p: TabProps) {
             </div>}
           </div>
         )}
-      </Card>
-      <Card title="디스코드 참여 버튼">
+      </Fold>
+      <Fold title="디스코드 참여 버튼" sub="상태 페이지에 초대 링크를 달아요." value={s.discordInvite ? "있음" : "없음"}>
         <div className="flex gap-2"><Input value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="https://discord.gg/xxxx" /><Button onClick={() => patch({ discordInvite: invite || null })}>저장</Button></div>
-      </Card>
-    </div>
+      </Fold>
+    </Folds>
   );
 }
 
@@ -112,7 +104,7 @@ function Webhooks({ serverId }: { serverId: string }) {
   const { run } = useAction();
   const hooks = d.data?.webhooks ?? [];
   return (
-    <Card title="알림 보내기 (웹훅)">
+    <Fold title="알림 보내기 (웹훅)" sub="켜지거나 꺼지면 알려 줘요." value={`${hooks.length}개`}>
       <p className="mb-3 text-sm text-muted">켜지거나 꺼지면 알려 줘요. 디스코드 웹훅도 돼요.</p>
       <div className="flex gap-2"><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://discord.com/api/webhooks/..." /><Button disabled={!url} onClick={() => run("add", async () => { await api(`/api/servers/${serverId}/webhooks`, { body: { url, events: ev } }); setUrl(""); await d.reload(); }, "추가했어요.")}>추가</Button></div>
       <div className="mt-3 flex flex-wrap gap-1.5">{d.data?.events.map((e) => <button key={e} onClick={() => setEv(ev.includes(e) ? ev.filter((x) => x !== e) : [...ev, e])} className={cx("rounded-full border px-3 py-1 text-xs transition", ev.includes(e) ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>{EV[e] ?? e}</button>)}</div>
@@ -127,7 +119,7 @@ function Webhooks({ serverId }: { serverId: string }) {
           ))}
         </div>
       )}
-    </Card>
+    </Fold>
   );
 }
 
@@ -140,8 +132,8 @@ export function Access({ s }: TabProps) {
   const [code, setCode] = useState<{ command: string } | null>(null);
   const [newPw, setNewPw] = useState<string | null>(null);
   return (
-    <div className="space-y-5">
-      <Card title={sftp.data?.kind === "ssh" ? "SSH 접속" : "SFTP 접속"}>
+    <Folds>
+      <Fold title={sftp.data?.kind === "ssh" ? "SSH 접속" : "SFTP 접속"} sub="파일 프로그램으로 파일을 옮겨요." button="보기">
         {sftp.data && (
           <div className="grid gap-2 font-mono text-sm sm:grid-cols-2">
             <div className="rounded-2xl bg-white/[0.04] px-4 py-3"><div className="font-sans text-xs text-muted">주소</div>{sftp.data.host ?? "-"}:{sftp.data.port ?? "-"}</div>
@@ -162,14 +154,14 @@ export function Access({ s }: TabProps) {
         </>) : (
           <div className="mt-4"><Button loading={busy === "ssh"} onClick={() => run("ssh", async () => setCreds(await api(`/api/servers/${s.id}/sftp`, { body: {} })))}>비밀번호 새로 받기</Button>{creds && <div className="mt-2 rounded-2xl bg-white/[0.04] p-3 font-mono text-xs">user {creds.user} · password {creds.password} <Copy text={creds.password} /> · port {creds.port}<div className="font-sans text-warn">지금만 보여요.</div></div>}</div>
         )}
-      </Card>
+      </Fold>
       {s.permissions["console.write"] && (
-        <Card title="SSH">
+        <Fold title="SSH" sub="터미널에서 콘솔에 접속해요." button="보기">
           <p className="text-sm text-muted">터미널에 붙여 넣으면 바로 접속돼요. 5분 동안 한 번 쓸 수 있어요.</p>
           <Button className="mt-3" onClick={() => run("code", async () => setCode(await api(`/api/servers/${s.id}/ssh-code`, { method: "POST" })))}>명령어 받기</Button>
           {code && <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{code.command}</span><Copy text={code.command} /></div>}
-        </Card>
+        </Fold>
       )}
-    </div>
+    </Folds>
   );
 }

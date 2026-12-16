@@ -80,7 +80,7 @@ async function ensurePteroUser(user: UserRow): Promise<number> {
 }
 
 /** 서버 생성 (주문 이행/무료서버) */
-export async function provisionServer(input: { userId: string; planId: string; name: string; eggId?: string; presetId?: string; nodeId?: string }): Promise<ServerRow> {
+export async function provisionServer(input: { userId: string; planId: string; name: string; eggId?: string; presetId?: string; nodeId?: string; workspaceId?: string | null }): Promise<ServerRow> {
   const user = await db.query.users.findFirst({ where: eq(t.users.id, input.userId) });
   const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, input.planId) });
   if (!user || !plan) throw new Error("사용자 또는 플랜이 없어요.");
@@ -97,6 +97,7 @@ export async function provisionServer(input: { userId: string; planId: string; n
     .values({
       name: input.name.slice(0, 60),
       ownerId: user.id,
+      workspaceId: input.workspaceId ?? null,
       planId: plan.id,
       nodeId: node.id,
       eggId: egg.id,

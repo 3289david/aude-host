@@ -35,7 +35,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     (async () => {
       const [{ Terminal }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
       if (disposed || !el.current) return;
-      const term = new Terminal({ convertEol: true, fontSize: 13, fontFamily: "JetBrains Mono, Menlo, monospace", theme: { background: "#0b0d12", foreground: "#e6e8ee" }, scrollback: 5000, disableStdin: true });
+      const term = new Terminal({ convertEol: true, fontSize: 13, fontFamily: "JetBrains Mono, Menlo, Cascadia Mono, Consolas, Malgun Gothic, monospace", theme: { background: "#0b0d12", foreground: "#e6e8ee" }, scrollback: 5000, disableStdin: true });
       const f = new FitAddon();
       term.loadAddon(f);
       term.open(el.current);

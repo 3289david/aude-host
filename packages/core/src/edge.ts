@@ -1,15 +1,13 @@
-// Audest Domains 의 나머지 기능: 저장소 파일로 사이트 열기 · 규칙(캐시, 헤더, 주소 바꾸기) · DDNS · 예비 서버 · 막은 요청 기록
-import { randomBytes } from "node:crypto";
+// Audest Domains 의 나머지 기능: 저장소 파일로 사이트 열기 · 규칙(캐시, 헤더, 주소 바꾸기) · 예비 서버 · 막은 요청 기록
 import { isIP } from "node:net";
 import https from "node:https";
 import http from "node:http";
 import path from "node:path";
-import { db, t, eq, and, asc, desc } from "@aude/db";
+import { db, t, eq, desc } from "@aude/db";
 import type { ZoneExtras } from "@aude/db/schema";
 import { cf } from "./cloudflare";
 import { env } from "./env";
-import { sha256 } from "./security";
-import { assertPublicHost, isPrivateIp } from "./netGuard";
+import { assertPublicHost } from "./netGuard";
 import { hostTaken, HOST_RE } from "./hostnames";
 import { contentType, ownDomains, siteDnsTarget } from "./sites";
 import { webDirect } from "./shieldEdge";
@@ -98,25 +96,6 @@ export async function setRules(zoneId: string, user: U, p: Partial<Rules>) {
     await phase(cfId, "http_request_transform", next.rewrites.map((r) => ({ action: "rewrite", enabled: true, description: `Audest: ${r.from} → ${r.to}`, expression: `http.request.uri.path eq ${q(r.from)}`, action_parameters: { uri: { path: { value: r.to } } } })));
   }
   await saveExtras(z, { rules: next }); return next;
-}
-
-// ───── DDNS: 집 IP 가 바뀌어도 주소가 따라온다 ─────
-export async function listDdns(zoneId: string, user: U) { await zoneAccess(zoneId, user); return db.select({ id: t.zoneDdns.id, hostname: t.zoneDdns.hostname, lastIp: t.zoneDdns.lastIp, lastAt: t.zoneDdns.lastAt }).from(t.zoneDdns).where(eq(t.zoneDdns.zoneId, zoneId)).orderBy(asc(t.zoneDdns.createdAt)); }
-export async function createDdns(zoneId: string, user: U, name: string) {
-  const z = await zoneAccess(zoneId, user, true), cfId = cfz(z), hostname = hostIn(z, name);
-  if ((await listDdns(zoneId, user)).length >= 10) throw new Error("도메인마다 10개까지 만들 수 있어요.");
-  if ((await recordsOf(cfId, hostname)).some((r) => r.type === "CNAME")) throw new Error(`${hostname} 에 CNAME 레코드가 있어요. DNS에서 지운 뒤 다시 해 주세요.`);
-  const key = `dd_${randomBytes(24).toString("base64url")}`, [row] = await db.insert(t.zoneDdns).values({ zoneId, hostname, keyHash: sha256(key) }).onConflictDoNothing().returning(); if (!row) throw new Error("이미 만든 주소예요."); return { key, hostname };
-}
-export async function deleteDdns(zoneId: string, user: U, id: string) { await zoneAccess(zoneId, user, true); await db.delete(t.zoneDdns).where(and(eq(t.zoneDdns.id, id), eq(t.zoneDdns.zoneId, zoneId))); }
-/** 공유기나 컴퓨터가 부른다. 바뀐 것이 없으면 DNS 를 건드리지 않는다 */
-export async function updateDdns(key: string, ip: string): Promise<{ changed: boolean; ip: string; hostname: string }> {
-  const d = await db.query.zoneDdns.findFirst({ where: eq(t.zoneDdns.keyHash, sha256(key)) }), z = d && await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, d.zoneId) });
-  if (!d || !z) throw new Error("없는 키예요."); ip = ip.trim().replace(/^::ffff:(?=\d+\.)/i, ""); if (!isIP(ip) || isPrivateIp(ip)) throw new Error("밖에서 보이는 IP가 아니에요.");
-  if (d.lastIp === ip && d.lastAt && Date.now() - d.lastAt.getTime() < 3600_000) return { changed: false, ip, hostname: d.hostname };
-  const cfId = cfz(z), type = isIP(ip) === 6 ? "AAAA" : "A", have = (await recordsOf(cfId, d.hostname)).filter((r) => r.type === type), same = have[0]?.content === ip;
-  if (!have[0]) await cf("POST", `/zones/${cfId}/dns_records`, { type, name: d.hostname, content: ip, proxied: false, ttl: 60, comment: "Audest DDNS (자동)" }); else if (!same) await cf("PATCH", `/zones/${cfId}/dns_records/${have[0].id}`, { content: ip });
-  await db.update(t.zoneDdns).set({ lastIp: ip, lastAt: new Date() }).where(eq(t.zoneDdns.id, d.id)); return { changed: !same, ip, hostname: d.hostname };
 }
 
 // ───── 예비 서버: 멈추면 다른 IP 로 넘긴다 ─────

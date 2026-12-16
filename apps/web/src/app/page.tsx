@@ -59,7 +59,7 @@ export default async function Home() {
           <p className="fade-up mx-auto mt-6 fp-lead text-white/75">무료로 시작할 수 있고, 만든 서버는 24시간 켜져 있어요.</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
-            <Link href={user ? "/dashboard" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "대시보드" : "요금제 보기"}</Link>
+            <Link href={user ? "/workspaces" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "대시보드" : "요금제 보기"}</Link>
           </div>
         </div>
       </section>
@@ -130,7 +130,7 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_30%_50%,rgba(248,113,113,.12),transparent)]" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-14">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img loading="lazy" decoding="async" src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain [mask-image:radial-gradient(closest-side,#000_72%,transparent)] lg:h-[56vh]" />
+          <img loading="lazy" decoding="async" src="/img/shield/hero.webp" alt="" className="reveal mx-auto h-[30svh] w-auto object-contain lg:h-[56vh]" />
           <div className="reveal text-center lg:text-left">
             <h2 className="fp-h font-extrabold tracking-tight">누가 공격해도<br /><span className="text-grad-accent lg:whitespace-nowrap">서버는 켜져 있어요.</span></h2>
             <p className="mt-6 fp-lead text-white/75">나쁜 접속은 저희가 알아서 막아요. 모든 서버에 무료로 들어 있어요.</p>
@@ -146,8 +146,8 @@ export default async function Home() {
           <h2 className="reveal fp-h font-extrabold tracking-tight">서버와 함께 쓸 수 있어요</h2>
           <div className="mt-5 grid gap-3 md:mt-8 md:grid-cols-4 md:gap-4">
             {[
-              { img: "/img/landing/domain.webp", title: "Audest Domains", text: "도메인을 사고 DNS, 메일, 보안을 한 화면에서 관리해요.", href: domainUrl("/about/domains"), go: "도메인 알아보기" },
-              { img: "/img/database.webp", title: "저장소", text: "S3와 호환되는 파일 저장소예요.", href: "/about/storage", go: "저장소 알아보기" },
+              { img: "/img/domains/hero.webp", title: "Audest Domains", text: "도메인을 사고 DNS, 메일, 보안을 한 화면에서 관리해요.", href: domainUrl("/about/domains"), go: "도메인 알아보기" },
+              { img: "/img/domains/bucket.webp", title: "S3 Storage", text: "S3와 호환되는 파일 저장소예요.", href: "/about/storage", go: "저장소 알아보기" },
               { img: "/img/apps.webp", title: "Audest Business", text: "팀원과 서버를 함께 관리해요. 회사는 SSO와 접속 제한도 쓸 수 있어요.", href: businessUrl("/about/business"), go: "기업 기능 알아보기" },
               { img: "/img/discord-bot.webp", title: "디스코드에서 관리", text: "디스코드 채팅창에서 서버를 켜고 끄고, 콘솔 명령과 백업까지 할 수 있어요.", href: "/docs/discord-manage", go: "사용 방법 보기" },
             ].map((x) => (

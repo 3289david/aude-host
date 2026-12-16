@@ -10,7 +10,7 @@ export const metadata = {
 const PILLARS = [
   { img: "/img/thumb/minecraft.webp", title: "서버", text: "게임, 봇, 웹사이트를 24시간 켜 둬요." },
   { img: "/img/shield/hero.webp", title: "보안", text: "서버와 웹사이트로 오는 공격을 막아요." },
-  { img: "/img/landing/domain.webp", title: "도메인", text: "도메인을 사고 메일까지 써요." },
+  { img: "/img/domains/hero.webp", title: "도메인", text: "도메인을 사고 메일까지 써요." },
   { img: "/img/apps.webp", title: "팀 · 회사", text: "팀원과 역할을 나눠 관리해요." },
 ];
 

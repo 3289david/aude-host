@@ -302,6 +302,20 @@
       "when": 1797550000000,
       "tag": "0042_domain_edge",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0043_domain_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797610000000,
+      "tag": "0044_personal_workspace",
+      "breakpoints": true
     }
   ]
 }

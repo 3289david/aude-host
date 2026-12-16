@@ -489,8 +489,9 @@ export const coupons = pgTable("coupons", {
 });
 
 export type OrderPayload = {
-  /** 도메인 주문 */
+  /** 도메인 주문. 여러 개면 domains, domain 은 첫 번째 */
   domain?: string;
+  domains?: string[];
   years?: number;
   /** 이미 산 도메인 연장 */
   renewZoneId?: string;
@@ -1075,6 +1076,8 @@ export const workspaces = pgTable("workspaces", {
   ownerId: text("owner_id").notNull().references(() => users.id),
   /** TEAM | ENTERPRISE */
   plan: text("plan").notNull().default("TEAM"),
+  /** 가입하면 하나씩 생기는 개인용. 혼자만 쓰고, 이 안의 서버와 도메인은 workspace_id 가 비어 있다 */
+  personal: boolean("personal").notNull().default(false),
   /** 켜면 이 회사 이메일 도메인 사람은 SSO 로만 로그인 */
   ssoEnforced: boolean("sso_enforced").notNull().default(false),
   /** 비어 있으면 제한 없음. 있으면 이 IP(대역)에서만 워크스페이스 서버를 관리 */
@@ -1151,6 +1154,8 @@ export const dnsZones = pgTable("dns_zones", {
   status: text("status").notNull().default("PENDING"),
   nameServers: text("name_servers").array().notNull().default([]),
   purchased: boolean("purchased").notNull().default(false),
+  /** 주인인지 확인한 때. 산 도메인은 없어도 된다 */
+  verifiedAt: ts("verified_at"),
   expiresAt: ts("expires_at"),
   autoRenew: boolean("auto_renew").notNull().default(false),
   /** 방화벽 · 속도 제한 · 리디렉션 · 상태 확인 설정 (이걸로 Cloudflare 규칙을 만든다) */
@@ -1168,6 +1173,8 @@ export type ZoneExtras = {
   failover?: { primary: string; backup: string; active: boolean; count: number };
   /** 등록 업체의 도메인 번호 */
   registrarId?: number;
+  /** 이 도메인을 산 주문 */
+  orderId?: string;
   /** 관리 잠금: 켜져 있으면 설정을 바꿀 수 없다 */
   protect?: boolean;
   /** 이전 잠금 (없으면 켜진 것으로 본다) */
@@ -1399,4 +1406,5 @@ export const storageParts = pgTable("storage_parts", { id: id(), uploadId: text(
 export const storageAccounts = pgTable("storage_accounts", { userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), owed: doublePrecision("owed").notNull().default(0), measuredAt: ts("measured_at").notNull().defaultNow(), paidAt: ts("paid_at").notNull().defaultNow(), unpaidSince: ts("unpaid_since") });
 /** 저장소의 파일을 손님 도메인으로 여는 사이트 */
 export const bucketSites = pgTable("bucket_sites", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), bucketId: text("bucket_id").notNull().references(() => storageBuckets.id, { onDelete: "cascade" }), hostname: text("hostname").notNull(), /** 이 폴더만 연다 ("" 또는 "site/") */ prefix: text("prefix").notNull().default(""), spa: boolean("spa").notNull().default(false), recordId: text("record_id"), createdAt: createdAt() }, (tb) => [uniqueIndex("bucket_sites_host").on(tb.hostname), index("bucket_sites_bucket").on(tb.bucketId)]);
-export const zoneDdns = pgTable("zone_ddns", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), hostname: text("hostname").notNull(), keyHash: text("key_hash").notNull(), lastIp: text("last_ip"), lastAt: ts("last_at"), createdAt: createdAt() }, (tb) => [uniqueIndex("zone_ddns_host").on(tb.hostname), uniqueIndex("zone_ddns_key").on(tb.keyHash)]);
+/** 소유 확인을 기다리는 도메인. token 은 사람마다 다르고 확인하면 지워진다 */
+export const domainClaims = pgTable("domain_claims", { id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }), name: text("name").notNull(), token: text("token").notNull(), emailHash: text("email_hash"), emailTo: text("email_to"), emailExpiresAt: ts("email_expires_at"), expiresAt: ts("expires_at").notNull(), createdAt: createdAt() }, (tb) => [uniqueIndex("domain_claims_user_name").on(tb.userId, tb.name)]);

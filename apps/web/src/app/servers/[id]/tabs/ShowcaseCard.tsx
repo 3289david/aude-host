@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { Button, Card, Toggle, useApi, useAction, cx } from "@/components/ui";
+import { Fold } from "@/components/Fold";
+import { Button, Toggle, useApi, useAction, cx } from "@/components/ui";
 
 type D = { on: boolean; description: string; tags: string[]; allTags: string[] };
 
@@ -17,7 +18,7 @@ export function ShowcaseCard({ serverId }: { serverId: string }) {
     on ? (q.data!.on ? "소개를 고쳤어요." : "서버 둘러보기에 올렸어요.") : "목록에서 내렸어요.");
   const toggle = (x: string) => setTags((v) => (v.includes(x) ? v.filter((y) => y !== x) : v.length >= 5 ? v : [...v, x]));
   return (
-    <Card title="서버 둘러보기에 올리기">
+    <Fold title="서버 둘러보기" sub="같이 놀 사람을 모아요." value={q.data.on ? "올라가 있음" : "올리지 않음"}>
       <p className="mb-4 text-sm text-muted">켜면 <a href="/showcase" target="_blank" className="underline">서버 둘러보기</a> 페이지에 서버 이름 · 소개 · 접속 주소 · 지금 접속자 수가 보여요. 같이 놀 사람을 모을 때 좋아요.</p>
       <textarea value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} rows={3} placeholder="어떤 서버인지 소개해 주세요 (예: 친구들이랑 하는 1.21 야생 서버, 누구나 환영해요)"
         className="w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 text-sm outline-none focus:border-accent" />
@@ -30,6 +31,6 @@ export function ShowcaseCard({ serverId }: { serverId: string }) {
         <Toggle checked={q.data.on} onChange={(v) => void save(v)} label={q.data.on ? "목록에 올라가 있어요" : "목록에 올리기"} />
         {q.data.on && <Button size="sm" variant="subtle" loading={busy === "sc"} disabled={desc === q.data.description && tags.join() === q.data.tags.join()} onClick={() => void save(true)}>소개 저장</Button>}
       </div>
-    </Card>
+    </Fold>
   );
 }

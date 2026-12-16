@@ -10,11 +10,15 @@ export const GET = route(async (req) => {
   const u = (await requireUser()).id, q = (k: string) => req.nextUrl.searchParams.get(k) || undefined;
   return run(async () => {
     if (q("s") === "keys") return { keys: await S.listKeys(u), buckets: (await S.listBuckets(u)).map((b) => b.name), endpoint: s3Url() };
+    if (q("s") === "info") {
+      const b = await S.bucketBy(q("bucket") ?? "", u), n = (await S.listBuckets(u)).find((x) => x.id === b.id)!;
+      return { name: b.name, public: b.public, cors: b.cors, expireDays: b.expireDays, createdAt: b.createdAt, files: n.files, bytes: n.bytes, endpoint: s3Url() };
+    }
     if (q("bucket")) {
       const b = await S.bucketBy(q("bucket")!, u), l = await S.list(b, { prefix: q("prefix"), delimiter: q("all") ? undefined : "/", after: q("after") ? S.fromToken(q("after")!) : undefined, max: 200 });
-      return { bucket: { name: b.name, public: b.public, cors: b.cors, expireDays: b.expireDays }, folders: l.folders, files: l.files.map((o) => ({ key: o.key, size: o.size, type: o.type, createdAt: o.createdAt, ...(b.public ? { url: S.publicUrl(b.name, o.key) } : {}), ...(o.type.startsWith("image/") && o.type !== "image/svg+xml" && o.size < 5_000_000 ? { thumb: S.signUrl(u, "GET", b.name, o.key, 3600) } : {}) })), next: l.truncated ? S.tokenOf(l.next) : null };
+      return { bucket: { name: b.name, public: b.public }, endpoint: s3Url(), folders: l.folders, files: l.files.map((o) => ({ key: o.key, size: o.size, type: o.type, etag: o.etag, createdAt: o.createdAt, ...(b.public ? { url: S.publicUrl(b.name, o.key) } : {}), ...(o.type.startsWith("image/") && o.type !== "image/svg+xml" && o.size < 5_000_000 ? { thumb: S.signUrl(u, "GET", b.name, o.key, 3600) } : {}) })), next: l.truncated ? S.tokenOf(l.next) : null };
     }
-    return { buckets: (await S.listBuckets(u)).map((b) => ({ name: b.name, public: b.public, files: b.files, bytes: b.bytes, createdAt: b.createdAt })), used: await S.usedBytes(u), bill: await storageBill(u) };
+    return { buckets: (await S.listBuckets(u)).map((b) => ({ name: b.name, public: b.public, files: b.files, bytes: b.bytes, createdAt: b.createdAt })), used: await S.usedBytes(u), bill: await storageBill(u), endpoint: s3Url() };
   });
 });
 const s = (n: number) => z.string().min(1).max(n), keyed = { bucket: s(63), key: s(1024) };

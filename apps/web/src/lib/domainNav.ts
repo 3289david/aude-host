@@ -4,7 +4,7 @@ import type { SideItem } from "@/components/SideNav";
 export const domainNav = (id: string, home: string, back: string): SideItem[] => {
   const at = (tab: string) => `/domains/${id}?tab=${tab}`;
   return [
-    { href: home, label: back, icon: "back", exact: true }, { href: `/domains/${id}`, label: "개요", icon: "home", tabs: true }, { href: at("dns"), label: "DNS", icon: "dns" }, { href: at("security"), label: "보안", icon: "shield" }, { href: at("redirects"), label: "규칙", icon: "list" },
-    { href: at("speed"), label: "속도 · HTTPS", icon: "pulse" }, { href: at("backup"), label: "예비 서버", icon: "servers" }, { href: at("ddns"), label: "집 IP 연결", icon: "link" }, { href: at("mail"), label: "메일", icon: "mail" }, { href: at("analytics"), label: "통계", icon: "clock" }, { href: at("care"), label: "등록 · 보호", icon: "lock" },
+    { href: home, label: back, icon: "back", exact: true }, { href: `/domains/${id}`, label: "개요", icon: "home", tabs: true }, { href: at("dns"), label: "DNS", icon: "dns" }, { href: at("security"), label: "보안", icon: "shield" }, { href: at("log"), label: "막은 요청", icon: "queue" }, { href: at("redirects"), label: "규칙", icon: "list" },
+    { href: at("speed"), label: "속도 · HTTPS", icon: "pulse" }, { href: at("backup"), label: "예비 서버", icon: "servers" }, { href: at("mail"), label: "메일", icon: "mail" }, { href: at("analytics"), label: "통계", icon: "clock" }, { href: at("care"), label: "등록 · 보호", icon: "lock" },
   ];
 };

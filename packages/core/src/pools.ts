@@ -152,7 +152,7 @@ function checkFits(pool: Spec, used: Spec, want: Spec) {
 }
 
 /** 풀 안에서 서버 생성. 서버마다 숨은 플랜(가격 0)을 만들어 기존 생성/제한 로직을 그대로 쓴다. */
-export async function createPoolServer(input: { userId: string; poolId: string; name: string; category: typeof t.servers.$inferSelect["category"]; eggId?: string; presetId?: string } & Spec) {
+export async function createPoolServer(input: { userId: string; poolId: string; name: string; category: typeof t.servers.$inferSelect["category"]; eggId?: string; presetId?: string; workspaceId?: string | null } & Spec) {
   const { pool } = await poolAccess(input.userId, input.poolId);
   if (pool.expiresAt < new Date()) throw new Error("만료된 사양이에요. 먼저 갱신하세요.");
   const want: Spec = { memoryMb: input.memoryMb, diskMb: input.diskMb, cpuPercent: input.cpuPercent };
@@ -173,7 +173,7 @@ export async function createPoolServer(input: { userId: string; poolId: string; 
     priceKrw: 0, isFree: false, active: false, eggId: egg.id,
   }).returning();
   if (!plan) throw new Error("서버 구성 생성 실패");
-  const server = await provisionServer({ userId: input.userId, planId: plan.id, name: input.name, eggId: egg.id, presetId: input.presetId });
+  const server = await provisionServer({ userId: input.userId, planId: plan.id, name: input.name, eggId: egg.id, presetId: input.presetId, workspaceId: input.workspaceId });
   await db.update(t.servers).set({ poolId: pool.id, expiresAt: pool.expiresAt }).where(eq(t.servers.id, server.id));
   // 공유받은 사람이 만든 서버는 사양 소유자도 관리할 수 있게 관리자로 넣는다
   if (pool.ownerId !== input.userId) await db.insert(t.serverMembers).values({ serverId: server.id, userId: pool.ownerId, role: "ADMIN" }).onConflictDoNothing();

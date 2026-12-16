@@ -19,22 +19,14 @@ export function ReviewBox() {
     const m = q.data?.mine;
     if (m) { setRating(m.rating); setBody(m.body); setLabel(m.label ?? ""); setStory(m.story ?? ""); setMore(!!m.story); }
   }, [q.data?.mine]);
-  // 이벤트 화면의 '후기 쓰기' 로 오면 바로 열어 준다
-  useEffect(() => { if (window.location.hash === "#review") setOpen(true); }, []);
-  if (!q.data?.canWrite) return null;
+  if (!q.data) return <div className="skeleton h-40" />;
+  if (!q.data.canWrite) return <p className="py-8 text-center text-muted">서버를 만든 뒤에 쓸 수 있어요.</p>;
   const mine = q.data.mine;
   const state = !mine ? null : mine.hidden ? "공개하지 않기로 했어요" : mine.featured ? "고객 사례로 소개되고 있어요" : mine.approved ? "후기 페이지에 올라가 있어요" : "운영자가 확인하고 있어요";
   const save = () => run("save", async () => {
     await api("/api/reviews", { body: { rating, body, label: label || undefined, story: story || undefined } });
     setOpen(false); await q.reload();
   }, mine ? "고쳤어요. 확인 후 다시 올라가요." : "고마워요! 확인 후 후기 페이지에 올라가요.");
-
-  if (!mine && !open) return (
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-white/[0.02] px-6 py-4">
-      <h2 className="font-bold">써 보니 어땠나요?</h2>
-      <div className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => { setRating(n); setOpen(true); }} aria-label={`${n}점 주기`} className="text-2xl text-white/20 transition hover:scale-110 hover:text-[#ffd166]">★</button>)}</div>
-    </section>
-  );
 
   if (mine && !open) {
     return (
@@ -48,7 +40,7 @@ export function ReviewBox() {
   }
 
   return (
-    <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
+    <section>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
           <h2 className="text-lg font-bold">{mine ? "내 후기 고치기" : "써 보니 어땠나요?"}</h2>
@@ -72,7 +64,7 @@ export function ReviewBox() {
         <button onClick={() => setMore(true)} className="mt-2 text-sm text-accent hover:text-white">더 길게 쓰기</button>
       )}
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-        {<button onClick={() => setOpen(false)} className="rounded-full px-4 py-2 text-sm text-muted hover:text-white">닫기</button>}
+        {mine && <button onClick={() => setOpen(false)} className="rounded-full px-4 py-2 text-sm text-muted hover:text-white">닫기</button>}
         {mine && <button disabled={!!busy} onClick={() => void run("del", async () => { await api("/api/reviews", { method: "DELETE" }); setBody(""); setLabel(""); setStory(""); setOpen(false); await q.reload(); }, "지웠어요.")} className="rounded-full border border-line px-4 py-2 text-sm text-muted hover:text-bad">지우기</button>}
         <button disabled={busy === "save" || body.trim().length < 10} onClick={() => void save()} className="rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a] disabled:opacity-40">{mine ? "고치기" : "남기기"}</button>
       </div>

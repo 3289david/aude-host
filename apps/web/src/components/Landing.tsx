@@ -58,11 +58,11 @@ export function Grid({ id, title, items }: { id?: string; title: string; items: 
   );
 }
 
-export function Steps({ id, title, items }: { id?: string; title: string; items: [string, string][] }) {
+export function Steps({ id, title, items }: { id?: string; title: string; items: [title: string, text: string, img?: string][] }) {
   return (
     <section id={id} className="mx-auto max-w-6xl scroll-mt-20 px-5 py-14 md:py-20">
       <h2 className="reveal text-center text-3xl font-extrabold tracking-tight md:text-[2.6rem]">{title}</h2>
-      <ol className="mt-10 grid gap-8 md:grid-cols-3">{items.map(([t, d], i) => <li key={t} className="reveal relative"><span className="text-6xl font-black text-accent/30">{i + 1}</span><h3 className="mt-2 text-xl font-bold">{t}</h3><p className="mt-1.5 text-muted">{d}</p></li>)}</ol>
+      <ol className="mt-10 grid gap-8 md:grid-cols-3">{items.map(([t, d, img], i) => <li key={t} className="reveal relative">{/* eslint-disable-next-line @next/next/no-img-element */}{img && <img loading="lazy" decoding="async" src={img} alt="" className="mb-5 aspect-[4/3] w-full rounded-3xl border border-white/10 object-cover" />}<span className="text-6xl font-black text-accent/30">{i + 1}</span><h3 className="mt-2 text-xl font-bold">{t}</h3><p className="mt-1.5 text-muted">{d}</p></li>)}</ol>
     </section>
   );
 }

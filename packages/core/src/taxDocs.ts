@@ -25,7 +25,7 @@ const ITEM: Record<string, string> = {
 };
 const METHOD: Record<string, string> = { BANK_TRANSFER: "무통장 입금", GROBLE: "카드", CRYPTO: "가상화폐", POINTS: "포인트", FREE: "무료" };
 
-export const itemName = (o: Pick<OrderRow, "type" | "payload">) => `${ITEM[o.type] ?? o.type}${o.payload?.serverName ? ` · ${o.payload.serverName}` : ""}${o.payload?.domain ? ` · ${o.payload.domain} (${o.payload.years ?? 1}년)` : ""}`;
+export const itemName = (o: Pick<OrderRow, "type" | "payload">) => `${ITEM[o.type] ?? o.type}${o.payload?.serverName ? ` · ${o.payload.serverName}` : ""}${o.payload?.domain ? ` · ${o.payload.domain}${(o.payload.domains?.length ?? 0) > 1 ? ` 외 ${o.payload.domains!.length - 1}개` : ""} (${o.payload.years ?? 1}년)` : ""}`;
 export const methodName = (m: string) => METHOD[m] ?? m;
 /** 문서 번호: 날짜 + 주문 앞 8자리 */
 export const docNo = (o: Pick<OrderRow, "id" | "paidAt" | "createdAt">) => `AH-${(o.paidAt ?? o.createdAt).toISOString().slice(0, 10).replace(/-/g, "")}-${o.id.slice(0, 8).toUpperCase()}`;

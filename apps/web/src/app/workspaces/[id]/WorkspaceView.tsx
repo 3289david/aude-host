@@ -1,10 +1,9 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api, dt } from "@/lib/api";
 import { navTo } from "@/components/TopLoader";
-import { Button, Input, Loading, useApi, useAction, cx, ask, Badge, Toggle, Select } from "@/components/ui";
+import { Button, Input, Loading, Modal, useApi, useAction, cx, ask, Badge, Toggle, Select } from "@/components/ui";
 import { SsoSettings } from "./SsoSettings";
 import { Apps } from "./Apps";
 import { Hooks } from "./Hooks";
@@ -12,7 +11,7 @@ import { Locked } from "./Locked";
 
 type Role = "OWNER" | "ADMIN" | "MEMBER" | "BILLING" | "VIEWER";
 type Detail = {
-  id: string; name: string; slug: string; plan: string; role: Role;
+  id: string; name: string; slug: string; plan: string; personal: boolean; role: Role;
   policy: { ipAllowlist: string[]; require2fa: boolean; ssoEnforced: boolean };
   members: { id: string; name: string; email: string | null; role: Role; totp: boolean; joinedAt: string }[];
   invites: { id: string; email: string; role: Role; expiresAt: string }[];
@@ -41,26 +40,27 @@ type Tab = "members" | "servers" | "apps" | "security" | "audit";
 
 export function WorkspaceView({ id }: { id: string }) {
   const d = useApi<Detail>(`/api/workspaces/${id}`);
-  const [tab, setTab] = useState<Tab>("members");
+  const [tab, setTab] = useState<Tab>(useSearchParams().get("tab") === "settings" ? "members" : "servers");
   if (!d.data) return <Loading error={d.error} />;
   const w = d.data;
   const admin = RANK[w.role] >= RANK.ADMIN, biz = w.plan === "ENTERPRISE";
-  const tabs: [Tab, string][] = [["members", "멤버"], ["servers", "서버 · 도메인"], ...(admin ? [["apps", "서비스 로그인"], ["security", "보안"], ["audit", "감사 기록"]] as [Tab, string][] : [])];
+  const shown = w.personal ? "servers" : tab;
+  const tabs: [Tab, string][] = [["servers", "홈"], ...(w.personal ? [] : [["members", "멤버"]] as [Tab, string][]), ...(admin && !w.personal ? [["apps", "서비스 로그인"], ["security", "보안"], ["audit", "감사 기록"]] as [Tab, string][] : [])];
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4">
         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/20 text-2xl font-black text-[#c4b5fd]">{w.name.slice(0, 1)}</span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-2xl font-extrabold">{w.name}<Badge tone={biz ? "brand" : "muted"}>{biz ? "기업" : "팀"}</Badge></div>
-          <div className="text-sm text-muted">내 역할: {ROLE[w.role]} · 멤버 {w.members.length}명 · 서버 {w.servers.length}개 · 도메인 {w.zones.length}개</div>
+          <div className="flex items-center gap-2 text-2xl font-extrabold">{w.name}<Badge tone={biz ? "brand" : "muted"}>{biz ? "기업" : w.personal ? "나만" : "팀"}</Badge></div>
+          <div className="text-sm text-muted">{!w.personal && `내 역할: ${ROLE[w.role]} · 멤버 ${w.members.length}명 · `}서버 {w.servers.length}개 · 도메인 {w.zones.length}개</div>
         </div>
-        <div className="flex rounded-full border border-line bg-white/[0.03] p-1 text-sm">
+        {!w.personal && <div className="no-bar flex max-w-full overflow-x-auto rounded-full border border-line bg-white/[0.03] p-1 text-sm">
           {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx("rounded-full px-4 py-2 font-semibold transition", tab === k ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{l}</button>)}
-        </div>
+        </div>}
       </div>
-      <div key={tab} className="tab-in-r space-y-5">
-        {tab === "members" && <Members w={w} reload={d.reload} />}
-        {tab === "servers" && <Servers w={w} reload={d.reload} />}
+      <div key={shown} className="tab-in-r space-y-5">
+        {shown === "members" && <Members w={w} reload={d.reload} />}
+        {shown === "servers" && <Servers w={w} reload={d.reload} />}
         {tab === "security" && <><Policy w={w} reload={d.reload} />{biz ? <SsoSettings workspaceId={w.id} canEdit={admin} /> : <Locked title="회사 SSO와 접속 IP 제한" text="직원이 회사 계정으로 로그인하게 하고, 정해진 IP에서만 서버를 관리하게 할 수 있어요." />}</>}
         {tab === "apps" && <Apps workspaceId={w.id} />}
         {tab === "audit" && <>{biz ? <Hooks workspaceId={w.id} /> : <Locked title="감사 기록 내보내기" text="기록을 1년 동안 보관하고, CSV로 받거나 회사의 보안 시스템으로 보낼 수 있어요." />}<Audit id={w.id} /></>}
@@ -69,20 +69,20 @@ export function WorkspaceView({ id }: { id: string }) {
   );
 }
 
-function Box({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
-  return <section className="rounded-3xl border border-line bg-white/[0.02] p-6"><h2 className="text-lg font-bold">{title}</h2>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}<div className="mt-5">{children}</div></section>;
+function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
+  return <section className="rounded-3xl border border-line bg-white/[0.02] p-6"><div className="flex items-center justify-between gap-4"><h2 className="text-lg font-bold">{title}</h2>{actions}</div>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}<div className="mt-5">{children}</div></section>;
 }
 
 function Members({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
   const router = useRouter();
   const { busy, run } = useAction();
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("MEMBER");
+  const [role, setRole] = useState<Role>("MEMBER"), [win, setWin] = useState(false);
   const admin = RANK[w.role] >= RANK.ADMIN;
   return (
     <>
       {admin && (
-        <Box title="멤버 초대" sub="초대 메일을 보내요.">
+        <Modal open={win} onClose={() => setWin(false)} title="멤버 초대">
           <div className="flex flex-wrap gap-2">
             <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="이메일" type="email" className="min-w-[220px] flex-1" />
             <Select aria-label="역할" className="!w-32" value={role} onChange={(e) => setRole(e.target.value as Role)}>
@@ -101,9 +101,9 @@ function Members({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
               ))}
             </ul>
           )}
-        </Box>
+        </Modal>
       )}
-      <Box title={`멤버 ${w.members.length}명`}>
+      <Box title={`멤버 ${w.members.length}명`} actions={admin && <Button onClick={() => setWin(true)}>초대하기</Button>}>
         <ul className="stagger divide-y divide-line">
           {w.members.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -140,37 +140,18 @@ function Members({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
   );
 }
 
+/** 첫 화면: 서버와 도메인으로 들어가는 문 */
 function Servers({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
-  const mine = useApi<Srv[]>("/api/servers");
-  const { busy, run } = useAction();
-  const movable = (mine.data ?? []).filter((s) => s.owner && s.workspaceId !== w.id);
-  const canAdd = RANK[w.role] >= RANK.MEMBER;
+  const mine = useApi<Srv[]>("/api/servers"), { busy, run } = useAction(), [win, setWin] = useState(false);
+  const movable = RANK[w.role] >= RANK.MEMBER ? (mine.data ?? []).filter((s) => s.owner && (w.personal ? !!s.workspaceId : s.workspaceId !== w.id)) : [];
   return (
     <>
-      <Box title="워크스페이스 서버">
-        {w.servers.length === 0 ? <p className="text-sm text-muted">아직 없어요.</p> : (
-          <ul className="stagger grid gap-2 sm:grid-cols-2">
-            {w.servers.map((s) => (
-              <li key={s.id}><Link href={`/servers/${s.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 transition hover:border-accent/50"><span className="font-semibold">{s.name}</span><span className="text-xs text-muted">{s.category}</span></Link></li>
-            ))}
-          </ul>
-        )}
-        {canAdd && movable.length > 0 && (
-          <div className="mt-5 border-t border-line pt-4">
-            <div className="text-sm font-semibold">내 서버 넣기</div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {movable.map((s) => (
-                <Button key={s.id} size="sm" variant="ghost" loading={busy === s.id} onClick={() => run(s.id, async () => { await api(`/api/servers/${s.id}/workspace`, { body: { workspaceId: w.id } }); await Promise.all([reload(), mine.reload()]); }, `"${s.name}" 서버를 넣었어요.`)}>+ {s.name}</Button>
-              ))}
-            </div>
-          </div>
-        )}
-      </Box>
-      <Box title="워크스페이스 도메인">
-        {w.zones.length === 0 ? <p className="text-sm text-muted">아직 없어요. 도메인의 개요 화면에서 옮길 수 있어요.</p> : (
-          <ul className="grid gap-2 sm:grid-cols-2">{w.zones.map((z) => <li key={z.id}><a href={`/domains/${z.id}`} className="flex items-center justify-between rounded-xl border border-line px-4 py-3 transition hover:border-accent/50"><span className="font-semibold">{z.name}</span><Badge tone={z.status === "ACTIVE" ? "ok" : "warn"}>{z.status === "ACTIVE" ? "사용 중" : "연결 대기"}</Badge></a></li>)}</ul>
-        )}
-      </Box>
+      <div className="grid gap-5 sm:grid-cols-2">
+        {([["서버", w.servers.length, "/dashboard", "/img/domains/server.webp"], ["도메인", w.zones.length, "/domains", "/img/domains/hero.webp"]] as const).map(([t, n, href, img]) => (
+          <a key={t} href={href} className="group rounded-3xl border border-line bg-white/[0.02] p-6 transition hover:-translate-y-1 hover:border-accent/60">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={img} alt="" className="mx-auto h-44 object-contain transition duration-500 group-hover:scale-105" /><span className="mt-5 flex items-baseline justify-between"><span className="text-2xl font-extrabold">{t}</span><span className="text-muted">{n}개</span></span></a>))}
+      </div>
+      {movable.length > 0 && <button className="text-sm text-muted hover:text-white" onClick={() => setWin(true)}>다른 워크스페이스의 내 서버 옮겨 오기</button>}
+      <Modal open={win} onClose={() => setWin(false)} title="서버 옮겨 오기"><ul className="divide-y divide-line">{movable.map((s) => <li key={s.id} className="flex items-center justify-between gap-4 py-3"><span className="min-w-0 truncate font-semibold">{s.name}</span><Button size="sm" variant="ghost" loading={busy === s.id} onClick={() => run(s.id, async () => { await api(`/api/servers/${s.id}/workspace`, { body: { workspaceId: w.id } }); await Promise.all([reload(), mine.reload()]); }, "옮겼어요.")}>옮기기</Button></li>)}{!movable.length && <li className="py-6 text-center text-sm text-muted">옮겨 올 서버가 없어요.</li>}</ul></Modal>
     </>
   );
 }

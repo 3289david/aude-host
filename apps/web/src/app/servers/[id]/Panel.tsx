@@ -16,7 +16,7 @@ import { DiscordBot } from "./tabs/DiscordBot";
 import { Databases } from "./tabs/Databases";
 import { Deploy } from "./tabs/Deploy";
 import { Team } from "./tabs/Team";
-import { General, Automation, StatusPage, Access } from "./tabs/Settings";
+import { General, Automation, ScheduleTab, StatusPage, Access } from "./tabs/Settings";
 import { Env } from "./tabs/Env";
 import { Discord } from "./tabs/Discord";
 import { Shield } from "./tabs/Shield";
@@ -116,7 +116,8 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
       { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
-      { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => <Automation {...x} /> },
+      { id: "automation", label: "자동화", show: p.settings, el: (x) => <Automation {...x} /> },
+      { id: "schedules", label: "예약 작업", show: p.schedules && ptero, el: (x) => <ScheduleTab {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },
       // 고급: 외부 프로그램 접속(SFTP · SSH) · 삭제 · 재설치

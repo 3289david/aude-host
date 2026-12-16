@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Badge, Button, Copy, Input, Select, Toggle, useApi, useAction, ask } from "@/components/ui";
+import { Fold } from "@/components/Fold";
+import { Badge, Button, Input, Select, Toggle, useApi, useAction } from "@/components/ui";
 
 export type RuleSet = { cache?: { path: string; ttl: number }[]; headers?: { name: string; value: string }[]; secure?: boolean; rewrites?: { from: string; to: string }[] };
 function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children?: React.ReactNode }) {
@@ -24,29 +25,17 @@ export function Rules({ id, now, reload }: { id: string; now?: RuleSet; reload: 
   const save = (k: string, b: Record<string, unknown>) => void run(k, async () => { await post(id, { do: "rules", ...b }); await reload(); }, "적용했어요.");
   return (
     <>
-      <Box title="캐시" sub="파일을 방문자 가까이에 저장해서 빨리 보여 줘요. *는 아무 글자나 뜻해요.">
+      <Fold title="캐시" sub="파일을 방문자 가까이에 저장해서 빨리 보여 줘요." value={`${now?.cache?.length ?? 0}개`}><p className="mb-4 text-sm text-muted">*는 아무 글자나 뜻해요.</p>
         <Rows list={cache} set={setCache} blank={{ path: "/images/*", ttl: 86_400 }} max={10} busy={busy === "cache"} save={() => save("cache", { cache })}>{(x, edit) => <><Input aria-label="경로" value={x.path} onChange={(e) => edit({ path: e.target.value })} placeholder="/images/*" /><Select aria-label="저장 기간" className="!w-44 shrink-0" value={x.ttl} onChange={(e) => edit({ ttl: Number(e.target.value) })}>{TTL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></>}</Rows>
-      </Box>
-      <Box title="주소 바꿔 열기" sub="방문자에게 보이는 주소는 그대로 두고 다른 경로를 열어요.">
+      </Fold>
+      <Fold title="주소 바꿔 열기" sub="보이는 주소는 그대로 두고 다른 경로를 열어요." value={`${now?.rewrites?.length ?? 0}개`}>
         <Rows list={rw} set={setRw} blank={{ from: "/", to: "/" }} max={10} busy={busy === "rw"} save={() => save("rw", { rewrites: rw })}>{(x, edit) => <><Input aria-label="들어온 경로" value={x.from} onChange={(e) => edit({ from: e.target.value })} placeholder="/shop" /><span className="text-muted">→</span><Input aria-label="열 경로" value={x.to} onChange={(e) => edit({ to: e.target.value })} placeholder="/pages/shop.html" /></>}</Rows>
-      </Box>
-      <Box title="응답 헤더" actions={<Toggle checked={!!now?.secure} onChange={(v) => save("secure", { secure: v })} label="보안 헤더" />}>
+      </Fold>
+      <Fold title="보안 헤더" sub="화면 끼워 넣기 같은 공격을 막아요." actions={<Toggle checked={!!now?.secure} onChange={(v) => save("secure", { secure: v })} label="" />} />
+      <Fold title="응답 헤더" sub="모든 응답에 내가 정한 헤더를 붙여요." value={`${now?.headers?.length ?? 0}개`}>
         <Rows list={heads} set={setHeads} blank={{ name: "", value: "" }} max={20} busy={busy === "heads"} save={() => save("heads", { headers: heads })}>{(x, edit) => <><Input aria-label="이름" value={x.name} onChange={(e) => edit({ name: e.target.value })} placeholder="X-Robots-Tag" /><Input aria-label="값" value={x.value} onChange={(e) => edit({ value: e.target.value })} placeholder="noindex" /></>}</Rows>
-      </Box>
+      </Fold>
     </>
-  );
-}
-
-/** 집 인터넷처럼 IP 가 바뀌는 곳을 내 주소에 이어 둔다 */
-export function Ddns({ id, name }: { id: string; name: string }) {
-  const d = useApi<{ ddns: { id: string; hostname: string; lastIp: string | null; lastAt: string | null }[]; url: string }>(`/api/zones/${id}/edge`), { busy, run } = useAction(), [sub, setSub] = useState(""), [made, setMade] = useState<{ key: string; hostname: string } | null>(null);
-  if (!d.data) return null; const url = made && `${d.data.url}?key=${made.key}`, line = (l: string, v: string) => <div><div className="mb-1 text-xs text-muted">{l}</div><div className="flex items-center gap-3 rounded-xl bg-black/40 px-4 py-3 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{v}</span><Copy text={v} /></div></div>;
-  return (
-    <Box title="집 IP 자동 연결 (DDNS)" sub="인터넷 IP가 바뀌어도 주소가 따라가요.">
-      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void run("mk", async () => { setMade(await api<{ key: string; hostname: string }>(`/api/zones/${id}/edge`, { body: { do: "ddns", name: sub } })); setSub(""); await d.reload(); }); }}><Input aria-label="이름" className="!w-40" value={sub} onChange={(e) => setSub(e.target.value)} placeholder="home" maxLength={60} /><span className="font-mono text-sm text-muted">.{name}</span><Button type="submit" loading={busy === "mk"} disabled={!sub.trim()}>만들기</Button></form>
-      {made && url && <div className="pop-in mt-4 space-y-3 rounded-2xl border border-accent/40 bg-accent/10 p-5"><b>{made.hostname} 업데이트 주소예요. 지금 한 번만 보여요.</b>{line("주소", url)}{line("리눅스 (crontab -e)", `*/5 * * * * curl -fsS "${url}" >/dev/null`)}{line("윈도우 (PowerShell, 관리자)", `schtasks /create /tn AudestDDNS /sc minute /mo 5 /ru SYSTEM /tr "curl.exe -fsS ${url}"`)}</div>}
-      {d.data.ddns.length > 0 && <ul className="mt-4 divide-y divide-line text-sm">{d.data.ddns.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-3 py-3"><span className="font-mono">{x.hostname}</span><span className="font-mono text-muted">{x.lastIp ?? "아직 연결 안 됨"}</span><span className="ml-auto text-xs text-muted">{x.lastAt && dt(x.lastAt)}</span><button className="text-xs text-muted hover:text-bad" onClick={() => void (async () => { if (await ask.confirm(`${x.hostname} 자동 연결을 지울까요? DNS 레코드는 그대로 남아요.`)) await run("rm", async () => { await post(id, { do: "dropDdns", ddns: x.id }); await d.reload(); }, "지웠어요."); })()}>지우기</button></li>)}</ul>}
-    </Box>
   );
 }
 

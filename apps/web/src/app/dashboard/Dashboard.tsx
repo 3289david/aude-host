@@ -4,8 +4,6 @@ import { useEffect } from "react";
 import { StatusBadge, STATUS_KO, Loading, useApi, cx } from "@/components/ui";
 import { mb, krw } from "@/lib/api";
 import { AdBanner } from "@/components/AdBanner";
-import { ReviewBox } from "@/components/ReviewBox";
-import { InviteBanner } from "@/components/InviteBanner";
 import { KINDS } from "../pools/shared";
 import { Quick } from "../servers/ServersView";
 import { tiersFor } from "@/lib/plans";
@@ -31,19 +29,11 @@ const dayLabel = (d: string) => {
   if (k(new Date(d)) === k(new Date(t.getTime() - 86_400_000))) return "어제";
   return new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 };
-/** 서버 받기 (복셀 이미지 카드 · 종류마다 시작 가격) */
-const MAKE: { href: string; img: string; label: string; from?: number }[] = [
-  { href: "/order?mode=pool&line=MINECRAFT", img: "minecraft", label: "마크 서버", from: tiersFor("MINECRAFT")[0]?.priceKrw },
-  { href: "/order?mode=pool&line=DISCORD_BOT", img: "discord-bot", label: "디스코드 봇", from: tiersFor("DISCORD_BOT")[0]?.priceKrw },
-  { href: "/order?mode=pool&line=DATABASE", img: "database", label: "데이터베이스", from: tiersFor("DATABASE")[0]?.priceKrw },
-  { href: "/order?mode=pool&line=APP", img: "apps", label: "앱", from: tiersFor("APP")[0]?.priceKrw },
-  { href: "/sites", img: "sites", label: "주소 달기" },
-];
 
 export function Dashboard({ name }: { name: string }) {
-  const servers = useApi<Srv[]>("/api/servers");
+  const servers = useApi<Srv[]>("/api/servers?ws=1");
   const me = useApi<Me>("/api/me");
-  const pools = useApi<Pool[]>("/api/pools");
+  const pools = useApi<Pool[]>("/api/pools?ws=1");
   const orders = useApi<Order[]>("/api/orders");
   const msgs = useApi<Msg[]>("/api/me/messages");
   const ov = useApi<Overview>("/api/me/overview");
@@ -169,36 +159,7 @@ export function Dashboard({ name }: { name: string }) {
         )}
       </section>
 
-      <InviteBanner />
-
       {onlyFree && <AdBanner />}
-
-      <div id="review" className="scroll-mt-20"><ReviewBox /></div>
-
-      <section>
-        <h2 className="mb-3 text-sm font-semibold tracking-widest text-muted">서버 받기</h2>
-        <div className="no-bar -mx-5 flex gap-3 overflow-x-auto px-5 sm:mx-0 sm:grid sm:grid-cols-5 sm:px-0">
-          {MAKE.map((m) => (
-            <Link key={m.href} href={m.href} className="group w-40 shrink-0 overflow-hidden rounded-3xl border border-line bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-accent/60 sm:w-auto">
-              <div className="overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img loading="lazy" decoding="async" src={`/img/thumb/${m.img}.webp`} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
-              </div>
-              <div className="px-4 py-3">
-                <div className="flex items-center justify-between text-sm font-bold">{m.label}<span className="text-muted transition group-hover:translate-x-0.5 group-hover:text-white">+</span></div>
-                {m.from !== undefined && <div className="mt-0.5 text-xs text-muted">{m.from.toLocaleString()}원부터</div>}
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {paid.length > 0 && <section>
-        <div className="mb-3 flex items-end justify-between"><h2 className="text-sm font-semibold text-muted">최근 결제</h2><a href="/account?tab=pay" className="text-sm text-accent hover:underline">내역 →</a></div>
-        <div className="divide-y divide-line rounded-3xl border border-line bg-white/[0.02] px-6">{paid.slice(0, 3).map((o) => (
-          <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center gap-3 py-3.5 text-sm transition hover:text-accent"><span className="min-w-0 flex-1 truncate font-semibold">{ORDER_TYPE[o.type] ?? o.type}</span><span className="text-xs text-muted">{dayLabel(o.createdAt)}</span><b className="whitespace-nowrap tabular-nums">{krw(o.amountKrw)}</b><StatusBadge s={o.status} /></Link>
-        ))}</div>
-      </section>}
     </div>
   );
 }

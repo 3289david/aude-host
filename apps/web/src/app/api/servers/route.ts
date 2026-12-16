@@ -1,11 +1,13 @@
-import { workspaceServerIds } from "@aude/core/workspaces";
+import { workspaceServerIds, workspaceTarget } from "@aude/core/workspaces";
+import { workspaces, wsForNew } from "@/lib/ws";
 import { z } from "zod";
 import { db, t, eq, and, ne, inArray, desc, count } from "@aude/db";
 import { provisionServer } from "@aude/core/provisioning";
 import { route, requireVerifiedUser, requireUser, body, bad, forbidden } from "@/lib/http";
 
-export const GET = route(async () => {
-  const u = await requireUser();
+/** ?ws=1 이면 지금 워크스페이스의 것만. 개인용에는 나에게 따로 공유된 서버도 보인다 */
+export const GET = route(async (req) => {
+  const u = await requireUser(), now = req.nextUrl.searchParams.get("ws") ? (await workspaces(u.id)).now : null;
   const memberOf = await db.select({ id: t.serverMembers.serverId }).from(t.serverMembers).where(eq(t.serverMembers.userId, u.id));
   // 내가 멤버인 서버 + 내 워크스페이스의 서버
   const ids = [...new Set([...memberOf.map((m) => m.id), ...(await workspaceServerIds(u.id))])];
@@ -19,7 +21,7 @@ export const GET = route(async () => {
   const doms = rows.length ? await db.select({ serverId: t.domains.serverId, hostname: t.domains.hostname }).from(t.domains).where(inArray(t.domains.serverId, rows.map((r) => r.id))) : [];
   const addr = new Map<string, string>();
   for (const d of doms) if (!addr.has(d.serverId)) addr.set(d.serverId, d.hostname);
-  return rows.map((s) => ({
+  return rows.filter((s) => !now || (now.personal ? !s.workspaceId : s.workspaceId === now.id)).map((s) => ({
     address: addr.get(s.id) ?? null,
     id: s.id, name: s.name, status: s.status, category: s.category, backend: s.backend, expiresAt: s.expiresAt, poolId: s.poolId, workspaceId: s.workspaceId,
     plan: { name: s.plan.name, isFree: s.plan.isFree, memoryMb: s.plan.memoryMb, diskMb: s.plan.diskMb, cpuPercent: s.plan.cpuPercent },
@@ -49,7 +51,7 @@ export const POST = route(async (req) => {
     const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, b.eggId) });
     if (!egg || !egg.enabled || egg.category !== plan.category) throw bad("이 플랜에서 쓸 수 없는 템플릿이에요.");
   }
-  const s = await provisionServer({ userId: u.id, planId: plan.id, name: b.name, eggId: b.eggId, presetId: b.presetId });
+  const s = await provisionServer({ userId: u.id, planId: plan.id, name: b.name, eggId: b.eggId, presetId: b.presetId, workspaceId: await workspaceTarget(await wsForNew(u.id), u) });
   if (b.presetId) await db.update(t.communityPresets).set({ uses: (await db.query.communityPresets.findFirst({ where: eq(t.communityPresets.id, b.presetId) }))!.uses + 1 }).where(eq(t.communityPresets.id, b.presetId));
   return { id: s.id };
 });

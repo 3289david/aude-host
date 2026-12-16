@@ -11,7 +11,7 @@ export default function Page() {
   const prices = domainPrices();
   return (
     <Shell bare>
-      <LandHero title="내 도메인을" accent="쉽게 관리해요" text="사는 것부터 DNS, 보안, 메일까지 한곳에서 해요." img="/img/landing/domain.webp">
+      <LandHero title="내 도메인을" accent="쉽게 관리해요" text="사는 것부터 DNS, 보안, 메일까지 한곳에서 해요." img="/img/domains/hero.webp">
         <form action="/domains/new" className="flex max-w-xl gap-2 rounded-2xl border border-white/15 bg-black/40 p-2 pl-5 transition focus-within:border-accent">
           <label htmlFor="q" className="sr-only">찾을 도메인 이름</label>
           <input id="q" name="q" required minLength={2} maxLength={80} autoCapitalize="none" placeholder="mybrand" className="min-w-0 flex-1 bg-transparent text-lg font-semibold outline-none placeholder:font-normal placeholder:text-white/30" />
@@ -36,9 +36,9 @@ export default function Page() {
           <ul className="divide-y divide-white/5">{[["김", "견적을 받아 보고 싶어요", "안녕하세요, 홈페이지를 보고 연락드려요.", true], ["이", "주문 확인 부탁드려요", "어제 넣은 주문이 잘 들어갔나요?", true], ["박", "Re: 이번 주 일정", "네, 목요일 오후에 뵐게요.", false]].map(([a, t, d, n]) => <li key={String(t)} className="flex items-center gap-4 px-5 py-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/25 font-bold text-[#cbbcff]">{a}</span><span className="min-w-0 flex-1"><span className={`block truncate ${n ? "font-bold" : "text-white/80"}`}>{t}</span><span className="block truncate text-sm text-muted">{d}</span></span>{n && <i className="h-2 w-2 shrink-0 rounded-full bg-accent" />}</li>)}</ul>
         </Window>
       </Split>
-      <Grid title="이런 기능도 들어 있어요" items={[["예비 서버", "서버가 멈추면 다른 서버로 자동으로 넘겨요."], ["집 IP 연결", "집 인터넷 IP가 바뀌어도 주소가 따라가요."], ["캐시 규칙", "사진과 파일을 더 빨리 보여 줘요."], ["주소 이어 주기", "예전 주소로 와도 새 주소로 보내요."], ["도메인 잠금", "설정 변경과 무단 이전을 막아요."], ["HTTPS", "인증서를 자동으로 발급하고 갱신해요."], ["DNSSEC", "가짜 주소로 빼돌리는 공격을 막아요."], ["방문 통계", "방문자와 나라, 막은 공격을 봐요."], ["상태 확인", "사이트가 멈추면 메일로 알려 드려요."]]} />
-      <Steps id="connect" title="가진 도메인도 연결해요" items={[["이름을 넣어요", "쓰던 DNS 레코드를 찾아서 옮겨요."], ["네임서버를 바꿔요", "도메인을 산 곳에서 주소 두 개만 바꿔요."], ["기다리면 끝나요", "하루 안에 연결돼요."]]} />
-      <Faq items={[["가진 도메인을 연결하는 데 돈이 드나요?", "아니요. DNS, 보안, 메일까지 무료로 쓸 수 있어요."], ["사면 바로 쓸 수 있나요?", "결제하면 등록을 시작해요. 1~2 영업일 안에 끝나고 메일로 알려 드려요."], ["연장 요금이 더 비싼가요?", "살 때와 같은 가격이에요. 자동 연장을 켜면 만료 전에 포인트로 연장해요."], ["다른 업체로 옮길 수 있나요?", "산 지 60일이 지나면 옮길 수 있어요. 이전 잠금을 끄고 인증 코드를 받으면 돼요."], ["네임서버를 바꿀 수 있나요?", "산 도메인은 원하는 네임서버로 언제든 바꿀 수 있어요."]]} />
+      <Grid title="이런 기능도 들어 있어요" items={[["예비 서버", "서버가 멈추면 다른 서버로 자동으로 넘겨요."], ["AI 도우미", "하고 싶은 일을 말하면 설정을 준비해 줘요."], ["캐시 규칙", "사진과 파일을 더 빨리 보여 줘요."], ["주소 이어 주기", "예전 주소로 와도 새 주소로 보내요."], ["도메인 잠금", "설정 변경과 무단 이전을 막아요."], ["HTTPS", "인증서를 자동으로 발급하고 갱신해요."], ["DNSSEC", "가짜 주소로 빼돌리는 공격을 막아요."], ["방문 통계", "방문자와 나라, 막은 공격을 봐요."], ["상태 확인", "사이트가 멈추면 메일로 알려 드려요."]]} />
+      <Steps id="connect" title="가진 도메인도 연결해요" items={[["주인인지 확인해요", "TXT나 CNAME 레코드, 이메일 중에서 골라요.", "/img/domains/verify.webp"], ["DNS를 옮겨요", "쓰던 레코드를 찾아서 가져와요.", "/img/domains/dns.webp"], ["네임서버를 바꿔요", "하루 안에 연결되고 공격도 막아요.", "/img/domains/shield.webp"]]} />
+      <Faq items={[["가진 도메인을 연결하는 데 돈이 드나요?", "아니요. DNS, 보안, 메일까지 무료로 쓸 수 있어요."], ["사면 바로 쓸 수 있나요?", "결제하면 등록을 시작해요. 1~2 영업일 안에 끝나고 메일로 알려 드려요."], ["할인이 있나요?", "2년이나 2개부터 5%, 3년이나 3개부터 10%, 5년이나 5개부터 15% 할인돼요. 두 할인 중에서 큰 것 하나가 적용돼요."], ["연장 요금은 얼마인가요?", "1년 정가예요. 자동 연장을 켜면 만료 전에 포인트로 연장해요."], ["다른 업체로 옮길 수 있나요?", "산 지 60일이 지나면 옮길 수 있어요. 이전 잠금을 끄고 인증 코드를 받으면 돼요."], ["네임서버를 바꿀 수 있나요?", "산 도메인은 원하는 네임서버로 언제든 바꿀 수 있어요."]]} />
       <LandEnd title="이름부터 찾아보세요"><a href="/domains/new" className={solid}>도메인 사기</a><a href="/domains" className={line}>가진 도메인 연결</a></LandEnd>
     </Shell>
   );

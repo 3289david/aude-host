@@ -1,11 +1,10 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
+import { Fold, Folds } from "@/components/Fold";
 import { useApi, useAction, Copy, ask, Button, Input } from "@/components/ui";
 
-function Box({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
-  return <section className="rounded-3xl border border-line bg-white/[0.02] p-6"><h2 className="text-lg font-bold">{title}</h2>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}<div className="mt-5">{children}</div></section>;
-}
+const Box = Fold;
 
 /** 휴대폰을 잃어버렸을 때 쓰는 백업 코드 */
 export function BackupCodes() {
@@ -64,13 +63,13 @@ export function ConnectedApps() {
   const d = useApi<{ id: string; name: string; company: string; scopes: string[]; since: string }[]>("/api/me/apps");
   const { run } = useAction();
   return (
-    <Box title="연결된 서비스" sub="끊으면 그 서비스에서 로그아웃돼요.">
+    <Folds><Box title="연결된 서비스" sub="끊으면 그 서비스에서 로그아웃돼요.">
       {d.data?.length ? (
         <ul className="divide-y divide-line">{d.data.map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-3 py-3"><div><div className="font-semibold">{a.name} <span className="text-xs font-normal text-muted">{a.company}</span></div><div className="text-xs text-muted">{a.scopes.join(", ")} · {dt(a.since)}부터</div></div>
             <Button size="sm" variant="ghost" onClick={() => void (async () => { if (await ask.confirm(`${a.name} 연결을 끊을까요?`)) await run(a.id, async () => { await api("/api/me/apps", { method: "DELETE", body: { id: a.id } }); await d.reload(); }, "연결을 끊었어요."); })()}>연결 끊기</Button></li>
         ))}</ul>
       ) : <p className="text-sm text-muted">아직 연결된 서비스가 없어요.</p>}
-    </Box>
+    </Box></Folds>
   );
 }

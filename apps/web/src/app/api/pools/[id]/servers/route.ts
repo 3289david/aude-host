@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { createPoolServer } from "@aude/core/pools";
+import { workspaceTarget } from "@aude/core/workspaces";
+import { wsForNew } from "@/lib/ws";
 import { route, requireVerifiedUser, body, bad } from "@/lib/http";
 
 const S = z.object({
@@ -14,7 +16,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   const u = await requireVerifiedUser();
   const b = await body(req, S);
   try {
-    const s = await createPoolServer({ userId: u.id, poolId: id, ...b });
+    const s = await createPoolServer({ userId: u.id, poolId: id, ...b, workspaceId: await workspaceTarget(await wsForNew(u.id), u) });
     return { id: s.id };
   } catch (e) {
     throw bad(e instanceof Error ? e.message : "서버를 만들지 못했어요.");

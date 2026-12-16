@@ -5,7 +5,7 @@ import { db, t, eq, and, or, inArray } from "@aude/db";
 import type { ZoneExtras } from "@aude/db/schema";
 import { cf } from "./cloudflare";
 import { env } from "./env";
-import { wsAccess, audit } from "./workspaces";
+import { wsAccess, workspaceTarget, audit } from "./workspaces";
 import { HOST_RE } from "./hostnames";
 import { assertPublicUrl } from "./netGuard";
 
@@ -14,12 +14,14 @@ type U = { id: string; role?: string };
 
 // ───── 권한 ─────
 /** 이 도메인을 볼 수 있는지 · 바꿀 수 있는지. 워크스페이스 도메인은 워크스페이스 역할대로 */
-export async function zoneAccess(zoneId: string, user: U, write = false): Promise<ZoneRow> {
+export async function zoneAccess(zoneId: string, user: U, write = false, unverified = false): Promise<ZoneRow> {
   const z = await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, zoneId) });
   if (!z) throw new Error("도메인을 찾을 수 없어요.");
   const mine = z.ownerId === user.id || user.role === "ADMIN";
   if (!mine && !z.workspaceId) throw new Error("도메인을 찾을 수 없어요.");
   if (!mine) await wsAccess(z.workspaceId!, user, write ? "MEMBER" : "VIEWER");
+  // 확인되지 않은 도메인은 지우는 것만 된다. 네임서버가 이미 우리 쪽을 가리키면 설정이 바로 세상에 나가기 때문
+  if (write && !unverified && !z.purchased && !z.verifiedAt) throw new Error("먼저 도메인의 주인인지 확인해 주세요. 내 도메인에서 다시 연결하면 돼요.");
   if (write && z.extras.protect) throw new Error("관리 잠금이 켜져 있어요. '등록 · 보호' 탭에서 잠금을 풀고 다시 해 주세요.");
   return z;
 }
@@ -36,7 +38,7 @@ export async function listZones(user: U) {
   return db.select().from(t.dnsZones).where(cond!);
 }
 
-function cleanDomain(raw: string) {
+export function cleanDomain(raw: string) {
   const d = raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "").replace(/\.$/, "");
   if (!HOST_RE.test(d)) throw new Error("도메인을 확인해 주세요. (예: example.com)");
   const own = ["audest.kr", "aude.kr", ...(process.env.SUBDOMAIN_BASES ?? "").split(",").map((x) => x.trim()).filter(Boolean)];
@@ -45,16 +47,16 @@ function cleanDomain(raw: string) {
 }
 
 // ───── 존 (도메인) ─────
-/** 이미 가진 도메인 넣기: Cloudflare 에 존을 만들고 바꿀 네임서버를 알려 준다 */
+/** 주인이 확인된 도메인 만들기. 확인은 domainVerify.ts 가 하고, 다른 곳에서 바로 부르면 안 된다 */
 export async function addZone(user: { id: string }, raw: string, workspaceId?: string | null) {
   const name = cleanDomain(raw);
-  if (workspaceId) await wsAccess(workspaceId, user, "MEMBER");
+  workspaceId = await workspaceTarget(workspaceId, user);
   if (await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.name, name) })) throw new Error("이미 Audest 에 들어 있는 도메인이에요.");
   const mine = await db.select({ id: t.dnsZones.id }).from(t.dnsZones).where(eq(t.dnsZones.ownerId, user.id));
   if (mine.length >= 50) throw new Error("도메인은 50개까지 넣을 수 있어요.");
   const z = await cf<{ id: string; name_servers: string[]; status: string }>("POST", "/zones", { name, account: { id: env("CF_ACCOUNT_ID") }, type: "full" })
     .catch((e: Error) => { throw new Error(/already exists/i.test(e.message) ? "이 도메인은 다른 DNS 서비스 계정에 이미 연결돼 있어요. 거기서 먼저 지우거나 고객지원에 알려 주세요." : e.message); });
-  const [row] = await db.insert(t.dnsZones).values({ ownerId: user.id, workspaceId: workspaceId ?? null, name, cfZoneId: z.id, status: z.status === "active" ? "ACTIVE" : "PENDING", nameServers: z.name_servers }).returning();
+  const [row] = await db.insert(t.dnsZones).values({ ownerId: user.id, workspaceId: workspaceId ?? null, name, cfZoneId: z.id, status: z.status === "active" ? "ACTIVE" : "PENDING", nameServers: z.name_servers, verifiedAt: new Date() }).returning();
   await applyDefaults(z.id).catch(() => undefined);
   if (workspaceId) await audit(workspaceId, user.id, "zone.added", { target: row!.id, meta: { name } });
   return row!;
@@ -71,7 +73,7 @@ async function applyDefaults(cfZoneId: string) {
 /** 네임서버를 바꿨는지 Cloudflare 에 다시 확인 */
 export async function checkZone(zoneId: string, user: U) {
   const z = await zoneAccess(zoneId, user);
-  if (!z.cfZoneId) return z;
+  if (!z.cfZoneId || (!z.purchased && !z.verifiedAt)) return z;
   await cf("PUT", `/zones/${z.cfZoneId}/activation_check`).catch(() => undefined);
   const r = await cf<{ status: string; name_servers: string[] }>("GET", `/zones/${z.cfZoneId}`);
   const status = r.status === "active" ? "ACTIVE" : z.status === "REGISTERING" ? "REGISTERING" : "PENDING";
@@ -80,7 +82,7 @@ export async function checkZone(zoneId: string, user: U) {
 }
 
 export async function removeZone(zoneId: string, user: U) {
-  const z = await zoneAccess(zoneId, user, true);
+  const z = await zoneAccess(zoneId, user, true, true);
   if (z.ownerId !== user.id && user.role !== "ADMIN") await wsAccess(z.workspaceId!, user, "ADMIN");
   if (z.purchased) throw new Error("Audest 에서 산 도메인은 지울 수 없어요. 다른 곳으로 옮기려면 '등록 · 보호' 탭을 써 주세요.");
   if (z.cfZoneId) await cf("DELETE", `/zones/${z.cfZoneId}`).catch(() => undefined);
@@ -90,13 +92,13 @@ export async function removeZone(zoneId: string, user: U) {
 export async function moveZone(zoneId: string, user: U, workspaceId: string | null) {
   const z = await zoneAccess(zoneId, user, true);
   if (z.ownerId !== user.id) throw new Error("도메인 소유자만 옮길 수 있어요.");
-  if (workspaceId) await wsAccess(workspaceId, user, "MEMBER");
+  workspaceId = await workspaceTarget(workspaceId, user);
   await db.update(t.dnsZones).set({ workspaceId }).where(eq(t.dnsZones.id, zoneId));
   if (workspaceId) await audit(workspaceId, user.id, "zone.added", { target: zoneId, meta: { name: z.name } });
 }
 
 // ───── DNS 레코드 ─────
-export type DnsRec = { id: string; type: string; name: string; content: string; proxied: boolean; proxiable: boolean; ttl: number; priority?: number; comment?: string | null };
+export type DnsRec = { id: string; type: string; name: string; content: string; proxied: boolean; proxiable: boolean; ttl: number; priority?: number; comment?: string | null; data?: Record<string, unknown> };
 const TYPES = ["A", "AAAA", "CNAME", "TXT", "MX", "SRV", "CAA", "NS"] as const;
 export type RecInput = { type: (typeof TYPES)[number]; name: string; content: string; proxied?: boolean; ttl?: number; priority?: number; comment?: string; data?: Record<string, unknown> };
 

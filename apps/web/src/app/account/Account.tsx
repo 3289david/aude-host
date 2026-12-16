@@ -3,7 +3,8 @@ import { PhoneVerify } from "@/components/VerifyGate";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, dt } from "@/lib/api";
-import { Loading, useApi, useAction, Copy, cx, toast, Select, ask } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast, Select, ask, Modal } from "@/components/ui";
+import { Fold, Folds } from "@/components/Fold";
 import { Avatar } from "@/components/Avatar";
 import { startRegistration } from "@simplewebauthn/browser";
 import { BackupCodes, ChangeEmail, LoginHistory, ConnectedApps } from "./Extra";
@@ -23,11 +24,12 @@ const TABS: [Tab, string][] = [["me", "내 정보"], ["security", "보안"], ["p
 const input = "w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 outline-none transition placeholder:text-white/25 focus:border-accent";
 const primary = "shrink-0 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40";
 const ghost = "shrink-0 rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-white/30 hover:text-white";
-function Box({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+/** open 이 아니면 한 줄로 접혀 있고, 버튼을 눌러 창에서 바꾼다 */
+function Box({ title, sub, open, value, actions, children }: { title: string; sub?: string; open?: boolean; value?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
+  if (!open) return <Fold title={title} sub={sub} value={value}>{children}</Fold>;
   return (
     <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
-      <h2 className="text-lg font-bold">{title}</h2>
-      {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+      <div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-bold">{title}</h2>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}</div>{actions}</div>
       <div className="mt-5">{children}</div>
     </section>
   );
@@ -92,7 +94,7 @@ function Profile({ u, reload, portoneCode }: { u: Me; reload: () => Promise<unkn
     await reload();
   };
   return (
-    <Box title="내 정보">
+    <Box open title="내 정보">
       <Photo u={u} reload={reload} />
       <label className="text-sm text-muted">이름</label>
       <div className="mt-2 flex gap-2">
@@ -168,7 +170,7 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
   const [totp, setTotp] = useState<{ qr: string; secret: string } | null>(null);
   const [code, setCode] = useState("");
   return (
-    <>
+    <Folds>
       <Box title={u.hasPassword ? "비밀번호 바꾸기" : "비밀번호 만들기"}>
         <div className="space-y-2">
           {u.hasPassword && <input type="password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} placeholder="지금 비밀번호" className={input} />}
@@ -178,7 +180,7 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
           </div>
         </div>
       </Box>
-      <Box title="2단계 인증" sub="로그인할 때 인증 앱의 6자리 코드를 한 번 더 확인해요.">
+      <Box title="2단계 인증" sub="로그인할 때 6자리 코드를 한 번 더 확인해요." value={u.totpEnabled ? "켜짐" : "꺼짐"}>
         {u.totpEnabled ? (
           <div className="flex flex-wrap items-center gap-2">
             <Ok>켜짐</Ok>
@@ -204,7 +206,7 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
       {u.totpEnabled && <BackupCodes />}
       <ChangeEmail email={u.email} hasPassword={u.hasPassword} />
       {u.enterprise && <Certs />}
-      <Box title="새 기기 로그인 알림" sub="처음 보는 기기에서 내 계정으로 로그인하면 메일로 알려 드려요.">
+      <Box title="새 기기 로그인 알림" sub="처음 보는 기기에서 로그인하면 메일로 알려 드려요." value={u.loginAlerts ? "켜짐" : "꺼짐"}>
         <Row label={<span className="text-sm">{u.loginAlerts ? "메일로 알려 드리고 있어요." : "알림이 꺼져 있어요."}</span>}>
           <button className={u.loginAlerts ? ghost : primary} onClick={() => run("alerts", async () => { await api("/api/me", { method: "PATCH", body: { loginAlerts: !u.loginAlerts } }); await reload(); }, u.loginAlerts ? "알림을 껐어요." : "알림을 켰어요.")}>{u.loginAlerts ? "끄기" : "켜기"}</button>
         </Row>
@@ -214,7 +216,7 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
       <LoginHistory />
       <MyData />
       <DeleteAccount hasPassword={u.hasPassword} />
-    </>
+    </Folds>
   );
 }
 
@@ -255,7 +257,7 @@ function PhoneAccess({ phoneVerified }: { phoneVerified: boolean }) {
   const a = d.data.access;
   return (
     <>
-      <Box title="문자로 서버 관리" sub="컴퓨터가 없을 때 문자 한 통으로 서버를 켜고, 끄고, 다시 시작하고, 상태를 볼 수 있어요. 답장으로 결과를 알려 드려요.">
+      <Box open title="문자로 서버 관리" sub="컴퓨터가 없을 때 문자 한 통으로 서버를 켜고, 끄고, 다시 시작하고, 상태를 볼 수 있어요. 답장으로 결과를 알려 드려요.">
         <div className="rounded-2xl border border-line bg-white/[0.02] p-4">
           <div className="text-xs text-muted">보낼 번호 (Audest 대표번호)</div>
           <div className="mt-1 text-2xl font-extrabold tracking-wide">{d.data.number ?? "준비 중이에요"}</div>
@@ -281,7 +283,7 @@ function PhoneAccess({ phoneVerified }: { phoneVerified: boolean }) {
         )}
       </Box>
       {d.data.calls.length > 0 && (
-        <Box title="최근 문자 기록">
+        <Box open title="최근 문자 기록">
           <ul className="divide-y divide-line text-sm">{d.data.calls.map((c) => <li key={c.id} className="flex gap-3 py-2"><span className="w-36 shrink-0 text-xs text-muted">{dt(c.createdAt)}</span><span>{CALL_KO[c.action] ?? c.action}</span><span className={c.result === "ok" ? "text-ok" : "text-warn"}>{c.result === "ok" ? "성공" : c.result === "wrong" ? "비밀번호 틀림" : c.result}</span></li>)}</ul>
         </Box>
       )}
@@ -440,7 +442,7 @@ function Payments() {
   const list = useApi<Ord[]>("/api/orders");
   const paid = (list.data ?? []).filter((o) => (o.status === "PAID" || o.status === "FULFILLED") && o.amountKrw > 0);
   return (
-    <Box title="결제 내역" sub="눌러서 거래명세서를 보거나 현금영수증 · 세금계산서를 신청하세요.">
+    <Box open title="결제 내역" sub="눌러서 거래명세서를 보거나 현금영수증 · 세금계산서를 신청하세요.">
       {!list.data ? <Loading error={list.error} /> : paid.length === 0 ? <p className="text-sm text-muted">아직 결제한 내역이 없어요.</p> : (
         <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
           {paid.map((o) => (
@@ -460,7 +462,7 @@ function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
   const { busy, run } = useAction();
   return (
     <div className="space-y-5">
-      <Box title="연결된 계정" sub="연결하면 그 계정으로 바로 로그인할 수 있어요.">
+      <Box open title="연결된 계정" sub="연결하면 그 계정으로 바로 로그인할 수 있어요.">
         <div className="divide-y divide-line">
           {([["discord", "디스코드", u.discord?.username, "/api/auth/discord?next=/account?tab=links", true], ["google", "Google", u.google && "연결됨", "/api/auth/google?next=/account", true], ["github", "GitHub", u.github?.login, "/api/auth/github", true], ["kakao", "카카오", u.kakao && "연결됨", "/api/auth/kakao?next=/account", u.social.kakao], ["naver", "네이버", u.naver && "연결됨", "/api/auth/naver?next=/account", u.social.naver]] as const).filter(([, , on, , can]) => on || can).map(([id, label, on, href]) => (
             <Row key={id} label={<div className="font-semibold">{label}</div>}>{on ? <span className="flex items-center gap-3"><Ok>{on}</Ok><button className="text-xs text-muted hover:text-bad" onClick={() => void (async () => { if (await ask.confirm(`${label} 연결을 끊을까요?`)) await run(`un${id}`, async () => { await api("/api/me/links", { method: "DELETE", body: { provider: id } }); await reload(); }, "연결을 끊었어요."); })()}>끊기</button></span> : <a href={href} className={ghost}>연결하기</a>}</Row>
@@ -468,14 +470,14 @@ function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
         </div>
       </Box>
       <ConnectedApps />
-      <Box title="마크 닉네임" sub="디스코드 역할로 OP 를 줄 때 · 채팅 연동에서 써요.">
+      <Folds><Box title="마크 닉네임" sub="디스코드 역할로 OP 를 줄 때 · 채팅 연동에서 써요.">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {/^[A-Za-z0-9_]{3,16}$/.test(mc) && <img loading="lazy" decoding="async" src={`https://mc-heads.net/avatar/${mc}/48`} alt="" className="h-12 w-12 rounded-xl" />}
           <input value={mc} onChange={(e) => setMc(e.target.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 16))} placeholder="Steve" className={input + " max-w-xs font-mono"} />
           <button disabled={busy === "mc" || mc === (u.mcName ?? "") || (mc !== "" && mc.length < 3)} onClick={() => void run("mc", async () => { await api("/api/me", { method: "PATCH", body: { mcName: mc || null } }); await reload(); }, "저장했어요.")} className={primary}>저장</button>
         </div>
-      </Box>
+      </Box></Folds>
     </div>
   );
 }
@@ -487,11 +489,12 @@ function Tokens() {
   const servers = useApi<Srv[]>("/api/servers");
   const { run } = useAction();
   const [f, setF] = useState({ name: "", scopes: ["servers:read"] as string[], serverId: "" });
-  const [created, setCreated] = useState<string | null>(null);
+  const [created, setCreated] = useState<string | null>(null), [win, setWin] = useState(false);
   const tokens = d.data?.tokens ?? [];
   return (
     <div id="tokens">
-      <Box title="API 토큰" sub="GitHub Actions 같은 곳에서 서버를 다룰 때 써요.">
+      <Box open title="API 토큰" sub="GitHub Actions 같은 곳에서 서버를 다룰 때 써요." actions={<button className={primary} onClick={() => { setCreated(null); setWin(true); }}>만들기</button>}>
+        <Modal open={win} onClose={() => setWin(false)} title="API 토큰 만들기">
         <div className="grid gap-2 sm:grid-cols-[1fr_180px_auto]">
           <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="토큰 이름" className={input} />
           <Select value={f.serverId} onChange={(e) => setF({ ...f, serverId: e.target.value })} className="rounded-2xl py-3 text-base">
@@ -511,8 +514,10 @@ function Tokens() {
             <div className="mt-1 text-xs text-warn">지금만 보여요. 꼭 복사해 두세요.</div>
           </div>
         )}
+        </Modal>
+        {!tokens.length && <p className="py-8 text-center text-sm text-muted">아직 토큰이 없어요.</p>}
         {tokens.length > 0 && (
-          <div className="mt-5 divide-y divide-line border-t border-line">
+          <div className="divide-y divide-line border-t border-line">
             {tokens.map((t) => (
               <Row key={t.id} label={<div className="min-w-0"><div className="font-semibold">{t.name} <span className="font-mono text-xs text-muted">{t.prefix}…</span></div><div className="truncate text-xs text-muted">{t.scopes.map((s) => SCOPE[s] ?? s).join(" · ")}{t.serverId ? " · 서버 하나만" : ""} · {t.lastUsedAt ? `${dt(t.lastUsedAt)} 사용` : "아직 안 씀"}</div></div>}>
                 <button className="text-sm text-muted hover:text-bad" onClick={async () => { if (await ask.confirm(`"${t.name}" 토큰을 지울까요?`)) void run("d", async () => { await api(`/api/me/tokens/${t.id}`, { method: "DELETE" }); await d.reload(); }); }}>지우기</button>

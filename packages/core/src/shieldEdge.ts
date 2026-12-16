@@ -212,6 +212,11 @@ export async function syncWebDns(): Promise<{ ip: string; changed: string[] } | 
     if ((await get(hostname)).some((r) => ["A", "AAAA", "CNAME"].includes(r.type))) continue;
     await cf("POST", `/zones/${z}/dns_records`, { type: "CNAME", name: hostname, content: apex, proxied: true, ttl: 1, comment: "Audest web (자동)" }); changed.push(hostname);
   }
+  const wild = `*.${(await import("./domainVerify")).nsBase()}`;
+  if (wild.endsWith(`.${apex}`) && !(await get(wild)).length) {
+    const { resolve4 } = await import("node:dns/promises"), ns = (await cf<{ name_servers: string[] }>("GET", `/zones/${z}`)).name_servers;
+    for (const n of ns.slice(0, 2)) for (const ip4 of (await resolve4(n).catch(() => [] as string[])).slice(0, 1)) { await cf("POST", `/zones/${z}/dns_records`, { type: "A", name: wild, content: ip4, proxied: false, ttl: 3600, comment: "도메인 소유 확인 (자동)" }); changed.push(wild); }
+  }
   if (changed.length) await systemLog("info", "shield", `웹 주소를 서버 IP 에 맞췄어요: ${changed.join(", ")}`);
   return { ip, changed };
 }

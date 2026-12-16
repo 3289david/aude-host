@@ -22,7 +22,7 @@ export async function deleteAccount(userId: string) {
   if (!u || u.deletedAt) throw new Error("계정을 찾을 수 없어요.");
   if (u.role === "ADMIN") throw new Error("관리자 계정은 탈퇴할 수 없어요. 먼저 관리자 권한을 다른 사람에게 넘겨 주세요.");
   const { email, name } = u;
-  const [own] = await db.select({ name: t.workspaces.name }).from(t.workspaces).where(eq(t.workspaces.ownerId, userId)).limit(1);
+  const [own] = await db.select({ name: t.workspaces.name }).from(t.workspaces).where(and(eq(t.workspaces.ownerId, userId), eq(t.workspaces.personal, false))).limit(1);
   if (own) throw new Error(`"${own.name}" 워크스페이스의 소유자예요. 다른 멤버에게 소유권을 넘긴 뒤 탈퇴해 주세요.`);
 
   // 1) 서버 · 사이트 · 터널
@@ -47,6 +47,7 @@ export async function deleteAccount(userId: string) {
   await db.delete(t.identityConsents).where(eq(t.identityConsents.userId, userId));
   await db.delete(t.identityGrants).where(eq(t.identityGrants.userId, userId));
   await db.delete(t.workspaceMembers).where(eq(t.workspaceMembers.userId, userId));
+  await db.delete(t.workspaces).where(and(eq(t.workspaces.ownerId, userId), eq(t.workspaces.personal, true)));
   await db.delete(t.passkeys).where(eq(t.passkeys.userId, userId));
   await db.delete(t.serverMembers).where(eq(t.serverMembers.userId, userId));
   await db.delete(t.poolMembers).where(eq(t.poolMembers.userId, userId));

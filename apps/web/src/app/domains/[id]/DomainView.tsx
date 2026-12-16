@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Care, DnsTools } from "./Care";
-import { BlockLog, Ddns, Failover, Rules, type RuleSet } from "./Edge";
+import { Care } from "./Care";
+import { Dns } from "./Dns";
+import { BlockLog, Failover, Rules, type RuleSet } from "./Edge";
 import { api, dt } from "@/lib/api";
 import { Button, Input, Loading, useApi, useAction, Badge, Toggle, Copy, cx, ask, Select } from "@/components/ui";
+import { Fold } from "@/components/Fold";
 import { STATUS } from "../DomainList";
 import { Name, Tile } from "../Tile";
 import { Overview } from "./Overview";
@@ -16,11 +18,10 @@ type Extras = {
   protect?: boolean; dnssec?: "on"; rules?: RuleSet; failover?: { primary: string; backup: string; active: boolean };
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number };
 };
-export type Zone = { id: string; name: string; status: string; nameServers: string[]; purchased: boolean; workspaceId: string | null; ownerId: string; expiresAt: string | null; extras: Extras };
-type Rec = { id: string; type: string; name: string; content: string; proxied: boolean; proxiable: boolean; ttl: number; priority?: number };
-type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "ddns";
+export type Zone = { id: string; name: string; status: string; nameServers: string[]; purchased: boolean; verifiedAt: string | null; workspaceId: string | null; ownerId: string; expiresAt: string | null; extras: Extras };
+type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "log";
 
-const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "ddns", "mail", "analytics"];
+const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "log", "mail", "analytics"];
 
 function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -45,68 +46,20 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
         <div className="min-w-0 flex-1"><h1 className="truncate text-2xl md:text-3xl"><Name d={d.name} /></h1><div className="mt-1"><Badge tone={tone}>{label}</Badge></div></div>
         {ready && <a href={`https://${d.name}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">사이트 열기 ↗</a>}
       </div>
-      <div key={tab} className="tab-in-r space-y-5">
+      <div key={tab} className={cx("tab-in-r", ["care", "security", "speed", "redirects", "mail"].includes(tab) && (ready || tab === "care") ? "divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white/[0.02]" : "space-y-5")}>
         {tab === "overview" && <Overview z={d} reload={z.reload} home={home} />}
         {ready && tab === "backup" && <Failover id={id} now={d.extras.failover} reload={z.reload} />}
         {tab === "care" && <Care id={id} name={d.name} />}
         {!["overview", "care", "dns"].includes(tab) && !ready && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">네임서버를 바꾼 뒤에 쓸 수 있어요.</p>}
         {tab === "dns" && <Dns id={id} name={d.name} live={ready} locked={!!d.extras.protect} />}
-        {ready && tab === "ddns" && <Ddns id={id} name={d.name} />}
-        {ready && tab === "security" && <><Security z={d} reload={z.reload} /><BlockLog id={id} blocked={d.extras.firewall?.blockIps ?? []} block={async (ip) => { await api(`/api/zones/${id}/security`, { method: "PUT", body: { kind: "firewall", ...d.extras.firewall, blockIps: [...(d.extras.firewall?.blockIps ?? []), ip] } }); await z.reload(); }} /></>}
+        {ready && tab === "security" && <Security z={d} reload={z.reload} />}
+        {ready && tab === "log" && <BlockLog id={id} blocked={d.extras.firewall?.blockIps ?? []} block={async (ip) => { await api(`/api/zones/${id}/security`, { method: "PUT", body: { kind: "firewall", ...d.extras.firewall, blockIps: [...(d.extras.firewall?.blockIps ?? []), ip] } }); await z.reload(); }} />}
         {ready && tab === "speed" && <Speed id={id} />}
         {ready && tab === "redirects" && <><Redirects z={d} reload={z.reload} /><Rules id={id} now={d.extras.rules} reload={z.reload} /></>}
         {ready && tab === "mail" && <Mail id={id} name={d.name} />}
         {ready && tab === "analytics" && <Analytics id={id} />}
       </div>
     </div>
-  );
-}
-
-const EMPTY = { type: "A", name: "", content: "", proxied: true, priority: 10, ttl: 1 };
-const HINT: Record<string, string> = { A: "IPv4 주소", AAAA: "IPv6 주소", CNAME: "대상 도메인", MX: "메일 서버", SRV: "0 5 25565 play.example.com", CAA: "0 issue letsencrypt.org", NS: "네임서버" };
-function Dns({ id, name, live, locked }: { id: string; name: string; live: boolean; locked: boolean }) {
-  const list = useApi<Rec[]>(`/api/zones/${id}/records`);
-  const { busy, run } = useAction();
-  const [f, setF] = useState(EMPTY);
-  const [edit, setEdit] = useState<string | null>(null);
-  if (!list.data) return <Loading error={list.error} />;
-  const proxiable = ["A", "AAAA", "CNAME"].includes(f.type);
-  const save = () => run("save", async () => {
-    await api(`/api/zones/${id}/records`, { method: edit ? "PUT" : "POST", body: { ...f, ttl: proxiable && f.proxied ? 1 : f.ttl, proxied: proxiable ? f.proxied : undefined, priority: f.type === "MX" ? f.priority : undefined, ...(edit ? { recordId: edit } : {}) } });
-    setF(EMPTY); setEdit(null); await list.reload();
-  }, edit ? "레코드를 고쳤어요." : "레코드를 넣었어요.");
-  const short = (n: string) => (n === name ? "@" : n.replace(`.${name}`, ""));
-  return (
-    <>
-    {locked && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">관리 잠금이 켜져 있어요. &apos;등록 · 보호&apos;에서 풀 수 있어요.</p>}
-    {!locked && <DnsTools id={id} name={name} reload={list.reload} live={live} />}
-    <Box title={`DNS 레코드 ${list.data.length}개`} sub="프록시를 켜면 서버 IP를 숨기고 공격을 막아요.">
-      <div className="grid gap-2 rounded-2xl border border-line bg-white/[0.02] p-3 sm:grid-cols-[120px_1fr_2fr_auto]">
-        <Select aria-label="레코드 종류" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{["A", "AAAA", "CNAME", "TXT", "MX", "SRV", "CAA", "NS"].map((t) => <option key={t}>{t}</option>)}</Select>
-        <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="이름 (@ 는 루트)" />
-        <Input value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} placeholder={HINT[f.type] ?? "값"} />
-        <Button loading={busy === "save"} disabled={!f.content.trim()} onClick={() => void save()}>{edit ? "고치기" : "넣기"}</Button>
-        <div className="flex flex-wrap items-center gap-4 sm:col-span-4">
-          {proxiable && <Toggle checked={f.proxied} onChange={(v) => setF({ ...f, proxied: v })} label="프록시 (IP 숨기기 · 공격 막기)" />}
-          {f.type === "MX" && <label className="flex items-center gap-2 text-sm text-muted">우선순위 <input type="number" value={f.priority} onChange={(e) => setF({ ...f, priority: Number(e.target.value) })} className="w-20 rounded-lg border border-line bg-[#0d0f18] px-2 py-1 text-white" /></label>}
-          <div className="flex items-center gap-3 text-sm text-muted">TTL <Select aria-label="TTL" className="!w-28 !py-1.5 text-white" value={f.ttl} disabled={proxiable && f.proxied} onChange={(e) => setF({ ...f, ttl: Number(e.target.value) })}>{[[1, "자동"], [60, "1분"], [300, "5분"], [3600, "1시간"], [86400, "하루"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></div>
-          {edit && <button className="text-sm text-muted" onClick={() => { setEdit(null); setF(EMPTY); }}>취소</button>}
-        </div>
-      </div>
-      <ul className="mt-4 divide-y divide-line">
-        {list.data.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
-            <span className="w-14 shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-center font-mono text-xs">{r.type}</span>
-            <span className="w-32 shrink-0 truncate font-mono">{short(r.name)}</span>
-            <span className="min-w-0 flex-1 truncate font-mono text-muted">{r.type === "MX" ? `${r.priority} ` : ""}{r.content}</span>
-            {r.proxiable && <span title={r.proxied ? "프록시 켜짐: IP 숨김" : "DNS 만"} className={cx("text-lg", r.proxied ? "text-[#f6821f]" : "text-white/30")}>☁</span>}
-            <button className="text-xs text-muted hover:text-white" onClick={() => { setEdit(r.id); setF({ type: r.type, name: short(r.name), content: r.content, proxied: r.proxied, priority: r.priority ?? 10, ttl: [60, 300, 3600, 86400].includes(r.ttl) ? r.ttl : 1 }); }}>고치기</button>
-            <button className="text-xs text-muted hover:text-bad" onClick={() => void (async () => { if (await ask.confirm(`${r.type} ${short(r.name)} 레코드를 지울까요?`)) await run(`d${r.id}`, async () => { await api(`/api/zones/${id}/records`, { method: "DELETE", body: { recordId: r.id } }); await list.reload(); }, "지웠어요."); })()}>지우기</button>
-          </li>
-        ))}
-      </ul>
-    </Box>
-    </>
   );
 }
 
@@ -126,7 +79,7 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
   const split = (x: string) => x.split(/[\s,]+/).map((y) => y.trim()).filter(Boolean);
   return (
     <>
-      <Box title="공격 막기 (DDoS)" sub="프록시를 켠 레코드는 자동으로 막아요.">
+      <Fold title="공격 막기 (DDoS)" sub="프록시를 켠 레코드는 자동으로 막아요." value={level === "under_attack" ? "대응 모드" : "켜짐"}>
         <div className="space-y-4">
           <Toggle checked={level === "under_attack"} onChange={(v) => void run("ua", async () => { await setKind(z.id, { kind: "underAttack", on: v }); await s.reload(); }, v ? "공격 대응 모드를 켰어요. 방문자는 잠깐 확인 화면을 봐요." : "공격 대응 모드를 껐어요.")} label="공격 대응 모드 (모든 방문자를 잠깐 확인)" />
           <Toggle checked={s.data.botFight} onChange={(v) => void run("bot", async () => { await setKind(z.id, { kind: "botFight", on: v }); await s.reload(); }, v ? "나쁜 봇 막기를 켰어요." : "나쁜 봇 막기를 껐어요.")} label="나쁜 봇 막기" />
@@ -136,8 +89,8 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
             </Select>
           </div>
         </div>
-      </Box>
-      <Box title="방화벽" sub="허용 IP는 다른 규칙보다 먼저 통과해요.">
+      </Fold>
+      <Fold title="방화벽" sub="IP, 나라, 경로로 막아요." value={`규칙 ${Object.values(fw).reduce((a, x) => a + (x?.length ?? 0), 0)}개`}>
         <div className="grid gap-3 sm:grid-cols-2">
           {([["blockIps", "막을 IP (한 줄에 하나, 대역 가능)"], ["allowIps", "항상 허용할 IP"], ["blockCountries", "막을 나라 코드 (예: CN, RU)"], ["challengeCountries", "확인 화면을 보여 줄 나라 코드"], ["blockPaths", "막을 경로 (예: /wp-admin)"]] as const).map(([k, l]) => (
             <label key={k} className="block text-sm"><span className="text-xs text-muted">{l}</span>
@@ -149,8 +102,8 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
           await api(`/api/zones/${z.id}/security`, { method: "PUT", body: { kind: "firewall", blockIps: split(f.blockIps), allowIps: split(f.allowIps), blockCountries: split(f.blockCountries), challengeCountries: split(f.challengeCountries), blockPaths: split(f.blockPaths) } });
           await reload();
         }, "방화벽 규칙을 적용했어요.")}>적용</Button>
-      </Box>
-      <Box title="요청 속도 제한" sub="같은 IP의 요청이 너무 많으면 막아요.">
+      </Fold>
+      <Fold title="요청 속도 제한" sub="같은 IP의 요청이 너무 많으면 막아요." value={rl.on ? "켜짐" : "꺼짐"}>
         <div className="flex flex-wrap items-end gap-3">
           <Toggle checked={r.on} onChange={(v) => setR({ ...r, on: v })} label="켜기" />
           <label className="text-sm"><span className="block text-xs text-muted">경로</span><Input value={r.path} onChange={(e) => setR({ ...r, path: e.target.value })} className="w-40" /></label>
@@ -158,13 +111,13 @@ function Security({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
           <Select aria-label="동작" className="!w-36" value={r.action} onChange={(e) => setR({ ...r, action: e.target.value as typeof r.action })}><option value="managed_challenge">확인 화면</option><option value="block">막기</option></Select>
           <Button loading={busy === "rl"} onClick={() => run("rl", async () => { await api(`/api/zones/${z.id}/security`, { method: "PUT", body: { kind: "rateLimit", ...r } }); await reload(); }, "속도 제한을 적용했어요.")}>적용</Button>
         </div>
-      </Box>
-      <Box title="DNSSEC" sub="가짜 주소로 빼돌리는 공격을 막아요.">
+      </Fold>
+      <Fold title="DNSSEC" sub="가짜 주소로 빼돌리는 공격을 막아요." value={z.extras.dnssec === "on" ? "켜짐" : "꺼짐"}>
         <div className="space-y-3">
           <Toggle checked={z.extras.dnssec === "on"} onChange={(v) => void run("dnssec", async () => { if (!v && !z.purchased && !(await ask.confirm("도메인을 산 곳에서 DS 레코드를 먼저 지웠나요? 지우지 않고 끄면 이틀 뒤부터 사이트가 안 열려요."))) return; await setKind(z.id, { kind: "dnssec", on: v }); await Promise.all([s.reload(), reload()]); }, v ? "DNSSEC 를 켰어요." : "DNSSEC 를 끄고 있어요. 완전히 꺼지는 데 이틀이 걸려요.")} label="DNSSEC" />
           {z.extras.dnssec === "on" && s.data.dnssec.ds && !z.purchased && <div className="text-sm"><p className="text-muted">도메인을 산 곳에 아래 DS 레코드를 넣어 주세요.</p><div className="mt-1 flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{s.data.dnssec.ds}</span><Copy text={s.data.dnssec.ds} /></div></div>}
         </div>
-      </Box>
+      </Fold>
     </>
   );
 }
@@ -180,7 +133,7 @@ function Speed({ id }: { id: string }) {
   const tog = (k: string, label: string) => <Toggle checked={on(k)} onChange={(x) => void set(k, x ? "on" : "off")} label={label} />;
   return (
     <>
-      <Box title="SSL · HTTPS">
+      <Fold title="HTTPS" sub="인증서와 보안 연결을 정해요." value={on("always_use_https") ? "항상 HTTPS" : undefined}>
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3 text-sm"><span className="w-28">SSL 모드</span>
             <Select aria-label="SSL 모드" className="!w-64" value={String(v.ssl ?? "full")} onChange={(e) => void set("ssl", e.target.value)}>
@@ -194,15 +147,15 @@ function Speed({ id }: { id: string }) {
           {tog("automatic_https_rewrites", "페이지 안의 http 주소를 https 로 고치기")}
           {tog("tls_1_3", "TLS 1.3")}
         </div>
-      </Box>
-      <Box title="속도">
+      </Fold>
+      <Fold title="속도" sub="압축과 빠른 연결 방식을 켜고 꺼요.">
         <div className="grid gap-4 sm:grid-cols-2">
           {tog("http3", "HTTP/3 (QUIC)")}{tog("brotli", "Brotli 압축")}{tog("early_hints", "Early Hints")}{tog("0rtt", "0-RTT 연결")}
           {tog("always_online", "서버가 꺼져도 저장된 페이지 보여 주기")}{tog("rocket_loader", "자바스크립트 나중에 불러오기 (Rocket Loader)")}
           {tog("ipv6", "IPv6")}{tog("websockets", "웹소켓")}{tog("email_obfuscation", "페이지의 이메일 주소 숨기기")}{tog("hotlink_protection", "다른 사이트의 이미지 퍼가기 막기")}
         </div>
-      </Box>
-      <Box title="캐시" sub="예전 화면이 보이면 비워 주세요.">
+      </Fold>
+      <Fold title="캐시" sub="예전 화면이 보이면 비워 주세요.">
         <div className="space-y-3">
           {tog("development_mode", "개발 모드 (3시간 동안 캐시 끄기)")}
           <div className="flex flex-wrap gap-2">
@@ -211,7 +164,7 @@ function Speed({ id }: { id: string }) {
           <textarea value={files} onChange={(e) => setFiles(e.target.value)} rows={2} placeholder="특정 주소만 비우기 (한 줄에 하나, https:// 로)" className="w-full rounded-xl border border-line bg-white/[0.03] px-3 py-2 font-mono text-xs outline-none focus:border-accent" />
           <Button size="sm" variant="ghost" disabled={!files.trim()} loading={busy === "purgef"} onClick={() => run("purgef", () => setKind(id, { kind: "purge", files: files.split(/\s+/).filter(Boolean) }), "적은 주소의 캐시를 비웠어요.")}>적은 주소만 비우기</Button>
         </div>
-      </Box>
+      </Fold>
     </>
   );
 }
@@ -220,7 +173,7 @@ function Redirects({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
   const { busy, run } = useAction();
   const [list, setList] = useState(z.extras.redirects ?? []);
   return (
-    <Box title="리디렉션" sub={`${z.name} 의 주소를 다른 주소로 보내요. (10개까지)`}>
+    <Fold title="리디렉션" sub="예전 주소로 와도 새 주소로 보내요." value={`${(z.extras.redirects ?? []).length}개`}>
       <div className="space-y-2">
         {list.map((r, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2fr_130px_auto]">
@@ -235,7 +188,7 @@ function Redirects({ z, reload }: { z: Zone; reload: () => Promise<unknown> }) {
         {list.length < 10 && <Button variant="ghost" onClick={() => setList([...list, { from: "/", to: "https://", code: 301 }])}>+ 추가</Button>}
         <Button loading={busy === "rd"} onClick={() => run("rd", async () => { await api(`/api/zones/${z.id}/security`, { method: "PUT", body: { kind: "redirects", list } }); await reload(); }, "리디렉션을 적용했어요.")}>적용</Button>
       </div>
-    </Box>
+    </Fold>
   );
 }
 
@@ -254,9 +207,9 @@ function Mail({ id, name }: { id: string; name: string }) {
   const r = m.data.routing;
   return (
     <>
-      <Box title="메일함" sub="Audest에서 바로 받고 답장해요."><a href="/domains/mail" className="inline-block rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">메일함 열기</a></Box>
-      <Box title="다른 메일 서비스" sub="필요한 DNS를 대신 넣어요."><div className="flex flex-wrap gap-2">{([["google", "Google Workspace"], ["microsoft", "Microsoft 365"], ["naver", "네이버웍스"], ["zoho", "Zoho Mail"]] as const).map(([k, l]) => <Button key={k} variant="ghost" loading={busy === k} onClick={() => void (async () => { if (await ask.confirm(`${l}(으)로 메일을 받을까요? 지금 쓰는 메일 받기(MX) 설정이 바뀌어요.`)) await run(k, async () => { await api("/api/mailbox", { body: { do: "provider", zoneId: id, id: k } }); await m.reload(); }, `${l} 설정을 넣었어요.`); })()}>{l}</Button>)}</div></Box>
-      <Box title="메일 전달" sub={`hello@${name} 주소로 온 메일을 내 메일로 보내요.`}>
+      <Fold title="메일함" sub="Audest에서 바로 받고 답장해요." actions={<a href="/domains/mail" className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">열기</a>} />
+      <Fold title="다른 메일 서비스" sub="필요한 DNS를 대신 넣어요."><div className="flex flex-wrap gap-2">{([["google", "Google Workspace"], ["microsoft", "Microsoft 365"], ["naver", "네이버웍스"], ["zoho", "Zoho Mail"]] as const).map(([k, l]) => <Button key={k} variant="ghost" loading={busy === k} onClick={() => void (async () => { if (await ask.confirm(`${l}(으)로 메일을 받을까요? 지금 쓰는 메일 받기(MX) 설정이 바뀌어요.`)) await run(k, async () => { await api("/api/mailbox", { body: { do: "provider", zoneId: id, id: k } }); await m.reload(); }, `${l} 설정을 넣었어요.`); })()}>{l}</Button>)}</div></Fold>
+      <Fold title="메일 전달" sub={`hello@${name} 주소로 온 메일을 내 메일로 보내요.`}>
         {"error" in r ? <p className="text-sm text-bad">{r.error}</p> : !r.enabled ? (
           <Button loading={busy === "en"} onClick={() => post({ kind: "enableRouting" }, "메일 받기를 켰어요. 필요한 DNS(MX)를 넣었어요.", "en")}>메일 받기 켜기</Button>
         ) : (
@@ -283,8 +236,8 @@ function Mail({ id, name }: { id: string; name: string }) {
             </div>
           </div>
         )}
-      </Box>
-      <Box title="메일 보내기" sub={`${name} 주소로 보내요. 하루 200통까지예요.`}>
+      </Fold>
+      <Fold title="메일 보내기" sub={`${name} 주소로 보내요. 하루 200통까지예요.`}>
         {!m.data.sending.ready ? (
           <Button loading={busy === "su"} onClick={() => post({ kind: "setupSend" }, "메일 보내기를 켰어요.", "su")}>메일 보내기 켜기</Button>
         ) : (
@@ -304,7 +257,7 @@ function Mail({ id, name }: { id: string; name: string }) {
             )}
           </div>
         )}
-      </Box>
+      </Fold>
     </>
   );
 }
