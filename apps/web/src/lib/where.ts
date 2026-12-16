@@ -4,12 +4,12 @@ import { appUrl, accountsUrl, domainUrl, businessUrl, businessDashUrl, docsUrl }
 
 /** 사용자가 보는 서비스. 한 서비스 안에서는 주소와 메뉴가 바뀌지 않는다 (다른 서비스로는 전환 버튼으로만) */
 export type SiteId = "servers" | "domains" | "business" | "account" | "docs";
-export const SITES: Record<SiteId, { tag: string; name: string; desc: string; home: string; url: (p?: string) => string; landing: () => string }> = {
-  servers: { tag: "서버", name: "Audest 서버", desc: "게임 · 봇 · 웹사이트 · 저장소", home: "/dashboard", url: appUrl, landing: () => (process.env.MARKETING_URL || appUrl("/")).replace(/\/$/, "") + "/" },
-  domains: { tag: "도메인", name: "Audest Domains", desc: "DNS · 보안 · 메일", home: "/domains", url: domainUrl, landing: () => domainUrl("/") },
-  business: { tag: "기업", name: "Audest Business", desc: "우리 회사 관리", home: "/workspaces", url: businessDashUrl, landing: () => businessUrl("/") },
-  docs: { tag: "가이드", name: "Audest 가이드", desc: "사용 방법 · 자주 묻는 질문 · API", home: "/docs", url: docsUrl, landing: () => docsUrl("/") },
-  account: { tag: "계정", name: "Audest 계정", desc: "로그인 · 보안 · 결제 내역", home: "/account", url: accountsUrl, landing: () => accountsUrl("/login") },
+export const SITES: Record<SiteId, { tag: string; name: string; home: string; url: (p?: string) => string; landing: () => string }> = {
+  servers: { tag: "서버", name: "Audest 서버", home: "/dashboard", url: appUrl, landing: () => (process.env.MARKETING_URL || appUrl("/")).replace(/\/$/, "") + "/" },
+  domains: { tag: "도메인", name: "Audest Domains", home: "/domains", url: domainUrl, landing: () => domainUrl("/") },
+  business: { tag: "기업", name: "Audest Business", home: "/workspaces", url: businessDashUrl, landing: () => businessUrl("/") },
+  docs: { tag: "가이드", name: "Audest 가이드", home: "/docs", url: docsUrl, landing: () => docsUrl("/") },
+  account: { tag: "계정", name: "Audest 계정", home: "/account", url: accountsUrl, landing: () => accountsUrl("/login") },
 };
 const hostOf = (u?: string) => { try { return u ? new URL(u).host.toLowerCase() : ""; } catch { return ""; } };
 const HOSTS: [SiteId, () => string | undefined][] = [

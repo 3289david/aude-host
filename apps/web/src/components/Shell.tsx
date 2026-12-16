@@ -86,7 +86,7 @@ export async function Shell({ children, plain, wide, bare, nav, dark = true, sta
       help,
       ...(user.role === "ADMIN" ? [{ href: "/admin", label: L("nav.admin"), icon: "admin" as const, warn: true }] : []),
     ];
-    const sites = ([...(["servers", "domains"] as const), ...(id === "business" || corp ? (["business"] as const) : [])]).map((k) => ({ id: k, name: SITES[k].name, desc: SITES[k].desc, href: SITES[k].url(SITES[k].home) }));
+    const sites = ([...(["servers", "domains"] as const), ...(id === "business" || corp ? (["business"] as const) : [])]).map((k) => ({ id: k, name: SITES[k].name, href: SITES[k].url(SITES[k].home) }));
     return (
       <div className={`relative flex min-h-screen flex-col ${dark ? "theme-dark" : ""}`}>
         {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
