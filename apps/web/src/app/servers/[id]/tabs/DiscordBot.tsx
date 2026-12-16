@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useMemo, useState } from "react";
 import { api, dt } from "@/lib/api";
 import { Card, Loading, Toggle, useApi, useAction, cx, toast, ask } from "@/components/ui";
@@ -118,7 +119,7 @@ export function DiscordBot({ s, reload }: TabProps) {
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <a href={invite} target="_blank" rel="noopener noreferrer" className={cx(btn, "bg-[#5865F2] text-white")}>내 서버에 초대하기 ↗</a>
-              <button type="button" onClick={() => { void navigator.clipboard?.writeText(invite); toast.ok("초대 링크를 복사했어요."); }} className={cx(btn, "border border-line font-semibold")}>링크 복사</button>
+              <button type="button" onClick={() => { void copyText(invite).then((ok) => (ok ? toast.ok("초대 링크를 복사했어요.") : toast.err("복사하지 못했어요."))); }} className={cx(btn, "border border-line font-semibold")}>링크 복사</button>
             </div>
           </>
         )}

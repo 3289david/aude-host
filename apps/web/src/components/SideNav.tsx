@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { DiscordIcon } from "./Discord";
 
 export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "gift" | "tools" | "help" | "user" | "admin" | "sparkles" | "team" | "dns" | "phone" | "back" | "box" | "db" | "lock" | "key" | "clock" | "queue" | "pulse" | "list" | "mail";
@@ -44,8 +45,10 @@ export function SideNav({ items, discord }: { items: SideItem[]; discord?: strin
   const path = usePathname(), tab = useSearchParams().get("tab");
   // "?tab=dns" 처럼 한 화면의 칸을 여는 메뉴는 주소의 tab 으로 켠다
   const on = (x: SideItem) => x.href.includes("?tab=") ? x.href === `${path}?tab=${tab}` : x.tabs ? path === x.href && !tab : path === x.href || (!x.exact && ![x.not ?? []].flat().some((n) => path.startsWith(n)) && path.startsWith(`${x.href}/`));
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => { const n = nav.current, a = n?.querySelector<HTMLElement>("[aria-current]"); if (n && a && n.scrollWidth > n.clientWidth) n.scrollTo({ left: a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2, behavior: "smooth" }); }, [path, tab]);
   return (
-    <nav className="-mx-1 flex gap-1 overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
+    <nav ref={nav} aria-label="메뉴" className="relative -mx-1 flex gap-1 overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
       {items.map((x) => {
         const active = on(x);
         return (

@@ -29,6 +29,7 @@ export function Stars() {
       s.c = COLORS[(Math.random() * COLORS.length) | 0]!; s.tw = Math.random() * Math.PI * 2;
     };
     const resize = () => {
+      if (w === cv.clientWidth && Math.abs(h - cv.clientHeight) < 160 && stars.length) return; // 휴대폰 주소창이 숨거나 나올 때
       w = cv.clientWidth; h = cv.clientHeight; cx = w / 2; cy = h * 0.45; f = Math.max(w, h) * 0.5;
       cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const n = Math.min(900, Math.round((w * h) / 1900));

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { copyText } from "@/lib/copy";
 import { api, dt } from "@/lib/api";
 import { Button, Field, Input, Loading, Modal, Select, Toggle, Copy, useApi, useAction, ask, toast, cx } from "@/components/ui";
 import { size } from "../../size";
@@ -66,7 +67,7 @@ function Detail({ f, bucket, onClose, save, del, rename }: { f: F; bucket: strin
     {f.thumb && <img src={f.thumb} alt="" className="mx-auto max-h-72 rounded-2xl object-contain" />}
     <div className="text-sm text-muted">{size(f.size)} · {f.type} · {dt(f.createdAt)}</div>
     {f.url && <div className="flex items-center gap-2 rounded-xl bg-black/40 px-3 py-2.5 font-mono text-xs"><span className="min-w-0 flex-1 truncate">{f.url}</span><Copy text={f.url} /></div>}
-    <div className="flex gap-2"><Select aria-label="링크 기간" value={sec} onChange={(e) => { setSec(e.target.value); setLink(""); }}>{[["3600", "1시간 링크"], ["86400", "하루 링크"], ["604800", "7일 링크"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select><Button className="shrink-0" loading={busy === "ln"} onClick={() => void run("ln", async () => { const { url } = await api<{ url: string }>("/api/storage", { body: { do: "link", bucket, key: f.key, seconds: Number(sec) } }); setLink(url); await navigator.clipboard.writeText(url).then(() => toast.ok("링크를 복사했어요."), () => undefined); })}>공유</Button></div>
+    <div className="flex gap-2"><Select aria-label="링크 기간" value={sec} onChange={(e) => { setSec(e.target.value); setLink(""); }}>{[["3600", "1시간 링크"], ["86400", "하루 링크"], ["604800", "7일 링크"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select><Button className="shrink-0" loading={busy === "ln"} onClick={() => void run("ln", async () => { const { url } = await api<{ url: string }>("/api/storage", { body: { do: "link", bucket, key: f.key, seconds: Number(sec) } }); setLink(url); if (await copyText(url)) toast.ok("링크를 복사했어요."); })}>공유</Button></div>
     {link && <div className="flex items-center gap-2 rounded-xl bg-black/40 px-3 py-2.5 font-mono text-xs"><span className="min-w-0 flex-1 truncate">{link}</span><Copy text={link} /></div>}
     <div className="flex gap-2"><Button className="flex-1" onClick={save}>받기</Button><Button variant="ghost" onClick={() => void rename()}>이름 바꾸기</Button><Button variant="ghost" onClick={del}>지우기</Button></div></div></Modal>;
 }

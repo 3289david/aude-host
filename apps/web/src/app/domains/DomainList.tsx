@@ -58,7 +58,7 @@ export function DomainList() {
           const n = all.filter(t).length;
           return (k === "all" || n > 0) && <button key={k} aria-pressed={only === k} onClick={() => setOnly(k)} className={cx("rounded-full border px-4 py-2 text-sm font-semibold transition", only === k ? "border-white bg-white text-[#05060a]" : k === "all" ? "border-line text-muted hover:text-white" : "border-warn/40 text-warn hover:bg-warn/10")}>{l}{k !== "all" && ` ${n}`}</button>;
         })}
-        <div className="ml-auto flex gap-2"><Input aria-label="도메인 찾기" value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾기" className="!w-44" /><Select aria-label="순서" className="!w-36" value={sort} onChange={(e) => setSort(e.target.value)}><option value="name">이름순</option><option value="expire">만료일순</option></Select></div>
+        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto"><Input aria-label="도메인 찾기" value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾기" className="min-w-0 sm:!w-44" /><Select aria-label="순서" className="!w-36" value={sort} onChange={(e) => setSort(e.target.value)}><option value="name">이름순</option><option value="expire">만료일순</option></Select></div>
       </div>
       {!list.length ? <div className="rounded-3xl border border-dashed border-line p-14 text-center text-sm text-muted">찾는 도메인이 없어요.</div> : (
         <ul className="stagger space-y-3">

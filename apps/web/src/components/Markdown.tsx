@@ -1,4 +1,13 @@
 import type { ReactNode } from "react";
+import { CodeBox } from "./CodeBox";
+
+/** 제목을 주소로: "## 1. 저장소 만들기" → "저장소-만들기" */
+const idOf = (t: string) => t.replace(/^\d+\.\s+/, "").replace(/[`*]/g, "").trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+/** 목차에 넣을 큰 제목들 */
+export function headings(text: string) {
+  let code = false;
+  return text.split("\n").flatMap((l) => { if (l.startsWith("```")) code = !code; const m = !code && /^## (.+)$/.exec(l); return m ? [{ id: idOf(m[1]!), text: m[1]!.replace(/^\d+\.\s+/, "").replace(/[`*]/g, "") }] : []; });
+}
 
 /**
  * 안전한 최소 마크다운 렌더러. HTML 은 그대로 텍스트로 출력.
@@ -35,18 +44,13 @@ export function Markdown({ text, size = "base" }: { text: string; size?: "base" 
       i++;
       while (i < lines.length && !lines[i]!.startsWith("```")) code.push(lines[i++]!);
       i++;
-      blocks.push(
-        <div key={k++} className="my-6 overflow-hidden rounded-2xl border border-line bg-[#0b0a14]">
-          <div className="flex items-center gap-1.5 border-b border-line px-4 py-2.5"><i className="h-2.5 w-2.5 rounded-full bg-white/15" /><i className="h-2.5 w-2.5 rounded-full bg-white/15" /><i className="h-2.5 w-2.5 rounded-full bg-white/15" />{lang && <span className="ml-2 font-mono text-[11px] text-muted">{lang}</span>}</div>
-          <pre className="overflow-auto p-5 font-mono text-sm leading-6 text-[#e4e1ff]">{code.join("\n")}</pre>
-        </div>,
-      );
+      blocks.push(<CodeBox key={k++} lang={lang} code={code.join("\n")} />);
     } else if (/^#{1,3} /.test(l)) {
       const lvl = l.match(/^#+/)![0].length, body = l.slice(lvl + 1);
       const num = /^(\d+)\.\s+(.*)$/.exec(body);
       if (lvl <= 2) {
         blocks.push(
-          <h2 key={k++} className={lg ? "mb-4 mt-14 flex items-center gap-3 text-2xl font-extrabold tracking-tight text-white md:text-3xl" : "mb-3 mt-10 flex items-center gap-3 text-xl font-bold text-white"}>
+          <h2 key={k++} id={idOf(body)} className={lg ? "mb-4 mt-14 scroll-mt-24 flex items-center gap-3 text-2xl font-extrabold tracking-tight text-white md:text-3xl" : "mb-3 mt-12 scroll-mt-24 flex items-center gap-3 text-xl font-bold text-white"}>
             {num ? <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-accent to-[#c4b2ff] text-base font-extrabold text-[#0b0a14]">{num[1]}</span> : <span className="h-7 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-accent to-[#c4b2ff]" />}
             <span>{inline(num ? num[2]! : body, `h${k}`)}</span>
           </h2>,

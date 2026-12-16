@@ -2,6 +2,7 @@
 import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactNode, type ReactElement, type ChangeEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
+import { copyText } from "@/lib/copy";
 
 export function cx(...c: (string | false | null | undefined)[]) { return c.filter(Boolean).join(" "); }
 
@@ -9,7 +10,7 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" 
 export function Button({ variant = "primary", size = "md", loading, className, children, disabled, ...rest }: BtnProps) {
   const v = { primary: "bg-brand hover:bg-brand2 text-white", ghost: "border border-line hover:bg-panel2", danger: "bg-bad hover:opacity-90 text-white", subtle: "bg-panel2 hover:bg-line" }[variant];
   const s = size === "sm" ? "px-3 py-1 text-xs" : "px-5 py-2.5 text-sm";
-  return <button className={cx("inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed", v, s, className)} disabled={disabled || loading} {...rest}>{loading ? "처리 중..." : children}</button>;
+  return <button className={cx("inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed", v, s, className)} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>{loading ? <span className="relative inline-flex items-center justify-center gap-1.5"><span className="invisible inline-flex items-center gap-1.5">{children}</span><span role="status" aria-label="처리 중" className="absolute h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /></span> : children}</button>;
 }
 
 export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
@@ -53,16 +54,16 @@ export function Combo({ value, onChange, options, placeholder, className, maxLen
   const pick = (v: string) => { onChange(v); setOpen(false); };
   return (
     <>
-      <input ref={inp} value={value} maxLength={maxLength} placeholder={placeholder} autoComplete="off" className={className}
+      <input ref={inp} value={value} maxLength={maxLength} placeholder={placeholder} autoComplete="off" role="combobox" aria-expanded={open} aria-autocomplete="list" className={className}
         onFocus={() => { place(); setOpen(true); setHi(0); }}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onChange={(e) => { onChange(e.target.value); place(); setOpen(true); setHi(0); }}
         onKeyDown={(e) => {
-          if (!open || !shown.length) return;
+          if (!open || !shown.length || e.nativeEvent.isComposing) return;
           if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(shown.length - 1, h + 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
           else if (e.key === "Enter" && shown[hi] && shown[hi]![0] !== value) { e.preventDefault(); pick(shown[hi]![0]); }
-          else if (e.key === "Escape") setOpen(false);
+          else if (e.key === "Escape") { e.stopPropagation(); setOpen(false); }
         }} />
       {open && pos && shown.length > 0 && createPortal(
         <div role="listbox" style={{ left: pos.left, top: pos.top, width: pos.width }}
@@ -124,7 +125,9 @@ export function Select({ value, onChange, children, disabled, className, placeho
 
   const key = (e: React.KeyboardEvent) => {
     if (!open) { if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); show(); } return; }
-    if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); btn.current?.focus(); }
+    else if (e.key === "Tab") setOpen(false);
     else if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(shown.length - 1, h + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
     else if (e.key === "Enter") { e.preventDefault(); const o = shown[hi]; if (o) pick(o); }
@@ -168,9 +171,9 @@ export function Select({ value, onChange, children, disabled, className, placeho
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return <label className="block space-y-1.5"><span className="text-xs font-medium text-muted">{label}</span>{children}{hint && <span className="block text-xs text-muted">{hint}</span>}</label>;
 }
-export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex items-center gap-3 text-left text-sm">
+    <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="flex items-center gap-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50">
       {/* 켜짐: 보라색 + 빛, 꺼짐: 회색 테두리 */}
       <span className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", checked ? "bg-accent shadow-[0_0_16px_rgba(139,107,255,.6)]" : "bg-white/10 ring-1 ring-inset ring-white/20")}>
         <span className={cx("absolute left-1 top-1 h-5 w-5 rounded-full shadow transition-transform duration-200", checked ? "translate-x-5 bg-white" : "translate-x-0 bg-white/60")} />
@@ -226,19 +229,42 @@ export function Table({ head, rows, empty = "아직 없어요." }: { head: React
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
     <nav className="flex gap-1 overflow-x-auto border-b border-line">
-      {tabs.map((t) => <button key={t.id} onClick={() => onChange(t.id)} className={cx("whitespace-nowrap border-b-2 px-3 py-2 text-sm transition", value === t.id ? "border-brand text-white" : "border-transparent text-muted hover:text-white")}>{t.label}</button>)}
+      {tabs.map((t) => <button key={t.id} type="button" aria-current={value === t.id ? "page" : undefined} onClick={() => onChange(t.id)} className={cx("whitespace-nowrap border-b-2 px-3 py-2 text-sm transition", value === t.id ? "border-brand text-white" : "border-transparent text-muted hover:text-white")}>{t.label}</button>)}
     </nav>
   );
 }
 
+/** 열린 창: Esc 로 닫히고, Tab 이 창 밖으로 나가지 않고, 닫으면 누르던 곳으로 돌아간다 */
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), close = useRef(onClose), down = useRef(false), back = useRef<Element | null>(null);
+  // 창 안의 첫 칸이 초점을 가져가기 전에 누르던 곳을 기억한다
+  if (!open) back.current = null; else if (!back.current && typeof document !== "undefined") back.current = document.activeElement;
+  useEffect(() => { close.current = onClose; });
+  useEffect(() => {
+    if (!open) return;
+    const from = back.current as HTMLElement | null, was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // 위에 확인 창이나 고르는 목록이 떠 있으면 그쪽이 먼저
+      if (e.defaultPrevented || document.querySelector("[role=alertdialog],[role=listbox]")) return;
+      if (e.key === "Escape") { close.current(); return; }
+      if (e.key !== "Tab" || !box.current) return;
+      const f = [...box.current.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex='-1'])")].filter((x) => x.offsetParent), a = document.activeElement;
+      if (!f.length) return;
+      if (e.shiftKey && (a === f[0] || a === box.current)) { e.preventDefault(); f[f.length - 1]!.focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0]!.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = was; from?.focus?.(); };
+  }, [open]);
   if (!open || typeof document === "undefined") return null;
   // body 로 띄운다: 움직이는(transform) 부모 안에 있으면 fixed 가 화면이 아니라 부모 기준이 되어 버림
+  // 글자를 끌어서 고르다가 창 밖에서 손을 떼도 닫히지 않게, 누르기 시작한 곳도 본다
   return createPortal(
-    <div className="theme-dark backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 text-white backdrop-blur-sm" onClick={onClose}>
-      <div className="modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
-        <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5"><h3 className="font-semibold">{title}</h3><button onClick={onClose} className="text-muted hover:text-white">닫기</button></header>
-        <div className="no-bar overflow-y-auto p-5">{children}</div>
+    <div className="theme-dark backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 text-white backdrop-blur-sm" onMouseDown={(e) => { down.current = e.target === e.currentTarget; }} onClick={(e) => { if (down.current && e.target === e.currentTarget) onClose(); }}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)] outline-none">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-6 py-4"><h3 className="text-lg font-bold">{title}</h3><button type="button" onClick={onClose} className="shrink-0 text-sm text-muted hover:text-white">닫기</button></header>
+        <div className="no-bar overflow-y-auto p-6">{children}</div>
       </div>
     </div>,
     document.body,
@@ -284,7 +310,7 @@ function AskHost() {
   }
   return createPortal(
     <div className="theme-dark fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 text-white backdrop-blur-sm" onClick={() => done(false)}>
-      <div className="w-full max-w-sm rounded-3xl border border-line bg-panel p-6 shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
+      <div role="alertdialog" aria-modal="true" aria-label={cur.message} className="w-full max-w-sm rounded-3xl border border-line bg-panel p-6 shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)]" onClick={(e) => e.stopPropagation()}>
         <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{cur.message}</p>
         {cur.kind === "prompt" && (
           <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={cur.placeholder}
@@ -306,7 +332,7 @@ export function Toaster() {
   useEffect(() => {
     push = (t) => {
       const id = Date.now() + Math.random();
-      setList((l) => [...l, { ...t, id }]);
+      setList((l) => [...l.filter((x) => x.msg !== t.msg), { ...t, id }].slice(-4));
       setTimeout(() => setList((l) => l.filter((x) => x.id !== id)), 4500);
     };
   }, []);
@@ -316,7 +342,7 @@ export function Toaster() {
     <AskHost />
     <div className="pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[min(380px,calc(100vw-2.5rem))] flex-col gap-2.5">
       {list.map((t) => (
-        <div key={t.id} role="status"
+        <div key={t.id} role={t.tone === "bad" ? "alert" : "status"}
           className="toast-in pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border border-white/10 bg-[#11131c]/90 p-4 pr-10 text-sm text-white shadow-[0_20px_60px_-15px_rgba(0,0,0,.7)] backdrop-blur-xl">
           <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black", t.tone === "ok" ? "bg-ok/20 text-ok" : "bg-bad/20 text-bad")}>{t.tone === "ok" ? "✓" : "!"}</span>
           <span className="pt-1 leading-snug">{t.msg}</span>
@@ -333,11 +359,12 @@ export function Toaster() {
 export function useApi<T>(path: string | null, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false), turn = useRef(0);
   const reload = useCallback(async () => {
     if (!path) return;
+    const me = ++turn.current, mine = () => me === turn.current; // 늦게 온 예전 답은 버린다
     setLoading(true);
-    try { setData(await api<T>(path)); setError(null); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setLoading(false); }
+    try { const d = await api<T>(path); if (mine()) { setData(d); setError(null); } } catch (e) { if (mine()) setError(e instanceof Error ? e.message : String(e)); } finally { if (mine()) setLoading(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, ...deps]);
   useEffect(() => { void reload(); }, [reload]);
@@ -355,7 +382,7 @@ export function useAction() {
 }
 
 export function Loading({ error }: { error?: string | null }) {
-  if (error) return <div className="pop-in rounded-lg border border-bad/40 bg-bad/10 p-4 text-sm text-bad">{error}</div>;
+  if (error) return <div role="alert" className="pop-in flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-bad/40 bg-bad/10 p-4 text-sm text-bad">{error}<button type="button" onClick={() => window.location.reload()} className="font-semibold underline underline-offset-4">다시 불러오기</button></div>;
   // 빛이 지나가는 빈 칸 (글자는 화면 읽기 프로그램용)
   return (
     <div role="status" aria-live="polite" className="space-y-3 py-2">
@@ -371,7 +398,7 @@ export function Meter({ label, value, max, unit }: { label: string; value: numbe
   return (
     <div className="space-y-1.5">
       <div className="flex justify-between text-xs"><span className="text-muted">{label}</span><span>{unit(value)} / {unit(max)}</span></div>
-      <div className="h-2 rounded-full bg-line"><div className={cx("h-2 rounded-full transition-[width] duration-700 ease-out", pct > 90 ? "bg-bad" : pct > 70 ? "bg-warn" : "bg-brand")} style={{ width: `${pct}%` }} /></div>
+      <div role="meter" aria-label={label} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} className="h-2 rounded-full bg-line"><div className={cx("h-2 rounded-full transition-[width] duration-700 ease-out", pct > 90 ? "bg-bad" : pct > 70 ? "bg-warn" : "bg-brand")} style={{ width: `${pct}%` }} /></div>
     </div>
   );
 }
@@ -385,5 +412,5 @@ export function Sparkline({ points, max, height = 60, color = "var(--color-brand
 }
 
 export function Copy({ text }: { text: string }) {
-  return <button className="text-xs text-brand2 hover:underline" onClick={() => { void navigator.clipboard.writeText(text); toast.ok("복사했어요."); }}>복사</button>;
+  return <button type="button" className="shrink-0 text-xs text-brand2 hover:underline" onClick={async () => { if (await copyText(text)) toast.ok("복사했어요."); else toast.err("복사하지 못했어요. 글자를 길게 눌러 복사해 주세요."); }}>복사</button>;
 }

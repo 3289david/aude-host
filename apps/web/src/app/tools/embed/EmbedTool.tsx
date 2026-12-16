@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useMemo, useState } from "react";
 import { cx } from "@/components/ui";
 
@@ -36,7 +37,7 @@ export function EmbedTool() {
     } catch { setMsg({ ok: false, text: "보내지 못했어요. 웹훅 주소를 확인해 주세요." }); }
     setBusy(false);
   };
-  const copy = async () => { try { await navigator.clipboard.writeText(json); setMsg({ ok: true, text: "JSON 을 복사했어요." }); } catch { /* 무시 */ } };
+  const copy = async () => { setMsg((await copyText(json)) ? { ok: true, text: "JSON을 복사했어요." } : { ok: false, text: "복사하지 못했어요." }); };
   return (
     <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-2">
       <section className="space-y-3 rounded-3xl border border-line bg-white/[0.03] p-6">

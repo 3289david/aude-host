@@ -15,7 +15,7 @@ export function FaqItem({ q, a, open: initial = false }: { q: string; a: string;
         <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[0.06] text-muted transition ${open ? "rotate-45 bg-accent/25 text-white" : ""}`}>+</span>
       </button>
       <div className={`grid transition-all duration-300 ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
-        <div className="overflow-hidden"><p className="px-5 pb-5 leading-7 text-muted">{a}</p></div>
+        <div className="overflow-hidden" aria-hidden={!open}><p className="px-5 pb-5 leading-7 text-muted">{a}</p></div>
       </div>
     </div>
   );
@@ -53,7 +53,7 @@ export function FaqBrowser() {
           <section key={g.id}>
             <h2 className="mb-3 text-lg font-extrabold">{g.name}</h2>
             <div className="overflow-hidden rounded-2xl border border-line bg-white/[0.03]">
-              {g.items.map((i) => <FaqItem key={i.q} q={i.q} a={i.a} open={!!q} />)}
+              {g.items.map((i) => <FaqItem key={`${i.q}${!!q}`} q={i.q} a={i.a} open={!!q} />)}
             </div>
           </section>
         ))}
@@ -79,12 +79,12 @@ export function DocsBrowser() {
         </div>
       ) : (<>
         {/* 분류 바로가기 */}
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-8 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-9">
           {DOC_CATS.map((c) => (
             <a key={c.id} href={`#${c.id}`} className="group overflow-hidden rounded-2xl border border-line bg-white/[0.03] text-center transition hover:-translate-y-0.5 hover:border-accent/60">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img loading="lazy" decoding="async" src={c.img} alt="" className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105" />
-              <div className="px-2 py-2.5 text-sm font-bold">{c.name}</div>
+              <div className="truncate px-1 py-2.5 text-xs font-bold sm:text-sm lg:text-xs xl:text-sm">{c.name}</div>
             </a>
           ))}
         </div>
@@ -119,7 +119,7 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
   return (
     <div className="relative">
       <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full rounded-full border border-line bg-white/[0.04] py-4 pl-13 pr-5 text-base outline-none transition placeholder:text-muted focus:border-accent" style={{ paddingLeft: "3.25rem" }} />
+      <input type="search" aria-label="찾기" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full rounded-full border border-line bg-white/[0.04] py-4 pl-13 pr-5 text-base outline-none transition placeholder:text-muted focus:border-accent" style={{ paddingLeft: "3.25rem" }} />
     </div>
   );
 }

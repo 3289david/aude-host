@@ -452,7 +452,7 @@ aws s3api put-bucket-acl --bucket my-files --acl private
 | CSS, JavaScript, JSON, 글자 파일 | 바로 보여요 |
 | HTML, SVG | 안전을 위해 내려받아져요 |
 
-HTML로 된 사이트를 열고 싶다면 [내 도메인에 사이트 올리기](/docs/domain-sites)를 보세요.
+HTML로 된 사이트를 열고 싶다면 [내 도메인에 사이트 올리기](/docs/storage-sites)를 보세요.
 
 ## 더 빠르게 보여 주기
 따로 정하지 않으면 브라우저가 5분 동안 기억해요. 이름이 바뀌지 않는 파일은 길게 잡아 주세요.
@@ -462,6 +462,45 @@ aws s3 cp logo.png s3://my-files/logo.png --cache-control "public, max-age=31536
 \`\`\`
 
 파일을 바꿀 때는 \`logo-2.png\` 처럼 이름을 바꿔 올리면 바로 새 파일이 보여요.
+` },
+
+  { slug: "storage-sites", cat: "storage", minutes: 4, title: "저장소로 사이트 열기", desc: "올린 파일을 내 도메인으로 보여 줘요.", body: `
+## 준비하기
+1. [도메인](https://domain.audest.kr/domains)을 사거나 가진 도메인을 연결해요. 네임서버 연결이 끝나야 해요.
+2. 저장소를 만들고 \`index.html\` 을 올려요.
+
+## 연결하기
+[저장소](https://dash.audest.kr/storage)에서 '내 도메인으로 열기'를 누르고 '사이트 만들기'를 골라요.
+
+| 항목 | 뜻 |
+|---|---|
+| 앞에 붙일 이름 | \`www\`, \`blog\` 처럼 적어요. 비우면 도메인 그대로 열려요. |
+| 폴더 | 저장소의 한 폴더만 열 때 적어요. |
+| 모든 주소를 index.html로 | React, Vue처럼 주소를 화면에서 바꾸는 사이트에서 켜요. |
+
+DNS 레코드와 HTTPS 인증서는 자동으로 만들어져요. 몇 분 안에 열려요.
+
+> 고른 저장소나 폴더의 파일은 누구나 볼 수 있어요. 숨길 파일은 다른 저장소에 두세요.
+
+## 주소와 파일
+| 주소 | 여는 파일 |
+|---|---|
+| \`/\` | \`index.html\` |
+| \`/about\` | \`about\`, 없으면 \`about.html\` |
+| \`/docs/\` | \`docs/index.html\` |
+| 없는 주소 | \`404.html\` |
+
+## 새로 올리기
+\`\`\`bash
+npm run build
+aws s3 sync ./dist s3://my-site --delete
+\`\`\`
+
+HTML은 올리면 바로 바뀌고, 사진과 스타일은 5분까지 예전 것이 보일 수 있어요. 바로 바꾸려면 도메인 화면에서 '캐시 비우기'를 눌러요.
+
+## 안 될 때
+- **이미 DNS 레코드가 있다고 나와요**: 도메인의 DNS 메뉴에서 같은 이름의 A, AAAA, CNAME 레코드를 지우고 다시 연결해요.
+- **화면이 비어 보여요**: 저장소의 맨 위에 \`index.html\` 이 있는지 봐요. 폴더 안에 있다면 '폴더'에 그 이름을 적어요.
 ` },
 
   { slug: "storage-backup", cat: "storage", minutes: 5, title: "백업하고 자동으로 지우기", desc: "매일 백업하고 오래된 파일을 정리해요.", body: `

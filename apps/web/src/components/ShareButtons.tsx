@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { cx } from "@/components/ui";
+import { copyText } from "@/lib/copy";
+import { cx, toast } from "@/components/ui";
 
 /** 공유 버튼: 휴대폰은 기본 공유창(카톡 · 디스코드 등), 그 밖엔 링크 복사 · X · 페이스북 */
 export function ShareButtons({ url, text, className, big }: { url: string; text: string; className?: string; big?: boolean }) {
@@ -10,7 +11,7 @@ export function ShareButtons({ url, text, className, big }: { url: string; text:
   const [canShare, setCanShare] = useState(false);
   useEffect(() => { setFull(url.startsWith("http") ? url : location.origin + url); setCanShare("share" in navigator); }, [url]);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(full); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* 복사 실패: 버튼만 그대로 */ }
+    if (await copyText(full)) { setCopied(true); setTimeout(() => setCopied(false), 1600); } else toast.err("복사하지 못했어요.");
   };
   const native = async () => {
     try { await navigator.share({ title: text, text, url: full }); } catch { /* 닫음 */ }

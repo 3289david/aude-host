@@ -9,6 +9,11 @@ export function MobileMenu({ items }: { items: { href: string; label: string }[]
   const [open, setOpen] = useState(false);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey); return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <div className="md:hidden">

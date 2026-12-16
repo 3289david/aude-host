@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useApi } from "@/components/ui";
+import { copyText } from "@/lib/copy";
+import { toast, useApi } from "@/components/ui";
 
 type D = { link: string; config: { percent: number } };
 
@@ -13,7 +14,7 @@ export function InviteBanner() {
   const d = q.data;
   const p = d.config.percent;
   async function copy() {
-    try { await navigator.clipboard.writeText(d.link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* 복사 막힘 */ }
+    if (await copyText(d.link)) { setCopied(true); setTimeout(() => setCopied(false), 2000); } else toast.err("복사하지 못했어요.");
   }
   return (
     <section className="relative overflow-hidden rounded-3xl border border-accent/40 bg-[radial-gradient(90%_140%_at_0%_0%,rgba(139,92,246,.45),transparent_60%),radial-gradient(60%_120%_at_100%_100%,rgba(163,230,140,.18),transparent)] p-5 md:p-7">

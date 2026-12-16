@@ -44,7 +44,9 @@ async function site() {
 }
 
 export async function Shell({ children, plain, wide, bare, nav, dark = true, stars = false, hero }: { children: React.ReactNode; /** 로그인처럼 메뉴가 필요 없는 화면 */ plain?: boolean; wide?: boolean; bare?: boolean; /** 왼쪽 메뉴를 이 화면의 것으로 바꾼다 */ nav?: SideItem[]; dark?: boolean; stars?: boolean; hero?: Hero }) {
-  const [user, locale, ann, where, id, from] = await Promise.all([getUser().catch(() => null), getLocale(), announcements(), site(), siteId(), cameFrom()]);
+  const [user, locale, ann, where, id, came] = await Promise.all([getUser().catch(() => null), getLocale(), announcements(), site(), siteId(), cameFrom()]);
+  // 기업 화면은 계약한 회사의 멤버에게만 있다
+  const corp = !!user && await inEnterprise(user.id).catch(() => false), from = came === "business" && !corp ? "servers" : came;
   const here = SITES[id], own = id === "domains" || id === "business" || id === "docs";
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
   // 위 메뉴는 6개. 자주 묻는 질문 · 블로그 · 서비스 상태는 아래(footer)에
@@ -84,7 +86,7 @@ export async function Shell({ children, plain, wide, bare, nav, dark = true, sta
       help,
       ...(user.role === "ADMIN" ? [{ href: "/admin", label: L("nav.admin"), icon: "admin" as const, warn: true }] : []),
     ];
-    const sites = ([...(["servers", "domains"] as const), ...(id === "business" || await inEnterprise(user.id).catch(() => false) ? (["business"] as const) : [])]).map((k) => ({ id: k, name: SITES[k].name, desc: SITES[k].desc, href: SITES[k].url(SITES[k].home) }));
+    const sites = ([...(["servers", "domains"] as const), ...(id === "business" || corp ? (["business"] as const) : [])]).map((k) => ({ id: k, name: SITES[k].name, desc: SITES[k].desc, href: SITES[k].url(SITES[k].home) }));
     return (
       <div className={`relative flex min-h-screen flex-col ${dark ? "theme-dark" : ""}`}>
         {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
@@ -93,7 +95,7 @@ export async function Shell({ children, plain, wide, bare, nav, dark = true, sta
             <SiteSwitcher items={sites} here={id} tag={here.tag} home={here.home} />
             <div className="ml-auto flex items-center gap-3">
               {id === "servers" && <QuickSearch />}
-              <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff]"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
+              <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
               {actions}
             </div>
           </div>
@@ -128,8 +130,8 @@ export async function Shell({ children, plain, wide, bare, nav, dark = true, sta
               </nav>
               <div className="ml-auto flex items-center gap-2 text-sm">
                 <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
-                {user ? (
-                  <a href={id === "docs" ? SITES[from].url(SITES[from].home) : own ? here.url(here.home) : `${where.app}/dashboard`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">{id === "docs" ? `${SITES[from].tag} 화면으로` : id === "domains" ? "내 도메인" : id === "business" ? "워크스페이스" : "대시보드"}</a>
+                {id === "business" ? <a href="#contact" className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">도입 문의</a> : user ? (
+                  <a href={id === "docs" ? SITES[from].url(SITES[from].home) : own ? here.url(here.home) : `${where.app}/dashboard`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">{id === "docs" ? `${SITES[from].tag} 화면으로` : id === "domains" ? "내 도메인" : "대시보드"}</a>
                 ) : (<>
                   <a href={login("login")} className="whitespace-nowrap rounded-full px-3 py-2 font-semibold text-muted hover:text-white sm:px-4">{L("nav.login")}</a>
                   <a href={login("register")} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">무료로 시작</a>

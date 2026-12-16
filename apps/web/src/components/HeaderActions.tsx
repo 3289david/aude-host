@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { Avatar } from "./Avatar";
+import { toast } from "./ui";
 
 export function HeaderActions({ user, locale, labels, accountHref, logoutHref, loginNext }: { accountHref: string; /** 로그아웃하면 갈 곳 (쓰던 서비스의 첫 화면) */ logoutHref: string; loginNext: string; user: { name: string; points: number; verified: boolean; avatar?: string | null } | null; locale: string; labels: { login: string; register: string; logout: string; account: string } }) {
   const router = useRouter();
@@ -14,12 +15,12 @@ export function HeaderActions({ user, locale, labels, accountHref, logoutHref, l
   };
   return (
     <div className="ml-auto flex items-center gap-3 text-sm">
-      <button onClick={switchLocale} className="rounded-md border border-line px-2 py-1 text-xs text-muted hover:text-white">{locale === "ko" ? "EN" : "한국어"}</button>
+      <button type="button" onClick={switchLocale} aria-label={locale === "ko" ? "Switch to English" : "한국어로 바꾸기"} className="rounded-md border border-line px-2 py-1 text-xs text-muted hover:text-white">{locale === "ko" ? "EN" : "한국어"}</button>
       {user ? (
         <>
           <Link href="/points" className="hidden text-xs text-muted sm:inline">{user.points.toLocaleString()} P</Link>
           <a href={accountHref} title={labels.account} className="flex items-center gap-2 hover:text-brand2"><Avatar name={user.name} src={user.avatar} size={28} /><span className="hidden sm:inline">{user.name}</span></a>
-          <button className="whitespace-nowrap text-muted hover:text-white" onClick={async () => { await api("/api/auth/logout", { method: "POST" }); window.location.href = logoutHref; }}>{labels.logout}</button>
+          <button className="whitespace-nowrap text-muted hover:text-white" onClick={async () => { try { await api("/api/auth/logout", { method: "POST" }); window.location.href = logoutHref; } catch (e) { toast.err(e); } }}>{labels.logout}</button>
         </>
       ) : (
         <>

@@ -40,6 +40,7 @@ export function FullPage({ children, labels }: { children: ReactNode; labels: st
   useEffect(() => {
     const html = document.documentElement;
     html.classList.add("fp-mode");
+    if (location.hash.length > 1) { const i = refs.current.findIndex((el) => el?.querySelector(`#${CSS.escape(decodeURIComponent(location.hash.slice(1)))}`)); if (i > 0) go(i); }
     const onWheel = (e: WheelEvent) => {
       const dir = e.deltaY > 0 ? 1 : -1;
       if (!atEdge(dir)) { wheelAcc.current = 0; return; } // 페이지 안에서 스크롤
@@ -91,7 +92,7 @@ export function FullPage({ children, labels }: { children: ReactNode; labels: st
       {pages.map((p, i) => {
         const state = i === index ? (prev ? (prev.dir === 1 ? "fp-in-next" : "fp-in-prev") : "fp-active") : prev && i === prev.i ? (prev.dir === 1 ? "fp-out-next" : "fp-out-prev") : "fp-hidden";
         return (
-          <div key={i} ref={(el) => { refs.current[i] = el; }} className={`fp-page ${state} ${i === index ? "is-current" : ""}`} aria-hidden={i !== index}>
+          <div key={i} ref={(el) => { refs.current[i] = el; }} className={`fp-page ${state} ${i === index ? "is-current" : ""}`} aria-hidden={i !== index} inert={i !== index} role="group" aria-label={labels[i]}>
             {p}
           </div>
         );

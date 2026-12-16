@@ -39,5 +39,5 @@ export function CountUp({ to, suffix = "", duration = 1400 }: { to: number; suff
     io.observe(el);
     return () => { io.disconnect(); cancelAnimationFrame(raf); };
   }, [to, duration]);
-  return <span ref={ref} className="tabular-nums">{n.toLocaleString()}{suffix}</span>;
+  return <span ref={ref} className="tabular-nums"><span className="sr-only">{to.toLocaleString()}{suffix}</span><span aria-hidden="true">{n.toLocaleString()}{suffix}</span></span>;
 }

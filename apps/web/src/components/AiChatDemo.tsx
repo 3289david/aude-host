@@ -16,6 +16,7 @@ const STEPS: { who: "me" | "ai" | "log"; text: string }[] = [
 export function AiChatDemo() {
   const [n, setN] = useState(1);
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setN(STEPS.length); return; }
     const id = setTimeout(() => setN(n >= STEPS.length ? 1 : n + 1), n >= STEPS.length ? 3500 : STEPS[n].who === "log" ? 700 : 1400);
     return () => clearTimeout(id);
   }, [n]);

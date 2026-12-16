@@ -47,7 +47,7 @@ export function TierTable({ tiers, selected, onPick, hrefOf, disabled, badge, pr
           );
           return hrefOf
             ? <Link key={t.id} href={hrefOf(t)} className={cls}>{body}</Link>
-            : <button key={t.id} type="button" disabled={off} onClick={() => onPick?.(t)} className={cls}>{body}</button>;
+            : <button key={t.id} type="button" aria-pressed={on} disabled={off} onClick={() => onPick?.(t)} className={cls}>{body}</button>;
         })}
       </div>
     </div>

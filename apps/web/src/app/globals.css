@@ -13,7 +13,7 @@
   --color-warn: #b7791f;
   --color-bad: #d6362d;
   --font-sans: "Pretendard Variable", "Pretendard", ui-sans-serif, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "Pretendard Variable", "Malgun Gothic", monospace;
 }
 
 html { color-scheme: light; scroll-behavior: smooth; }

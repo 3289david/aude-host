@@ -6,6 +6,7 @@ export function Typing({ words, className = "" }: { words: string[]; className?:
   const [n, setN] = useState(0);
   const [del, setDel] = useState(false);
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setN(words[0]!.length); return; }
     const w = words[i];
     let ms = del ? 35 : 85;
     if (!del && n === w.length) ms = 1600;
@@ -17,5 +18,5 @@ export function Typing({ words, className = "" }: { words: string[]; className?:
     }, ms);
     return () => clearTimeout(id);
   }, [n, del, i, words]);
-  return <span className={className}>{words[i].slice(0, n)}<span className="caret" /></span>;
+  return <><span className="sr-only">{words[0]}</span><span aria-hidden="true" className={className}>{words[i].slice(0, n)}<span className="caret" /></span></>;
 }

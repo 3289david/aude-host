@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { navTo } from "@/components/TopLoader";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -70,7 +71,7 @@ export function Quick({ id, status, address }: { id: string; status: string; add
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
       </button>
       {address && (
-        <button title={`주소 복사 · ${address}`} aria-label="주소 복사" onClick={() => { void navigator.clipboard.writeText(address).then(() => toast.ok(`${address} 복사했어요.`)); }} className={btn}>
+        <button title={`주소 복사 · ${address}`} aria-label="주소 복사" onClick={() => { void copyText(address).then((ok) => (ok ? toast.ok(`${address} 복사했어요.`) : toast.err("복사하지 못했어요."))); }} className={btn}>
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
         </button>
       )}

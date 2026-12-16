@@ -12,6 +12,10 @@ const PAGES: Item[] = [
   { label: "대시보드", href: "/dashboard", group: "화면" },
   { label: "내 서버", href: "/servers", group: "화면" },
   { label: "서버 주문", sub: "무료 서버 · 유료 서버", href: "/order", group: "화면" },
+  { label: "저장소", sub: "S3 호환 파일 저장소", href: "/storage", group: "화면" },
+  { label: "액세스 키", sub: "저장소에 프로그램 연결", href: "/storage/keys", group: "화면" },
+  { label: "사이트", sub: "저장소 파일을 내 도메인으로", href: "/storage/sites", group: "화면" },
+  { label: "워크스페이스", sub: "팀원과 함께 관리", href: "/workspaces", group: "화면" },
   { label: "포인트", sub: "충전 · 내역", href: "/points", group: "화면" },
   { label: "이벤트 · 쿠폰", href: "/event", group: "화면" },
   { label: "AI 서버 상담", href: "/advisor", group: "화면" },
@@ -62,6 +66,8 @@ export function QuickSearch() {
     return (n ? all.filter((i) => norm(`${i.label} ${i.sub ?? ""}`).includes(n)) : all).slice(0, 12);
   }, [q, servers]);
 
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => { list.current?.children[sel]?.scrollIntoView({ block: "nearest" }); }, [sel]);
   const go = (i?: Item) => { if (!i) return; setOpen(false); navTo(router, i.href); };
 
   const trigger = (
@@ -78,10 +84,10 @@ export function QuickSearch() {
       {trigger}
       {createPortal(
         <div className="theme-dark backdrop-in fixed inset-0 z-[60] flex items-start justify-center bg-black/60 p-4 pt-[12vh] text-white backdrop-blur-sm" onClick={() => setOpen(false)}>
-          <div className="modal-in w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.45)]" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="빠른 이동" className="modal-in w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.45)]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 border-b border-line px-4">
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder="서버 이름이나 화면 이름을 적어 주세요"
+              <input ref={input} aria-label="빠른 이동" value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder="서버 이름이나 화면 이름을 적어 주세요"
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) return;
                   if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
@@ -91,7 +97,7 @@ export function QuickSearch() {
                 className="h-14 w-full bg-transparent text-[15px] outline-none placeholder:text-white/30" />
               <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-muted">Esc</kbd>
             </div>
-            <ul className="no-bar max-h-[50vh] overflow-y-auto p-2">
+            <ul ref={list} className="no-bar max-h-[50vh] overflow-y-auto p-2">
               {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">찾는 것이 없어요.</li>}
               {items.map((i, n) => (
                 <li key={i.href + n}>

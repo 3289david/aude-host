@@ -61,7 +61,7 @@ export function Buy({ prices }: { prices: [string, number][] }) {
     );
   };
   return (
-    <div className="mx-auto max-w-6xl pb-24 lg:pb-0">
+    <div className="mx-auto max-w-6xl pb-48 lg:pb-0">
       {bar}
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-9">
@@ -86,13 +86,13 @@ export function Buy({ prices }: { prices: [string, number][] }) {
           })}
         </div>
 
-        <aside className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 p-4 backdrop-blur lg:sticky lg:top-20 lg:rounded-3xl lg:border lg:bg-white/[0.03] lg:p-6">
+        <aside className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[#0b0c14] p-4 shadow-[0_-20px_40px_rgba(0,0,0,.6)] lg:sticky lg:top-20 lg:rounded-3xl lg:border lg:bg-white/[0.03] lg:p-6 lg:shadow-none">
           {!pick ? <p className="py-2 text-center text-sm text-muted lg:py-10">살 이름을 골라 주세요.</p> : (
             <>
               <div className="hidden text-sm text-muted lg:block">고른 도메인</div>
               <Name d={pick.domain} className="block text-lg lg:mt-1 lg:text-2xl" />
               <div role="radiogroup" aria-label="기간" className="mt-3 grid grid-cols-4 gap-1.5 rounded-2xl bg-black/30 p-1.5 lg:mt-5">{[1, 2, 3, 5].map((y) => <button key={y} type="button" role="radio" aria-checked={years === y} onClick={() => setYears(y)} className={cx("rounded-xl py-2 text-sm font-bold transition", years === y ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{y}년</button>)}</div>
-              {(wss.data ?? []).length > 0 && <div className="mt-3"><Select aria-label="넣을 곳" value={ws} onChange={(e) => setWs(e.target.value)}><option value="">내 개인 도메인</option>{wss.data!.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select></div>}
+              {(wss.data ?? []).length > 0 && <div className="mt-3 hidden lg:block"><Select aria-label="넣을 곳" value={ws} onChange={(e) => setWs(e.target.value)}><option value="">내 개인 도메인</option>{wss.data!.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select></div>}
               <ul className="mt-5 hidden space-y-2 text-sm text-muted lg:block">{["DNS, HTTPS, 공격 막기", "내 도메인 메일함", "연장할 때도 같은 가격"].map((x) => <li key={x} className="flex gap-2"><span className="text-ok">✓</span>{x}</li>)}</ul>
               <div className="mt-3 flex items-center justify-between gap-4 lg:mt-5 lg:block lg:border-t lg:border-line lg:pt-5">
                 <div className="lg:flex lg:items-baseline lg:justify-between"><span className="hidden text-sm text-muted lg:inline">{krw(pick.priceKrw!)} × {years}년</span><span className="text-2xl font-extrabold tabular-nums">{krw(pick.priceKrw! * years)}</span></div>

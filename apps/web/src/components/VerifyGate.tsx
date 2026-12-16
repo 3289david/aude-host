@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { useApi, useAction, cx, toast } from "@/components/ui";
+import { Copy, useApi, useAction, cx } from "@/components/ui";
 
 type Me = { email: string; emailVerified: boolean; phoneVerified: boolean };
 type Started = { token: string; code: string; receiver: string; expiresAt: number };
@@ -21,7 +21,7 @@ export function PhoneVerify({ onDone }: { onDone: () => void }) {
 
   if (!s) return (
     <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (phone.replace(/\D/g, "").length === 11) void start(); }}>
-      <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" placeholder="010-1234-5678" maxLength={13}
+      <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" aria-label="휴대폰 번호" placeholder="010-1234-5678" maxLength={13}
         className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.03] px-5 py-2.5 text-sm outline-none focus:border-accent" />
       <button disabled={phone.replace(/\D/g, "").length !== 11 || busy === "start"} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] disabled:opacity-40">{busy === "start" ? "준비 중…" : "인증하기"}</button>
     </form>
@@ -33,7 +33,7 @@ export function PhoneVerify({ onDone }: { onDone: () => void }) {
       <p className="text-sm text-white/80">이 휴대폰으로 아래 내용을 <b>{telOf(s.receiver)}</b> 번호로 문자 보내 주세요.</p>
       <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-black/30 px-4 py-3">
         <code className="min-w-0 flex-1 break-all font-mono text-sm text-accent">{s.code}</code>
-        <button type="button" onClick={() => { void navigator.clipboard?.writeText(s.code); toast.ok("복사했어요."); }} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:border-white/40">복사</button>
+        <Copy text={s.code} />
       </div>
       <div className="flex flex-wrap gap-2">
         {/* 휴대폰에서 누르면 내용이 채워진 문자 앱이 열린다 */}

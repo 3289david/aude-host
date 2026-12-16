@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
-import { Markdown } from "@/components/Markdown";
+import { headings, Markdown } from "@/components/Markdown";
 import { DOCS, DOC_CATS, docOf } from "@/lib/help";
 
 export function generateStaticParams() { return DOCS.map((d) => ({ slug: d.slug })); }
@@ -17,10 +17,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const cat = DOC_CATS.find((c) => c.id === d.cat)!;
   const same = DOCS.filter((x) => x.cat === d.cat);
   const i = DOCS.indexOf(d);
+  const toc = headings(d.body);
   const prev = DOCS[i - 1], next = DOCS[i + 1];
   return (
     <Shell>
-      <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 lg:grid-cols-[220px_1fr]">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 lg:grid-cols-[210px_1fr] xl:grid-cols-[210px_1fr_190px]">
         {/* 같은 분류의 다른 가이드 */}
         <aside className="order-2 lg:order-1">
           <div className="lg:sticky lg:top-24">
@@ -51,6 +52,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             </span>
           </div>
         </article>
+
+        {/* 이 글의 목차 */}
+        {toc.length > 2 && (
+          <aside className="order-3 hidden xl:block"><nav aria-label="목차" className="sticky top-24 border-l border-line">{toc.map((h) => <a key={h.id} href={`#${h.id}`} className="-ml-px block border-l border-transparent py-1.5 pl-4 text-sm text-muted transition hover:border-accent hover:text-white">{h.text}</a>)}</nav></aside>
+        )}
       </div>
     </Shell>
   );

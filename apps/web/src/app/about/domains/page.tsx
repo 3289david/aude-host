@@ -1,49 +1,45 @@
 import { Shell } from "@/components/Shell";
-import { getUser } from "@/lib/session";
+import { Faq, Grid, LandEnd, LandHero, Pill, Split, Steps, Window, line, solid } from "@/components/Landing";
 import { domainPrices } from "@aude/core/registrar";
 
-export const metadata = { title: "Audest Domains", description: "도메인을 사고, DNS와 메일과 보안을 한 화면에서 관리하는 Audest Domains예요." };
+export const metadata = { title: "Audest Domains", description: "도메인을 사고 DNS, 보안, 메일을 한곳에서 관리해요." };
 
-const FEATURES = [
-  ["DNS 관리", "보통 몇 분 안에 반영돼요."],
-  ["네임서버 변경", "원하는 네임서버로 언제든 바꿔요."],
-  ["도메인 잠금", "설정 변경과 무단 이전을 막아요."],
-  ["DNS 한꺼번에 옮기기", "쓰던 레코드를 한 번에 가져와요."],
-  ["서버 IP 숨기기", "방문자에게 서버 주소가 보이지 않아요."],
-  ["디도스 공격 막기", "공격을 자동으로 걸러요."],
-  ["방화벽", "IP, 나라, 경로로 막아요."],
-  ["메일함", "hello@내도메인으로 받고 답장해요."],
-  ["속도와 HTTPS", "인증서와 캐시가 자동으로 켜져요."],
-  ["주소 옮기기", "예전 주소를 새 주소로 이어요."],
-  ["방문 통계", "방문자와 막은 공격을 봐요."],
-  ["접속 확인", "멈추면 메일로 알려 드려요."],
-];
+const RECORDS = [["A", "@", "203.0.113.10", true], ["CNAME", "www", "example.com", true], ["A", "play", "203.0.113.24", false], ["MX", "@", "mail.example.com", false], ["TXT", "_dmarc", "v=DMARC1; p=reject", false]] as const;
+const BLOCKED = [["막음", "bad", "CN", "/wp-login.php"], ["확인 요청", "warn", "RU", "/admin"], ["막음", "bad", "BR", "/.env"], ["막음", "bad", "US", "/xmlrpc.php"], ["확인 요청", "warn", "VN", "/login"]] as const;
 
-export default async function Page() {
-  const user = await getUser().catch(() => null);
+export default function Page() {
   const prices = domainPrices();
   return (
-    <Shell hero={{ title: "Audest Domains", accent: "도메인을 쉽게 관리해요" }}>
-      <div className="mx-auto max-w-5xl space-y-16">
-        <section className="mx-auto max-w-2xl">
-          <form action="/domains/new" className="flex gap-2">
-            <label htmlFor="q" className="sr-only">찾을 도메인 이름</label>
-            <input id="q" name="q" required minLength={2} placeholder="찾고 싶은 이름을 적어 주세요" className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.04] px-6 py-4 outline-none transition focus:border-accent" />
-            <button className="shrink-0 rounded-full bg-white px-7 font-bold text-[#05060a] transition hover:-translate-y-px">찾기</button>
-          </form>
-          <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm">{["com", "kr", "co.kr", "net", "xyz", "shop"].filter((x) => prices[x]).map((x) => <span key={x} className="rounded-full border border-line px-3 py-1"><b>.{x}</b> <span className="text-muted">{prices[x]!.toLocaleString()}원</span></span>)}</div>
-          <p className="mt-2 text-center text-xs text-muted">1년 가격이에요. 가진 도메인은 무료로 연결해요.</p>
-          <div className="mt-6 text-center"><a href="/domains" className="text-sm font-semibold text-[#c4b5fd] hover:text-white">{user ? "내 도메인 관리하기 →" : "가진 도메인 연결하기 →"}</a></div>
-        </section>
-        <section id="features" className="scroll-mt-24">
-          <h2 className="text-center text-3xl font-extrabold tracking-tight">모두 무료로 써요</h2>
-          <div className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{FEATURES.map(([t, d]) => <div key={t} className="rounded-3xl border border-line bg-white/[0.03] p-6"><h3 className="text-lg font-bold">{t}</h3><p className="mt-1 text-sm text-muted">{d}</p></div>)}</div>
-        </section>
-        <section id="connect" className="mx-auto max-w-3xl scroll-mt-24">
-          <h2 className="text-center text-2xl font-extrabold">다른 곳에서 산 도메인도 쓸 수 있어요</h2>
-          <ol className="mt-6 space-y-3 text-sm">{["Audest Domains에 도메인 이름을 넣어요.", "도메인을 산 곳에서 네임서버를 화면에 나온 두 주소로 바꿔요.", "연결이 끝나면 메일로 쓰던 레코드(MX)까지 들어 있는지 확인해요."].map((x, i) => <li key={x} className="flex gap-3 rounded-2xl border border-line p-4"><b className="text-[#c4b5fd]">{i + 1}</b>{x}</li>)}</ol>
-        </section>
-      </div>
+    <Shell bare>
+      <LandHero title="내 도메인을" accent="쉽게 관리해요" text="사는 것부터 DNS, 보안, 메일까지 한곳에서 해요." img="/img/landing/domain.webp">
+        <form action="/domains/new" className="flex max-w-xl gap-2 rounded-2xl border border-white/15 bg-black/40 p-2 pl-5 transition focus-within:border-accent">
+          <label htmlFor="q" className="sr-only">찾을 도메인 이름</label>
+          <input id="q" name="q" required minLength={2} maxLength={80} autoCapitalize="none" placeholder="mybrand" className="min-w-0 flex-1 bg-transparent text-lg font-semibold outline-none placeholder:font-normal placeholder:text-white/30" />
+          <button className="shrink-0 rounded-xl bg-white px-6 py-3 font-bold text-[#05060a] transition hover:bg-white/90">찾기</button>
+        </form>
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">{["com", "kr", "co.kr", "net", "shop"].filter((x) => prices[x]).map((x) => <span key={x}><b className="text-[#b9a5ff]">.{x}</b> <span className="text-muted">{prices[x]!.toLocaleString()}원</span></span>)}</div>
+      </LandHero>
+
+      <div id="features" className="scroll-mt-20" />
+      <Split title={<>DNS를 한눈에<br />보고 고쳐요</>} text="보통 몇 분 안에 반영돼요." points={["쓰던 레코드를 한 번에 가져와요", "프록시를 켜면 서버 IP가 숨겨져요", "Audest 서버는 이름만 고르면 연결돼요"]}>
+        <Window title="DNS · example.com" flush>
+          <ul className="divide-y divide-white/5 text-sm">{RECORDS.map(([t, n, v, on], i) => <li key={i} className="flex items-center gap-3 px-5 py-3.5"><span className="w-16 shrink-0 rounded-md bg-white/10 py-0.5 text-center font-mono text-xs">{t}</span><span className="w-16 shrink-0 truncate font-mono">{n}</span><span className="min-w-0 flex-1 truncate font-mono text-muted">{v}</span><Pill tone={on ? "ok" : "muted"}>{on ? "IP 숨김" : "그대로"}</Pill></li>)}</ul>
+        </Window>
+      </Split>
+      <Split flip title={<>나쁜 접속은<br />서버에 오기 전에 막아요</>} points={["디도스와 봇을 자동으로 걸러요", "IP, 나라, 경로로 막아요", "막은 기록을 보고 바로 차단해요"]}>
+        <Window title="막은 요청 · 최근 하루" flush>
+          <ul className="divide-y divide-white/5 text-sm">{BLOCKED.map(([a, tone, c, p], i) => <li key={i} className="flex items-center gap-4 px-5 py-3.5"><span className="w-20 shrink-0"><Pill tone={tone}>{a}</Pill></span><span className="w-7 shrink-0 text-xs text-muted">{c}</span><span className="min-w-0 flex-1 truncate font-mono text-white/80">{p}</span></li>)}</ul>
+        </Window>
+      </Split>
+      <Split title={<>hello@내도메인으로<br />메일을 주고받아요</>} text="메일함이 들어 있어서 따로 가입하지 않아도 돼요." points={["받고, 답장하고, 파일을 붙여요", "Gmail이나 네이버로 넘겨받을 수 있어요"]}>
+        <Window title="메일 · hello@example.com" flush>
+          <ul className="divide-y divide-white/5">{[["김", "견적을 받아 보고 싶어요", "안녕하세요, 홈페이지를 보고 연락드려요.", true], ["이", "주문 확인 부탁드려요", "어제 넣은 주문이 잘 들어갔나요?", true], ["박", "Re: 이번 주 일정", "네, 목요일 오후에 뵐게요.", false]].map(([a, t, d, n]) => <li key={String(t)} className="flex items-center gap-4 px-5 py-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/25 font-bold text-[#cbbcff]">{a}</span><span className="min-w-0 flex-1"><span className={`block truncate ${n ? "font-bold" : "text-white/80"}`}>{t}</span><span className="block truncate text-sm text-muted">{d}</span></span>{n && <i className="h-2 w-2 shrink-0 rounded-full bg-accent" />}</li>)}</ul>
+        </Window>
+      </Split>
+      <Grid title="이런 기능도 들어 있어요" items={[["예비 서버", "서버가 멈추면 다른 서버로 자동으로 넘겨요."], ["집 IP 연결", "집 인터넷 IP가 바뀌어도 주소가 따라가요."], ["캐시 규칙", "사진과 파일을 더 빨리 보여 줘요."], ["주소 이어 주기", "예전 주소로 와도 새 주소로 보내요."], ["도메인 잠금", "설정 변경과 무단 이전을 막아요."], ["HTTPS", "인증서를 자동으로 발급하고 갱신해요."], ["DNSSEC", "가짜 주소로 빼돌리는 공격을 막아요."], ["방문 통계", "방문자와 나라, 막은 공격을 봐요."], ["상태 확인", "사이트가 멈추면 메일로 알려 드려요."]]} />
+      <Steps id="connect" title="가진 도메인도 연결해요" items={[["이름을 넣어요", "쓰던 DNS 레코드를 찾아서 옮겨요."], ["네임서버를 바꿔요", "도메인을 산 곳에서 주소 두 개만 바꿔요."], ["기다리면 끝나요", "하루 안에 연결돼요."]]} />
+      <Faq items={[["가진 도메인을 연결하는 데 돈이 드나요?", "아니요. DNS, 보안, 메일까지 무료로 쓸 수 있어요."], ["사면 바로 쓸 수 있나요?", "결제하면 등록을 시작해요. 1~2 영업일 안에 끝나고 메일로 알려 드려요."], ["연장 요금이 더 비싼가요?", "살 때와 같은 가격이에요. 자동 연장을 켜면 만료 전에 포인트로 연장해요."], ["다른 업체로 옮길 수 있나요?", "산 지 60일이 지나면 옮길 수 있어요. 이전 잠금을 끄고 인증 코드를 받으면 돼요."], ["네임서버를 바꿀 수 있나요?", "산 도메인은 원하는 네임서버로 언제든 바꿀 수 있어요."]]} />
+      <LandEnd title="이름부터 찾아보세요"><a href="/domains/new" className={solid}>도메인 사기</a><a href="/domains" className={line}>가진 도메인 연결</a></LandEnd>
     </Shell>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useMemo, useState } from "react";
 import { cx } from "@/components/ui";
 
@@ -13,7 +14,7 @@ export function ShowcaseGrid({ list }: { list: Entry[] }) {
   const [copied, setCopied] = useState<string | null>(null);
   const tags = useMemo(() => [...new Set(list.flatMap((s) => s.tags))], [list]);
   const shown = tag ? list.filter((s) => s.tags.includes(tag)) : list;
-  const copy = async (a: string) => { try { await navigator.clipboard.writeText(a); setCopied(a); setTimeout(() => setCopied(null), 1500); } catch { /* 무시 */ } };
+  const copy = async (a: string) => { if (await copyText(a)) { setCopied(a); setTimeout(() => setCopied(null), 1500); } };
   return (
     <>
       {tags.length > 1 && (

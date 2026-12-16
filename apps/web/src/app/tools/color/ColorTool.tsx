@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useMemo, useState } from "react";
 import { cx } from "@/components/ui";
 
@@ -42,7 +43,7 @@ export function ColorTool() {
   const [copied, setCopied] = useState(false);
   const segs = useMemo(() => parse(src), [src]);
   const ins = (code: string) => setSrc((s) => s + code);
-  const copy = async () => { try { await navigator.clipboard.writeText(src); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* 무시 */ } };
+  const copy = async () => { if (await copyText(src)) { setCopied(true); setTimeout(() => setCopied(false), 1500); } };
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="rounded-3xl border border-line bg-[#1d1d1d] p-6 font-mono text-lg leading-relaxed [text-shadow:2px_2px_0_rgba(0,0,0,.6)]">
