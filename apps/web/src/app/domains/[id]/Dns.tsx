@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { canProxy, EMPTY, problem, SERVICES, shortName, showValue, toBody, toForm, TYPES, type Form, type Rec, type RecType } from "@/lib/dnsRecord";
 import { Badge, Button, Combo, Field, Input, Loading, Modal, Select, Toggle, useApi, useAction, ask, cx } from "@/components/ui";
 import { DnsMove, DnsTools } from "./Care";
+import { DnsBackup } from "./Tools";
 
 /** 자주 쓰는 레코드. 누르면 칸이 채워진다 */
 const PRESETS: [string, Partial<Form>][] = [
@@ -45,7 +46,7 @@ export function Dns({ id, name, live, locked }: { id: string; name: string; live
           </form>
       </Modal>
       <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">레코드 <span className="font-normal text-muted">{list.data.length}</span></h2>{!locked && <div className="flex flex-wrap gap-2"><DnsTools id={id} name={name} reload={list.reload} /><Button onClick={() => setWin(true)}>레코드 추가</Button></div>}</div>{list.data.length > 8 && <Input type="search" aria-label="레코드 찾기" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름이나 값으로 찾기" className="mt-4" />}
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">레코드 <span className="font-normal text-muted">{list.data.length}</span></h2>{!locked && <div className="flex flex-wrap gap-2"><DnsTools id={id} name={name} reload={list.reload} />{live && <DnsBackup id={id} reload={list.reload} />}<Button onClick={() => setWin(true)}>레코드 추가</Button></div>}</div>{list.data.length > 8 && <Input type="search" aria-label="레코드 찾기" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름이나 값으로 찾기" className="mt-4" />}
         {!list.data.length ? <div className="py-8 text-center">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/img/domains/dns.webp" alt="" className="mx-auto h-44" /><p className="mt-2 text-sm text-muted">아직 레코드가 없어요.</p></div> : (
           <ul className="mt-3 divide-y divide-line text-sm">
             {shown.map((r) => (

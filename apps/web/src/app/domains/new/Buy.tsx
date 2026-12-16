@@ -8,6 +8,7 @@ import { Name } from "../Tile";
 
 type Check = { domain: string; status: "available" | "taken" | "unknown" | "added"; priceKrw: number | null; renewKrw: number | null };
 const SETS = [["main", "가장 많이 써요"], ["ideas", "이런 이름은 어때요"], ["tech", "개발과 게임"], ["shop", "가게와 저렴한 도메인"]] as const;
+const NOSALE = "아직 팔지 않는 도메인이에요";
 type SetId = (typeof SETS)[number][0];
 const WHY = { taken: "이미 쓰는 사람이 있어요", added: "Audest에 있는 도메인이에요", unknown: "확인하지 못했어요", available: "" };
 const free = (c?: Check) => c?.status === "available" && c.priceKrw !== null;
@@ -61,7 +62,7 @@ export function Buy({ prices }: { prices: [string, number, number][] }) {
         <button type="button" disabled={!ok} aria-pressed={on} onClick={() => toggle(c)} className={cx("flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 text-left transition", on ? "border-accent bg-accent/15" : ok ? "border-line bg-white/[0.03] hover:border-white/30" : "cursor-default border-transparent opacity-45")}>
           <span aria-hidden="true" className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition", on ? "border-accent bg-accent" : "border-white/25", !ok && "invisible")}>{on && <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>}</span>
           <Name d={c.domain} className="min-w-0 flex-1 text-lg" />
-          {ok ? <span className="shrink-0 font-semibold tabular-nums">{krw(c.priceKrw!)}{c.renewKrw !== c.priceKrw && <span className="block text-right text-xs font-normal text-muted">연장 {krw(c.renewKrw!)}</span>}</span> : <span className="shrink-0 text-xs text-muted">{WHY[c.status]}</span>}
+          {ok ? <span className="shrink-0 font-semibold tabular-nums">{krw(c.priceKrw!)}{c.renewKrw !== c.priceKrw && <span className="block text-right text-xs font-normal text-muted">연장 {krw(c.renewKrw!)}</span>}</span> : <span className="shrink-0 text-xs text-muted">{c.priceKrw === null && c.status === "unknown" ? NOSALE : WHY[c.status]}</span>}
         </button>
       </li>
     );
@@ -73,7 +74,7 @@ export function Buy({ prices }: { prices: [string, number, number][] }) {
         <div className="min-w-0 space-y-9">
           {!main ? res.main !== "error" && <div className="skeleton h-36 !rounded-3xl" /> : top && (
             <section className={cx("pop-in rounded-3xl border p-6 md:p-8", free(top) ? "border-ok/40 bg-[radial-gradient(80%_140%_at_0%_0%,rgba(110,231,160,.16),transparent)]" : "border-line bg-white/[0.02]")}>
-              <div className={cx("text-sm font-bold", free(top) ? "text-ok" : "text-muted")}>{free(top) ? "살 수 있어요" : WHY[top.status]}</div>
+              <div className={cx("text-sm font-bold", free(top) ? "text-ok" : "text-muted")}>{free(top) ? "살 수 있어요" : top.priceKrw === null && top.status === "unknown" ? NOSALE : WHY[top.status]}</div>
               <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
                 <Name d={top.domain} className="min-w-0 max-w-full text-3xl md:text-4xl" />
                 {free(top) && <div className="flex items-center gap-4"><span className="text-xl font-extrabold tabular-nums">{krw(top.priceKrw!)}{top.renewKrw !== top.priceKrw && <span className="block text-right text-xs font-normal text-muted">연장 {krw(top.renewKrw!)}</span>}</span><Button variant={has(top.domain) ? "ghost" : "primary"} onClick={() => toggle(top)}>{has(top.domain) ? "빼기" : "담기"}</Button></div>}

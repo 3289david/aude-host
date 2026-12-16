@@ -1171,8 +1171,8 @@ export type ZoneExtras = {
   rules?: { cache?: { path: string; ttl: number }[]; headers?: { name: string; value: string }[]; secure?: boolean; rewrites?: { from: string; to: string }[] };
   /** 예비 서버. active 면 지금 예비 서버로 가고 있다. count 는 바꿔야 할 결과가 이어진 횟수 */
   failover?: { primary: string; backup: string; active: boolean; count: number };
-  /** 점검 화면. 있으면 켜진 것. allowIps 는 그대로 사이트를 볼 사람 */
-  maintenance?: { title: string; text: string; allowIps: string[] };
+  /** 이상하면 메일로 알리기. seen 은 이미 알고 있는 비슷한 도메인 */
+  watch?: { seen: string[]; at?: string; lookAt?: string };
   /** 등록 업체의 도메인 번호 */
   registrarId?: number;
   /** 이 도메인을 산 주문 */
@@ -1410,11 +1410,6 @@ export const storageAccounts = pgTable("storage_accounts", { userId: text("user_
 export const bucketSites = pgTable("bucket_sites", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), bucketId: text("bucket_id").notNull().references(() => storageBuckets.id, { onDelete: "cascade" }), hostname: text("hostname").notNull(), /** 이 폴더만 연다 ("" 또는 "site/") */ prefix: text("prefix").notNull().default(""), spa: boolean("spa").notNull().default(false), recordId: text("record_id"), createdAt: createdAt() }, (tb) => [uniqueIndex("bucket_sites_host").on(tb.hostname), index("bucket_sites_bucket").on(tb.bucketId)]);
 /** 소유 확인을 기다리는 도메인. token 은 사람마다 다르고 확인하면 지워진다 */
 export const domainClaims = pgTable("domain_claims", { id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }), name: text("name").notNull(), token: text("token").notNull(), emailHash: text("email_hash"), emailTo: text("email_to"), emailExpiresAt: ts("email_expires_at"), expiresAt: ts("expires_at").notNull(), createdAt: createdAt() }, (tb) => [uniqueIndex("domain_claims_user_name").on(tb.userId, tb.name)]);
-/** 짧은 주소가 열리는 이름 (go.내도메인). 도메인마다 하나 */
-export const linkHosts = pgTable("link_hosts", { zoneId: text("zone_id").primaryKey().references(() => dnsZones.id, { onDelete: "cascade" }), hostname: text("hostname").notNull(), recordId: text("record_id"), createdAt: createdAt() }, (tb) => [uniqueIndex("link_hosts_host").on(tb.hostname)]);
-export const domainLinks = pgTable("domain_links", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), slug: text("slug").notNull(), url: text("url").notNull(), clicks: integer("clicks").notNull().default(0), lastAt: ts("last_at"), createdAt: createdAt() }, (tb) => [uniqueIndex("domain_links_zone_slug").on(tb.zoneId, tb.slug)]);
-/** 날짜별 클릭 수 (한국 시간) */
-export const linkDays = pgTable("link_days", { linkId: text("link_id").notNull().references(() => domainLinks.id, { onDelete: "cascade" }), day: text("day").notNull(), clicks: integer("clicks").notNull().default(0) }, (tb) => [primaryKey({ columns: [tb.linkId, tb.day] })]);
-/** 손님 사이트의 문의 폼과 받은 문의 */
-export const domainForms = pgTable("domain_forms", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), name: text("name").notNull(), notify: boolean("notify").notNull().default(true), createdAt: createdAt() }, (tb) => [index("domain_forms_zone").on(tb.zoneId)]);
-export const formEntries = pgTable("form_entries", { id: id(), formId: text("form_id").notNull().references(() => domainForms.id, { onDelete: "cascade" }), data: json("data").$type<Record<string, string>>().notNull(), read: boolean("read").notNull().default(false), createdAt: createdAt() }, (tb) => [index("form_entries_form").on(tb.formId, tb.createdAt)]);
+/** DNS 백업. 바꾸기 전과 하루에 한 번 남기고, 도메인마다 최근 30개만 둔다 */
+export const dnsSnapshots = pgTable("dns_snapshots", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), hash: text("hash").notNull(), records: json("records").$type<SnapRecord[]>().notNull(), createdAt: createdAt() }, (tb) => [index("dns_snapshots_zone").on(tb.zoneId, tb.createdAt)]);
+export type SnapRecord = { type: string; name: string; content: string; ttl: number; proxied?: boolean; priority?: number; data?: Record<string, unknown>; comment?: string };

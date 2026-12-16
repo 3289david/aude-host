@@ -18,11 +18,10 @@ export function splitSubdomain(input: string, base?: string): { sub: string; bas
 }
 
 export async function hostTaken(hostname: string): Promise<boolean> {
-  const [a, b, c, d] = await Promise.all([
+  const [a, b, c] = await Promise.all([
     db.query.domains.findFirst({ where: eq(t.domains.hostname, hostname) }),
     db.query.siteDomains.findFirst({ where: eq(t.siteDomains.hostname, hostname) }),
     db.query.bucketSites.findFirst({ where: eq(t.bucketSites.hostname, hostname) }),
-    db.query.linkHosts.findFirst({ where: eq(t.linkHosts.hostname, hostname) }),
   ]);
-  return !!(a || b || c || d);
+  return !!(a || b || c);
 }

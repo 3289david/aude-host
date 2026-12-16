@@ -52,7 +52,8 @@ every("zoneMonitors", 5 * 60_000, () => runZoneMonitors());
 every("autoRenew", 30 * 60_000, () => runAutoRenew());
 
 // ── 만료 / 갱신 알림 ──
-every("domainCare", 60 * 60_000, async () => { await (await import("@aude/core/domainCare")).runDomainCare(); });
+every("domainCare", 60 * 60_000, async () => { await (await import("@aude/core/domainCare")).runDomainCare(); await (await import("@aude/core/domainTools")).runDomainWatch(); });
+every("dnsSnapshots", DAY, async () => { await (await import("@aude/core/domainTools")).runSnapshots(); });
 
 // ── 만료 ──
 every("expiry", 10 * 60_000, async () => {

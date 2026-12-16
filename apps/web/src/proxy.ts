@@ -34,7 +34,7 @@ function ownHosts(): Set<string> {
 // 로그인 없이 보는 페이지 (audest.kr 에서 보여준다)
 const PUBLIC = [/^\/$/, /^\/blog(\/|$)/, /^\/legal(\/|$)/, /^\/status(\/|$)/, /^\/about(\/|$)/, /^\/pricing$/, /^\/shield$/, /^\/faq$/, /^\/reviews$/, /^\/showcase$/, /^\/docs(\/|$)/, /^\/advisor$/];
 // 모든 호스트에서 쓰는 것 (화면이 부르는 API, 이미지, 아이콘 등)
-const SHARED = [/^\/api\//, /^\/r\//, /^\/m\/[^/]+$/, /^\/tools(\/|$)/, /^\/og\//, /^\/img\//, /^\/audio\//, /^\/video\//, /^\/models\//, /^\/download\//, /^\/serve\//, /^\/[^/]+\.(ico|svg|png|jpg|webp|txt|xml|webmanifest)$/];
+const SHARED = [/^\/api\//, /^\/r\//, /^\/tools(\/|$)/, /^\/og\//, /^\/img\//, /^\/audio\//, /^\/video\//, /^\/models\//, /^\/download\//, /^\/serve\//, /^\/[^/]+\.(ico|svg|png|jpg|webp|txt|xml|webmanifest)$/];
 /** 어느 서비스에서든 주소를 바꾸지 않고 여는 화면 */
 const COMMON = /^\/(orders|points|support|legal)(\/|$)/;
 

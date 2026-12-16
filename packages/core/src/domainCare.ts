@@ -171,6 +171,7 @@ export async function exportDns(zoneId: string, user: U): Promise<{ name: string
 export async function importDns(zoneId: string, user: U, text: string): Promise<{ added: number; total: number }> {
   const z = await zoneAccess(zoneId, user, true);
   if (text.length > 200_000) throw new Error("파일이 너무 커요.");
+  await (await import("./domainTools")).snapshot(z).catch(() => undefined);
   const f = new FormData(); f.set("file", new Blob([text], { type: "text/plain" }), "zone.txt"); f.set("proxied", "false");
   const r = await fetch(`https://api.cloudflare.com/client/v4/zones/${z.cfZoneId}/dns_records/import`, { method: "POST", headers: { Authorization: `Bearer ${env("CF_API_TOKEN")}` }, body: f, signal: AbortSignal.timeout(30_000) });
   const j = (await r.json().catch(() => null)) as { success?: boolean; result?: { recs_added?: number; total_records_parsed?: number }; errors?: { message: string }[] } | null;

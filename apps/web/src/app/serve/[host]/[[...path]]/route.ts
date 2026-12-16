@@ -3,7 +3,6 @@ import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import type { NextRequest } from "next/server";
 import { bucketSiteFile, bucketSiteForHost } from "@aude/core/edge";
-import { followLink, linkHost } from "@aude/core/domainApps";
 import { read } from "@aude/core/s3/store";
 import { siteForHost, resolveSiteFile, contentType } from "@aude/core/sites";
 
@@ -31,10 +30,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ host: string }> 
   const { host } = await ctx.params;
   const site = await siteForHost(host.toLowerCase());
   const pathname = req.headers.get("x-aude-path") ?? "/";
-  if (!site) { const b = await bucketSiteForHost(host.toLowerCase()); if (b) return bucket(req, b.site, pathname, head);
-    const l = await linkHost(host.toLowerCase()); if (!l) return page(404, "연결된 사이트가 없어요.");
-    const to = await followLink(l, pathname, { count: !head && !/prefetch|preview/i.test(req.headers.get("sec-purpose") ?? req.headers.get("purpose") ?? ""), agent: req.headers.get("user-agent") ?? "" });
-    return to ? new Response(null, { status: 302, headers: { location: new URL(to).href, "cache-control": "no-store" } }) : page(404, "없는 주소예요."); }
+  if (!site) { const b = await bucketSiteForHost(host.toLowerCase()); return b ? bucket(req, b.site, pathname, head) : page(404, "연결된 사이트가 없어요."); }
   const hit = await resolveSiteFile(site, pathname);
   if (!hit) return page(404, "페이지가 없어요.");
   const st = await stat(hit.file);

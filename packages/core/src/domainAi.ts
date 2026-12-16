@@ -6,9 +6,8 @@ import { chat, llmReady, type OrMessage, type OrTool } from "./llm";
 import { assertAiQuota, recordAiUse, usageUnits } from "./ai";
 import { careOf, connectServer } from "./domainCare";
 import { setFailover, setRules } from "./edge";
-import { saveLink } from "./domainApps";
 import { searchDomains } from "./registrar";
-import { createRecord, deleteRecord, listRecords, listZones, purgeCache, setAiBots, setFirewall, setMaintenance, setMonitor, setRedirects, setSetting, setUnderAttack, updateRecord, zoneAccess, zoneSettings, type DnsRec, type ZoneRow } from "./zones";
+import { createRecord, deleteRecord, listRecords, listZones, purgeCache, setAiBots, setFirewall, setMonitor, setRedirects, setSetting, setUnderAttack, updateRecord, zoneAccess, zoneSettings, type DnsRec, type ZoneRow } from "./zones";
 
 type U = { id: string; role: "USER" | "ADMIN" };
 const s = (n: number) => z.string().trim().min(1).max(n), path = s(200).regex(/^\//, "경로는 / 로 시작해야 해요.");
@@ -21,7 +20,7 @@ export const Action = z.discriminatedUnion("do", [
   z.object({ do: z.literal("add_cache_rule"), domain: s(253), path, ttl: z.union([z.literal(0), z.literal(7200), z.literal(86_400), z.literal(604_800), z.literal(2_592_000), z.literal(31_536_000)]) }),
   z.object({ do: z.literal("block"), domain: s(253), kind: z.enum(["ip", "country", "path"]), value: s(200) }),
   z.object({ do: z.literal("under_attack"), domain: s(253), on: z.boolean() }), z.object({ do: z.literal("always_https"), domain: s(253), on: z.boolean() }), z.object({ do: z.literal("security_headers"), domain: s(253), on: z.boolean() }),
-  z.object({ do: z.literal("maintenance"), domain: s(253), on: z.boolean(), title: z.string().max(60).optional(), text: z.string().max(500).optional() }), z.object({ do: z.literal("ai_bots"), domain: s(253), block: z.boolean() }), z.object({ do: z.literal("add_short_link"), domain: s(253), slug: z.string().max(60), url: s(2000) }),
+  z.object({ do: z.literal("ai_bots"), domain: s(253), block: z.boolean() }),
   z.object({ do: z.literal("purge_cache"), domain: s(253) }), z.object({ do: z.literal("monitor"), domain: s(253), on: z.boolean() }), z.object({ do: z.literal("failover"), domain: s(253), backup_ip: s(45) }),
 ]);
 export type DomainAction = z.infer<typeof Action>;
@@ -37,7 +36,7 @@ const TOOLS: OrTool[] = [
   tool("connect_server", "Audest 서버를 도메인에 연결 (필요한 레코드를 알아서 넣음)", obj({ domain, server_id: str("list_servers 의 id"), sub: str("앞에 붙일 이름. 도메인 그대로면 빈칸") })),
   tool("add_redirect", "예전 경로를 다른 주소로 보내기", obj({ domain, from: str("/old"), to: str("https:// 로 시작하는 주소"), permanent: bool("완전히 옮겼으면 true") })), tool("add_cache_rule", "경로의 캐시 시간 정하기", obj({ domain, path: str("/images/* 처럼"), ttl: { type: "integer", enum: [0, 7200, 86_400, 604_800, 2_592_000, 31_536_000], description: "초. 0 은 캐시하지 않기" } })),
   tool("block", "IP · 나라 · 경로 막기", obj({ domain, kind: { type: "string", enum: ["ip", "country", "path"] }, value: str("IP, 나라 코드 두 글자, 또는 / 로 시작하는 경로") })),
-  tool("maintenance", "점검 화면 켜고 끄기. 켜면 모든 방문자가 점검 안내를 본다", obj({ domain, on: bool("켜기"), title: str("안내 제목"), text: str("안내 내용") }, ["domain", "on"])), tool("ai_bots", "AI 학습용 로봇 막기", obj({ domain, block: bool("막기") })), tool("add_short_link", "짧은 주소 만들기", obj({ domain, slug: str("짧은 이름. 비우면 알아서 만듦"), url: str("보낼 주소") })),
+  tool("ai_bots", "AI 학습용 로봇 막기", obj({ domain, block: bool("막기") })),
   tool("under_attack", "공격 대응 모드 (모든 방문자를 잠깐 확인)", obj({ domain, on: bool("켜기") })), tool("always_https", "항상 HTTPS 로 보내기", obj({ domain, on: bool("켜기") })), tool("security_headers", "보안 응답 헤더", obj({ domain, on: bool("켜기") })), tool("purge_cache", "캐시 모두 비우기", obj({ domain })), tool("monitor", "사이트 상태 확인 (멈추면 메일)", obj({ domain, on: bool("켜기") })), tool("failover", "서버가 멈추면 예비 서버 IP 로 넘기기", obj({ domain, backup_ip: str("IPv4") })),
 ];
 const SYSTEM = `너는 Audest Domains의 도우미다. 한국어 해요체로 짧고 쉽게 답한다. 어려운 말은 풀어 쓴다.
@@ -64,7 +63,7 @@ async function describe(user: U, a: DomainAction): Promise<Proposal> {
     case "connect_server": { const v = await db.query.servers.findFirst({ where: and(eq(t.servers.id, a.server_id), eq(t.servers.ownerId, user.id)) }); if (!v) throw new Error("서버를 찾을 수 없어요."); return p("서버 연결", `${short(z, a.sub || "@")}  →  ${v.name}`); }
     case "add_redirect": return p("리디렉션 추가", `${z.name}${a.from}  →  ${a.to}`); case "add_cache_rule": return p("캐시 규칙 추가", `${z.name}${a.path}  ${TTL[a.ttl]}`);
     case "block": return p("막기", `${z.name}  ${{ ip: "IP", country: "나라", path: "경로" }[a.kind]} ${a.value}`, true); case "under_attack": return p(`공격 대응 모드 ${onOff(a.on)}`, z.name); case "always_https": return p(`항상 HTTPS ${onOff(a.on)}`, z.name); case "security_headers": return p(`보안 헤더 ${onOff(a.on)}`, z.name);
-    case "maintenance": return p(`점검 화면 ${onOff(a.on)}`, a.on ? `${z.name}\n${a.title || "잠시 점검하고 있어요"}${a.text ? `\n${a.text}` : ""}` : z.name, a.on); case "ai_bots": return p(`AI 로봇 ${a.block ? "막기" : "허용하기"}`, z.name); case "add_short_link": return p("짧은 주소 만들기", `${a.slug || "자동 이름"}  →  ${a.url}`);
+    case "ai_bots": return p(`AI 로봇 ${a.block ? "막기" : "허용하기"}`, z.name);
     case "purge_cache": return p("캐시 비우기", z.name); case "monitor": return p(`상태 확인 ${onOff(a.on)}`, z.name); case "failover": return p("예비 서버 켜기", `${z.name}  →  ${a.backup_ip}`);
   }
 }
@@ -112,7 +111,7 @@ export async function runDomainAction(user: U, a: DomainAction): Promise<void> {
     case "add_cache_rule": { const l = (z.extras.rules?.cache ?? []).filter((x) => x.path !== a.path); if (l.length >= 10) throw new Error("캐시 규칙은 10개까지예요."); await setRules(z.id, user, { cache: [...l, { path: a.path, ttl: a.ttl }] }); return; }
     case "block": return setFirewall(z.id, user, a.kind === "ip" ? { ...fw, blockIps: add(fw.blockIps, a.value) } : a.kind === "country" ? { ...fw, blockCountries: add(fw.blockCountries, a.value.toUpperCase()) } : { ...fw, blockPaths: add(fw.blockPaths, a.value) });
     case "under_attack": return setUnderAttack(z.id, user, a.on); case "always_https": return setSetting(z.id, user, "always_use_https", a.on ? "on" : "off"); case "security_headers": await setRules(z.id, user, { secure: a.on }); return;
-    case "maintenance": return setMaintenance(z.id, user, a.on ? { title: a.title ?? "", text: a.text ?? "", allowIps: [] } : null); case "ai_bots": return setAiBots(z.id, user, a.block); case "add_short_link": await saveLink(z.id, user, { slug: a.slug, url: a.url }); return;
+    case "ai_bots": return setAiBots(z.id, user, a.block);
     case "purge_cache": return purgeCache(z.id, user); case "monitor": return setMonitor(z.id, user, a.on); case "failover": return setFailover(z.id, user, { on: true, backup: a.backup_ip });
   }
 }

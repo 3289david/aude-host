@@ -1,8 +1,8 @@
 // 도메인 가격: 원가 + 마진 + 부가세. 화면에서도 쓰므로 다른 것을 불러오지 않는다.
-/** 오래 살수록 싸다 (%). 기본 마진 25%에서 10%를 깎아도 최소 마진 10%가 남는다 */
-export const YEARS_OFF: Record<number, number> = { 1: 0, 2: 3, 3: 6, 5: 10 };
+/** 오래 살수록 싸다 (%). 기본 마진 15%에서 7%를 깎아도 최소 마진 6%가 남는다 */
+export const YEARS_OFF: Record<number, number> = { 1: 0, 2: 2, 3: 4, 5: 7 };
 /** 한 번에 많이 살수록 싸다: [개수, %] */
-export const COUNT_OFF: [number, number][] = [[5, 10], [3, 6], [2, 3]];
+export const COUNT_OFF: [number, number][] = [[5, 7], [3, 4], [2, 2]];
 export const countOff = (n: number) => COUNT_OFF.find(([k]) => n >= k)?.[1] ?? 0;
 /** 하나 더 담으면 할인이 커지는 다음 단계 */
 export const nextCount = (n: number) => [...COUNT_OFF].reverse().find(([k]) => k > n);
@@ -16,11 +16,11 @@ export type Cost = { first: number; next: number };
 export type Price = Cost & { cost: Cost };
 const up = (n: number, unit: number) => Math.ceil(n / unit - 1e-9) * unit;
 const VAT = 1.1;
-const sell = (cost: number, m: Margin) => up((cost + Math.max((cost * m.pct) / 100, m.won)) * VAT, 1000);
+const sell = (cost: number, m: Margin) => up((cost + Math.max((cost * m.pct) / 100, m.won)) * VAT, 500);
 const least = (cost: number, m: Margin) => cost * (1 + m.min / 100) * VAT;
 /** fixed: 운영자가 직접 정한 값. 그래도 최소 마진 아래로는 팔지 않는다 */
 export function priceFrom(cost: Cost, m: Margin, fixed?: number): Price {
-  const one = (c: number) => (fixed ? Math.max(fixed, up(least(c, m), 1000)) : sell(c, m));
+  const one = (c: number) => (fixed ? Math.max(fixed, up(least(c, m), 500)) : sell(c, m));
   return { first: one(cost.first), next: one(cost.next), cost };
 }
 /** 팔았을 때 남는 돈 (부가세를 내고 원가를 뺀 값. 결제 수수료는 빼지 않았다) */

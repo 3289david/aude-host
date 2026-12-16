@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Forms, Inspect, Links, Maintenance } from "./Apps";
 import { Care } from "./Care";
 import { Dns } from "./Dns";
 import { BlockLog, Failover, Rules, type RuleSet } from "./Edge";
@@ -11,19 +10,20 @@ import { Fold } from "@/components/Fold";
 import { STATUS } from "../DomainList";
 import { Name, Tile } from "../Tile";
 import { Overview } from "./Overview";
+import { Tools } from "./Tools";
 
 type Extras = {
   firewall?: { blockIps?: string[]; allowIps?: string[]; blockCountries?: string[]; challengeCountries?: string[]; blockPaths?: string[] };
   rateLimit?: { on: boolean; path: string; requests: number; action: "block" | "managed_challenge" };
   redirects?: { from: string; to: string; code: 301 | 302 }[];
   protect?: boolean; dnssec?: "on"; rules?: RuleSet; failover?: { primary: string; backup: string; active: boolean };
-  maintenance?: { title: string; text: string; allowIps: string[] };
+  watch?: object;
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number };
 };
 export type Zone = { id: string; name: string; status: string; nameServers: string[]; purchased: boolean; verifiedAt: string | null; workspaceId: string | null; ownerId: string; expiresAt: string | null; extras: Extras };
-type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "log" | "links" | "forms" | "check";
+type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "log" | "check";
 
-const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "log", "mail", "analytics", "links", "forms", "check"];
+const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "log", "mail", "analytics", "check"];
 
 function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -48,7 +48,7 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
         <div className="min-w-0 flex-1"><h1 className="truncate text-2xl md:text-3xl"><Name d={d.name} /></h1><div className="mt-1"><Badge tone={tone}>{label}</Badge></div></div>
         {ready && <a href={`https://${d.name}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">사이트 열기 ↗</a>}
       </div>
-      <div key={tab} className={cx("tab-in-r", ["care", "security", "speed", "redirects", "mail"].includes(tab) && (ready || tab === "care") ? "divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white/[0.02]" : "space-y-5")}>
+      <div key={tab} className={cx("tab-in-r", ["care", "security", "speed", "redirects", "mail", "check"].includes(tab) && (ready || tab === "care") ? "divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white/[0.02]" : "space-y-5")}>
         {tab === "overview" && <Overview z={d} reload={z.reload} home={home} />}
         {ready && tab === "backup" && <Failover id={id} now={d.extras.failover} reload={z.reload} />}
         {tab === "care" && <Care id={id} name={d.name} />}
@@ -57,10 +57,8 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
         {ready && tab === "security" && <Security z={d} reload={z.reload} />}
         {ready && tab === "log" && <BlockLog id={id} blocked={d.extras.firewall?.blockIps ?? []} block={async (ip) => { await api(`/api/zones/${id}/security`, { method: "PUT", body: { kind: "firewall", ...d.extras.firewall, blockIps: [...(d.extras.firewall?.blockIps ?? []), ip] } }); await z.reload(); }} />}
         {ready && tab === "speed" && <Speed id={id} />}
-        {ready && tab === "links" && <Links id={id} name={d.name} />}
-        {ready && tab === "forms" && <Forms id={id} name={d.name} />}
-        {ready && tab === "check" && <Inspect id={id} name={d.name} />}
-        {ready && tab === "redirects" && <><Maintenance id={id} now={d.extras.maintenance} reload={z.reload} /><Redirects z={d} reload={z.reload} /><Rules id={id} now={d.extras.rules} reload={z.reload} /></>}
+        {ready && tab === "check" && <Tools id={id} name={d.name} watching={!!d.extras.watch} reload={z.reload} />}
+        {ready && tab === "redirects" && <><Redirects z={d} reload={z.reload} /><Rules id={id} now={d.extras.rules} reload={z.reload} /></>}
         {ready && tab === "mail" && <Mail id={id} name={d.name} />}
         {ready && tab === "analytics" && <Analytics id={id} />}
       </div>
