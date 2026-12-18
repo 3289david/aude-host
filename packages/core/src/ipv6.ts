@@ -23,8 +23,8 @@ type PrefixRow = typeof t.ip6Prefixes.$inferSelect;
 export const PURPOSES = ["block", "servers", "docker", "tunnels"] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
-/** 서버 하나가 기본 주소 말고 더 받을 수 있는 주소 수 (무료) */
-export const EXTRA_PER_SERVER = Number(process.env.IPV6_EXTRA_PER_SERVER ?? 15);
+/** 서버 하나가 기본 주소 말고 더 받을 수 있는 주소 수 (무료). 기본 주소까지 서버마다 10개 */
+export const EXTRA_PER_SERVER = Number(process.env.IPV6_EXTRA_PER_SERVER ?? 9);
 /** 한 사람이 만들 수 있는 어디서나 연결 수 (연결마다 /64) */
 export const TUNNELS_PER_USER = Number(process.env.IPV6_TUNNELS_PER_USER ?? 3);
 const TUNNEL_LEN = 64;

@@ -58,6 +58,8 @@ const web = spawn("npm run dev:web", { cwd: root, shell: true, stdio: "inherit" 
 const mk = spawn("node scripts/marketing-port.mjs", { cwd: root, shell: true, stdio: "inherit" });
 // 3011: S3 호환 저장소
 const s3 = spawn("npx tsx --env-file=../web/.env.local src/s3.ts", { cwd: resolve(root, "apps/worker"), shell: true, stdio: "inherit" });
-const stop = async () => { web.kill(); mk.kill(); s3.kill(); await pg.stop(); process.exit(0); };
+// 2222: SSH 게이트웨이 (ssh -p 2222 코드@localhost)
+const sshd = spawn("npx tsx --env-file=../web/.env.local src/index.ts", { cwd: resolve(root, "apps/ssh-gateway"), shell: true, stdio: "inherit", env: { ...process.env, SSH_GATEWAY_LISTEN_PORT: "2222", SSH_HOST_KEY_PATH: join(tools, "ssh_host_key") } });
+const stop = async () => { web.kill(); mk.kill(); s3.kill(); sshd.kill(); await pg.stop(); process.exit(0); };
 process.on("SIGINT", stop); process.on("SIGTERM", stop);
 web.on("exit", stop);

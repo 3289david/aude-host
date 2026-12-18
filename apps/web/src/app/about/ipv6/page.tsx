@@ -14,7 +14,7 @@ export default function Page() {
     <Shell bare>
       <LandHero title="봇마다 IPv6 주소를" accent="무료로 하나씩 줘요" text="서버를 만들면 IPv6 주소가 하나씩 자동으로 생겨요. 다른 사람과 주소를 나눠 쓰지 않아요." img="/img/ipv6/hero.webp">
         <div className="flex flex-wrap gap-3"><a href={appUrl("/order")} className={solid}>무료로 시작</a><a href={docsUrl("/ipv6-what")} className={line}>IPv6가 뭐예요?</a></div>
-        <p className="mt-5 text-sm text-muted">서버마다 주소 1개 + 무료로 15개 더 · 집 컴퓨터에는 /64 대역</p>
+        <p className="mt-5 text-sm text-muted">서버마다 IPv6 10개까지 무료 · 집 컴퓨터에는 /64 대역</p>
       </LandHero>
 
       <Split title={<>남의 봇 때문에<br />막히지 않아요</>} text="주소 하나를 여러 봇이 같이 쓰면, 한 봇이 요청을 너무 많이 보냈을 때 모두 함께 막혀요." points={["봇마다 IPv6 주소가 따로 있어요", "디스코드 · 텔레그램으로 보내는 요청이 그 주소로 나가요", "같은 서버에 있는 다른 사람 봇이 막혀도 내 봇은 괜찮아요"]}>
@@ -61,7 +61,7 @@ export default function Page() {
       ]} />
 
       <Faq items={[
-        ["정말 무료예요?", "네. 서버마다 주소 1개가 자동으로 생기고, 15개까지 더 받아도 돈을 내지 않아요. 집 컴퓨터 연결도 3개까지 무료예요."],
+        ["정말 무료예요?", "네. 서버마다 주소 1개가 자동으로 생기고, 10개까지 받아도 돈을 내지 않아요. 집 컴퓨터 연결도 3개까지 무료예요."],
         ["이제 429가 절대 안 나요?", "디스코드와 텔레그램은 봇마다 정한 속도 제한이 있어서, 한 봇이 너무 빨리 보내면 429가 나요. 이건 주소와 상관없어요. 대신 같은 주소를 쓰던 다른 사람 봇 때문에 내 봇까지 막히는 일은 없어요."],
         ["코드를 바꿔야 해요?", "아니요. 서버 안에 IPv6가 이미 들어 있어서 요청이 알아서 IPv6로 나가요. 서버 콘솔에서 curl -6 ifconfig.co 를 치면 내 주소가 나와요."],
         ["IPv6가 없는 사람도 들어올 수 있어요?", "네. 이름.mine.pub 주소에는 IPv4와 IPv6가 함께 들어 있어서 누구나 들어와요."],

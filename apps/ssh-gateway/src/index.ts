@@ -1,14 +1,27 @@
 // `ssh <8자리코드>@ssh.audest.kr` 1회용 코드 SSH 게이트웨이.
 // LXC: 노드 에이전트의 pty 웹소켓에 연결 / Pterodactyl: Wings 콘솔 웹소켓에 연결(줄 단위 명령)
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
 import ssh2 from "ssh2";
 import WebSocket from "ws";
 import { db, t, eq, and, gt, isNull } from "@aude/db";
 import { sha256, ops, logActivity, getServerAccess, can, env } from "@aude/core";
 
 const { Server } = ssh2;
-const hostKey = readFileSync(env("SSH_HOST_KEY_PATH"));
 const PORT = Number(process.env.SSH_GATEWAY_LISTEN_PORT ?? 2222);
+
+/** 호스트 키가 없으면 처음 켤 때 만들어 둔다 (예전에는 파일이 없으면 바로 꺼졌다) */
+function loadHostKey(): Buffer {
+  const path = process.env.SSH_HOST_KEY_PATH?.trim() || join(tmpdir(), "aude-ssh-host-key");
+  if (!existsSync(path)) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, ssh2.utils.generateKeyPairSync("ed25519").private, { mode: 0o600 });
+    console.log(`[ssh-gateway] 호스트 키를 만들었어요: ${path}`);
+  }
+  return readFileSync(path);
+}
+const hostKey = loadHostKey();
 
 type Session = { userId: string; serverId: string };
 

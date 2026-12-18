@@ -62,7 +62,7 @@ export function Ipv6({ s }: TabProps) {
         })}
       </Folds>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line px-6 py-5">
-        <div><p className="font-bold">주소 더 받기</p><p className="text-sm text-muted">무료로 {limit}개까지 더 받을 수 있어요. 지금 {extra}개.</p></div>
+        <div><p className="font-bold">주소 더 받기</p><p className="text-sm text-muted">서버마다 {limit + 1}개까지 무료예요. 지금 {addresses.length}개.</p></div>
         <Button loading={busy === "add"} disabled={extra >= limit} onClick={async () => { const v = await ask.prompt("새 주소의 이름 (비워도 돼요)", "", { placeholder: "예: 두 번째 봇" }); if (v !== null) void post({ do: "add", label: v }, "주소를 하나 더 받았어요."); }}>더 받기</Button>
       </div>
       <p className="text-sm text-muted">이 서버가 밖으로 보내는 요청은 기본 주소로 나가요. 다른 사람과 주소를 나눠 쓰지 않아서, 남의 봇 때문에 막히지 않아요.</p>
