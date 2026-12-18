@@ -57,20 +57,20 @@ export async function setRateLimit(zoneId: string, limit: number) {
 
 // ───────── Tunnel (원본 IP 숨김) ─────────
 /** 웹 Shield 프록시 주소 (집 서버에서 cloudflared 가 넘겨줄 곳) */
-const webShield = () => process.env.SHIELD_WEB_PROXY || "http://localhost:8787";
-const siteOrigin = () => process.env.SHIELD_SITE_ORIGIN || "http://localhost:3000";
+const webShield = () => process.env.SHIELD_WEB_PROXY || "http://127.0.0.1:8787";
+const siteOrigin = () => process.env.SHIELD_SITE_ORIGIN || "http://127.0.0.1:3000";
 
 const hostOf = (u?: string) => { try { return u ? new URL(u).hostname.toLowerCase() : ""; } catch { return ""; } };
 
 /**
  * 우리 서비스의 웹 주소 (모두 Tunnel 로 받아 집 IP 를 숨긴다)
  *  - 대시보드 · 사이트 (APP_URL · MARKETING_URL · ACCOUNTS_URL · DOMAIN_URL · BUSINESS_URL · BUSINESS_DASH_URL · API_URL · DOCS_URL) → 앱 (SHIELD_SITE_ORIGIN)
- *  - 게임 패널 (PTERO_URL) → SHIELD_PANEL_ORIGIN (예: http://localhost:8081). 비우면 넣지 않음
- *  - 그 밖: CF_TUNNEL_EXTRA="node1.audest.kr=http://localhost:8080,..." (Wings 등)
+ *  - 게임 패널 (PTERO_URL) → SHIELD_PANEL_ORIGIN (예: http://127.0.0.1:8081). 비우면 넣지 않음
+ *  - 그 밖: CF_TUNNEL_EXTRA="node1.audest.kr=http://127.0.0.1:8080,..." (Wings 등)
  */
 export function mainHosts(): { hostname: string; service: string }[] {
   const out: { hostname: string; service: string }[] = [];
-  for (const h of [process.env.APP_URL, process.env.MARKETING_URL, process.env.ACCOUNTS_URL, process.env.DOMAIN_URL, process.env.BUSINESS_URL, process.env.BUSINESS_DASH_URL, process.env.API_URL, process.env.DOCS_URL, process.env.S3_URL].map((u) => hostOf(u))) if (h && h !== "localhost") out.push({ hostname: h, service: siteOrigin() });
+  for (const h of [process.env.APP_URL, process.env.MARKETING_URL, process.env.ACCOUNTS_URL, process.env.DOMAIN_URL, process.env.BUSINESS_URL, process.env.BUSINESS_DASH_URL, process.env.API_URL, process.env.DOCS_URL, process.env.S3_URL].map((u) => hostOf(u))) if (h) out.push({ hostname: h, service: siteOrigin() });
   const panel = hostOf(process.env.PTERO_URL);
   if (panel && process.env.SHIELD_PANEL_ORIGIN) out.push({ hostname: panel, service: process.env.SHIELD_PANEL_ORIGIN });
   for (const x of (process.env.CF_TUNNEL_EXTRA ?? "").split(",")) {
@@ -89,7 +89,7 @@ export async function syncTunnel(): Promise<{ hosts: number }> {
   const api = hostOf(process.env.API_URL);
   const ingress = [
     // 실시간 통화(WebSocket)는 웹이 아니라 통화 서버로. 같은 호스트의 다른 경로보다 먼저 와야 한다
-    ...(api && api !== "localhost" ? [{ hostname: api, path: "^/phone/stream", service: process.env.VOICE_ORIGIN || "http://localhost:3010" }] : []),
+    ...(api ? [{ hostname: api, path: "^/phone/stream", service: process.env.VOICE_ORIGIN || "http://127.0.0.1:3010" }] : []),
     ...mainHosts(),
     ...apps.map((a) => ({ hostname: a.host, service: webShield(), originRequest: { httpHostHeader: a.host } })),
     ...sites.map((x) => ({ hostname: x.host, service: siteOrigin() })),

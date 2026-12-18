@@ -219,5 +219,5 @@ export function startVoiceServer(port = Number(process.env.VOICE_PORT ?? 3010)):
     if (wss.clients.size >= MAX_CALLS) return no("503 Service Unavailable");
     wss.handleUpgrade(q, socket, head, (ws) => { new Call(ws, u.searchParams); });
   });
-  return http.listen(port, () => console.log(`[voice] 실시간 통화 ws://localhost:${port}/phone/stream`));
+  return http.listen(port, () => console.log(`[voice] 실시간 통화 :${port}/phone/stream`));
 }

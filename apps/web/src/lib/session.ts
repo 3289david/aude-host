@@ -18,12 +18,12 @@ export async function clientIp(): Promise<string> {
   return h.get("cf-connecting-ip") ?? h.get("x-real-ip") ?? xff?.[xff.length - 1] ?? "0.0.0.0";
 }
 
-/** audest.kr 와 dash.audest.kr 가 같은 로그인을 보도록 쿠키를 상위 도메인에 둔다 (로컬은 포트만 달라서 필요 없음) */
+/** audest.kr 와 dash.audest.kr 가 같은 로그인을 보도록 쿠키를 상위 도메인에 둔다  */
 export function cookieDomain(): string | undefined {
   if (process.env.COOKIE_DOMAIN) return process.env.COOKIE_DOMAIN;
   try {
     const mk = new URL(process.env.MARKETING_URL ?? "").hostname, app = new URL(process.env.APP_URL ?? "").hostname;
-    if (mk && mk !== "localhost" && app.endsWith(`.${mk}`)) return mk;
+    if (mk && app.endsWith(`.${mk}`)) return mk;
   } catch { /* 설정 없음 */ }
   return undefined;
 }

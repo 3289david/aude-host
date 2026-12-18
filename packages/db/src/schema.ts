@@ -1329,7 +1329,7 @@ export const identityApps = pgTable("identity_apps", {
   accessMode: text("access_mode").$type<IdentityAccess>().notNull().default("MEMBERS"),
   accessTtl: integer("access_ttl").notNull().default(3600),
   refreshTtl: integer("refresh_ttl").notNull().default(2592000),
-  /** 시험용: http://localhost 주소를 쓸 수 있다 */
+  /** 시험용: 개발자 PC 의 http 돌아갈 주소를 쓸 수 있다 */
   sandbox: boolean("sandbox").notNull().default(true),
   enabled: boolean("enabled").notNull().default(true),
   createdAt: createdAt(),

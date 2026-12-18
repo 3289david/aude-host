@@ -50,7 +50,7 @@ IPv6 는 주소(AAAA)를 내지 않으므로 서비스 포트로 오는 IPv6 는
 ## 웹 Shield (집 서버)
 
 같은 방법으로 설치하고 관리자 화면에서 역할을 `web` 으로 만든 토큰을 넣어요. `SHIELD_ORIGIN_IP` 는 필요 없어요.
-cloudflared 의 경로는 관리자 › Audefend › **Tunnel 동기화** 가 채워 줘요 (앱 → `http://localhost:8787`).
+cloudflared 의 경로는 관리자 › Audefend › **Tunnel 동기화** 가 채워 줘요 (앱 → `http://127.0.0.1:8787`).
 
 ## 확인
 

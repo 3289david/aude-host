@@ -11,12 +11,12 @@ import { cookieDomain } from "./session";
 
 /**
  * 패스키 (지문 · 얼굴 · 기기 잠금으로 로그인).
- * rpID 는 로그인 쿠키와 같은 상위 도메인(audest.kr)이라 audest.kr 와 dash.audest.kr 어디서든 쓸 수 있다. 로컬은 localhost.
+ * rpID 는 로그인 쿠키와 같은 상위 도메인(audest.kr)이라 audest.kr 와 dash.audest.kr 어디서든 쓸 수 있다.
  * 문제(challenge)는 5분짜리 httpOnly 쿠키에 두고, 응답 안의 문제와 맞는지 확인한다.
  */
 const host = (u?: string) => { try { return u ? new URL(u) : null; } catch { return null; } };
 function rp() {
-  const app = host(process.env.APP_URL ?? "http://localhost:3000")!;
+  const app = host(process.env.APP_URL ?? "https://dash.audest.kr")!;
   const rpID = cookieDomain()?.replace(/^\./, "") ?? app.hostname;
   const origins = [app.origin, host(process.env.MARKETING_URL)?.origin, host(process.env.ACCOUNTS_URL)?.origin].filter((x): x is string => !!x);
   return { rpID, origins };

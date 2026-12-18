@@ -54,7 +54,7 @@ Cloudflare › Zero Trust › 네트워크 › 터널 › 터널 만들기 (Clou
 | `accounts` · `domain` · `business` · `business-dash` · `docs` · `api` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`ACCOUNTS_URL` · `DOMAIN_URL` · `BUSINESS_URL` · `BUSINESS_DASH_URL` · `DOCS_URL` · `API_URL`, ENTERPRISE.md) |
 | `panel` | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`SHIELD_PANEL_ORIGIN` 필요) |
 | `node1` (Wings) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 같음 (`CF_TUNNEL_EXTRA` 필요) |
-| `proxy` (고객 도메인용) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 직접 (`CF_TUNNEL_EXTRA=proxy.audest.kr=http://localhost:3000`) |
+| `proxy` (고객 도메인용) | CNAME | `abcd-1234.cfargotunnel.com` | 켬 | 직접 (`CF_TUNNEL_EXTRA=proxy.audest.kr=http://127.0.0.1:3000`) |
 | `join` | A | `203.0.113.10` | 끔 (회색) · TTL 60 | **자동** (worker 가 1분마다, 살아 있는 게이트웨이만) |
 | `join` | A | `198.51.100.20` | 끔 · TTL 60 | **자동** |
 | `ssh` | CNAME | `join.audest.kr` | 끔 | **자동** · SSH: `ssh 코드@ssh.audest.kr` (포트 22) |
@@ -67,7 +67,7 @@ Cloudflare › Zero Trust › 네트워크 › 터널 › 터널 만들기 (Clou
 | `_dmarc` | TXT | `v=DMARC1; p=quarantine; rua=mailto:dmarc@audest.kr` | | 직접 |
 | `audest.kr` | CAA | `0 issue "letsencrypt.org"` · `0 issue "pki.goog"` · `0 issue "digicert.com"` | | 직접 (선택) |
 
-- `.env`: `SHIELD_PANEL_ORIGIN=http://localhost:<패널 포트>`, `CF_TUNNEL_EXTRA=node1.audest.kr=http://localhost:8080,proxy.audest.kr=http://localhost:3000`, `CF_SAAS_CNAME_TARGET=proxy.audest.kr`.
+- `.env`: `SHIELD_PANEL_ORIGIN=http://127.0.0.1:<패널 포트>`, `CF_TUNNEL_EXTRA=node1.audest.kr=http://127.0.0.1:8080,proxy.audest.kr=http://127.0.0.1:3000`, `CF_SAAS_CNAME_TARGET=proxy.audest.kr`.
 - Cloudflare › SSL/TLS › 사용자 지정 호스트 이름 › **대체 원본(fallback origin)** = `proxy.audest.kr`.
 - Pterodactyl 노드 설정: FQDN `node1.audest.kr`, **Behind Proxy** 켬, 데몬 포트 `443`, SSL 끔 (Tunnel 이 HTTPS 를 맡음). Wings `config.yml` 의 `api.port: 8080`, `ssl.enabled: false`.
 - **집 IP 를 가리키던 A 레코드는 모두 지워요** (예전 Caddy 용 `audest.kr`, `dash`, `*.mine.pub` 등). "웹 주소를 Tunnel 로" 버튼이 우리 웹 주소는 알아서 바꿔요.

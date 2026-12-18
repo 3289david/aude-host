@@ -42,7 +42,7 @@ export const POST = route(async (req) => {
   if (!plan || !plan.active) throw bad("플랜을 찾을 수 없어요.");
   if (!plan.isFree) throw bad("유료 플랜은 주문으로 생성해요.");
   // 무료 서버는 이메일 + 휴대폰 인증을 모두 마쳐야 한다 (한 사람이 여러 계정으로 받는 것 방지)
-  if (!u.phoneVerifiedAt) throw forbidden("무료 서버는 휴대폰 인증 후 만들 수 있어요.");
+  if (!u.phoneVerifiedAt && process.env.DEMO_MODE !== "true") throw forbidden("무료 서버는 휴대폰 인증 후 만들 수 있어요.");
   const mine = await db.select({ category: t.servers.category }).from(t.servers).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
     .where(and(eq(t.servers.ownerId, u.id), eq(t.plans.isFree, true), ne(t.servers.status, "DELETED")));
   if (mine.some((x) => freeSlot(x.category) === freeSlot(plan.category)))

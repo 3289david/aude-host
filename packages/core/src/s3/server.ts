@@ -164,5 +164,5 @@ export function startS3(port = Number(process.env.S3_PORT ?? 3011)): Server {
   s.on("checkContinue", (q: IncomingMessage, r: ServerResponse) => {
     waiting.add(q); const read = q._read; q._read = function (n: number) { if (waiting.delete(q)) r.writeContinue(); read.call(this, n); }; void handle(q, r);
   }); s.requestTimeout = 0; s.headersTimeout = 30_000; s.keepAliveTimeout = 65_000;
-  return s.listen(port, () => console.log(`[s3] http://localhost:${port}`));
+  return s.listen(port, () => console.log(`[s3] :${port}`));
 }

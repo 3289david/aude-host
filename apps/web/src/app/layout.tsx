@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: { default: "Audest", template: "%s | Audest" },
   description: "마인크래프트, 디스코드/텔레그램 봇, 게임 서버, 애플리케이션 호스팅 - Audest",
   // 링크를 디스코드 · 카톡 등에 붙였을 때 뜨는 미리보기
-  metadataBase: new URL(process.env.MARKETING_URL || process.env.APP_URL || "http://localhost:3000"),
+  metadataBase: new URL(process.env.MARKETING_URL || process.env.APP_URL || "https://audest.kr"),
   openGraph: { siteName: "Audest", locale: "ko_KR", type: "website", images: [{ url: "/og/default.png", width: 1200, height: 630, alt: "Audest" }] },
   twitter: { card: "summary_large_image", images: ["/og/default.png"] },
 };

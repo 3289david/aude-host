@@ -24,9 +24,9 @@ const isIp = (h: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(h);
 const portOf = (u: string | undefined) => { try { return u ? new URL(u).port : ""; } catch { return ""; } };
 
 function ownHosts(): Set<string> {
-  const set = new Set(["localhost", "127.0.0.1", "[::1]"]);
+  const set = new Set<string>();
   const e = process.env;
-  for (const u of [e.APP_URL ?? "http://localhost:3000", e.MARKETING_URL, e.ACCOUNTS_URL, e.DOMAIN_URL, e.BUSINESS_URL, e.BUSINESS_DASH_URL, e.API_URL, e.DOCS_URL]) { const h = hostOf(u); if (h) set.add(h); }
+  for (const u of [e.APP_URL ?? "https://dash.audest.kr", e.MARKETING_URL, e.ACCOUNTS_URL, e.DOMAIN_URL, e.BUSINESS_URL, e.BUSINESS_DASH_URL, e.API_URL, e.DOCS_URL]) { const h = hostOf(u); if (h) set.add(h); }
   for (const h of (e.APP_HOSTS ?? "").split(",")) if (h.trim()) set.add(h.trim().toLowerCase());
   return set;
 }
@@ -124,7 +124,7 @@ export function proxy(req: NextRequest) {
 /** 로그인 쿠키처럼 서비스끼리 나눠 쓰는 쿠키의 도메인 */
 function parentDomain(): string | undefined {
   const mk = hostOf(process.env.MARKETING_URL);
-  return mk && mk !== "localhost" && hostOf(process.env.APP_URL).endsWith(`.${mk}`) ? mk : undefined;
+  return mk && hostOf(process.env.APP_URL).endsWith(`.${mk}`) ? mk : undefined;
 }
 
 /** api.audest.kr: 토큰으로 부르는 공개 API(/v1)와 밖에서 오는 웹훅만. 로그인 쿠키를 쓰는 화면용 API 는 열지 않는다 */
@@ -139,7 +139,7 @@ function apiHost(req: NextRequest, path: string) {
   return NextResponse.json({ error: "없는 API 주소예요. docs.audest.kr/api 에서 주소를 확인해 주세요." }, { status: 404 });
 }
 
-// 다른 호스트로 보낸다. 로컬(같은 localhost, 다른 포트)에선 Next 가 주소를 상대 경로로 바꿔서
+// 다른 호스트로 보낸다. 한 호스트에 포트만 다르면 Next 가 주소를 상대 경로로 바꿔서
 // scripts/marketing-port.mjs 가 x-aude-location 으로 되돌린다
 const go = (u: URL, status: number) => new NextResponse(null, { status, headers: { Location: u.toString(), "x-aude-location": u.toString() } });
 

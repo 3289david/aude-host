@@ -35,7 +35,7 @@ export function Apps({ workspaceId }: { workspaceId: string }) {
         <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("new", async () => { const a = await api<App & { secret: string | null }>(`/api/workspaces/${workspaceId}/apps`, { body: { name: f.name, redirectUris: lines(f.uri), confidential: f.confidential } }); setSecret(a.secret ?? ""); setF({ name: "", uri: "", confidential: true }); await d.reload(); }, "서비스를 만들었어요."); }}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="서비스 이름"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="사내 위키" maxLength={60} /></Field>
-            <Field label="로그인 뒤 돌아갈 주소 (Redirect URI)"><Input value={f.uri} onChange={(e) => setF({ ...f, uri: e.target.value })} placeholder="http://localhost:8080/callback" /></Field>
+            <Field label="로그인 뒤 돌아갈 주소 (Redirect URI)"><Input value={f.uri} onChange={(e) => setF({ ...f, uri: e.target.value })} placeholder="https://example.com/callback" /></Field>
           </div>
           <Toggle checked={f.confidential} onChange={(v) => setF({ ...f, confidential: v })} label={f.confidential ? "서버가 있는 서비스 (비밀 키를 써요)" : "브라우저 · 모바일 앱 (비밀 키 없이 PKCE 로 확인해요)"} />
           <Button loading={busy === "new"} disabled={f.name.trim().length < 2 || !f.uri}>만들기</Button>

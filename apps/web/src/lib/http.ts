@@ -80,7 +80,8 @@ export async function requireUser(): Promise<SessionUser> {
 
 export async function requireVerifiedUser(): Promise<SessionUser> {
   const u = await requireUser();
-  if (!u.emailVerifiedAt) throw forbidden("이메일 인증이 필요해요.");
+  // 데모(DEMO_MODE=true)는 메일을 못 받을 수 있어서 인증 없이 쓴다
+  if (!u.emailVerifiedAt && process.env.DEMO_MODE !== "true") throw forbidden("이메일 인증이 필요해요.");
   return u;
 }
 

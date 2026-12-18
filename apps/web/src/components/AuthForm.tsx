@@ -18,8 +18,7 @@ export function AuthForm({ mode, go, social, service }: { /** 로그인하면 �
   const sp = useSearchParams();
   const next = go;
   const keep = sp.get("next") ? `?next=${encodeURIComponent(sp.get("next")!)}` : "";
-  // 같은 와이파이의 휴대폰으로 개발 서버를 볼 때는 주소를 바꾸지 않는다
-  const leave = () => { const u = new URL(next); window.location.href = u.hostname === "localhost" && location.hostname !== "localhost" ? u.pathname + u.search : next; };
+  const leave = () => { window.location.href = next; };
   const [qr, setQr] = useState(false), [sent, setSent] = useState(false);
   const [f, setF] = useState({ email: "", password: "", name: "", totp: "", agree: false });
   const [needTotp, setNeedTotp] = useState(false);
