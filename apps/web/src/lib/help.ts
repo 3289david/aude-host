@@ -2,6 +2,7 @@
 // 쉬운 말로 짧게. 메뉴 이름은 화면에 나오는 그대로 쓴다.
 
 import { STORAGE_DOCS } from "./helpStorage";
+import { LEARN_DOCS, IPV6_DOCS } from "./helpLearn";
 
 export type Faq = { q: string; a: string };
 export type FaqGroup = { id: string; name: string; items: Faq[] };
@@ -81,6 +82,7 @@ export type Doc = { slug: string; title: string; desc: string; cat: string; minu
 export type DocCat = { id: string; name: string; img: string };
 
 export const DOC_CATS: DocCat[] = [
+  { id: "learn", name: "처음 배우기", img: "/img/ipv6/guide.webp" },
   { id: "start", name: "시작하기", img: "/img/order/free.webp" },
   { id: "minecraft", name: "마인크래프트", img: "/img/minecraft.webp" },
   { id: "bots", name: "봇 · 웹사이트", img: "/img/discord-bot.webp" },
@@ -88,6 +90,7 @@ export const DOC_CATS: DocCat[] = [
   { id: "manage", name: "서버 관리", img: "/img/apps.webp" },
   { id: "domains", name: "도메인", img: "/img/domains/hero.webp" },
   { id: "storage", name: "S3 Storage", img: "/img/domains/bucket.webp" },
+  { id: "ipv6", name: "IPv6", img: "/img/ipv6/hero.webp" },
   { id: "security", name: "보안 · 계정", img: "/img/vps.webp" },
   { id: "business", name: "팀 · 회사", img: "/img/apps.webp" },
 ];
@@ -705,6 +708,8 @@ IP, 나라, 경로로 막거나 확인 화면을 보여 줄 수 있어요.
 
   // 저장소
   ...STORAGE_DOCS,
+  ...LEARN_DOCS,
+  ...IPV6_DOCS,
 
   // 팀 · 회사
   { slug: "workspaces", cat: "business", minutes: 3, title: "워크스페이스 쓰기", desc: "팀원과 서버, 도메인을 함께 관리해요.", body: `

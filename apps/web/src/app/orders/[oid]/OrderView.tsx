@@ -5,9 +5,10 @@ import QRCode from "qrcode";
 import { api, krw, dt } from "@/lib/api";
 import { Button, Card, Loading, StatusBadge, useApi, useAction, Copy, cx } from "@/components/ui";
 import { OrderDocs, type Docs } from "./OrderDocs";
+import { CardPay, type CardInfo } from "./CardPay";
 
 type Crypto = { asset: string; address: string; amountCrypto: string; status: string; expiresAt: string; txHash: string | null };
-type Order = { id: string; type: string; status: string; method: string; amountKrw: number; discountKrw: number; depositorName: string | null; createdAt: string; expiresAt: string; payload: { renewZoneId?: string; serverId?: string; discountLabel?: string }; banks: { bankName: string; accountNo: string; holder: string }[]; crypto: Crypto | null; preorder: { status: string } | null; grobleUrl: string | null; failReason: string | null; docs: Docs | null };
+type Order = { id: string; type: string; status: string; method: string; amountKrw: number; discountKrw: number; depositorName: string | null; createdAt: string; expiresAt: string; payload: { renewZoneId?: string; serverId?: string; discountLabel?: string }; banks: { bankName: string; accountNo: string; holder: string }[]; crypto: Crypto | null; preorder: { status: string } | null; grobleUrl: string | null; card: CardInfo | null; failReason: string | null; docs: Docs | null };
 type Rate = { asset: string; label: string; krw: number };
 
 const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
@@ -62,6 +63,8 @@ export function OrderView({ id }: { id: string }) {
       {d.status === "PENDING" && d.method === "GROBLE" && (
         <Card title="카드 결제">{d.grobleUrl ? <a href={d.grobleUrl} target="_blank" rel="noreferrer" className="inline-block rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white">카드로 결제하기</a> : <p className="text-sm text-muted">카드 결제 링크가 설정되지 않았어요. 고객센터에 문의하세요.</p>}</Card>
       )}
+
+      {d.status === "PENDING" && d.method === "CARD" && d.card && <CardPay orderId={d.id} amount={d.amountKrw} card={d.card} done={() => void o.reload()} />}
 
       {d.status === "PENDING" && d.method === "CRYPTO" && (
         <Card title="가상화폐 결제">

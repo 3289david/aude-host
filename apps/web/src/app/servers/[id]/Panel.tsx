@@ -9,6 +9,7 @@ import { Files } from "./tabs/Files";
 import { Backups } from "./tabs/Backups";
 import { Startup } from "./tabs/Startup";
 import { Network } from "./tabs/Network";
+import { Ipv6 } from "./tabs/Ipv6";
 import { Players } from "./tabs/Players";
 import { Plugins } from "./tabs/Plugins";
 import { Telegram } from "./tabs/Telegram";
@@ -116,6 +117,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
       { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
+      { id: "ipv6", label: "IPv6", show: p.network, el: (x) => <Ipv6 {...x} /> },
       { id: "automation", label: "자동화", show: p.settings, el: (x) => <Automation {...x} /> },
       { id: "schedules", label: "예약 작업", show: p.schedules && ptero, el: (x) => <ScheduleTab {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },

@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef } from "react";
 import { DiscordIcon } from "./Discord";
 
-export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "gift" | "tools" | "help" | "user" | "admin" | "sparkles" | "team" | "dns" | "phone" | "back" | "box" | "db" | "lock" | "key" | "clock" | "queue" | "pulse" | "list" | "mail";
+export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "gift" | "tools" | "help" | "user" | "admin" | "sparkles" | "team" | "dns" | "phone" | "back" | "box" | "db" | "lock" | "key" | "clock" | "queue" | "pulse" | "list" | "mail" | "net";
 export type SideItem = { /** 이 항목 위에 붙일 묶음 이름 (데스크탑) */ group?: string; href: string; label: string; icon: IconName; warn?: boolean; /** 이 주소에서만 켜짐 */ exact?: boolean; /** 주소에 tab 이 없을 때만 켜짐 */ tabs?: boolean; /** 이 주소 아래에서는 꺼짐 */ not?: string | string[] };
 
 const P: Record<IconName, React.ReactNode> = {
@@ -28,6 +28,7 @@ const P: Record<IconName, React.ReactNode> = {
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>,
   queue: <><rect x="3" y="4" width="18" height="4.5" rx="1.5" /><rect x="3" y="10" width="13" height="4.5" rx="1.5" /><rect x="3" y="16" width="8" height="4.5" rx="1.5" /></>,
   pulse: <path d="M3 12h4l2.5-7 5 14 2.5-7h4" />,
+  net: <><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="19" r="2.5" /><circle cx="19" cy="19" r="2.5" /><path d="M12 7.5v4M12 11.5 6.5 17M12 11.5l5.5 5.5" /></>,
   list: <path d="M4 6h16M4 11h11M4 16h16M4 21h8" />,
   mail: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></>,
   phone: <><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></>,

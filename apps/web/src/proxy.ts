@@ -39,7 +39,7 @@ const SHARED = [/^\/api\//, /^\/r\//, /^\/tools(\/|$)/, /^\/og\//, /^\/img\//, /
 const COMMON = /^\/(orders|points|support|legal)(\/|$)/;
 
 /** docs 주소에서 열면 안 되는 관리 화면 (글 이름과 겹치는 points · order 는 글로 본다) */
-const APP_PAGE = /^\/(dashboard|servers|support|admin|event|sites)$/;
+const APP_PAGE = /^\/(dashboard|servers|support|admin|event|sites|ipv6)$/;
 
 type Product = { id: string; url: () => string | undefined; own: RegExp; more?: RegExp; home?: string; start?: string; /** 같은 화면이 dash 에도 있어서, 다른 주소에서 이쪽으로 보내지 않는다 */ only?: boolean };
 const WS = /^\/workspaces(\/|$)/, NONE = /^$/;

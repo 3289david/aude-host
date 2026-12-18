@@ -10,6 +10,8 @@ import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
 import { randomToken } from "./security";
 import { cloudflare } from "./cloudflare";
+import { assignMain, releaseServer, syncAaaa } from "./ipv6";
+import { autoSubdomain } from "./domains";
 
 const DAY = 86_400_000;
 export const FREE_PERIOD_DAYS = 7;
@@ -165,6 +167,12 @@ export async function provisionServer(input: { userId: string; planId: string; n
     throw e;
   }
 
+  // IPv6 하나와 name.mine.pub 주소를 자동으로 붙인다. 실패해도 서버는 그대로 쓴다
+  const made = (await db.query.servers.findFirst({ where: eq(t.servers.id, server.id) }))!;
+  await assignMain(made).catch((e) => systemLog("warn", "ipv6", "IPv6 할당 실패", { serverId: server.id, e: String(e) }));
+  await autoSubdomain(made).catch((e) => systemLog("warn", "domain", "자동 주소 만들기 실패", { serverId: server.id, e: String(e) }));
+  await syncAaaa(server.id).catch(() => undefined);
+
   await logActivity({ serverId: server.id, userId: user.id, action: "server.created", meta: { plan: plan.slug } });
   await notify("server", "서버 생성", `${user.name} 님이 ${plan.name} 서버를 만들었습니다.`, [{ name: "서버", value: server.name }]);
   return (await db.query.servers.findFirst({ where: eq(t.servers.id, server.id) }))!;
@@ -261,6 +269,7 @@ export async function deleteServer(serverId: string, actorId: string | null) {
     if (d.cfCustomHostId) await cloudflare.deleteCustomHostname(d.cfCustomHostId).catch(() => undefined);
   }
   await db.delete(t.domains).where(eq(t.domains.serverId, serverId));
+  await releaseServer(serverId).catch((e) => systemLog("warn", "ipv6", "IPv6 회수 실패", { serverId, e: String(e) }));
   if (server.backend === "PTERODACTYL" && server.pteroServerId) {
     await ptero.deleteServer(server.pteroServerId, true);
   } else if (server.backend === "LXC" && server.nodeId && server.lxcName) {

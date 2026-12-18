@@ -11,6 +11,8 @@ const EP: { m: string; p: string; scope: string; d: string; ex: string }[] = [
   { m: "POST", p: "/v1/servers/{id}/deploy", scope: "servers:deploy", d: "Git 배포 트리거. body(선택): {\"sha\":\"커밋\"}", ex: `curl -X POST ${base}/v1/servers/SERVER_ID/deploy -H "Authorization: Bearer $AUDE_TOKEN"` },
   { m: "GET", p: "/v1/servers/{id}/usage", scope: "usage:read", d: "최근 24시간 CPU/메모리/디스크 샘플", ex: `curl ${base}/v1/servers/SERVER_ID/usage -H "Authorization: Bearer $AUDE_TOKEN"` },
   { m: "GET", p: "/v1/usage", scope: "usage:read", d: "계정 사용량 요약", ex: `curl ${base}/v1/usage -H "Authorization: Bearer $AUDE_TOKEN"` },
+  { m: "GET", p: "/v1/ipv6", scope: "ipv6:read", d: "내 IPv6 주소 목록. ?serverId= 로 서버 하나만", ex: `curl ${base}/v1/ipv6 -H "Authorization: Bearer $AUDE_TOKEN"` },
+  { m: "POST", p: "/v1/ipv6", scope: "ipv6:write", d: "주소 받기(allocate) · 돌려주기(release) · 역방향 DNS(ptr) · 이름(label) · 방화벽(firewall)", ex: `curl -X POST ${base}/v1/ipv6 -H "Authorization: Bearer $AUDE_TOKEN" -H "Content-Type: application/json" -d '{"action":"allocate","serverId":"SERVER_ID"}'` },
 ];
 
 export default function Page() {

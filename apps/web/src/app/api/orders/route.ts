@@ -13,7 +13,7 @@ export const GET = route(async () => {
 
 const S = z.object({
   type: z.enum(["NEW_SERVER", "RENEWAL", "UPGRADE", "AI_CREDIT", "POINT_CHARGE", "POOL", "POOL_RENEWAL", "POOL_UPGRADE", "DOMAIN"]),
-  method: z.enum(["BANK_TRANSFER", "GROBLE", "CRYPTO", "POINTS"]),
+  method: z.enum(["BANK_TRANSFER", "GROBLE", "CARD", "CRYPTO", "POINTS"]),
   payload: z.object({
     planId: z.string().optional(), serverId: z.string().optional(), serverName: z.string().max(60).optional(),
     eggId: z.string().optional(), presetId: z.string().optional(), newPlanId: z.string().optional(),

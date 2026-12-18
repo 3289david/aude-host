@@ -8,6 +8,7 @@ import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
 import { fulfillDomain, orderDomains } from "./registrar";
 import { wsAccess } from "./workspaces";
+import { cardReady } from "./cardPay";
 import { bestDiscount, couponUsedOn, couponsInPendingOrders, SERVER_ORDER_TYPES } from "./events";
 
 /** 결제 전에 보여 줄 금액: 원래 가격 · 할인 · 낼 돈 */
@@ -18,7 +19,7 @@ export async function previewOrder(userId: string, type: OrderType, payload: Ord
 }
 
 export type OrderType = "NEW_SERVER" | "RENEWAL" | "UPGRADE" | "AI_CREDIT" | "POINT_CHARGE" | "POOL" | "POOL_RENEWAL" | "POOL_UPGRADE" | "DOMAIN";
-export type PaymentMethod = "BANK_TRANSFER" | "GROBLE" | "CRYPTO" | "POINTS" | "FREE";
+export type PaymentMethod = "BANK_TRANSFER" | "GROBLE" | "CRYPTO" | "POINTS" | "FREE" | "CARD";
 type OrderRow = typeof t.orders.$inferSelect;
 
 const DAY = 86_400_000;
@@ -122,6 +123,8 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
   if (best.label) input.payload = { ...input.payload, discountLabel: best.label };
   const total = amount - discount;
   if (input.method === "BANK_TRANSFER" && !input.depositorName?.trim()) throw new Error("입금자명을 입력하세요.");
+  // "카드"는 카드 결제창(토스페이먼츠)이 설정돼 있으면 그쪽, 아니면 예전 결제 링크로
+  if (input.method === "GROBLE" || input.method === "CARD") input.method = cardReady() ? "CARD" : "GROBLE";
 
   const [order] = await db
     .insert(t.orders)

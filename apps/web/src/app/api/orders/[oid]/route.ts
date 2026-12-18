@@ -1,5 +1,6 @@
 import { db, t, eq, and } from "@aude/db";
 import { cancelOrder } from "@aude/core/billing";
+import { cardClientKey, cardOrderName } from "@aude/core/cardPay";
 import { eligibility, docNo, lastInvoiceInfo } from "@aude/core/taxDocs";
 import { route, requireUser, notFound } from "@/lib/http";
 
@@ -22,6 +23,7 @@ export const GET = route<{ oid: string }>(async (_req, { oid }) => {
     ...o, banks: banks.map((b) => ({ bankName: b.bankName, accountNo: b.accountNo, holder: b.holder })),
     preorder: preorder ? { status: preorder.status } : null,
     grobleUrl: o.method === "GROBLE" ? grobleUrl(o.id) : null,
+    card: o.method === "CARD" && o.status === "PENDING" ? { clientKey: cardClientKey(), customerKey: u.id, orderName: cardOrderName(o.type), email: u.email, name: u.name } : null,
     // 증빙: 거래명세서 · 현금영수증 · 세금계산서
     docs: await docsOf(o, u.id),
   };

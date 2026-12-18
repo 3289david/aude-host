@@ -3,7 +3,7 @@ import { db, t, eq, desc } from "@aude/db";
 import { randomToken, sha256 } from "@aude/core/security";
 import { route, requireVerifiedUser, body, bad } from "@/lib/http";
 
-const SCOPES = ["servers:read", "servers:power", "servers:deploy", "usage:read", "mail:send"] as const;
+const SCOPES = ["servers:read", "servers:power", "servers:deploy", "usage:read", "mail:send", "ipv6:read", "ipv6:write"] as const;
 
 export const GET = route(async () => {
   const u = await requireVerifiedUser();

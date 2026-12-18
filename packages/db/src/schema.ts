@@ -23,7 +23,7 @@ export const domainType = pgEnum("domain_type", ["SUBDOMAIN", "CUSTOM"]);
 export const deploymentStatus = pgEnum("deployment_status", ["QUEUED", "RUNNING", "SUCCESS", "FAILED", "ROLLED_BACK"]);
 export const orderType = pgEnum("order_type", ["NEW_SERVER", "RENEWAL", "UPGRADE", "AI_CREDIT", "POINT_CHARGE", "POOL", "POOL_RENEWAL", "POOL_UPGRADE", "DOMAIN"]);
 export const orderStatus = pgEnum("order_status", ["PENDING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED"]);
-export const paymentMethod = pgEnum("payment_method", ["BANK_TRANSFER", "GROBLE", "CRYPTO", "POINTS", "FREE"]);
+export const paymentMethod = pgEnum("payment_method", ["BANK_TRANSFER", "GROBLE", "CRYPTO", "POINTS", "FREE", "CARD"]);
 export const cryptoAsset = pgEnum("crypto_asset", ["USDT_TRC20", "USDT_SOL", "BTC", "LTC", "TRX", "SOL"]);
 export const cryptoStatus = pgEnum("crypto_status", ["AWAITING", "DETECTED", "CONFIRMED", "REVIEW", "REJECTED", "EXPIRED"]);
 export const preorderStatus = pgEnum("preorder_status", ["WAITING", "FULFILLED", "CANCELLED"]);
@@ -156,6 +156,11 @@ export const nodes = pgTable("nodes", {
   diskMb: integer("disk_mb").notNull(),
   cpuPercent: integer("cpu_percent").notNull(),
   maintenance: boolean("maintenance").notNull().default(false),
+  /** IPv6 에이전트가 마지막으로 보고한 때. 최근이면 AAAA 를 붙인다 */
+  ip6AgentAt: ts("ip6_agent_at"),
+  /** 이 노드 WireGuard 의 공개 키와 접속 주소 (에이전트가 보고) */
+  wgPublicKey: text("wg_public_key"),
+  wgEndpoint: text("wg_endpoint"),
   createdAt: createdAt(),
 });
 
@@ -526,6 +531,8 @@ export const orders = pgTable("orders", {
   depositorName: text("depositor_name"),
   couponId: text("coupon_id").references(() => coupons.id),
   grobleOrderId: text("groble_order_id").unique(),
+  /** 카드 결제(토스페이먼츠) 결제 키. 환불할 때 쓴다 */
+  cardPaymentKey: text("card_payment_key").unique(),
   paidAt: ts("paid_at"),
   fulfilledAt: ts("fulfilled_at"),
   expiresAt: ts("expires_at").notNull(),
@@ -1415,3 +1422,78 @@ export const domainClaims = pgTable("domain_claims", { id: id(), userId: text("u
 /** DNS 백업. 바꾸기 전과 하루에 한 번 남기고, 도메인마다 최근 30개만 둔다 */
 export const dnsSnapshots = pgTable("dns_snapshots", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), hash: text("hash").notNull(), records: json("records").$type<SnapRecord[]>().notNull(), createdAt: createdAt() }, (tb) => [index("dns_snapshots_zone").on(tb.zoneId, tb.createdAt)]);
 export type SnapRecord = { type: string; name: string; content: string; ttl: number; proxied?: boolean; priority?: number; data?: Record<string, unknown>; comment?: string };
+
+// ───────────────────────── IPv6 ─────────────────────────
+/** 받은 IPv6 대역과 나눈 대역. purpose: block(통째로 받은 대역) · servers(서버 주소) · docker(컨테이너 망) · tunnels(어디서나 연결) */
+export const ip6Prefixes = pgTable("ip6_prefixes", {
+  id: id(),
+  cidr: text("cidr").notNull().unique(),
+  parentId: text("parent_id"),
+  nodeId: text("node_id").references(() => nodes.id, { onDelete: "set null" }),
+  purpose: text("purpose").notNull().default("block"),
+  /** 이 노드에서 BGP 로 알린다 */
+  announce: boolean("announce").notNull().default(false),
+  label: text("label"),
+  createdAt: createdAt(),
+}, (tb) => [index("ip6_prefixes_node").on(tb.nodeId)]);
+
+export type Ip6Rule = { action: "allow" | "deny"; proto: "tcp" | "udp" | "any"; ports: string; from: string; note?: string };
+
+/** 하나씩 나눠 준 IPv6 주소. 서버에 붙거나(serverId) 사용자 것(ownerId)이다 */
+export const ip6Addresses = pgTable("ip6_addresses", {
+  id: id(),
+  prefixId: text("prefix_id").notNull().references(() => ip6Prefixes.id, { onDelete: "cascade" }),
+  address: text("address").notNull().unique(),
+  ownerId: text("owner_id").references(() => users.id, { onDelete: "cascade" }),
+  serverId: text("server_id"),
+  /** main(서버마다 하나, 나가는 주소) · extra(더 받은 주소) · api(API 로 받은 주소) */
+  kind: text("kind").notNull().default("main"),
+  label: text("label"),
+  ptr: text("ptr"),
+  ptrRecordId: text("ptr_record_id"),
+  aaaaRecordId: text("aaaa_record_id"),
+  rules: json("rules").$type<Ip6Rule[]>().notNull().default([]),
+  /** 들어오는 연결을 서버 포트만 열어 둔다 */
+  openServerPorts: boolean("open_server_ports").notNull().default(true),
+  rxBytes: bigint("rx_bytes", { mode: "number" }).notNull().default(0),
+  txBytes: bigint("tx_bytes", { mode: "number" }).notNull().default(0),
+  conns: integer("conns").notNull().default(0),
+  lastSeenAt: ts("last_seen_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("ip6_addresses_server").on(tb.serverId), index("ip6_addresses_owner").on(tb.ownerId)]);
+
+/** 집 컴퓨터 · 라즈베리파이에 IPv6 대역(/64)을 이어 주는 WireGuard 연결 */
+export const ip6Tunnels = pgTable("ip6_tunnels", {
+  id: id(),
+  ownerId: text("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  prefixId: text("prefix_id").notNull().references(() => ip6Prefixes.id, { onDelete: "cascade" }),
+  nodeId: text("node_id").notNull().references(() => nodes.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** 이 연결에 준 대역, 예: 2001:db8:1:5::/64 */
+  cidr: text("cidr").notNull().unique(),
+  publicKey: text("public_key").notNull(),
+  privateKeyEnc: text("private_key_enc").notNull(),
+  rules: json("rules").$type<Ip6Rule[]>().notNull().default([]),
+  rxBytes: bigint("rx_bytes", { mode: "number" }).notNull().default(0),
+  txBytes: bigint("tx_bytes", { mode: "number" }).notNull().default(0),
+  handshakeAt: ts("handshake_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("ip6_tunnels_owner").on(tb.ownerId)]);
+
+/** 시간마다 쌓는 주소별 트래픽 */
+export const ip6Usage = pgTable("ip6_usage", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  addressId: text("address_id").notNull(),
+  hour: ts("hour").notNull(),
+  rx: bigint("rx", { mode: "number" }).notNull().default(0),
+  tx: bigint("tx", { mode: "number" }).notNull().default(0),
+  conns: integer("conns").notNull().default(0),
+}, (tb) => [uniqueIndex("ip6_usage_addr_hour").on(tb.addressId, tb.hour)]);
+
+/** 설정과 할당 백업. ownerId 가 없으면 전체(관리자) 백업 */
+export const ip6Backups = pgTable("ip6_backups", {
+  id: id(),
+  ownerId: text("owner_id").references(() => users.id, { onDelete: "cascade" }),
+  data: json("data").$type<Record<string, unknown>>().notNull(),
+  createdAt: createdAt(),
+}, (tb) => [index("ip6_backups_owner").on(tb.ownerId, tb.createdAt)]);

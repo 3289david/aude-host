@@ -33,7 +33,7 @@ export const cloudflare = {
   baseDomain: () => subdomainBases()[0] ?? env("SUBDOMAIN_BASE"),
 
   // 레코드 ID 는 기본 존이면 "id", 다른 존이면 "zoneId/id" 로 저장한다
-  async createRecord(rec: { type: "A" | "AAAA" | "CNAME" | "SRV"; name: string; content?: string; proxied?: boolean; data?: Record<string, unknown>; ttl?: number }, base?: string) {
+  async createRecord(rec: { type: "A" | "AAAA" | "CNAME" | "SRV" | "PTR"; name: string; content?: string; proxied?: boolean; data?: Record<string, unknown>; ttl?: number }, base?: string) {
     const z = zoneFor(base);
     const r = await cf<DnsRecord>("POST", `/zones/${z}/dns_records`, { ttl: 1, ...rec });
     return z === process.env.CF_ZONE_ID ? r : { ...r, id: `${z}/${r.id}` };

@@ -59,7 +59,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
   const pubNav = id === "domains" ? [{ href: "/#features", label: "기능" }, { href: "/#connect", label: "연결 방법" }, { href: "/#faq", label: "자주 묻는 질문" }, { href: docsUrl("/domains"), label: "가이드" }]
     : id === "business" ? [{ href: "/#features", label: "기능" }, { href: "/#identity", label: "서비스 로그인" }, { href: "/#contact", label: "도입 문의" }, { href: docsUrl("/workspaces"), label: "가이드" }]
     : id === "docs" ? [{ href: "/", label: "사용 가이드" }, { href: "/faq", label: "자주 묻는 질문" }, { href: docsUrl("/api"), label: "API" }]
-    : [{ href: "/shield", label: "Audefend" }, { href: "/about/storage", label: "S3 Storage" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }];
+    : [{ href: "/shield", label: "Audefend" }, { href: "/about/ipv6", label: "무료 IPv6" }, { href: "/about/storage", label: "S3 Storage" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }];
   const actions = <HeaderActions accountHref={where.split ? accountsUrl("/account") : "/account"} logoutHref={id === "servers" ? where.home : here.landing()} loginNext={where.split ? here.url(here.home) : here.home} user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
   const login = (p: "login" | "register") => accountsUrl(`/${p}${id === "domains" || id === "business" ? `?next=${encodeURIComponent(here.url(here.home))}` : ""}`);
@@ -86,6 +86,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       { href: "/order", label: L("nav.order"), icon: "cart" },
       { href: "/storage", label: "S3 Storage", icon: "box" },
       { href: "/sites", label: L("nav.sites"), icon: "globe" },
+      { href: "/ipv6", label: "IPv6", icon: "net" },
       points,
       { href: "/event", label: "이벤트", icon: "gift" },
       help,

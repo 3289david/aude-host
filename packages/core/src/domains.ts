@@ -15,6 +15,7 @@ import { logActivity } from "./activity";
 import type { ServerRow } from "./serverOps";
 import { gatewaysActive } from "./shield";
 import { edgeHost, purposeHost, tunnelTarget } from "./shieldEdge";
+import { forgetRecords, syncAaaa } from "./ipv6";
 
 /** 계정 하나가 만들 수 있는 서브도메인 수 */
 export const MAX_SUBDOMAINS = Number(process.env.MAX_SUBDOMAINS ?? 10);
@@ -47,6 +48,9 @@ export function defaultHost(node?: { publicHost: string | null } | null): string
 export async function defaultAddress(server: ServerRow): Promise<string | null> {
   const ep = await serverEndpoint(server).catch(() => null);
   if (!ep) return null;
+  // 자동으로 붙인 name.mine.pub 가 있으면 그 주소를 먼저 보여 준다
+  const sd = await db.query.domains.findFirst({ where: and(eq(t.domains.serverId, server.id), eq(t.domains.type, "SUBDOMAIN")) });
+  if (sd) return connectAddress(await connectKind(server), sd.hostname, ep.port);
   const node = server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, server.nodeId) }) : null;
   const host = server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? purposeHost(server.category) : defaultHost(node);
   return ep.port ? `${host}:${ep.port}` : host;
@@ -139,8 +143,10 @@ export async function reissueSubdomain(domainId: string) {
   const old = d.cfRecordIds;
   // 같은 이름에 A 와 CNAME 은 함께 있을 수 없어서, 첫 레코드(A/CNAME)는 지우고 만든다
   for (const id of old) await cloudflare.deleteRecord(id).catch(() => undefined);
+  await forgetRecords(old);
   const ids = await createRecords(server, d.hostname, base);
   await db.update(t.domains).set({ cfRecordIds: ids }).where(eq(t.domains.id, d.id));
+  await syncAaaa(server.id).catch(() => undefined);
 }
 
 /** 사용자가 게임/프로그램에 입력할 접속 주소 */
@@ -156,18 +162,49 @@ async function subdomainCount(ownerId: string) {
   return r?.n ?? 0;
 }
 
-/** krl.kr · mine.pub 서브도메인 발급 (DNS 자동 등록) */
-export async function createSubdomain(server: ServerRow, input: string, actorId: string, baseArg?: string) {
+/** krl.kr · mine.pub 서브도메인 발급 (DNS 자동 등록). auto 는 서버를 만들 때 자동으로 주는 주소라 개수에 넣지 않는다 */
+export async function createSubdomain(server: ServerRow, input: string, actorId: string | null, baseArg?: string, auto = false) {
   const { sub, base } = splitSubdomain(input, baseArg);
   if (!SUB_RE.test(sub) || RESERVED_SUBS.has(sub)) throw new Error("사용할 수 없는 이름이에요. 영문 소문자·숫자·- 로 3자 이상.");
-  if ((await subdomainCount(server.ownerId)) >= MAX_SUBDOMAINS) throw new Error(`서브도메인은 계정당 ${MAX_SUBDOMAINS}개까지 만들 수 있어요.`);
+  if (!auto && (await subdomainCount(server.ownerId)) >= MAX_SUBDOMAINS) throw new Error(`서브도메인은 계정당 ${MAX_SUBDOMAINS}개까지 만들 수 있어요.`);
   const hostname = `${sub}.${base}`;
   if (await hostTaken(hostname)) throw new Error("이미 쓰고 있는 주소예요.");
   const kind = await connectKind(server);
   const ids = await createRecords(server, hostname, base);
   const [d] = await db.insert(t.domains).values({ serverId: server.id, type: "SUBDOMAIN", hostname, cfRecordIds: ids, verified: true, sslStatus: kind === "web" ? "active" : null }).returning();
-  await logActivity({ serverId: server.id, userId: actorId, action: "domain.subdomain_created", meta: { hostname, kind } });
+  await logActivity({ serverId: server.id, userId: actorId, action: "domain.subdomain_created", meta: { hostname, kind, auto } });
   return d!;
+}
+
+/** 서버 이름에서 주소 이름 만들기: "My Bot!" → "my-bot". 영문이 없으면 빈 값 */
+export function slugOf(name: string): string {
+  return name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24).replace(/-+$/, "");
+}
+
+/** 자동 주소를 붙일 도메인. AUTO_SUBDOMAIN_BASE (기본 mine.pub) */
+export function autoBase(): string | null {
+  const want = (process.env.AUTO_SUBDOMAIN_BASE ?? "mine.pub").trim().toLowerCase();
+  if (!want || want === "off") return null;
+  return subdomainBases().includes(want) ? want : null;
+}
+
+/**
+ * 서버를 만들면 name.mine.pub 주소를 자동으로 붙인다. 이름이 겹치면 뒤에 글자를 붙인다.
+ * 마인크래프트(자바)는 SRV 가 있어 포트 없이 접속된다. 실패해도 서버 만들기는 그대로 둔다.
+ */
+export async function autoSubdomain(server: ServerRow) {
+  const base = autoBase();
+  if (!base || !process.env.CF_API_TOKEN) return null;
+  const has = await db.query.domains.findFirst({ where: and(eq(t.domains.serverId, server.id), eq(t.domains.type, "SUBDOMAIN")) });
+  if (has) return has;
+  const slug = slugOf(server.name);
+  const tail = () => Math.random().toString(36).slice(2, 6);
+  const tries = [slug.length >= 3 && !RESERVED_SUBS.has(slug) ? slug : "", ...Array.from({ length: 4 }, () => `${slug.length >= 3 ? slug : "srv"}-${tail()}`)].filter(Boolean);
+  for (const sub of tries) {
+    if (!SUB_RE.test(sub) || (await hostTaken(`${sub}.${base}`))) continue;
+    return createSubdomain(server, sub, null, base, true);
+  }
+  return null;
 }
 
 /**
@@ -253,6 +290,9 @@ export async function removeDomain(domainId: string, actorId: string) {
   if (!d) return;
   for (const id of d.cfRecordIds) await cloudflare.deleteRecord(id).catch(() => undefined);
   if (d.cfCustomHostId) await cloudflare.deleteCustomHostname(d.cfCustomHostId).catch(() => undefined);
+  await forgetRecords(d.cfRecordIds);
   await db.delete(t.domains).where(eq(t.domains.id, domainId));
+  // 다른 서브도메인이 남아 있으면 그쪽에 AAAA 를 옮겨 붙인다
+  await syncAaaa(d.serverId).catch(() => undefined);
   await logActivity({ serverId: d.serverId, userId: actorId, action: "domain.removed", meta: { hostname: d.hostname } });
 }
