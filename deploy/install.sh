@@ -14,7 +14,7 @@
 #   ADMIN_EMAIL=...             관리자 이메일 (없으면 물어본다)
 #   ADMIN_SSH_PORT=2222         관리자가 이 서버에 들어올 SSH 포트
 #   POOL_GB=20                  손님 서버들이 쓸 디스크 (btrfs)
-#   DEMO_MODE=true              이메일 · 휴대폰 인증 없이 무료 서버를 만든다 (시연용). 실제 운영은 false
+#   DEMO_MODE=true              데모: 맨 위 데모 띠, 인증 없이 가입 · 무료 서버, 체험 포인트, 실제 결제 막음, 검색 제외. 실제 운영은 false
 #   CF_API_TOKEN                넣으면 DNS 레코드 · SSL 을 자동으로 맞춘다 (존 DNS · 설정 편집 권한)
 #   CF_API_KEY, CF_API_EMAIL    토큰 대신 API 키(cfk_…)와 그 계정 이메일
 #   CF_ZONE_ID                  비우면 DOMAIN 으로 찾는다

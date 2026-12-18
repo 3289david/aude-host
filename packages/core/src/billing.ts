@@ -9,6 +9,7 @@ import { notify } from "./discord";
 import { fulfillDomain, orderDomains } from "./registrar";
 import { wsAccess } from "./workspaces";
 import { cardReady } from "./cardPay";
+import { isDemo } from "./demo";
 import { bestDiscount, couponUsedOn, couponsInPendingOrders, SERVER_ORDER_TYPES } from "./events";
 
 /** 결제 전에 보여 줄 금액: 원래 가격 · 할인 · 낼 돈 */
@@ -113,6 +114,8 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
   if (!user) throw new Error("사용자 없음");
   if (user.banned) throw new Error("이용이 제한된 계정이에요.");
   if (input.method === "POINTS" && input.type === "POINT_CHARGE") throw new Error("포인트로 포인트를 충전할 수 없어요.");
+  // 데모는 실제 돈을 받지 않는다. 가입할 때 받은 체험 포인트로만 산다
+  if (isDemo() && (input.method !== "POINTS" || input.type === "POINT_CHARGE")) throw new Error("데모에서는 실제 결제를 받지 않아요. 체험 포인트로 결제해 주세요.");
   const amount = await quote(input.userId, input.type, input.payload);
   // 입력한 쿠폰 · 내 쿠폰 · 이벤트 할인 중 가장 큰 것 하나 (겹치지 않는다)
   const typed = input.couponCode ? await validateCoupon(input.userId, input.couponCode, input.type, amount) : null;

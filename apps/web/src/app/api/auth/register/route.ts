@@ -7,6 +7,7 @@ import { ssoRequiredFor } from "@aude/core/sso";
 import { sendVerifyEmail, recordLogin } from "@/lib/auth";
 import { attachReferralFromCookie } from "@/lib/referral";
 import { requireCaptcha } from "@/lib/captcha";
+import { isDemo, DEMO_POINTS } from "@aude/core/demo";
 
 const Schema = z.object({
   email: z.string().email().max(200),
@@ -26,12 +27,13 @@ export const POST = route(async (req) => {
   if (await db.query.users.findFirst({ where: eq(t.users.email, email) })) throw bad("이미 가입된 이메일이에요.");
   const [user] = await db
     .insert(t.users)
-    .values({ email, name: b.name.trim(), passwordHash: hashPassword(b.password) })
+    // 데모는 메일 · 휴대폰 인증 없이 바로 쓰고, 체험 포인트를 준다
+    .values({ email, name: b.name.trim(), passwordHash: hashPassword(b.password), ...(isDemo() ? { emailVerifiedAt: new Date(), phoneVerifiedAt: new Date(), points: DEMO_POINTS } : {}) })
     .returning();
   if (!user) throw new Error("가입 실패");
   await attachReferralFromCookie(user.id);
-  await sendVerifyEmail(user).catch((e) => console.error("[register] 인증메일 실패", e));
+  if (!isDemo()) await sendVerifyEmail(user).catch((e) => console.error("[register] 인증메일 실패", e));
   await createSession(user.id);
   await recordLogin(user.id, b.fingerprint, "register");
-  return ok({ ok: true, needsVerification: true });
+  return ok({ ok: true, needsVerification: !isDemo() });
 });

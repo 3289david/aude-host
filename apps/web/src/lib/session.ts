@@ -5,7 +5,8 @@ import { randomToken, sha256 } from "@aude/core/security";
 import { ssoRequiredFor } from "@aude/core/sso";
 import { endSession } from "@aude/core/identity";
 
-export const SESSION_COOKIE = "aude_session";
+/** 데모는 실제 서비스(.audest.kr)의 로그인 쿠키와 섞이지 않게 이름을 바꾼다 (SESSION_COOKIE_NAME) */
+export const SESSION_COOKIE = process.env.SESSION_COOKIE_NAME || "aude_session";
 const SESSION_DAYS = 30;
 
 export type SessionUser = typeof t.users.$inferSelect;
