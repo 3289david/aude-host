@@ -13,7 +13,7 @@ export default function Page() {
   return (
     <Shell bare>
       <LandHero title="봇마다 IPv6 주소를" accent="무료로 하나씩 줘요" text="서버를 만들면 IPv6 주소가 하나씩 자동으로 생겨요. 다른 사람과 주소를 나눠 쓰지 않아요." img="/img/ipv6/hero.webp">
-        <div className="flex flex-wrap gap-3"><a href={appUrl("/order")} className={solid}>무료로 시작</a><a href={docsUrl("/ipv6-what")} className={line}>IPv6가 뭐예요?</a></div>
+        <div className="flex flex-wrap gap-3"><a href={appUrl("/order")} className={solid}>무료로 시작</a><a href={docsUrl("/ipv6-what")} className={line}>가이드 보기</a></div>
         <p className="mt-5 text-sm text-muted">서버마다 IPv6 10개까지 무료 · 집 컴퓨터에는 /64 대역</p>
       </LandHero>
 
