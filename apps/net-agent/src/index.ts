@@ -2,7 +2,7 @@
 //  ROLE=node (집 서버): 1분마다 패널에서 이 노드의 IPv6 설정을 받아 맞추고, 주소별 트래픽을 보고한다.
 //  ROLE=edge (BGP 를 받는 VPS): 통째 대역을 BGP 로 알리고, 노드들과 WireGuard 로 이어 맡긴 대역을 그 노드로 보낸다.
 //  길: 인터넷 ⇄ 엣지 ⇄ (WireGuard aude-up) ⇄ 집 서버 ⇄ 컨테이너
-//  - 라우팅: 맡은 대역은 unreachable 로 두고(받지 않은 주소로 오는 패킷은 버림), 연결마다 /64 를 WireGuard 로 보낸다
+//  - 라우팅: 맡은 대역은 unreachable 로 두고, 받지 않은 주소로 오는 패킷은 버린다
 //  - nftables: 서버 주소 ↔ 컨테이너 주소 (DNAT · SNAT), 주소별 방화벽, 트래픽 세기
 //  - LXC: 주소를 컨테이너에 바로 붙인다 (routed NIC)
 //  - 엣지가 있으면: 맡은 대역에서 나가는 트래픽을 aude-up 터널로 보낸다 (정책 라우팅). BGP 는 엣지가 한다
@@ -12,7 +12,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHmac } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { renderNft, renderBird, renderWgPeers, renderUplinkWg, renderEdgeWg, renderEdgeNft, publishedPorts, type Desired, type EdgeDesired, type Bound, type Env } from "./render";
+import { renderNft, renderBird, renderUplinkWg, renderEdgeWg, renderEdgeNft, publishedPorts, type Desired, type EdgeDesired, type Bound, type Env } from "./render";
 
 const run = promisify(execFile);
 const E = process.env;
@@ -25,13 +25,11 @@ const UP_KEY = E.UP_KEY_FILE ?? "/etc/aude/up.key";
 const UP_TABLE = E.UP_TABLE ?? "6100";
 const STATE_DIR = E.STATE_DIR ?? "/var/lib/aude";
 const BIRD_FILE = E.BIRD_FILE ?? "/etc/bird/aude.conf";
-const WG_KEY = E.WG_KEY_FILE ?? "/etc/aude/wg.key";
 const INTERVAL = Number(E.INTERVAL_SEC ?? 60) * 1000;
 if (!PANEL || !NODE_ID || SECRET.length < 32) { console.error(`PANEL_URL, ${ROLE === "edge" ? "EDGE_ID" : "NODE_ID"}, AGENT_SECRET(32자 이상)을 /etc/aude/net.env 에 넣어 주세요.`); process.exit(1); }
 
 const env: Env = {
   wan: E.WAN_IF ?? "eth0",
-  wgIf: E.WG_IF ?? "aude-wg",
   wgPort: Number(E.WG_PORT ?? (ROLE === "edge" ? 51821 : 51820)),
   bgp: E.BGP_LOCAL_AS ? { localAs: E.BGP_LOCAL_AS, neighbor: E.BGP_NEIGHBOR ?? "", peerAs: E.BGP_PEER_AS ?? "", password: E.BGP_PASSWORD ?? "", multihop: Number(E.BGP_MULTIHOP ?? 2), source: E.BGP_SOURCE ?? "" } : null,
 };
@@ -79,8 +77,7 @@ async function lxcBind(name: string, addrs: string[]) {
 // ── 라우팅 ──
 async function syncRoutes(d: Desired) {
   const want = new Map<string, string[]>();
-  for (const p of [...d.local, ...d.tunnels.pool]) want.set(p, ["unreachable", p]);
-  for (const p of d.tunnels.peers) want.set(p.cidr, [p.cidr, "dev", env.wgIf]);
+  for (const p of d.local) want.set(p, ["unreachable", p]);
   const prevFile = `${STATE_DIR}/routes.json`;
   const prev: string[] = JSON.parse(await readFile(prevFile, "utf8").catch(() => "[]"));
   for (const r of prev) if (!want.has(r)) await quiet("ip", ["-6", "route", "del", r]);
@@ -97,7 +94,6 @@ async function keyOf(file: string): Promise<{ priv: string; pub: string }> {
   const priv = (await readFile(file, "utf8")).trim();
   return { priv, pub: (await sh("wg", ["pubkey"], priv)).trim() };
 }
-const wgPublicKey = async () => (await keyOf(WG_KEY)).pub || null;
 
 async function wgLink(name: string, conf: string) {
   if (!(await quiet("ip", ["link", "show", name]))) await sh("ip", ["link", "add", name, "type", "wireguard"]);
@@ -109,7 +105,7 @@ async function wgLink(name: string, conf: string) {
 
 /** 엣지로 가는 터널과, 맡은 대역에서 나가는 트래픽을 그 터널로 보내는 규칙 */
 async function syncUplink(d: Desired) {
-  const nets = [...d.local, ...(d.docker ? [d.docker] : []), ...d.tunnels.pool];
+  const nets = [...d.local, ...(d.docker ? [d.docker] : [])];
   const prevFile = `${STATE_DIR}/up-rules.json`;
   const prev: string[] = JSON.parse(await readFile(prevFile, "utf8").catch(() => "[]"));
   const want = d.uplink ? nets : [];
@@ -135,15 +131,6 @@ async function upHandshake(): Promise<number | undefined> {
   return n > 0 ? n : undefined;
 }
 
-async function syncWg(d: Desired) {
-  if (!d.tunnels.pool.length) return;
-  if (!(await quiet("ip", ["link", "show", env.wgIf]))) await sh("ip", ["link", "add", env.wgIf, "type", "wireguard"]);
-  const conf = `[Interface]\nPrivateKey = ${(await keyOf(WG_KEY)).priv}\nListenPort = ${env.wgPort}\n\n${renderWgPeers(d)}`;
-  const f = `${STATE_DIR}/wg.conf`;
-  await writeFile(f, conf, { mode: 0o600 });
-  await sh("wg", ["syncconf", env.wgIf, f]);
-  await sh("ip", ["link", "set", env.wgIf, "up"]);
-}
 
 // ── 맞추기 ──
 // 매번 다시 계산하고, 바뀐 것만 적용한다 (컨테이너가 다시 켜지면 안쪽 주소가 바뀌기 때문)
@@ -169,7 +156,6 @@ async function apply(d: Desired) {
   for (const [name, addrs] of lxc) await lxcBind(name, addrs).catch((e) => console.error("lxc", name, String(e)));
 
   await syncRoutes(d);
-  await syncWg(d).catch((e) => console.error("wg", String(e)));
   await syncUplink(d).catch((e) => console.error("uplink", String(e)));
   // 엣지를 쓰면 바깥 트래픽은 aude-up 으로 들고 난다
   const nft = renderNft(d.uplink ? { ...env, wan: UP_IF } : env, d, next);
@@ -185,7 +171,6 @@ async function apply(d: Desired) {
 
 // ── 트래픽 ──
 const last = new Map<string, { rx: number; tx: number }>();
-const lastWg = new Map<string, { rx: number; tx: number }>();
 
 async function counters() {
   const out: { address: string; rx: number; tx: number; conns: number }[] = [];
@@ -202,16 +187,7 @@ async function counters() {
     const conns = ct ? ct.split("\n").filter((l) => l.includes(needle)).length : 0;
     out.push({ address: b.address, rx: drx, tx: dtx, conns });
   });
-  const tunnels: { publicKey: string; rx: number; tx: number; handshakeAt?: number }[] = [];
-  for (const line of (await quiet("wg", ["show", env.wgIf, "dump"])).split("\n").slice(1)) {
-    const f = line.split("\t");
-    if (f.length < 8) continue;
-    const key = f[0]!, rx = Number(f[5]), tx = Number(f[6]), hs = Number(f[4]);
-    const p = lastWg.get(key);
-    lastWg.set(key, { rx, tx });
-    tunnels.push({ publicKey: key, rx: p && rx >= p.rx ? rx - p.rx : rx, tx: p && tx >= p.tx ? tx - p.tx : tx, ...(hs ? { handshakeAt: hs } : {}) });
-  }
-  return { addresses: out, tunnels };
+  return { addresses: out };
 }
 
 async function tick() {
@@ -225,12 +201,9 @@ async function tick() {
     if (!d) return;
   }
   await apply(d).catch((e) => console.error("적용 실패", String(e)));
-  const pub = d.tunnels.pool.length ? await wgPublicKey().catch(() => null) : null;
-  const host = E.WG_ENDPOINT_HOST;
   // 엣지 공개키는 엣지가 붙기 전에도 알려야 한다 (엣지 설정에 이 노드가 들어가야 터널이 생긴다)
-  const up = (d.local.length || d.tunnels.pool.length) ? await keyOf(UP_KEY).catch(() => null) : null;
-  await panel("POST", "/api/node/ipv6", { ...(await counters()), ...(pub ? { wgPublicKey: pub } : {}), ...(pub && host ? { wgEndpoint: `${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${env.wgPort}` } : {}),
-    ...(up ? { upPublicKey: up.pub } : {}), ...(d.uplink ? { upHandshakeAt: await upHandshake() } : {}) })
+  const up = d.local.length ? await keyOf(UP_KEY).catch(() => null) : null;
+  await panel("POST", "/api/node/ipv6", { ...(await counters()), ...(up ? { upPublicKey: up.pub } : {}), ...(d.uplink ? { upHandshakeAt: await upHandshake() } : {}) })
     .catch((e) => console.error("보고 실패", String(e)));
 }
 

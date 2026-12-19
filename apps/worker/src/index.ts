@@ -54,8 +54,8 @@ every("autoRenew", 30 * 60_000, () => runAutoRenew());
 // ── 만료 / 갱신 알림 ──
 every("domainCare", 60 * 60_000, async () => { await (await import("@aude/core/domainCare")).runDomainCare(); await (await import("@aude/core/domainTools")).runDomainWatch(); });
 every("dnsSnapshots", DAY, async () => { await (await import("@aude/core/domainTools")).runSnapshots(); });
-// IPv6: 에이전트가 살아난 노드의 서버 주소에 AAAA 붙이기, 하루에 한 번 설정 백업
-every("ip6Aaaa", 60 * 60_000, async () => { await (await import("@aude/core/ipv6")).syncAaaa(); });
+// IPv6 (사용자에게는 안 보임): 주소 없는 서버에 자동으로 주고 AAAA 붙이기, 하루에 한 번 설정 백업
+every("ip6Aaaa", 60 * 60_000, async () => { const m = await import("@aude/core/ipv6"); await m.assignMissing(); await m.syncAaaa(); });
 every("ip6Backups", DAY, async () => { await (await import("@aude/core/ipv6")).runIp6Backups(); });
 
 // ── 만료 ──

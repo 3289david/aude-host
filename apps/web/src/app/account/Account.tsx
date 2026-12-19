@@ -436,7 +436,7 @@ function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
   );
 }
 
-const SCOPE: Record<string, string> = { "servers:read": "서버 보기", "servers:power": "전원", "servers:deploy": "배포", "usage:read": "사용량", "mail:send": "메일 보내기", "ipv6:read": "IPv6 보기", "ipv6:write": "IPv6 받기 · 바꾸기" };
+const SCOPE: Record<string, string> = { "servers:read": "서버 보기", "servers:power": "전원", "servers:deploy": "배포", "usage:read": "사용량", "mail:send": "메일 보내기" };
 
 function Tokens() {
   const d = useApi<{ tokens: Tok[]; scopes: string[] }>("/api/me/tokens");

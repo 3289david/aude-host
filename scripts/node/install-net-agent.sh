@@ -49,9 +49,6 @@ NODE_ID=
 AGENT_SECRET=
 # 인터넷에 나가는 인터페이스
 WAN_IF=eth0
-# 어디서나 연결 (WireGuard). 사용자 설정 파일에 들어갈 이 노드의 주소
-WG_PORT=51820
-WG_ENDPOINT_HOST=
 # BGP: 엣지를 쓰면 비워 둬요 (대역은 엣지가 알리고, 이 노드는 엣지와 자동으로 WireGuard 로 이어져요).
 # 엣지 없이 이 노드가 직접 알릴 때만 상위 업체가 알려 준 값을 넣어요
 BGP_LOCAL_AS=

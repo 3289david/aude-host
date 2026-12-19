@@ -7,15 +7,15 @@
 // Audefend 게이트웨이를 켜 두면(shieldEdge.ts) 게임 · 봇 · DB 주소는 A 대신 CNAME → 엣지 호스트(join.audest.kr),
 // 웹은 CNAME(프록시) → Cloudflare Tunnel. 어느 주소에도 집 서버 IP 가 나오지 않는다.
 import { resolve4, resolveSrv, resolveCname } from "node:dns/promises";
-import { db, t, eq, and, count } from "@aude/db";
+import { db, t, eq, and, count, isNotNull } from "@aude/db";
 import { cloudflare, subdomainBases } from "./cloudflare";
 import { hostTaken, splitSubdomain, RESERVED_SUBS, SUB_RE, HOST_RE } from "./hostnames";
 import { pteroClient } from "./pterodactyl";
 import { logActivity } from "./activity";
 import type { ServerRow } from "./serverOps";
-import { gatewaysActive } from "./shield";
+import { gatewaysActive, onlineGatewayIps } from "./shield";
 import { edgeHost, purposeHost, tunnelTarget } from "./shieldEdge";
-import { forgetRecords, syncAaaa } from "./ipv6";
+import { forgetRecords, syncAaaa, agentFresh } from "./ipv6";
 
 /** 계정 하나가 만들 수 있는 서브도메인 수 */
 export const MAX_SUBDOMAINS = Number(process.env.MAX_SUBDOMAINS ?? 10);
@@ -97,10 +97,34 @@ export function plannedRecords(kind: ConnectKind, host: string, ip: string, port
 }
 
 /** 서브도메인 레코드 만들기 (웹은 터널이 있으면 터널로) → 레코드 ID 들 */
+/**
+ * IPv4 · IPv6 를 같은 이름으로: 서버의 IPv6 가 실제로 들어오는 상태면(노드 에이전트가 살아 있음) 그 주소.
+ * 게이트웨이를 쓸 때는 CNAME 대신 게이트웨이 IPv4 들(A)과 서버 IPv6(AAAA)를 함께 둔다 (CNAME 과 AAAA 는 함께 못 둔다).
+ */
+async function dualStack(server: ServerRow): Promise<{ v6: string; v4: string[] } | null> {
+  if (!server.nodeId || server.category === "APP" || !(await gatewaysActive().catch(() => false))) return null;
+  const a = await db.query.ip6Addresses.findFirst({ where: and(eq(t.ip6Addresses.serverId, server.id), eq(t.ip6Addresses.kind, "main")) });
+  const node = await db.query.nodes.findFirst({ where: eq(t.nodes.id, server.nodeId), columns: { ip6AgentAt: true } });
+  if (!a || !agentFresh(node)) return null;
+  const v4 = [...new Set(await onlineGatewayIps().catch(() => [] as string[]))].filter((x) => /^\d+\.\d+\.\d+\.\d+$/.test(x)).sort();
+  return v4.length ? { v6: a.address, v4 } : null;
+}
+
 async function createRecords(server: ServerRow, hostname: string, base: string): Promise<string[]> {
   const kind = await connectKind(server);
   const ids: string[] = [];
   try {
+    const dual = kind === "web" ? null : await dualStack(server);
+    if (dual) {
+      const { port } = await connectTarget(server, kind);
+      for (const ip of dual.v4) ids.push((await cloudflare.createRecord({ type: "A", name: hostname, content: ip, proxied: false }, base)).id);
+      const aaaa = await cloudflare.createRecord({ type: "AAAA", name: hostname, content: dual.v6, proxied: false }, base);
+      ids.push(aaaa.id);
+      await db.update(t.ip6Addresses).set({ aaaaRecordId: aaaa.id }).where(and(eq(t.ip6Addresses.serverId, server.id), eq(t.ip6Addresses.kind, "main")));
+      const svc = SRV_SERVICE[kind];
+      if (svc && port) ids.push((await cloudflare.createRecord({ type: "SRV", name: `${svc}.${hostname}`, data: { priority: 0, weight: 5, port, target: hostname } }, base)).id);
+      return ids;
+    }
     if (kind === "web") {
       const tunnel = tunnelTarget();
       if (tunnel) ids.push((await cloudflare.createRecord({ type: "CNAME", name: hostname, content: tunnel, proxied: true }, base)).id);
@@ -128,12 +152,25 @@ export async function desiredFirstRecord(server: ServerRow): Promise<{ type: str
     const tunnel = tunnelTarget();
     return tunnel ? { type: "CNAME", content: tunnel, proxied: true } : { type: "A", content: (await serverEndpoint(server)).ip, proxied: true };
   }
+  const dual = await dualStack(server);
+  if (dual) return { type: "A", content: dual.v4[0]!, proxied: false };
   const { ip, cname } = await connectTarget(server, kind);
   return cname ? { type: "CNAME", content: cname, proxied: false } : { type: "A", content: ip, proxied: false };
 }
 
+/** 게이트웨이 IPv4 가 바뀌면: 게이트웨이 IP 를 직접 적어 둔 이름(IPv4 · IPv6 같이 쓰는 이름)을 다시 맞춘다 */
+export async function resyncDualNames(limit = 300) {
+  const rows = await db.select({ d: t.domains }).from(t.domains)
+    .innerJoin(t.servers, eq(t.servers.id, t.domains.serverId))
+    .innerJoin(t.ip6Addresses, and(eq(t.ip6Addresses.serverId, t.servers.id), eq(t.ip6Addresses.kind, "main")))
+    .where(and(eq(t.domains.type, "SUBDOMAIN"), eq(t.servers.status, "ACTIVE"), isNotNull(t.ip6Addresses.aaaaRecordId))).limit(limit);
+  let n = 0;
+  for (const { d } of rows) { try { await reissueSubdomain(d.id, { skipAaaa: true }); n++; } catch { /* 다음 차례에 */ } }
+  return n;
+}
+
 /** 서브도메인 레코드를 지금 설정대로 다시 만든다 (새 것을 먼저 만들고 옛 것을 지움 = 끊김 최소) */
-export async function reissueSubdomain(domainId: string) {
+export async function reissueSubdomain(domainId: string, opts: { skipAaaa?: boolean } = {}) {
   const d = await db.query.domains.findFirst({ where: eq(t.domains.id, domainId) });
   if (!d || d.type !== "SUBDOMAIN") return;
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, d.serverId) });
@@ -146,7 +183,7 @@ export async function reissueSubdomain(domainId: string) {
   await forgetRecords(old);
   const ids = await createRecords(server, d.hostname, base);
   await db.update(t.domains).set({ cfRecordIds: ids }).where(eq(t.domains.id, d.id));
-  await syncAaaa(server.id).catch(() => undefined);
+  if (!opts.skipAaaa) await syncAaaa(server.id).catch(() => undefined);
 }
 
 /** 사용자가 게임/프로그램에 입력할 접속 주소 */

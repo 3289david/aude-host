@@ -78,6 +78,8 @@ export async function syncEdgeDns(): Promise<{ host: string; ips: string[]; chan
     await cf("POST", `/zones/${z}/dns_records`, { type: "A", name: host, content: ip, proxied: false, ttl: 60, comment: "Audefend 게이트웨이 (자동)" });
     changed++;
   }
+  // 게이트웨이가 바뀌었으면 IPv4 · IPv6 를 같이 쓰는 서버 이름(A 를 직접 적어 둔 것)도 맞춘다
+  if (changed) await (await import("./domains")).resyncDualNames().catch((e) => systemLog("warn", "shield", "IPv4 · IPv6 이름 맞추기 실패", { error: String(e) }));
   // ssh · sftp · play · db … 손님용 이름 → 엣지 (CNAME, 프록시 끔)
   for (const name of publicHosts()) {
     if (name === host) continue;

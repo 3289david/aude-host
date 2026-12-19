@@ -1503,24 +1503,6 @@ export const ip6Addresses = pgTable("ip6_addresses", {
   createdAt: createdAt(),
 }, (tb) => [index("ip6_addresses_server").on(tb.serverId), index("ip6_addresses_owner").on(tb.ownerId)]);
 
-/** 집 컴퓨터 · 라즈베리파이에 IPv6 대역(/64)을 이어 주는 WireGuard 연결 */
-export const ip6Tunnels = pgTable("ip6_tunnels", {
-  id: id(),
-  ownerId: text("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  prefixId: text("prefix_id").notNull().references(() => ip6Prefixes.id, { onDelete: "cascade" }),
-  nodeId: text("node_id").notNull().references(() => nodes.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  /** 이 연결에 준 대역, 예: 2001:db8:1:5::/64 */
-  cidr: text("cidr").notNull().unique(),
-  publicKey: text("public_key").notNull(),
-  privateKeyEnc: text("private_key_enc").notNull(),
-  rules: json("rules").$type<Ip6Rule[]>().notNull().default([]),
-  rxBytes: bigint("rx_bytes", { mode: "number" }).notNull().default(0),
-  txBytes: bigint("tx_bytes", { mode: "number" }).notNull().default(0),
-  handshakeAt: ts("handshake_at"),
-  createdAt: createdAt(),
-}, (tb) => [index("ip6_tunnels_owner").on(tb.ownerId)]);
-
 /** 시간마다 쌓는 주소별 트래픽 */
 export const ip6Usage = pgTable("ip6_usage", {
   id: bigserial("id", { mode: "number" }).primaryKey(),

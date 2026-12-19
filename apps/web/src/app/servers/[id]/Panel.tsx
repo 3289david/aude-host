@@ -9,7 +9,6 @@ import { Files } from "./tabs/Files";
 import { Backups } from "./tabs/Backups";
 import { Startup } from "./tabs/Startup";
 import { Network } from "./tabs/Network";
-import { Ipv6 } from "./tabs/Ipv6";
 import { Players } from "./tabs/Players";
 import { Plugins } from "./tabs/Plugins";
 import { Telegram } from "./tabs/Telegram";
@@ -125,13 +124,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "startup", label: s.category === "MINECRAFT" ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
-      // 주소 · 포트 · IPv6 를 한 곳에
-      { id: "network", label: "주소", show: p.network, el: (x) => (
-        <div className="space-y-8">
-          <Network {...x} />
-          <Section title="IPV6"><Ipv6 {...x} /></Section>
-        </div>
-      ) },
+      { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
       { id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => (
         <div className="space-y-8">

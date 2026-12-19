@@ -3,12 +3,12 @@ import { useState } from "react";
 import { api, ago, dt } from "@/lib/api";
 import { Badge, Button, Copy, Field, Input, Loading, Modal, Select, ask, toast, useAction, useApi } from "@/components/ui";
 
-type Prefix = { id: string; cidr: string; parentId: string | null; nodeId: string | null; edgeId: string | null; purpose: string; announce: boolean; label: string | null; addresses: number; tunnels: number; reverseZone: string | null };
+type Prefix = { id: string; cidr: string; parentId: string | null; nodeId: string | null; edgeId: string | null; purpose: string; announce: boolean; label: string | null; addresses: number; reverseZone: string | null };
 type Node = { id: string; name: string; location: string; backend: string; ip6AgentAt: string | null; ip6UpAt: string | null; wgEndpoint: string | null; hasSecret: boolean };
 type Edge = { id: string; name: string; host: string; port: number; endpoint: string; publicKey: string | null; lastSeenAt: string | null; live: boolean; blocks: string[] };
 type Data = { prefixes: Prefix[]; nodes: Node[]; edges: Edge[]; backups: { id: string; createdAt: string }[]; ptrZone: string | null };
 
-const PURPOSE: Record<string, string> = { block: "받은 대역", servers: "서버 주소", docker: "컨테이너 망", tunnels: "어디서나 연결" };
+const PURPOSE: Record<string, string> = { block: "받은 대역", servers: "서버 주소", docker: "컨테이너 망" };
 
 /** 관리자: IPv6 대역 등록 · 나누기 · 노드 에이전트 · 백업 */
 export function Ipv6() {
@@ -55,7 +55,7 @@ export function Ipv6() {
           <h3 className="font-bold">대역</h3>
           <Button size="sm" loading={busy === "block"} onClick={async () => { const cidr = await ask.prompt("받은 대역 (예: 2001:db8:1234::/48)", "", { placeholder: "2001:db8:1234::/48" }); if (cidr) await post({ do: "block", cidr }, "대역을 넣었어요."); }}>대역 넣기</Button>
         </div>
-        <p className="mt-1 text-sm text-muted">받은 대역을 엣지에 맡기고, 노드마다 서버 주소(/64 이상), 컨테이너 망(/64), 어디서나 연결(/56 등)로 나눠 맡겨요.</p>
+        <p className="mt-1 text-sm text-muted">받은 대역을 엣지에 맡기고, 노드마다 서버 주소(/64 이상)와 컨테이너 망(/64)으로 나눠 맡겨요. 사용자에게는 보이지 않고 서버마다 자동으로 붙어요.</p>
         <div className="mt-3 space-y-4">
           {blocks.map((b) => (
             <div key={b.id} className="rounded-2xl border border-line">
@@ -73,7 +73,7 @@ export function Ipv6() {
                 {prefixes.filter((p) => p.parentId === b.id).map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
                     <span className="font-mono">{p.cidr}</span><Badge tone="brand">{PURPOSE[p.purpose] ?? p.purpose}</Badge><span className="text-muted">{nodeName(p.nodeId)}</span>
-                    <span className="text-muted">{p.purpose === "tunnels" ? `연결 ${p.tunnels}` : p.purpose === "servers" ? `주소 ${p.addresses}` : ""}</span>
+                    <span className="text-muted">{p.purpose === "servers" ? `주소 ${p.addresses}` : ""}</span>
                     {p.announce && <Badge tone="ok">알림</Badge>}
                     <button className="ml-auto text-bad" onClick={async () => { if (await ask.confirm(`${p.cidr} 를 지울까요?`)) await post({ do: "delete", id: p.id }, "지웠어요."); }}>지우기</button>
                   </li>
@@ -107,7 +107,7 @@ export function Ipv6() {
           <h3 className="font-bold">전체 백업</h3>
           <Button size="sm" variant="ghost" loading={busy === "backup"} onClick={() => void post({ do: "backup" }, "저장했어요.")}>지금 저장</Button>
         </div>
-        <p className="mt-1 text-sm text-muted">대역, 할당, 방화벽, 연결을 하루에 한 번 저장하고 14개를 남겨요. 되돌리면 사라진 대역과 할당을 다시 넣어요.</p>
+        <p className="mt-1 text-sm text-muted">대역과 할당을 하루에 한 번 저장하고 14개를 남겨요.</p>
         <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
           {backups.map((b) => (
             <li key={b.id} className="flex items-center justify-between px-4 py-2.5 text-sm"><span>{dt(b.createdAt)}</span>
@@ -188,7 +188,7 @@ function Carve({ p, nodes, busy, onClose, onSave }: { p: Prefix; nodes: Node[]; 
   return (
     <Modal open onClose={onClose} title={`${p.cidr} 나누기`}>
       <div className="space-y-4">
-        <Field label="쓰임새"><Select value={purpose} onChange={(e) => { setPurpose(e.target.value); if (e.target.value === "docker") setLen("64"); }}>{["servers", "docker", "tunnels"].map((x) => <option key={x} value={x}>{PURPOSE[x]}</option>)}</Select></Field>
+        <Field label="쓰임새"><Select value={purpose} onChange={(e) => { setPurpose(e.target.value); if (e.target.value === "docker") setLen("64"); }}>{["servers", "docker"].map((x) => <option key={x} value={x}>{PURPOSE[x]}</option>)}</Select></Field>
         <Field label="크기"><Select value={len} onChange={(e) => setLen(e.target.value)}>{lens.map((l) => <option key={l} value={l}>/{l}</option>)}</Select></Field>
         <Field label="맡길 노드"><Select value={node} onChange={(e) => setNode(e.target.value)}>{nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</Select></Field>
         <Field label="몇 개"><Input type="number" min={1} max={64} value={count} onChange={(e) => setCount(e.target.value)} /></Field>

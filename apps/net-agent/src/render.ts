@@ -1,4 +1,4 @@
-// 패널 설정 → nftables · BIRD · WireGuard 설정 글. 명령은 실행하지 않아서 시험하기 쉽다.
+// 패널 설정 → nftables · BIRD · WireGuard(엣지) 설정 글. 명령은 실행하지 않아서 시험하기 쉽다.
 
 export type Rule = { action: "allow" | "deny"; proto: "tcp" | "udp" | "any"; ports: string; from: string };
 export type Desired = {
@@ -8,14 +8,13 @@ export type Desired = {
   uplink: { publicKey: string; endpoint: string; edge: string } | null;
   local: string[];
   docker: string | null;
-  tunnels: { pool: string[]; peers: { publicKey: string; cidr: string; rules: Rule[] }[] };
   addresses: { address: string; backend: "PTERODACTYL" | "LXC"; container: string | null; main: boolean; openServerPorts: boolean; rules: Rule[] }[];
 };
 
 /** 주소마다 실제로 맞춘 대상. inner 는 컨테이너 안 주소 (도커). LXC 는 주소를 컨테이너에 바로 붙여서 inner 가 없다 */
 export type Bound = { address: string; inner: string | null; main: boolean; ports: { proto: "tcp" | "udp"; port: number }[]; openServerPorts: boolean; rules: Rule[] };
 
-export type Env = { wan: string; wgIf: string; wgPort: number; bgp: { localAs: string; neighbor: string; peerAs: string; password: string; multihop: number; source: string } | null };
+export type Env = { wan: string; wgPort: number; bgp: { localAs: string; neighbor: string; peerAs: string; password: string; multihop: number; source: string } | null };
 
 const ADDR_RE = /^[0-9a-f:]+$/;
 const CIDR_RE = /^[0-9a-f:]+\/\d{1,3}$/;
@@ -42,7 +41,7 @@ function ruleLine(r: Rule): string {
 const nm = (n: number) => `a${n}`;
 
 export function renderNft(env: Env, d: Desired, bound: Bound[]): string {
-  const wan = i(env.wan), wg = i(env.wgIf);
+  const wan = i(env.wan);
   const L: string[] = [];
   L.push("table ip6 aude6");
   L.push("delete table ip6 aude6");
@@ -76,10 +75,9 @@ export function renderNft(env: Env, d: Desired, bound: Bound[]): string {
   L.push("    ct state established,related accept", "    ct state invalid drop", "    meta l4proto ipv6-icmp accept");
   // 새 연결은 바꾸기 전 목적지(받은 주소)로 골라서, 주소마다 자기 방화벽을 지난다
   bound.forEach((b, n) => L.push(`    iifname "${wan}" ct original ip6 daddr ${a(b.address)} jump ${nm(n)}_in`));
-  d.tunnels.peers.forEach((p, n) => L.push(`    iifname "${wan}" oifname "${wg}" ip6 daddr ${c(p.cidr)} jump t${n}_in`));
   // 주소를 받지 않은 컨테이너 망 · 대역으로 바로 들어오는 연결은 막는다
   if (d.docker) L.push(`    iifname "${wan}" ip6 daddr ${c(d.docker)} drop`);
-  for (const p of [...d.local, ...d.tunnels.pool]) L.push(`    iifname "${wan}" ip6 daddr ${c(p)} drop`);
+  for (const p of d.local) L.push(`    iifname "${wan}" ip6 daddr ${c(p)} drop`);
   L.push("  }");
 
   bound.forEach((b, n) => {
@@ -91,12 +89,6 @@ export function renderNft(env: Env, d: Desired, bound: Bound[]): string {
       if (tcp.length) L.push(`    tcp dport { ${tcp.join(", ")} } accept`);
       if (udp.length) L.push(`    udp dport { ${udp.join(", ")} } accept`);
     }
-    L.push("    drop", "  }");
-  });
-  d.tunnels.peers.forEach((p, n) => {
-    L.push(`  chain t${n}_in {`);
-    for (const r of p.rules) L.push(`    ${ruleLine(r)}`);
-    // 집 컴퓨터는 기본으로 아무도 못 들어오게
     L.push("    drop", "  }");
   });
   L.push("}");
@@ -129,15 +121,6 @@ export function renderBird(env: Env, d: { announce: string[] }): string | null {
   ].join("\n");
 }
 
-/** wg syncconf 에 넣을 설정 (개인 키 줄은 실행할 때 붙인다) */
-export function renderWgPeers(d: Desired): string {
-  const out: string[] = [];
-  for (const p of d.tunnels.peers) {
-    if (!KEY_RE.test(p.publicKey)) continue;
-    out.push("[Peer]", `PublicKey = ${p.publicKey}`, `AllowedIPs = ${c(p.cidr)}`, "");
-  }
-  return out.join("\n");
-}
 
 const ENDPOINT_RE = /^(\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+):\d{2,5}$/;
 

@@ -2,7 +2,7 @@
 // 쉬운 말로 짧게. 메뉴 이름은 화면에 나오는 그대로 쓴다.
 
 import { STORAGE_DOCS } from "./helpStorage";
-import { LEARN_DOCS, IPV6_DOCS } from "./helpLearn";
+import { LEARN_DOCS } from "./helpLearn";
 
 export type Faq = { q: string; a: string };
 export type FaqGroup = { id: string; name: string; items: Faq[] };
@@ -90,7 +90,6 @@ export const DOC_CATS: DocCat[] = [
   { id: "manage", name: "서버 관리", img: "/img/apps.webp" },
   { id: "domains", name: "도메인", img: "/img/domains/hero.webp" },
   { id: "storage", name: "S3 Storage", img: "/img/domains/bucket.webp" },
-  { id: "ipv6", name: "IPv6", img: "/img/ipv6/hero.webp" },
   { id: "security", name: "보안 · 계정", img: "/img/vps.webp" },
   { id: "business", name: "팀 · 회사", img: "/img/apps.webp" },
 ];
@@ -521,7 +520,7 @@ Audest: 마크 서버를 껐어요.
 (crontab -l; echo "*/5 * * * * curl -fsS '복사한 주소' >/dev/null") | crontab -
 \`\`\`
 
-IPv6 도 맞추려면 \`curl -6\` 으로 한 번 더 불러요. Windows 는 작업 스케줄러에 \`curl.exe\` 를 같은 주소로 넣으면 돼요.
+Windows 는 작업 스케줄러에 \`curl.exe\` 를 같은 주소로 넣으면 돼요.
 
 ## 3. 답 읽기
 | 답 | 뜻 |
@@ -779,7 +778,6 @@ IP, 나라, 경로로 막거나 확인 화면을 보여 줄 수 있어요.
   // 저장소
   ...STORAGE_DOCS,
   ...LEARN_DOCS,
-  ...IPV6_DOCS,
 
   // 팀 · 회사
   { slug: "workspaces", cat: "business", minutes: 3, title: "워크스페이스 쓰기", desc: "팀원과 서버, 도메인을 함께 관리해요.", body: `
