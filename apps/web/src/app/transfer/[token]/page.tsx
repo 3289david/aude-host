@@ -15,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
     <Shell hero={{ title: "서버 소유권 받기", accent: "받으면 이 서버의 주인이 돼요" }}>
       {!tr || !server ? (
         <div className="mx-auto max-w-md text-center">
-          <p className="text-muted">링크가 끝났거나 이미 쓴 링크예요. 보낸 사람에게 다시 보내 달라고 해 주세요.</p>
+          <p className="text-muted">링크가 끝났거나 이미 쓴 링크예요.</p>
           <Link href="/dashboard" className="mt-8 inline-block rounded-full border border-line px-6 py-3 text-sm font-semibold">대시보드로</Link>
         </div>
       ) : (

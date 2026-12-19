@@ -14,7 +14,7 @@ export function Ip6Rules({ rules, open, openLabel, onSave, busy }: { rules: Rule
   return (
     <div className="space-y-4">
       {open !== undefined && <Toggle checked={o} onChange={setO} label={openLabel ?? "서버 포트는 열어 두기"} />}
-      <p className="text-sm text-muted">위에서부터 차례로 맞춰 보고, 맞는 규칙이 없으면 들어오는 연결을 막아요. 나가는 연결과 핑은 늘 돼요.</p>
+      <p className="text-sm text-muted">맞는 규칙이 없으면 들어오는 연결을 막아요.</p>
       <div className="space-y-2">
         {list.map((r, i) => (
           <div key={i} className="grid grid-cols-2 gap-2 rounded-2xl border border-line p-3 sm:grid-cols-[6rem_6rem_1fr_1.4fr_auto]">

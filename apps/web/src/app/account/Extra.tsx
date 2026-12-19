@@ -12,7 +12,7 @@ export function BackupCodes() {
   const { busy, run } = useAction();
   const [codes, setCodes] = useState<string[] | null>(null), [code, setCode] = useState("");
   return (
-    <Box title="백업 코드" sub="휴대폰을 잃어버렸을 때 써요. 코드마다 한 번만 쓸 수 있어요.">
+    <Box title="백업 코드" sub="휴대폰을 잃어버렸을 때 써요.">
       {codes ? (
         <div className="pop-in rounded-2xl border border-accent/40 bg-accent/10 p-4">
           <p className="text-sm font-semibold">지금 한 번만 보여요. 적어 두세요.</p>

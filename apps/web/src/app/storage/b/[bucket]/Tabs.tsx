@@ -44,7 +44,7 @@ export function Permissions({ bucket }: { bucket: string }) {
   return (
     <div className="space-y-5">
       <Panel title="공개 접근" sub={b.public ? "주소를 아는 사람은 누구나 객체를 읽을 수 있어요." : "액세스 키나 공유 링크가 있어야 읽을 수 있어요."} actions={<Toggle checked={b.public} disabled={busy === "pub"} onChange={(v) => void open(v)} label={b.public ? "공개" : "비공개"} />}><Facts items={[["객체 URL", `${b.endpoint}/${b.name}/객체_이름`, true]]} /></Panel>
-      <Panel title="CORS" sub="다른 웹사이트의 JavaScript가 이 버킷을 쓸 수 있게 해요. 한 줄에 주소 하나씩 적어요.">
+      <Panel title="CORS" sub="다른 웹사이트가 이 버킷을 쓸 수 있게 해요.">
         <form onSubmit={(e) => { e.preventDefault(); void run("cors", async () => { await save(bucket, { origins: cors.split(/\s+/).filter(Boolean) }); setText(null); await d.reload(); }, "저장했어요."); }}><textarea aria-label="허용할 주소" rows={4} value={cors} onChange={(e) => setText(e.target.value)} placeholder="https://example.com" className="w-full rounded-xl border border-line bg-black/30 px-4 py-3 font-mono text-[13px] outline-none focus:border-accent" /><Button className="mt-3" loading={busy === "cors"} disabled={text === null}>저장</Button></form>
       </Panel>
       <Panel title="액세스 키" sub="키마다 쓸 수 있는 버킷과 권한을 정해요." actions={<Link href="/storage/keys" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">키 관리</Link>}><p className="text-sm text-muted">읽기만 되는 키나 이 버킷에만 쓰는 키를 만들 수 있어요.</p></Panel>

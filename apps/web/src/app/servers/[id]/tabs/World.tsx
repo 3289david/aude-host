@@ -123,7 +123,7 @@ export function MotdIcon({ s }: TabProps) {
 
   return (
     <div className="space-y-5">
-      <Box title="MOTD" sub="서버 목록에 보이는 두 줄 소개예요. 색은 버튼으로 넣어요.">
+      <Box title="MOTD" sub="서버 목록에 보이는 두 줄 소개예요.">
         {/* 마크 서버 목록처럼 보기 */}
         <div className="flex items-center gap-3 rounded-xl bg-[#1d1d1d] p-3 font-mono text-[15px] leading-6 shadow-inner" style={{ fontFamily: "Minecraft, ui-monospace, monospace" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -151,7 +151,7 @@ export function MotdIcon({ s }: TabProps) {
         </div>
       </Box>
 
-      <Box title="서버 아이콘" sub="그림을 올리거나, 설명을 쓰면 AI 가 그려요. 64×64 로 맞춰 넣어요.">
+      <Box title="서버 아이콘" sub="그림을 올리거나 AI 로 그려요.">
         <div className="flex flex-wrap items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {icon && <img loading="lazy" decoding="async" src={icon} alt="" className="h-24 w-24 rounded-2xl ring-1 ring-white/10 [image-rendering:pixelated]" />}
@@ -188,7 +188,7 @@ export function LiveMap({ s }: TabProps) {
   const m = d.data.map;
   const on = m?.state === "ON";
   return (
-    <Box title="실시간 지도" sub="월드를 웹에서 3D 지도로 보여 줘요. 링크로 누구나 볼 수 있어요."
+    <Box title="실시간 지도" sub="월드를 웹에서 3D 지도로 보여 줘요."
       right={m && <button disabled={busy === "off"} onClick={async () => { if (await ask.confirm("지도를 끌까요? 지도 플러그인과 데이터를 지워요.")) void run("off", async () => { await api(`/api/servers/${s.id}/mc/map`, { method: "DELETE" }); await d.reload(); }, "지도를 껐어요."); }} className={ghost}>끄기</button>}>
       {!m ? (
         <div className="flex flex-wrap items-center gap-4">

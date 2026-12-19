@@ -157,7 +157,7 @@ function Photo({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
             }} />
           </label>
         </div>
-        {social.length === 0 && <p className="mt-1 text-xs text-muted">디스코드 · GitHub · Google 로 로그인하면 그 사진도 고를 수 있어요.</p>}
+        {social.length === 0 && <p className="mt-1 text-xs text-muted">연결한 계정의 사진도 고를 수 있어요.</p>}
       </div>
     </div>
   );
@@ -270,7 +270,7 @@ function Certs() {
         <div className="pop-in my-3 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm">
           <div className="font-semibold">인증서 파일을 받았어요. 설치할 때 아래 비밀번호를 넣어 주세요.</div>
           <div className="mt-2 flex items-center gap-2 font-mono text-base"><span className="rounded-lg bg-black/40 px-3 py-1.5">{made.password}</span><Copy text={made.password} /></div>
-          <p className="mt-2 text-xs text-muted">비밀번호는 지금 한 번만 보여요. Windows 는 파일을 두 번 눌러 설치하고, Mac 은 키체인 접근에 넣으면 돼요.</p>
+          <p className="mt-2 text-xs text-muted">비밀번호는 지금 한 번만 보여요.</p>
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -315,7 +315,7 @@ function Passkeys() {
 /** 내 정보 받기 (개인정보 열람) */
 function MyData() {
   return (
-    <Box title="내 정보 받기" sub="계정 · 서버 · 결제 · 포인트 · 로그인 기록 · 문의 내용을 파일(JSON) 하나로 받아요.">
+    <Box title="내 정보 받기" sub="내 정보를 파일 하나로 받아요.">
       <a href="/api/me/export" className={cx(primary, "inline-block")}>내려받기</a>
     </Box>
   );
@@ -396,7 +396,7 @@ function Payments() {
   const list = useApi<Ord[]>("/api/orders");
   const paid = (list.data ?? []).filter((o) => (o.status === "PAID" || o.status === "FULFILLED") && o.amountKrw > 0);
   return (
-    <Box open title="결제 내역" sub="눌러서 거래명세서를 보거나 현금영수증 · 세금계산서를 신청하세요.">
+    <Box open title="결제 내역" sub="눌러서 거래명세서와 증빙을 봐요.">
       {!list.data ? <Loading error={list.error} /> : paid.length === 0 ? <p className="text-sm text-muted">아직 결제한 내역이 없어요.</p> : (
         <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
           {paid.map((o) => (

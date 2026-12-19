@@ -366,7 +366,7 @@ function EulaCard({ s, reload }: Props) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-warn/40 bg-warn/10 px-5 py-4">
-        <div className="text-sm"><b>마인크래프트 EULA 에 동의해야 서버를 켤 수 있어요.</b><p className="mt-0.5 text-muted">마인크래프트 서버를 열려면 Mojang 의 최종 사용자 약관에 동의해야 해요. 동의하면 eula.txt 는 저희가 맞춰 둘게요.</p></div>
+        <div className="text-sm"><b>마인크래프트 EULA 에 동의해야 서버를 켤 수 있어요.</b><p className="mt-0.5 text-muted">동의하면 eula.txt 는 저희가 맞춰 둘게요.</p></div>
         {s.permissions.power && <button onClick={() => setOpen(true)} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">약관 보고 동의하기</button>}
       </div>
       <Modal open={open} onClose={() => setOpen(false)} title="마인크래프트 EULA">
@@ -408,7 +408,7 @@ function McSetupPopup({ s, reload }: { s: ServerInfo; reload: () => Promise<void
   const close = () => { try { localStorage.setItem(key, "1"); } catch { /* 무시 */ } setOpen(false); };
   return (
     <Modal open={open} onClose={close} title="처음 설치했어요 · 자동 세팅">
-      <p className="mb-4 text-sm text-muted">버튼 한 번으로 모바일 접속 · 필수 플러그인 · 한국어를 맞춰 드려요. 나중에 &apos;처음이라면&apos; 에서도 열 수 있어요.</p>
+      <p className="mb-4 text-sm text-muted">버튼 한 번으로 모바일 접속 · 필수 플러그인 · 한국어를 맞춰 드려요.</p>
       <McAutoSetup s={s} reload={reload} />
     </Modal>
   );

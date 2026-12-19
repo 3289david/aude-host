@@ -17,6 +17,7 @@ export type Method = "txt" | "cname" | "ns";
 const DAY = 86_400_000, CLAIM_DAYS = 7, EMAIL_MS = 3600_000;
 /** 도메인 주인만 받을 수 있다고 보는 주소 (인증서 발급 기관이 쓰는 목록과 같다) */
 export const OWNER_MAILS = ["admin", "administrator", "hostmaster", "postmaster", "webmaster"] as const;
+const PUBLIC_MAIL = new Set(["gmail.com", "naver.com", "daum.net", "hanmail.net", "kakao.com", "nate.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "me.com", "proton.me", "protonmail.com"]);
 const apex = () => { try { const h = new URL(process.env.MARKETING_URL ?? "").hostname; return h.includes(".") ? h : "audest.kr"; } catch { return "audest.kr"; } };
 export const cnameBase = () => process.env.VERIFY_CNAME_BASE || `verify.${apex()}`;
 export const nsBase = () => process.env.VERIFY_NS_BASE || `ns-verify.${apex()}`;
@@ -122,7 +123,11 @@ async function finish(c: Claim): Promise<ZoneRow> {
 // ───── 이메일 ─────
 const mask = (m: string) => m.replace(/^(.{2})[^@]*/, "$1***");
 export async function mailClaim(user: { id: string; email: string }, id: string, to: string) {
-  const c = await mine(user, id), addr = OWNER_MAILS.map((m) => `${m}@${c.name}`).find((m) => m === to); if (!addr) throw new Error("받을 주소를 골라 주세요.");
+  // 받을 주소는 직접 적는다. 그 도메인의 메일 주소만 된다 (누구나 메일함을 만들 수 있는 큰 메일 회사 도메인은 막는다)
+  const c = await mine(user, id), addr = to.trim().toLowerCase();
+  const local = addr.endsWith(`@${c.name}`) ? addr.slice(0, -(c.name.length + 1)) : "";
+  if (!/^[a-z0-9._%+-]{1,64}$/.test(local)) throw new Error(`@${c.name} 로 끝나는 메일 주소를 적어 주세요.`);
+  if (PUBLIC_MAIL.has(c.name)) throw new Error("이 도메인은 이메일로 확인할 수 없어요. 다른 방법을 써 주세요.");
   if (!(await pub.resolveMx(c.name).catch(() => [])).length) throw new Error("이 도메인은 메일을 받지 않아요. 다른 방법으로 확인해 주세요.");
   const token = randomBytes(32).toString("base64url");
   await db.update(t.domainClaims).set({ emailHash: sha256(token), emailTo: addr, emailExpiresAt: new Date(Date.now() + EMAIL_MS) }).where(eq(t.domainClaims.id, c.id));

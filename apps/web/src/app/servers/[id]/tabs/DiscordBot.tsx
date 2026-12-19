@@ -128,7 +128,7 @@ export function DiscordBot({ s, reload }: TabProps) {
       {/* 5. 시작 템플릿 */}
       <section className={box}>
         <h2 className="text-lg font-bold">시작 템플릿</h2>
-        <p className="mt-2 text-sm text-muted">바로 돌아가는 봇을 한 번에 넣어 줘요. /안녕 · /핑 명령어가 들어 있어요.</p>
+        <p className="mt-2 text-sm text-muted">바로 돌아가는 봇을 한 번에 넣어 줘요.</p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {([["node", "discord.js", "Node.js · index.js"], ["python", "discord.py", "Python · app.py"]] as const).map(([id, t, sub]) => (
             <button key={id} disabled={busy === `st${id}`} onClick={async () => { if (await ask.confirm(`${t} 시작 템플릿을 넣을까요? 같은 이름의 파일이 있으면 멈춰요.`)) void run(`st${id}`, async () => { const r = await api<{ files: string[] }>(`/api/servers/${s.id}/discord-bot`, { body: { starter: id } }); toast.ok(`${r.files.join(", ")} 를 넣었어요. 서버를 다시 켜 주세요.`); }); }}

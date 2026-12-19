@@ -56,7 +56,7 @@ export function Ipv6Home({ links }: { links: { anywhere: string; api: string } }
 
         <section>
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div><h2 className="text-xl font-extrabold">어디서나 연결</h2><p className="mt-1 text-sm text-muted">집 컴퓨터나 라즈베리파이에 IPv6 대역(/64)을 이어 줘요. 주소가 1800경 개쯤 생겨요.</p></div>
+            <div><h2 className="text-xl font-extrabold">어디서나 연결</h2><p className="mt-1 text-sm text-muted">집 컴퓨터에 IPv6 대역을 이어 줘요.</p></div>
             <Button loading={busy === "tunnel"} disabled={tunnels.length >= limits.tunnels} onClick={async () => { const name = await ask.prompt("연결 이름", "내 컴퓨터", { placeholder: "예: 라즈베리파이" }); if (name !== null) await post({ do: "tunnel", name }, "연결을 만들었어요. 설정 파일을 받아 주세요."); }}>연결 만들기</Button>
           </div>
           {tunnels.length ? (
@@ -88,7 +88,7 @@ export function Ipv6Home({ links }: { links: { anywhere: string; api: string } }
         <section>
           <h2 className="mb-4 text-xl font-extrabold">백업과 API</h2>
           <Folds>
-            <Fold title="설정 백업" sub="주소 이름, 방화벽, 역방향 DNS 를 하루에 한 번 저장해요." value={backups[0] ? `${dt(backups[0].createdAt)}` : "아직 없음"} button="열기">
+            <Fold title="설정 백업" sub="하루에 한 번 저장해요." value={backups[0] ? `${dt(backups[0].createdAt)}` : "아직 없음"} button="열기">
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
                   <Button loading={busy === "backup"} onClick={() => void post({ do: "backup" }, "지금 상태를 저장했어요.")}>지금 저장</Button>

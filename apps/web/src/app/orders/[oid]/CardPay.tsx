@@ -72,7 +72,7 @@ export function CardPay({ orderId, amount, card, done }: { orderId: string; amou
   return (
     <Card title="카드 결제">
       <button onClick={pay} disabled={busy || !card.clientKey} className="w-full rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white disabled:opacity-50 sm:w-auto">{busy ? "잠시만요" : `${krw(amount)} 카드로 결제하기`}</button>
-      <p className="mt-3 text-xs text-muted">신용카드, 체크카드, 간편결제(카카오페이 · 네이버페이 · 토스페이)를 쓸 수 있어요.</p>
+      <p className="mt-3 text-xs text-muted">카드와 간편결제를 쓸 수 있어요.</p>
       {msg && <p className={`mt-3 text-sm ${msg.tone === "bad" ? "text-bad" : "text-muted"}`}>{msg.text}</p>}
     </Card>
   );

@@ -53,8 +53,8 @@ export default async function Home() {
         <div className="earth-wrap"><div className="earth" /><div className="sunrise" /></div>
         <div className="relative mx-auto max-w-7xl px-5 pb-[26vh] pt-12 text-center md:pt-20">
           <h1 className="fade-up fp-h-xl font-extrabold tracking-tight">
-            <span className="block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>
-            <span className="text-grad mt-1 block">누구나 가능한 호스팅</span>
+            <span className="text-grad block">누구나 가능한</span>
+            <span className="mt-1 block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>
           </h1>
           <p className="fade-up mx-auto mt-6 fp-lead text-white/75">무료로 시작할 수 있고, 만든 서버는 24시간 켜져 있어요.</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">

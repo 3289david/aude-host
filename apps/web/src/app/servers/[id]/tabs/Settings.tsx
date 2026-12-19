@@ -156,7 +156,7 @@ export function Access({ s }: TabProps) {
       </Fold>
       {s.permissions["console.write"] && (
         <Fold title="SSH" sub="터미널에서 콘솔에 접속해요." button="보기">
-          <p className="text-sm text-muted">터미널에 붙여 넣으면 바로 접속돼요. 5분 동안 한 번 쓸 수 있어요.</p>
+          <p className="text-sm text-muted">터미널에 붙여 넣으면 바로 접속돼요.</p>
           <Button className="mt-3" onClick={() => run("code", async () => setCode(await api(`/api/servers/${s.id}/ssh-code`, { method: "POST" })))}>명령어 받기</Button>
           {code && <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 font-mono text-xs"><span className="min-w-0 flex-1 break-all">{code.command}</span><Copy text={code.command} /></div>}
         </Fold>

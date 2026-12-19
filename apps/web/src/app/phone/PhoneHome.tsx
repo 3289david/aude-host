@@ -62,7 +62,7 @@ export function PhoneHome({ guide }: { guide: string }) {
                 actions={<Toggle checked={l.enabled} label="" onChange={(v) => void patch(l, { enabled: v }, v ? "다시 켰어요." : "멈췄어요.")} />}>
                 <LineForm servers={servers} init={{ label: l.label, perms: { power: l.perms.power, console: l.perms.console, backup: l.perms.backup }, all: !l.serverIds, serverIds: l.serverIds ?? [], confirm: l.confirm }}
                   extra={(
-                    <Field label="기본 서버" hint="서버 이름을 빼고 보내면 이 서버로 보내요. 문자로 '기본 서버이름' 을 보내도 바뀌어요.">
+                    <Field label="기본 서버" hint="서버 이름을 빼면 이 서버로 보내요.">
                       <Select value={l.defaultServerId ?? ""} onChange={(e) => void patch(l, { defaultServerId: e.target.value || null }, "기본 서버를 바꿨어요.")}>
                         <option value="">정하지 않음</option>
                         {servers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -138,7 +138,7 @@ function LineForm({ servers, init, submit, loading, onSubmit, extra }: { servers
       </div>
       <div>
         <Toggle checked={f.confirm} label="바꾸는 명령은 확인 코드 받기" onChange={(v) => setF({ ...f, confirm: v })} />
-        <p className="ml-[60px] text-xs text-muted">끄면 켜기 · 끄기 · 명령이 문자 한 통으로 바로 실행돼요. 강제 종료는 늘 확인해요.</p>
+        <p className="ml-[60px] text-xs text-muted">끄면 확인 없이 바로 실행돼요.</p>
       </div>
       {extra}
       <Button loading={loading} disabled={!f.label.trim() || (!f.all && !f.serverIds.length)} onClick={() => void onSubmit(f)}>{submit}</Button>
@@ -183,7 +183,7 @@ function AddLine({ open, onClose, number, servers }: { open: boolean; onClose: (
         </div>
       ) : (
         <div className="space-y-5">
-          <p className="text-sm text-muted">등록할 휴대폰으로 아래 내용을 문자로 보내 주세요. 10분 안에 보내면 돼요.</p>
+          <p className="text-sm text-muted">등록할 휴대폰으로 10분 안에 보내 주세요.</p>
           <div className="rounded-2xl border border-line bg-white/[0.03] p-4">
             <div className="text-xs text-muted">받는 번호</div>
             <div className="mt-1 flex items-center gap-2 text-xl font-extrabold">{number}<Copy text={number.replace(/\D/g, "")} /></div>

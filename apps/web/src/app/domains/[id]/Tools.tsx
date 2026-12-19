@@ -57,7 +57,7 @@ export function Tools({ id, watching, reload }: { id: string; watching: boolean;
       <Fold title="사이트 검사" sub="보안, 속도, 검색 설정을 점수로 봐요." button="검사하기"><Site id={id} /></Fold>
       <Fold title="메일 점검" sub="보낸 메일이 스팸함에 가지 않게 확인해요." button="점검하기"><MailCheck id={id} /></Fold>
       <Fold title="비슷한 도메인 찾기" sub="내 이름을 흉내 낸 도메인이 있는지 봐요." button="찾기"><Alike id={id} /></Fold>
-      <Fold title="이상하면 알려 주기" sub="네임서버가 바뀌거나, 인증서가 끝나 가거나, 비슷한 도메인이 생기면 메일로 알려 드려요." actions={<Toggle checked={watching} disabled={busy === "w"} onChange={(on) => void run("w", async () => { await post(id, { do: "watch", on }); await reload(); }, on ? "이상하면 메일로 알려 드려요." : "알림을 껐어요.")} label="" />} />
+      <Fold title="이상하면 알려 주기" sub="이상한 일이 생기면 메일로 알려 드려요." actions={<Toggle checked={watching} disabled={busy === "w"} onChange={(on) => void run("w", async () => { await post(id, { do: "watch", on }); await reload(); }, on ? "이상하면 메일로 알려 드려요." : "알림을 껐어요.")} label="" />} />
     </>
   );
 }

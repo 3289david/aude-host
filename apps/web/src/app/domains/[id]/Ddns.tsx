@@ -20,7 +20,7 @@ export function Ddns({ id, name, live }: { id: string; name: string; live: boole
     <div className="space-y-6">
       <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
         <h2 className="text-lg font-bold">집 인터넷 IP 가 바뀌어도 이름은 그대로예요</h2>
-        <p className="mt-1 text-sm text-muted">집 컴퓨터나 라즈베리파이로 서버를 열 때 써요. 몇 분마다 주소 하나를 부르면 이름(예: home.{name})이 지금 IP 를 가리켜요. IPv4 와 IPv6 둘 다 돼요.</p>
+        <p className="mt-1 text-sm text-muted">집 컴퓨터로 서버를 열 때 써요.</p>
         {live ? (
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <div className="flex min-w-[240px] flex-1 items-center rounded-2xl border border-line bg-black/20 pr-3"><Input className="border-0 bg-transparent" value={sub} onChange={(e) => setSub(e.target.value.toLowerCase())} placeholder="home" /><span className="shrink-0 text-sm text-muted">.{name}</span></div>
@@ -59,7 +59,7 @@ export function Ddns({ id, name, live }: { id: string; name: string; live: boole
               <div className="mb-1 font-semibold">IPv6 도 맞추려면</div>
               <pre className="overflow-x-auto rounded-2xl bg-black/40 p-3 text-xs">{`curl -6 -fsS '${url(made.token)}'`}</pre>
             </div>
-            <p className="text-xs text-muted">답이 good 이면 바꾼 것이고, nochg 이면 그대로라는 뜻이에요. 공유기의 DDNS 설정에서 &apos;사용자 지정 주소&apos; 를 고를 수 있으면 이 주소를 넣어도 돼요.</p>
+            <p className="text-xs text-muted">good 은 바꿨다는 뜻, nochg 은 그대로라는 뜻이에요.</p>
           </div>
         )}
       </Modal>

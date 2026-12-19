@@ -48,7 +48,7 @@ export function Buckets() {
 
       <Modal open={mk} onClose={() => setMk(false)} title="버킷 만들기">
         <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void run("mk", async () => { await api("/api/storage", { body: { do: "bucket", ...f } }); setMk(false); setF({ name: "", public: false }); await d.reload(); }, "만들었어요."); }}>
-          <Field label="버킷 이름" hint="영문 소문자, 숫자, -, . 으로 3~63자예요. 만든 뒤에는 바꿀 수 없어요."><Input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value.toLowerCase() })} placeholder="my-files" maxLength={63} /></Field>
+          <Field label="버킷 이름" hint="영문 소문자 · 숫자 · - 로 3자 이상. 나중에 못 바꿔요."><Input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value.toLowerCase() })} placeholder="my-files" maxLength={63} /></Field>
           <Toggle checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="누구나 읽을 수 있게 공개" />
           <Button className="w-full" loading={busy === "mk"} disabled={f.name.length < 3}>만들기</Button>
         </form>

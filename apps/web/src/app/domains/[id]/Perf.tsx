@@ -127,7 +127,7 @@ export function CacheTab({ id, name, rules, reload }: { id: string; name: string
       <CacheRules id={id} now={rules} reload={reload} />
       <Fold title="저장 방식" sub="주소 뒤에 붙는 값을 어떻게 볼지 정해요." value={level?.[1]}><div className="space-y-2">{LEVEL.map(([k, l, t]) => <button key={k} type="button" role="radio" aria-checked={v.cache_level === k} onClick={() => set("cache_level", k)} className={cx("block w-full rounded-2xl border px-5 py-4 text-left transition", v.cache_level === k ? "border-accent bg-accent/15" : "border-line hover:border-white/30")}><b>{l}</b><span className="mt-0.5 block text-sm text-muted">{t}</span></button>)}</div></Fold>
       <Fold title="브라우저에 저장할 시간" sub="다시 온 방문자는 저장된 파일을 써요." actions={<Select aria-label="브라우저에 저장할 시간" className="!w-48" value={ttl} onChange={(e) => set("browser_cache_ttl", Number(e.target.value))}>{[...TTL, ...(TTL.some(([x]) => x === ttl) ? [] : [[ttl, `${Math.round(ttl / 60)}분`] as [number, string]])].map(([x, l]) => <option key={x} value={x}>{l}</option>)}</Select>} />
-      <Fold title="계층 캐시" sub="내 서버 대신 가까운 큰 캐시에 먼저 물어봐서 서버가 덜 바빠요." actions={<Toggle checked={c.tiered} disabled={busy === "t"} onChange={(on) => void run("t", async () => { await post(id, { do: "tiered", on }); await d.reload(); }, "바꿨어요.")} label="" />} />
+      <Fold title="계층 캐시" sub="서버가 덜 바빠져요." actions={<Toggle checked={c.tiered} disabled={busy === "t"} onChange={(on) => void run("t", async () => { await post(id, { do: "tiered", on }); await d.reload(); }, "바꿨어요.")} label="" />} />
       <Fold title="서버가 꺼져도 보여 주기" sub="마지막으로 저장한 페이지를 대신 보여 줘요." actions={tog("always_online")} />
       <Fold title="개발 모드" sub="3시간 동안 캐시를 쓰지 않아요." actions={tog("development_mode")} />
     </>
@@ -138,7 +138,7 @@ export function CacheTab({ id, name, rules, reload }: { id: string; name: string
 type Crawl = { blocked: string[]; seen: Record<string, number> | null; noTrain: boolean; noindex: string[]; limit: number | null; limitTaken: boolean };
 function Noindex({ id, now, done }: { id: string; now: string[]; done: () => Promise<unknown> }) {
   const [text, setText] = useState(now.join("\n")), { busy, run } = useAction();
-  return <div className="space-y-4"><textarea aria-label="검색에서 뺄 경로" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={"/admin\n/test/"} className="w-full rounded-xl border border-line bg-white/[0.03] px-4 py-3 font-mono text-sm outline-none focus:border-accent" /><p className="text-sm text-muted">한 줄에 하나씩 적어요. 이미 검색에 나온 페이지는 로봇이 다시 온 뒤에 빠져요. 사이트 전체는 /만 적으면 돼요.</p><Button className="w-full" loading={busy === "n"} onClick={() => void run("n", async () => { await api(`/api/zones/${id}/edge`, { body: { do: "rules", noindex: text.split(/\s+/).filter(Boolean) } }); await done(); }, "적용했어요.")}>적용</Button></div>;
+  return <div className="space-y-4"><textarea aria-label="검색에서 뺄 경로" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={"/admin\n/test/"} className="w-full rounded-xl border border-line bg-white/[0.03] px-4 py-3 font-mono text-sm outline-none focus:border-accent" /><p className="text-sm text-muted">한 줄에 하나씩 적어요. 사이트 전체는 / 예요.</p><Button className="w-full" loading={busy === "n"} onClick={() => void run("n", async () => { await api(`/api/zones/${id}/edge`, { body: { do: "rules", noindex: text.split(/\s+/).filter(Boolean) } }); await done(); }, "적용했어요.")}>적용</Button></div>;
 }
 export function Crawlers({ id }: { id: string }) {
   const d = useApi<Crawl>(`/api/zones/${id}/speed?s=crawlers`), { busy, run } = useAction(), [per, setPer] = useState(20);
@@ -163,7 +163,7 @@ export function Crawlers({ id }: { id: string }) {
         );
       })}
       <Fold title="로봇 속도 제한" sub="너무 자주 오는 로봇을 잠깐 돌려보내요." value={c.limit ? `10초에 ${c.limit}번` : "꺼짐"}>
-        <div className="space-y-5 text-sm"><label className="flex items-center gap-3"><span className="text-muted">10초에 최대</span><Input type="number" min={5} max={10_000} className="!w-28" value={per} onChange={(e) => setPer(Number(e.target.value))} /><span className="text-muted">번</span></label><p className="text-muted">구글과 네이버처럼 확인된 로봇에만 걸려요. 사람에게는 걸리지 않아요.</p><div className="flex gap-2"><Button className="flex-1" loading={busy === "l"} onClick={() => limit(true)}>{c.limit ? "적용" : "켜기"}</Button>{c.limit && <Button variant="ghost" onClick={() => limit(false)}>끄기</Button>}</div></div>
+        <div className="space-y-5 text-sm"><label className="flex items-center gap-3"><span className="text-muted">10초에 최대</span><Input type="number" min={5} max={10_000} className="!w-28" value={per} onChange={(e) => setPer(Number(e.target.value))} /><span className="text-muted">번</span></label><p className="text-muted">확인된 로봇에만 걸려요.</p><div className="flex gap-2"><Button className="flex-1" loading={busy === "l"} onClick={() => limit(true)}>{c.limit ? "적용" : "켜기"}</Button>{c.limit && <Button variant="ghost" onClick={() => limit(false)}>끄기</Button>}</div></div>
       </Fold>
       <Fold title="검색에서 뺄 경로" sub="검색 결과에 나오지 않게 할 페이지를 정해요." value={c.noindex.length ? `${c.noindex.length}개` : "없음"}><Noindex id={id} now={c.noindex} done={d.reload} /></Fold>
       <Fold title="AI 학습 거부 알리기" sub="학습에 쓰지 말라고 알려요. 검색에는 그대로 나와요." actions={<Toggle checked={c.noTrain} disabled={busy === "nt"} onChange={(on) => void run("nt", async () => { await post(id, { do: "noTrain", on }); await d.reload(); }, on ? "학습에 쓰지 말라고 알려요." : "껐어요.")} label="" />} />
@@ -178,7 +178,7 @@ export function Ports({ id, name, now, reload }: { id: string; name: string; now
   return (
     <Fold title="서버 포트 바꾸기" sub="방문자가 포트를 적지 않아도 8080 같은 포트로 이어 줘요." value={`${now?.length ?? 0}개`}>
       <div className="space-y-2">{list.map((x, i) => <div key={i} className="flex flex-wrap items-center gap-2 text-sm sm:flex-nowrap"><Input aria-label="이름" className="!w-32" value={x.host} onChange={(e) => edit(i, { host: e.target.value })} placeholder="app" autoCapitalize="none" /><span className="min-w-0 flex-1 truncate text-muted">.{name} → 포트</span><Input aria-label="포트" inputMode="numeric" className="!w-28" value={x.port} onChange={(e) => edit(i, { port: e.target.value.replace(/\D/g, "").slice(0, 5) })} placeholder="8080" /><button className="shrink-0 px-2 text-muted hover:text-bad" onClick={() => setList(list.filter((_, j) => j !== i))}>빼기</button></div>)}</div>
-      <p className="mt-3 text-sm text-muted">도메인 그대로면 @를 적어요. 웹사이트에만 쓸 수 있고, 게임 서버는 DNS의 SRV 레코드를 써요.</p>
+      <p className="mt-3 text-sm text-muted">도메인 그대로면 @를 적어요. 웹사이트에만 돼요.</p>
       <div className="mt-4 flex gap-2">{list.length < 10 && <Button variant="ghost" onClick={() => setList([...list, { host: "", port: "" }])}>추가</Button>}<Button loading={busy === "p"} onClick={() => void run("p", async () => { await post(id, { do: "ports", list: list.map((x) => ({ host: x.host, port: Number(x.port) })) }); await reload(); }, "적용했어요.")}>적용</Button></div>
     </Fold>
   );

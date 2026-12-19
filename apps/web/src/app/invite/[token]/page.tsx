@@ -18,7 +18,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
     <Shell hero={{ title: "서버 팀 초대", accent: "함께 서버를 관리해요" }}>
       {!inv || !server ? (
         <div className="mx-auto max-w-md text-center">
-          <p className="text-muted">링크가 끝났거나 잘못됐어요. 초대한 사람에게 다시 보내 달라고 해 주세요.</p>
+          <p className="text-muted">링크가 끝났거나 잘못됐어요.</p>
           <Link href="/dashboard" className="mt-8 inline-block rounded-full border border-line px-6 py-3 text-sm font-semibold">대시보드로</Link>
         </div>
       ) : (

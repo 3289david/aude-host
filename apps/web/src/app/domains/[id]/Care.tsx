@@ -78,7 +78,7 @@ export function Care({ id, name }: { id: string; name: string }) {
           <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5"><Button variant="ghost" disabled={d.registering} onClick={() => setNs(d.customNs ?? ["", ""])}>다른 네임서버로 바꾸기</Button>{d.customNs && <Button onClick={() => confirm("Audest 네임서버로 되돌릴까요?", (secret) => post({ kind: "ns", list: null, secret }, "Audest 네임서버로 되돌렸어요."))}>Audest 네임서버로 되돌리기</Button>}</div>
         )) : !d.pointed && (
           <details className="mt-5 border-t border-line pt-5 text-sm"><summary className="cursor-pointer font-semibold">바꾸는 방법 보기</summary>
-            <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted"><li>DNS 탭에서 &apos;지금 레코드 가져오기&apos;를 먼저 눌러 주세요. 그래야 사이트와 메일이 끊기지 않아요.</li><li>도메인을 산 곳(가비아, 후이즈, 카페24 등)에 로그인해요.</li><li>도메인 관리에서 &apos;네임서버 설정&apos;을 열어요.</li><li>원래 있던 주소를 모두 지우고 Audest 네임서버 두 개를 넣어요.</li><li>저장하고 개요 탭에서 &apos;다시 확인&apos;을 눌러요. 하루까지 걸릴 수 있어요.</li></ol></details>
+            <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted"><li>DNS 탭에서 &apos;지금 레코드 가져오기&apos;를 먼저 눌러 주세요. 그래야 사이트와 메일이 끊기지 않아요.</li><li>도메인을 산 곳에 로그인해요.</li><li>도메인 관리에서 &apos;네임서버 설정&apos;을 열어요.</li><li>원래 있던 주소를 모두 지우고 Audest 네임서버 두 개를 넣어요.</li><li>저장하고 개요 탭에서 &apos;다시 확인&apos;을 눌러요. 하루까지 걸릴 수 있어요.</li></ol></details>
         )}
       </Fold>
 
@@ -93,7 +93,7 @@ export function Care({ id, name }: { id: string; name: string }) {
       </Fold>
 
       {d.purchased && (
-        <Fold title="다른 업체로 옮기기" sub="이전 잠금을 끄고 받은 코드를 옮길 업체에 넣어요. 산 지 60일이 지나야 옮길 수 있어요.">
+        <Fold title="다른 업체로 옮기기" sub="받은 코드를 옮길 업체에 넣어요. 산 지 60일이 지나야 해요.">
           {code ? <div className="max-w-md">{copyRow(code)}<p className="mt-2 text-xs text-muted">이 코드를 아는 사람은 도메인을 가져갈 수 있어요. 남에게 보여 주지 마세요.</p></div>
             : <Button variant="ghost" disabled={d.transferLock || d.registering} onClick={() => confirm("인증 코드를 볼까요?", async (secret) => { const r = await api<R>(url, { body: { kind: "code", secret } }); if (r.code) setCode(r.code); else toast.ok("요청을 받았어요. 확인한 뒤 이메일로 보내 드려요."); })}>인증 코드 보기</Button>}
         </Fold>
@@ -139,7 +139,7 @@ export function DnsMove({ id, reload }: { id: string; reload: () => Promise<unkn
   return (
         <section className="rounded-3xl border border-accent/40 bg-accent/10 p-6">
           <h2 className="text-lg font-bold">DNS부터 옮겨 주세요</h2>
-          <p className="mt-1 text-sm text-white/75">자주 쓰는 이름만 찾아요. 빠진 것이 없는지 목록을 꼭 확인해 주세요.</p>
+          <p className="mt-1 text-sm text-white/75">빠진 것이 없는지 확인해 주세요.</p>
           <Button className="mt-4" loading={busy === "scan"} onClick={() => void run("scan", async () => { const r = await api<{ added: number; found: number }>(url, { body: { kind: "scan" } }); toast.ok(r.added ? `레코드 ${r.added}개를 넣었어요.` : r.found ? "찾은 레코드가 이미 모두 들어 있어요." : "공개된 레코드를 찾지 못했어요."); await reload(); })}>지금 레코드 가져오기</Button>
         </section>
   );
