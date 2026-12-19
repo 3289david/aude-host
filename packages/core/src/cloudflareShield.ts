@@ -8,7 +8,9 @@ import { db, t, eq } from "@aude/db";
 import { cf, zoneFor, subdomainBases } from "./cloudflare";
 
 const ready = () => !!process.env.CF_API_TOKEN;
-export const zones = () => subdomainBases().map((base) => ({ base, id: zoneFor(base) }));
+/** 존 ID 를 아는 도메인만 (하나가 빠져도 나머지는 그대로) */
+export const zones = () => subdomainBases().flatMap((base) => { try { return [{ base, id: zoneFor(base) }]; } catch { return []; } });
+const missing = () => subdomainBases().filter((base) => { try { zoneFor(base); return false; } catch { return true; } });
 
 type Setting = { id: string; value: unknown };
 
@@ -109,5 +111,6 @@ export async function cloudflareStatus() {
     try { out.push({ ...z, security: await zoneSecurity(z.id) }); }
     catch (e) { out.push({ ...z, security: null, error: e instanceof Error ? e.message : String(e) }); }
   }
+  for (const base of missing()) out.push({ base, id: "", security: null, error: "존 ID 가 설정되지 않았어요." });
   return { ready: true, tunnel: !!(process.env.CF_ACCOUNT_ID && process.env.CF_TUNNEL_ID), zones: out };
 }

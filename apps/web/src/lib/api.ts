@@ -4,9 +4,14 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** 로그인이 끝나 401 을 받은 GET 주소. 같은 주소를 몇 초마다 다시 부르는 화면이 서버를 계속 두드리지 않게 한다 (새로고침하면 비워진다) */
+const signedOut = new Set<string>();
+
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = opts.method ?? (opts.body !== undefined ? "POST" : "GET");
+  if (method === "GET" && signedOut.has(path)) throw new ApiError(401, "로그인이 끝났어요. 다시 로그인해 주세요.");
   const res = await fetch(path, {
-    method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
+    method,
     headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     credentials: "same-origin",
@@ -14,6 +19,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   const text = await res.text();
   let data: unknown = undefined;
   try { data = text ? JSON.parse(text) : undefined; } catch { data = text; }
+  if (res.status === 401 && method === "GET") signedOut.add(path);
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string })?.error ?? `요청 실패 (${res.status})`);
   return data as T;
 }

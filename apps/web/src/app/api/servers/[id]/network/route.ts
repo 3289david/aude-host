@@ -14,7 +14,8 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
   const kind = await connectKind(a.server);
   // 마크 자바 · 팀스피크는 SRV, 웹은 https 라 포트가 필요 없다. 봇은 들어오는 주소를 쓰지 않는다
   const needsPort = (kind === "bedrock" || kind === "tcp") && a.server.category !== "DISCORD_BOT" && a.server.category !== "TELEGRAM_BOT";
-  const allocations = a.server.backend === "PTERODACTYL" ? await pteroClient.allocations(a.server.pteroIdentifier!) : [];
+  // 게임 패널에 닿지 않아도 주소(도메인)는 보여 준다
+  const allocations = a.server.backend === "PTERODACTYL" && a.server.pteroIdentifier ? await pteroClient.allocations(a.server.pteroIdentifier).catch(() => []) : [];
   const node = a.server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, a.server.nodeId) }) : null;
   return { allocations, domains, needsPort, connectHost: a.server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? purposeHost(a.server.category) : defaultHost(node), publicIp: node?.publicIp ?? null, lxcIp: a.server.lxcIp, dedicatedIp: a.server.dedicatedIp, portStart: a.server.portStart, portCount: a.server.portCount, baseDomain: process.env.SUBDOMAIN_BASE ?? null, cnameTarget: process.env.CF_SAAS_CNAME_TARGET ?? null };
 });

@@ -56,6 +56,11 @@ export function route<P = Record<string, string>>(fn: (req: NextRequest, params:
         console.warn("[api] 안내", req.method, req.nextUrl.pathname, msg);
         return NextResponse.json({ error: msg }, { status: 400 });
       }
+      // 게임 패널 · 노드에 닿지 못한 것은 코드 오류가 아니다: 503 으로 짧게 남긴다
+      if (/연결하지 못했어요|준비하는 중이에요/.test(shown)) {
+        console.warn("[api] 연결 안 됨", req.method, req.nextUrl.pathname, msg.slice(0, 160));
+        return NextResponse.json({ error: shown }, { status: 503 });
+      }
       console.error("[api]", req.method, req.nextUrl.pathname, e);
       return NextResponse.json({ error: shown }, { status: 500 });
     }
