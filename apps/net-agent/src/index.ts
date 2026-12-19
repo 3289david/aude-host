@@ -1,31 +1,38 @@
-// Audest IPv6 노드 에이전트 (aude-net)
-// 1분마다 패널에서 이 노드의 IPv6 설정을 받아 맞추고, 주소별 트래픽을 보고한다.
+// Audest IPv6 에이전트 (aude-net). 두 가지로 돈다.
+//  ROLE=node (집 서버): 1분마다 패널에서 이 노드의 IPv6 설정을 받아 맞추고, 주소별 트래픽을 보고한다.
+//  ROLE=edge (BGP 를 받는 VPS): 통째 대역을 BGP 로 알리고, 노드들과 WireGuard 로 이어 맡긴 대역을 그 노드로 보낸다.
+//  길: 인터넷 ⇄ 엣지 ⇄ (WireGuard aude-up) ⇄ 집 서버 ⇄ 컨테이너
 //  - 라우팅: 맡은 대역은 unreachable 로 두고(받지 않은 주소로 오는 패킷은 버림), 연결마다 /64 를 WireGuard 로 보낸다
 //  - nftables: 서버 주소 ↔ 컨테이너 주소 (DNAT · SNAT), 주소별 방화벽, 트래픽 세기
 //  - LXC: 주소를 컨테이너에 바로 붙인다 (routed NIC)
-//  - BGP: BIRD 로 대역을 알린다 (BGP_* 설정이 있을 때)
+//  - 엣지가 있으면: 맡은 대역에서 나가는 트래픽을 aude-up 터널로 보낸다 (정책 라우팅). BGP 는 엣지가 한다
+//  - 엣지가 없으면: BIRD 로 대역을 직접 알린다 (BGP_* 설정이 있을 때)
 // 설정 파일: /etc/aude/net.env  (설치: scripts/node/install-net-agent.sh)
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHmac } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { renderNft, renderBird, renderWgPeers, publishedPorts, type Desired, type Bound, type Env } from "./render";
+import { renderNft, renderBird, renderWgPeers, renderUplinkWg, renderEdgeWg, renderEdgeNft, publishedPorts, type Desired, type EdgeDesired, type Bound, type Env } from "./render";
 
 const run = promisify(execFile);
 const E = process.env;
 const PANEL = (E.PANEL_URL ?? "").replace(/\/$/, "");
-const NODE_ID = E.NODE_ID ?? "";
+const ROLE = E.ROLE === "edge" ? "edge" : "node";
+const NODE_ID = (ROLE === "edge" ? E.EDGE_ID : E.NODE_ID) ?? "";
 const SECRET = E.AGENT_SECRET ?? "";
+const UP_IF = E.UP_IF ?? "aude-up";
+const UP_KEY = E.UP_KEY_FILE ?? "/etc/aude/up.key";
+const UP_TABLE = E.UP_TABLE ?? "6100";
 const STATE_DIR = E.STATE_DIR ?? "/var/lib/aude";
 const BIRD_FILE = E.BIRD_FILE ?? "/etc/bird/aude.conf";
 const WG_KEY = E.WG_KEY_FILE ?? "/etc/aude/wg.key";
 const INTERVAL = Number(E.INTERVAL_SEC ?? 60) * 1000;
-if (!PANEL || !NODE_ID || SECRET.length < 32) { console.error("PANEL_URL, NODE_ID, AGENT_SECRET(32자 이상)을 /etc/aude/net.env 에 넣어 주세요."); process.exit(1); }
+if (!PANEL || !NODE_ID || SECRET.length < 32) { console.error(`PANEL_URL, ${ROLE === "edge" ? "EDGE_ID" : "NODE_ID"}, AGENT_SECRET(32자 이상)을 /etc/aude/net.env 에 넣어 주세요.`); process.exit(1); }
 
 const env: Env = {
   wan: E.WAN_IF ?? "eth0",
   wgIf: E.WG_IF ?? "aude-wg",
-  wgPort: Number(E.WG_PORT ?? 51820),
+  wgPort: Number(E.WG_PORT ?? (ROLE === "edge" ? 51821 : 51820)),
   bgp: E.BGP_LOCAL_AS ? { localAs: E.BGP_LOCAL_AS, neighbor: E.BGP_NEIGHBOR ?? "", peerAs: E.BGP_PEER_AS ?? "", password: E.BGP_PASSWORD ?? "", multihop: Number(E.BGP_MULTIHOP ?? 2), source: E.BGP_SOURCE ?? "" } : null,
 };
 
@@ -38,7 +45,7 @@ const quiet = (cmd: string, args: string[]) => sh(cmd, args).catch(() => "");
 
 function sign(method: string, path: string, body: string) {
   const ts = String(Math.floor(Date.now() / 1000));
-  return { "x-aude-node": NODE_ID, "x-aude-ts": ts, "x-aude-sig": createHmac("sha256", SECRET).update(`${ts}.${method}.${path}.${body}`).digest("hex") };
+  return { [ROLE === "edge" ? "x-aude-edge" : "x-aude-node"]: NODE_ID, "x-aude-ts": ts, "x-aude-sig": createHmac("sha256", SECRET).update(`${ts}.${method}.${path}.${body}`).digest("hex") };
 }
 
 async function panel<T>(method: "GET" | "POST", path: string, data?: unknown): Promise<T> {
@@ -82,18 +89,56 @@ async function syncRoutes(d: Desired) {
 }
 
 // ── WireGuard ──
-async function wgPublicKey(): Promise<string | null> {
-  if (!(await readFile(WG_KEY, "utf8").catch(() => ""))) {
+async function keyOf(file: string): Promise<{ priv: string; pub: string }> {
+  if (!(await readFile(file, "utf8").catch(() => ""))) {
     const k = (await sh("wg", ["genkey"])).trim();
-    await writeFile(WG_KEY, k + "\n", { mode: 0o600 });
+    await writeFile(file, k + "\n", { mode: 0o600 });
   }
-  return (await sh("wg", ["pubkey"], await readFile(WG_KEY, "utf8"))).trim() || null;
+  const priv = (await readFile(file, "utf8")).trim();
+  return { priv, pub: (await sh("wg", ["pubkey"], priv)).trim() };
+}
+const wgPublicKey = async () => (await keyOf(WG_KEY)).pub || null;
+
+async function wgLink(name: string, conf: string) {
+  if (!(await quiet("ip", ["link", "show", name]))) await sh("ip", ["link", "add", name, "type", "wireguard"]);
+  const f = `${STATE_DIR}/${name}.conf`;
+  await writeFile(f, conf, { mode: 0o600 });
+  await sh("wg", ["syncconf", name, f]);
+  await sh("ip", ["link", "set", name, "mtu", "1420", "up"]);
+}
+
+/** 엣지로 가는 터널과, 맡은 대역에서 나가는 트래픽을 그 터널로 보내는 규칙 */
+async function syncUplink(d: Desired) {
+  const nets = [...d.local, ...(d.docker ? [d.docker] : []), ...d.tunnels.pool];
+  const prevFile = `${STATE_DIR}/up-rules.json`;
+  const prev: string[] = JSON.parse(await readFile(prevFile, "utf8").catch(() => "[]"));
+  const want = d.uplink ? nets : [];
+  for (const n of prev) if (!want.includes(n)) await quiet("ip", ["-6", "rule", "del", "from", n, "lookup", UP_TABLE]);
+  if (!d.uplink) {
+    if (await quiet("ip", ["link", "show", UP_IF])) await quiet("ip", ["link", "del", UP_IF]);
+    await writeFile(prevFile, "[]");
+    return;
+  }
+  const { priv } = await keyOf(UP_KEY);
+  await wgLink(UP_IF, renderUplinkWg(priv, d.uplink));
+  await sh("ip", ["-6", "route", "replace", "default", "dev", UP_IF, "table", UP_TABLE]);
+  const rules = await quiet("ip", ["-6", "rule", "show"]);
+  // 같은 집 안(도커 망 · LXC · 터널)으로 가는 길은 main 표를 먼저 본다. 기본 경로만 빼고
+  if (!rules.includes("suppress_prefixlength 0")) await sh("ip", ["-6", "rule", "add", "lookup", "main", "suppress_prefixlength", "0", "pref", String(Number(UP_TABLE) - 1)]);
+  for (const n of want) if (!rules.includes(`from ${n} lookup ${UP_TABLE}`)) await sh("ip", ["-6", "rule", "add", "from", n, "lookup", UP_TABLE, "pref", UP_TABLE]);
+  await writeFile(prevFile, JSON.stringify(want));
+}
+
+async function upHandshake(): Promise<number | undefined> {
+  const out = (await quiet("wg", ["show", UP_IF, "latest-handshakes"])).trim().split(/\s+/);
+  const n = Number(out[1]);
+  return n > 0 ? n : undefined;
 }
 
 async function syncWg(d: Desired) {
   if (!d.tunnels.pool.length) return;
   if (!(await quiet("ip", ["link", "show", env.wgIf]))) await sh("ip", ["link", "add", env.wgIf, "type", "wireguard"]);
-  const conf = `[Interface]\nPrivateKey = ${(await readFile(WG_KEY, "utf8")).trim()}\nListenPort = ${env.wgPort}\n\n${renderWgPeers(d)}`;
+  const conf = `[Interface]\nPrivateKey = ${(await keyOf(WG_KEY)).priv}\nListenPort = ${env.wgPort}\n\n${renderWgPeers(d)}`;
   const f = `${STATE_DIR}/wg.conf`;
   await writeFile(f, conf, { mode: 0o600 });
   await sh("wg", ["syncconf", env.wgIf, f]);
@@ -125,11 +170,13 @@ async function apply(d: Desired) {
 
   await syncRoutes(d);
   await syncWg(d).catch((e) => console.error("wg", String(e)));
-  const nft = renderNft(env, d, next);
+  await syncUplink(d).catch((e) => console.error("uplink", String(e)));
+  // 엣지를 쓰면 바깥 트래픽은 aude-up 으로 들고 난다
+  const nft = renderNft(d.uplink ? { ...env, wan: UP_IF } : env, d, next);
   if (nft !== lastNft) { await sh("nft", ["-f", "-"], nft); lastNft = nft; last.clear(); }
   bound = next;
 
-  const bird = renderBird(env, d);
+  const bird = d.uplink ? null : renderBird(env, d);
   if (bird) {
     const cur = await readFile(BIRD_FILE, "utf8").catch(() => "");
     if (cur !== bird) { await writeFile(BIRD_FILE, bird, { mode: 0o600 }); await sh("birdc", ["configure"]).catch((e) => console.error("bird", String(e))); }
@@ -180,12 +227,51 @@ async function tick() {
   await apply(d).catch((e) => console.error("적용 실패", String(e)));
   const pub = d.tunnels.pool.length ? await wgPublicKey().catch(() => null) : null;
   const host = E.WG_ENDPOINT_HOST;
-  await panel("POST", "/api/node/ipv6", { ...(await counters()), ...(pub ? { wgPublicKey: pub } : {}), ...(pub && host ? { wgEndpoint: `${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${env.wgPort}` } : {}) })
+  // 엣지 공개키는 엣지가 붙기 전에도 알려야 한다 (엣지 설정에 이 노드가 들어가야 터널이 생긴다)
+  const up = (d.local.length || d.tunnels.pool.length) ? await keyOf(UP_KEY).catch(() => null) : null;
+  await panel("POST", "/api/node/ipv6", { ...(await counters()), ...(pub ? { wgPublicKey: pub } : {}), ...(pub && host ? { wgEndpoint: `${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${env.wgPort}` } : {}),
+    ...(up ? { upPublicKey: up.pub } : {}), ...(d.uplink ? { upHandshakeAt: await upHandshake() } : {}) })
     .catch((e) => console.error("보고 실패", String(e)));
+}
+
+// ── 엣지 ──
+let lastEdgeNft = "";
+async function edgeTick() {
+  let d: EdgeDesired;
+  try {
+    d = await panel<EdgeDesired>("GET", "/api/node/ipv6/edge");
+    await writeFile(`${STATE_DIR}/edge.json`, JSON.stringify(d));
+  } catch (e) {
+    console.error("설정 받기 실패, 저장해 둔 설정을 씀:", String(e));
+    d = JSON.parse(await readFile(`${STATE_DIR}/edge.json`, "utf8").catch(() => "null"));
+    if (!d) return;
+  }
+  const key = await keyOf(UP_KEY);
+  try {
+    await quiet("sysctl", ["-qw", "net.ipv6.conf.all.forwarding=1"]);
+    await wgLink(UP_IF, renderEdgeWg(key.priv, env.wgPort, d));
+    // 노드에 맡긴 대역은 터널로, 그 밖의 대역 안 주소는 버린다
+    const want = new Map<string, string[]>();
+    for (const b of d.announce) want.set(b, ["unreachable", b]);
+    for (const p of d.peers) for (const n of p.prefixes) want.set(n, [n, "dev", UP_IF]);
+    const prevFile = `${STATE_DIR}/edge-routes.json`;
+    const prev: string[] = JSON.parse(await readFile(prevFile, "utf8").catch(() => "[]"));
+    for (const r of prev) if (!want.has(r)) await quiet("ip", ["-6", "route", "del", r]);
+    for (const args of want.values()) await sh("ip", ["-6", "route", "replace", ...args]).catch((e) => console.error("route", args.join(" "), String(e)));
+    await writeFile(prevFile, JSON.stringify([...want.keys()]));
+    const nft = renderEdgeNft(env, UP_IF, d);
+    if (nft !== lastEdgeNft) { await sh("nft", ["-f", "-"], nft); lastEdgeNft = nft; }
+    const bird = renderBird(env, d);
+    if (bird) {
+      const cur = await readFile(BIRD_FILE, "utf8").catch(() => "");
+      if (cur !== bird) { await writeFile(BIRD_FILE, bird, { mode: 0o600 }); await sh("birdc", ["configure"]).catch((e) => console.error("bird", String(e))); }
+    }
+  } catch (e) { console.error("적용 실패", String(e)); }
+  await panel("POST", "/api/node/ipv6/edge", { publicKey: key.pub }).catch((e) => console.error("보고 실패", String(e)));
 }
 
 await mkdir(STATE_DIR, { recursive: true });
 for (;;) {
-  await tick().catch((e) => console.error(e));
+  await (ROLE === "edge" ? edgeTick() : tick()).catch((e) => console.error(e));
   await new Promise((r) => setTimeout(r, INTERVAL));
 }

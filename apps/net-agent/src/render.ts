@@ -4,6 +4,8 @@ export type Rule = { action: "allow" | "deny"; proto: "tcp" | "udp" | "any"; por
 export type Desired = {
   version: string;
   announce: string[];
+  /** 엣지로 가는 길 (집 서버 → 엣지 → 인터넷) */
+  uplink: { publicKey: string; endpoint: string; edge: string } | null;
   local: string[];
   docker: string | null;
   tunnels: { pool: string[]; peers: { publicKey: string; cidr: string; rules: Rule[] }[] };
@@ -101,7 +103,10 @@ export function renderNft(env: Env, d: Desired, bound: Bound[]): string {
   return L.join("\n") + "\n";
 }
 
-export function renderBird(env: Env, d: Desired): string | null {
+/** 엣지가 받는 설정 */
+export type EdgeDesired = { version: string; announce: string[]; peers: { node: string; publicKey: string; prefixes: string[] }[] };
+
+export function renderBird(env: Env, d: { announce: string[] }): string | null {
   if (!env.bgp || !d.announce.length) return null;
   const b = env.bgp;
   if (!/^\d+$/.test(b.localAs) || !/^\d+$/.test(b.peerAs)) throw new Error("bad AS");
@@ -132,6 +137,40 @@ export function renderWgPeers(d: Desired): string {
     out.push("[Peer]", `PublicKey = ${p.publicKey}`, `AllowedIPs = ${c(p.cidr)}`, "");
   }
   return out.join("\n");
+}
+
+const ENDPOINT_RE = /^(\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+):\d{2,5}$/;
+
+/** 노드 → 엣지 터널. 집 서버는 공유기 뒤에 있을 수 있어서 노드가 먼저 붙고 25초마다 신호를 보낸다 */
+export function renderUplinkWg(privateKey: string, u: NonNullable<Desired["uplink"]>): string {
+  if (!KEY_RE.test(u.publicKey)) throw new Error("bad edge key");
+  if (!ENDPOINT_RE.test(u.endpoint)) throw new Error(`bad endpoint ${u.endpoint}`);
+  return `[Interface]\nPrivateKey = ${privateKey}\n\n[Peer]\nPublicKey = ${u.publicKey}\nEndpoint = ${u.endpoint}\nAllowedIPs = ::/0\nPersistentKeepalive = 25\n`;
+}
+
+/** 엣지 → 노드들. 노드마다 맡긴 대역만 받는다 (그 밖의 출발 주소는 WireGuard 가 버린다) */
+export function renderEdgeWg(privateKey: string, port: number, d: EdgeDesired): string {
+  const out = [`[Interface]`, `PrivateKey = ${privateKey}`, `ListenPort = ${Math.trunc(port)}`, ""];
+  for (const p of d.peers) {
+    if (!KEY_RE.test(p.publicKey) || !p.prefixes.length) continue;
+    out.push("[Peer]", `# ${p.node.replace(/[\r\n]/g, " ").slice(0, 40)}`, `PublicKey = ${p.publicKey}`, `AllowedIPs = ${p.prefixes.map(c).join(", ")}`, "");
+  }
+  return out.join("\n");
+}
+
+/** 엣지 방화벽: 인터넷 ⇄ 노드 대역만 넘기고, 터널 MTU 에 맞춰 TCP 크기를 줄인다 */
+export function renderEdgeNft(env: Env, upIf: string, d: EdgeDesired): string {
+  const wan = i(env.wan), up = i(upIf);
+  const nets = [...new Set(d.peers.flatMap((p) => p.prefixes))].map(c);
+  const set = nets.length ? `{ ${nets.join(", ")} }` : null;
+  const L = ["table ip6 aude6edge", "delete table ip6 aude6edge", "table ip6 aude6edge {",
+    "  chain fwd {", "    type filter hook forward priority filter - 10; policy accept;",
+    `    oifname "${up}" tcp flags syn tcp option maxseg size set rt mtu`,
+    `    iifname "${up}" tcp flags syn tcp option maxseg size set rt mtu`,
+    "    ct state established,related accept", "    ct state invalid drop", "    meta l4proto ipv6-icmp accept"];
+  if (set) L.push(`    iifname "${wan}" oifname "${up}" ip6 daddr ${set} accept`, `    iifname "${up}" oifname "${wan}" ip6 saddr ${set} accept`);
+  L.push(`    iifname "${up}" drop`, `    oifname "${up}" drop`, "  }", "}");
+  return L.join("\n") + "\n";
 }
 
 /** docker inspect 의 Ports 값 → 열린 포트 */

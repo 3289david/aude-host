@@ -161,6 +161,9 @@ export const nodes = pgTable("nodes", {
   /** 이 노드 WireGuard 의 공개 키와 접속 주소 (에이전트가 보고) */
   wgPublicKey: text("wg_public_key"),
   wgEndpoint: text("wg_endpoint"),
+  /** 엣지로 가는 WireGuard 공개키 */
+  ip6UpKey: text("ip6_up_key"),
+  ip6UpAt: ts("ip6_up_at"),
   createdAt: createdAt(),
 });
 
@@ -1448,11 +1451,30 @@ export const ip6Prefixes = pgTable("ip6_prefixes", {
   parentId: text("parent_id"),
   nodeId: text("node_id").references(() => nodes.id, { onDelete: "set null" }),
   purpose: text("purpose").notNull().default("block"),
-  /** 이 노드에서 BGP 로 알린다 */
+  /** BGP 로 알린다 (통째 대역만. 엣지가 있으면 엣지가, 없으면 노드가) */
   announce: boolean("announce").notNull().default(false),
+  /** 통째 대역을 인터넷에 알리는 엣지 (집 서버 → 엣지 → 인터넷) */
+  edgeId: text("edge_id"),
   label: text("label"),
   createdAt: createdAt(),
 }, (tb) => [index("ip6_prefixes_node").on(tb.nodeId)]);
+
+/**
+ * IPv6 엣지: BGP 를 받는 VPS. 통째 대역을 인터넷에 알리고, 집 서버(노드)들과 WireGuard 로 이어져
+ * 노드에 맡긴 대역을 그 노드로 보낸다. 집 서버는 공인 IPv6 이 없어도 되고, 나가는 IPv6 도 엣지를 거친다.
+ */
+export const ip6Edges = pgTable("ip6_edges", {
+  id: id(),
+  name: text("name").notNull(),
+  /** 에이전트 서명 키 */
+  secret: text("secret").notNull(),
+  /** 노드가 붙을 주소 (공인 IPv4 또는 IPv6) */
+  host: text("host").notNull(),
+  port: integer("port").notNull().default(51821),
+  publicKey: text("public_key"),
+  lastSeenAt: ts("last_seen_at"),
+  createdAt: createdAt(),
+});
 
 export type Ip6Rule = { action: "allow" | "deny"; proto: "tcp" | "udp" | "any"; ports: string; from: string; note?: string };
 

@@ -4,7 +4,9 @@
 // 흐름
 //  1) 관리자가 받은 대역(/48 등)을 넣고 노드마다 servers(/64 이상) · docker(/64) · tunnels 대역으로 나눈다.
 //  2) 서버를 만들면 그 노드의 servers 대역에서 무작위 주소 하나를 준다. 서버를 지우면 돌려받는다.
-//  3) 노드의 aude-net 에이전트가 1분마다 desiredState 를 받아 nftables · 라우팅 · BGP · WireGuard 를 맞추고 트래픽을 보고한다.
+//  3) 노드의 aude-net 에이전트가 1분마다 desiredState 를 받아 nftables · 라우팅 · WireGuard 를 맞추고 트래픽을 보고한다.
+//  4) 엣지(BGP 를 받는 VPS)가 통째 대역을 인터넷에 알리고, 노드마다 WireGuard 로 이어 맡긴 대역을 보낸다.
+//     집 서버 → 엣지 → 인터넷. 집 서버는 공인 IPv6 이 없어도 되고 집 주소도 드러나지 않는다 (Audefend 게이트웨이와 같은 꼴).
 import { randomBytes, generateKeyPairSync } from "node:crypto";
 import { resolve6 } from "node:dns/promises";
 import { db, t, eq, and, inArray, isNull, isNotNull, sql, desc, gte, count } from "@aude/db";
@@ -32,6 +34,96 @@ const TUNNEL_LEN = 64;
 const AGENT_FRESH_MS = 10 * 60_000;
 
 const rand = (n: number) => new Uint8Array(randomBytes(n));
+
+// ───────────── 엣지 (집 서버 → 엣지 → 인터넷) ─────────────
+type EdgeRow = typeof t.ip6Edges.$inferSelect;
+const WG_KEY_RE = /^[A-Za-z0-9+/]{43}=$/;
+const EDGE_HOST_RE = /^([a-z0-9-]+\.)+[a-z]{2,}$|^\d{1,3}(\.\d{1,3}){3}$|^[0-9a-f:]+$/i;
+export const endpointOf = (e: { host: string; port: number }) => `${e.host.includes(":") ? `[${e.host}]` : e.host}:${e.port}`;
+
+/** 대역의 맨 위(통째 대역)까지 올라간다 */
+async function rootOf(p: PrefixRow, all?: PrefixRow[]): Promise<PrefixRow> {
+  const rows = all ?? await db.select().from(t.ip6Prefixes);
+  let cur = p;
+  for (let i = 0; i < 16 && cur.parentId; i++) { const up = rows.find((r) => r.id === cur.parentId); if (!up) break; cur = up; }
+  return cur;
+}
+/** 노드가 붙을 엣지: 맡은 대역이 나온 통째 대역의 엣지 */
+async function edgeOfNode(prefixes: PrefixRow[]): Promise<EdgeRow | null> {
+  if (!prefixes.length) return null;
+  const all = await db.select().from(t.ip6Prefixes);
+  for (const p of prefixes) {
+    const root = await rootOf(p, all);
+    if (root.edgeId) { const e = await db.query.ip6Edges.findFirst({ where: eq(t.ip6Edges.id, root.edgeId) }); if (e) return e; }
+  }
+  return null;
+}
+
+export async function listEdges() {
+  const rows = await db.select().from(t.ip6Edges).orderBy(t.ip6Edges.createdAt);
+  const blocks = await db.select({ id: t.ip6Prefixes.id, cidr: t.ip6Prefixes.cidr, edgeId: t.ip6Prefixes.edgeId }).from(t.ip6Prefixes).where(isNotNull(t.ip6Prefixes.edgeId));
+  return rows.map(({ secret: _s, ...e }) => ({ ...e, endpoint: endpointOf(e), live: !!e.lastSeenAt && Date.now() - e.lastSeenAt.getTime() < AGENT_FRESH_MS, blocks: blocks.filter((b) => b.edgeId === e.id).map((b) => b.cidr) }));
+}
+
+/** 엣지 추가: 설치할 때 넣을 키는 지금 한 번만 돌려준다 */
+export async function addEdge(input: { name: string; host: string; port?: number }, actorId: string) {
+  const host = input.host.trim().replace(/^\[|\]$/g, "").toLowerCase();
+  if (!EDGE_HOST_RE.test(host)) throw new Error("엣지의 공인 IP 나 주소를 넣어 주세요.");
+  const port = input.port ?? 51821;
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("포트는 1024~65535 사이로 넣어 주세요.");
+  const secret = randomBytes(32).toString("hex");
+  const [row] = await db.insert(t.ip6Edges).values({ name: input.name.trim().slice(0, 40) || "엣지", host, port, secret }).returning();
+  await logActivity({ userId: actorId, action: "ipv6.edge_added", meta: { name: row!.name, host } });
+  return { id: row!.id, secret };
+}
+
+export async function deleteEdge(id: string, actorId: string) {
+  const used = await db.select({ id: t.ip6Prefixes.id }).from(t.ip6Prefixes).where(eq(t.ip6Prefixes.edgeId, id));
+  if (used.length) throw new Error("이 엣지에 맡긴 대역을 먼저 다른 엣지로 옮기거나 풀어 주세요.");
+  await db.delete(t.ip6Edges).where(eq(t.ip6Edges.id, id));
+  await logActivity({ userId: actorId, action: "ipv6.edge_deleted", meta: { id } });
+}
+
+/** 통째 대역을 엣지에 맡긴다 (null 이면 노드가 직접 알린다) */
+export async function setBlockEdge(prefixId: string, edgeId: string | null, actorId: string) {
+  const p = await db.query.ip6Prefixes.findFirst({ where: eq(t.ip6Prefixes.id, prefixId) });
+  if (!p || p.parentId) throw new Error("통째 대역만 엣지에 맡길 수 있어요.");
+  if (edgeId && !(await db.query.ip6Edges.findFirst({ where: eq(t.ip6Edges.id, edgeId) }))) throw new Error("엣지를 찾을 수 없어요.");
+  await db.update(t.ip6Prefixes).set({ edgeId, ...(edgeId ? { announce: true } : {}) }).where(eq(t.ip6Prefixes.id, prefixId));
+  await logActivity({ userId: actorId, action: "ipv6.block_edge", meta: { cidr: p.cidr, edgeId } });
+}
+
+export type EdgeState = {
+  version: string;
+  /** BGP 로 알릴 통째 대역 */
+  announce: string[];
+  /** 이어진 노드: 이 대역들을 그 노드로 보낸다 */
+  peers: { node: string; publicKey: string; prefixes: string[] }[];
+};
+
+export async function edgeState(edgeId: string): Promise<EdgeState> {
+  const all = await db.select().from(t.ip6Prefixes);
+  const blocks = all.filter((p) => !p.parentId && p.edgeId === edgeId);
+  const under = new Set(blocks.map((b) => b.id));
+  const byNode = new Map<string, string[]>();
+  for (const p of all) {
+    if (!p.nodeId || p.purpose === "block") continue;
+    const root = await rootOf(p, all);
+    if (!under.has(root.id)) continue;
+    byNode.set(p.nodeId, [...(byNode.get(p.nodeId) ?? []), p.cidr]);
+  }
+  const nodes = byNode.size ? await db.select({ id: t.nodes.id, name: t.nodes.name, key: t.nodes.ip6UpKey }).from(t.nodes).where(inArray(t.nodes.id, [...byNode.keys()])) : [];
+  const state = {
+    announce: blocks.filter((b) => b.announce).map((b) => b.cidr),
+    peers: nodes.filter((n) => n.key && WG_KEY_RE.test(n.key)).map((n) => ({ node: n.name, publicKey: n.key!, prefixes: byNode.get(n.id)!.sort() })),
+  };
+  const { createHash } = await import("node:crypto");
+  return { version: createHash("sha256").update(JSON.stringify(state)).digest("hex").slice(0, 16), ...state };
+}
+
+export async function edgeReport(edgeId: string, r: { publicKey?: string }) {
+  await db.update(t.ip6Edges).set({ lastSeenAt: new Date(), ...(r.publicKey && WG_KEY_RE.test(r.publicKey) ? { publicKey: r.publicKey } : {}) }).where(eq(t.ip6Edges.id, edgeId));
+}
 
 // ───────────── 대역 (관리자) ─────────────
 
@@ -273,6 +365,8 @@ export async function tunnelConfig(tun: TunnelRow): Promise<string> {
 export type DesiredState = {
   version: string;
   announce: string[];
+  /** 엣지로 가는 길. 있으면 노드는 BGP 를 하지 않고, 맡은 대역의 들고 나는 트래픽이 모두 이 터널로 간다 */
+  uplink: { publicKey: string; endpoint: string; edge: string } | null;
   local: string[];
   docker: string | null;
   tunnels: { pool: string[]; peers: { publicKey: string; cidr: string; rules: Ip6Rule[] }[] };
@@ -285,8 +379,10 @@ export async function desiredState(nodeId: string): Promise<DesiredState> {
   const ids = prefixes.map((p) => p.id);
   const addrs = ids.length ? await db.select({ a: t.ip6Addresses, s: t.servers }).from(t.ip6Addresses).leftJoin(t.servers, eq(t.servers.id, t.ip6Addresses.serverId)).where(inArray(t.ip6Addresses.prefixId, ids)) : [];
   const peers = await db.select().from(t.ip6Tunnels).where(eq(t.ip6Tunnels.nodeId, nodeId));
+  const edge = await edgeOfNode(prefixes);
   const state: Omit<DesiredState, "version"> = {
-    announce: prefixes.filter((p) => p.announce).map((p) => p.cidr),
+    announce: edge ? [] : prefixes.filter((p) => p.announce).map((p) => p.cidr),
+    uplink: edge?.publicKey ? { publicKey: edge.publicKey, endpoint: endpointOf(edge), edge: edge.name } : null,
     local: prefixes.filter((p) => p.purpose === "servers").map((p) => p.cidr),
     docker: prefixes.find((p) => p.purpose === "docker")?.cidr ?? null,
     tunnels: { pool: prefixes.filter((p) => p.purpose === "tunnels").map((p) => p.cidr), peers: peers.map((p) => ({ publicKey: p.publicKey, cidr: p.cidr, rules: p.rules })) },
@@ -301,6 +397,10 @@ export async function desiredState(nodeId: string): Promise<DesiredState> {
 
 export type AgentReport = {
   wgPublicKey?: string;
+  /** 엣지로 가는 WireGuard 공개키 */
+  upPublicKey?: string;
+  /** 엣지와 마지막으로 주고받은 때 (초) */
+  upHandshakeAt?: number;
   wgEndpoint?: string;
   /** 지난 보고 이후 늘어난 바이트 (주소별) */
   addresses?: { address: string; rx: number; tx: number; conns: number }[];
@@ -314,6 +414,8 @@ export async function applyReport(nodeId: string, r: AgentReport) {
   const set: Partial<typeof t.nodes.$inferInsert> = { ip6AgentAt: now };
   if (r.wgPublicKey && /^[A-Za-z0-9+/]{43}=$/.test(r.wgPublicKey)) set.wgPublicKey = r.wgPublicKey;
   if (r.wgEndpoint && /^[\w.:\[\]-]{3,80}:\d{2,5}$/.test(r.wgEndpoint)) set.wgEndpoint = r.wgEndpoint;
+  if (r.upPublicKey && WG_KEY_RE.test(r.upPublicKey)) set.ip6UpKey = r.upPublicKey;
+  if (r.upHandshakeAt && r.upHandshakeAt > 0) set.ip6UpAt = new Date(r.upHandshakeAt * 1000);
   await db.update(t.nodes).set(set).where(eq(t.nodes.id, nodeId));
   const hour = hourOf(now);
   for (const a of (r.addresses ?? []).slice(0, 5000)) {
