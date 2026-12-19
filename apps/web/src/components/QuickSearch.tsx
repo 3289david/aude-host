@@ -21,7 +21,7 @@ const PAGES: Item[] = [
   { label: "AI 서버 상담", href: "/advisor", group: "화면" },
   { label: "고객지원", sub: "채팅 · 문의", href: "/support", group: "화면" },
   { label: "서버 주소", sub: "무료 주소 · 웹사이트 연결", href: "/sites", group: "화면" },
-  { label: "문자로 서버 관리", sub: "070 대표번호로 문자", href: "/account?tab=phone", group: "화면" },
+  { label: "문자로 서버 관리", sub: "등록한 번호로 문자 보내기", href: "/phone", group: "화면" },
   { label: "계정", href: "/account", group: "화면" },
   { label: "보안", sub: "비밀번호 · 2단계 인증 · 패스키 · 알림 메일", href: "/account?tab=security", group: "화면" },
   { label: "결제 내역", sub: "거래명세서 · 현금영수증", href: "/account?tab=pay", group: "화면" },

@@ -1231,18 +1231,32 @@ export const mailSends = pgTable("mail_sends", {
 }, (tb) => [index("mail_sends_zone").on(tb.zoneId, tb.createdAt)]);
 
 // ───────────── 070 전화로 서버 관리 ─────────────
-export const phoneAccess = pgTable("phone_access", {
-  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
-  /** 거는 번호(발신번호) 해시. 같은 번호는 한 계정만 */
-  phoneHash: text("phone_hash").notNull(),
-  phoneLast4: text("phone_last4").notNull(),
-  /** 전화로 누르는 비밀번호(숫자 6자리) 해시 */
-  pinHash: text("pin_hash").notNull(),
+/** 문자 관리용 휴대폰 번호. 번호마다 070 으로 인증 문자를 보내 등록하고, 번호마다 할 수 있는 일과 서버를 따로 정한다 */
+export type PhonePerms = { view: boolean; power: boolean; console: boolean; backup: boolean };
+export const phoneLines = pgTable("phone_lines", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** 보내는 번호 해시. 인증 전에는 null. 같은 번호는 한 계정에만 */
+  phoneHash: text("phone_hash"),
+  phoneLast4: text("phone_last4"),
+  label: text("label").notNull(),
+  /** 인증 문자에 넣을 코드 해시 (등록 중일 때만) */
+  verifyHash: text("verify_hash"),
+  verifyUntil: ts("verify_until"),
+  verifiedAt: ts("verified_at"),
   enabled: boolean("enabled").notNull().default(true),
-  failed: integer("failed").notNull().default(0),
-  lockedUntil: ts("locked_until"),
+  perms: jsonb("perms").$type<PhonePerms>().notNull(),
+  /** null 이면 내가 다룰 수 있는 모든 서버 */
+  serverIds: jsonb("server_ids").$type<string[] | null>(),
+  /** 바꾸는 명령은 답장으로 받은 확인 코드를 한 번 더 보내야 실행 */
+  confirm: boolean("confirm").notNull().default(true),
+  /** 서버 이름을 빼고 보냈을 때 쓸 서버 */
+  defaultServerId: text("default_server_id"),
+  /** 확인을 기다리는 명령 하나 */
+  pending: jsonb("pending").$type<{ codeHash: string; until: number; action: string; serverId: string; arg?: string; tries: number } | null>(),
+  lastUsedAt: ts("last_used_at"),
   createdAt: createdAt(),
-}, (tb) => [uniqueIndex("phone_access_phone").on(tb.phoneHash)]);
+}, (tb) => [uniqueIndex("phone_lines_phone").on(tb.phoneHash), index("phone_lines_user").on(tb.userId)]);
 
 export const phoneCalls = pgTable("phone_calls", {
   id: id(),
@@ -1251,6 +1265,9 @@ export const phoneCalls = pgTable("phone_calls", {
   action: text("action").notNull(),
   serverId: text("server_id"),
   result: text("result").notNull(),
+  lineId: text("line_id"),
+  /** 보낸 명령 (숫자는 가린 것) */
+  detail: text("detail"),
   createdAt: createdAt(),
 }, (tb) => [index("phone_calls_user").on(tb.userId, tb.createdAt)]);
 

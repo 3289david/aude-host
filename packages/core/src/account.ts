@@ -43,7 +43,7 @@ export async function deleteAccount(userId: string) {
   await db.delete(t.apiTokens).where(eq(t.apiTokens.userId, userId));
   await db.delete(t.userCerts).where(eq(t.userCerts.userId, userId));
   await db.delete(t.userBackupCodes).where(eq(t.userBackupCodes.userId, userId));
-  await db.delete(t.phoneAccess).where(eq(t.phoneAccess.userId, userId));
+  await db.delete(t.phoneLines).where(eq(t.phoneLines.userId, userId));
   await db.delete(t.identityConsents).where(eq(t.identityConsents.userId, userId));
   await db.delete(t.identityGrants).where(eq(t.identityGrants.userId, userId));
   await db.delete(t.workspaceMembers).where(eq(t.workspaceMembers.userId, userId));
