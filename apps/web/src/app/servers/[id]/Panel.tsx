@@ -56,7 +56,7 @@ function useLiveState(id: string, on: boolean) {
 }
 
 const day = (d: string) => new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
-type Net = { allocations: { ip: string; port: number; is_default: boolean }[]; domains: { hostname: string }[]; connectHost?: string; publicIp: string | null };
+type Net = { allocations: { ip: string; port: number; is_default: boolean }[]; domains: { hostname: string; type: string }[]; connectHost?: string; publicIp: string | null; needsPort?: boolean };
 
 export function Panel({ id, back }: { id: string; back: { href: string; label: string } }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
@@ -67,11 +67,20 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const [sub, setSub] = useState<Record<string, string>>({});
   useEffect(() => {
     const q = new URLSearchParams(location.search), t = q.get("tab"), sb = q.get("sub");
-    if (t) { setMain(t); if (sb) setSub((x) => ({ ...x, [t]: sb })); }
+    // 예전 주소: ?tab=shield · ?tab=players · ?tab=world · sub=ipv6 · sub=schedules
+    const OLD: Record<string, [string, string?]> = { shield: ["settings", "shield"], players: ["game", "players"], world: ["game", sb ?? "rules"] };
+    const SUB: Record<string, string> = { ipv6: "network", schedules: "automation" };
+    if (t) { const [m, x] = OLD[t] ?? [t, sb ? SUB[sb] ?? sb : undefined]; setMain(m); if (x) setSub((v) => ({ ...v, [m]: x })); }
   }, []);
   // 다른 화면(처음이라면 안내 등)에서 메뉴를 열 때: window 에 "aude:goto" { main, sub }
   useEffect(() => {
-    const on = (e: Event) => { const d = (e as CustomEvent<{ main: string; sub?: string }>).detail; setMain(d.main); if (d.sub) setSub((x) => ({ ...x, [d.main]: d.sub! })); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ main: string; sub?: string }>).detail;
+      const OLD: Record<string, [string, string?]> = { shield: ["settings", "shield"], players: ["game", "players"], world: ["game", d.sub ?? "rules"] };
+      const SUB: Record<string, string> = { ipv6: "network", schedules: "automation" };
+      const [m, x] = OLD[d.main] ?? [d.main, d.sub ? SUB[d.sub] ?? d.sub : undefined];
+      setMain(m); if (x) setSub((v) => ({ ...v, [m]: x })); window.scrollTo({ top: 0, behavior: "smooth" });
+    };
     window.addEventListener("aude:goto", on);
     return () => window.removeEventListener("aude:goto", on);
   }, []);
@@ -96,14 +105,14 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
         { id: "telegram", label: "텔레그램", show: p.settings && s.category === "TELEGRAM_BOT", el: (x) => <Telegram {...x} /> },
       ] },
-    { id: "players", label: "플레이어", subs: mc ? [{ id: "players", label: "플레이어", show: p.players, el: (x) => <Players {...x} /> }] : [] },
-    { id: "world", label: "월드", subs: mc ? [
+    // 마인크래프트: 플레이어 · 월드를 한 메뉴로
+    { id: "game", label: "게임", subs: mc ? [
+      { id: "players", label: "플레이어", show: p.players, el: (x) => <Players {...x} /> },
       { id: "rules", label: "게임 규칙", show: p.settings, el: (x) => <GameRules {...x} /> },
       { id: "motd", label: "MOTD · 아이콘", show: p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
       { id: "join", label: "화이트리스트 링크", show: p.players, el: (x) => <JoinLink {...x} /> },
     ] : [] },
-    { id: "shield", label: "보안", subs: [{ id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> }] },
     { id: "settings", label: "설정", subs: [
       // 일반 안에: 이름 · 유지보수 + 상태 페이지 + 디스코드 연동
       { id: "general", label: "일반", show: p.settings, el: (x) => (
@@ -116,10 +125,20 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "startup", label: s.category === "MINECRAFT" ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: s.category !== "MINECRAFT" && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
-      { id: "network", label: "주소 · 포트", show: p.network, el: (x) => <Network {...x} /> },
-      { id: "ipv6", label: "IPv6", show: p.network, el: (x) => <Ipv6 {...x} /> },
-      { id: "automation", label: "자동화", show: p.settings, el: (x) => <Automation {...x} /> },
-      { id: "schedules", label: "예약 작업", show: p.schedules && ptero, el: (x) => <ScheduleTab {...x} /> },
+      // 주소 · 포트 · IPv6 를 한 곳에
+      { id: "network", label: "주소", show: p.network, el: (x) => (
+        <div className="space-y-8">
+          <Network {...x} />
+          <Section title="IPV6"><Ipv6 {...x} /></Section>
+        </div>
+      ) },
+      { id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> },
+      { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => (
+        <div className="space-y-8">
+          {p.settings && <Automation {...x} />}
+          {p.schedules && ptero && <Section title="예약 작업"><ScheduleTab {...x} /></Section>}
+        </div>
+      ) },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },
       // 고급: 외부 프로그램 접속(SFTP · SSH) · 삭제 · 재설치
@@ -138,8 +157,11 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   // 설치가 끝난 서버는 실제로 켜져 있는지를 보여준다
   const [label, dot] = s.status === "ACTIVE" ? (LIVE[live ?? ""] ?? (live ? ["연결 안 됨", "bg-bad"] : ["확인 중", "bg-white/30"])) : STATUS[s.status] ?? [s.status, "bg-muted"];
   const def = net.data?.allocations.find((a) => a.is_default);
-  const addr = net.data?.domains[0]?.hostname ?? (def ? `${net.data?.connectHost ?? net.data?.publicIp ?? def.ip}:${def.port}` : s.lxcIp ?? null);
-  const bedrockAddr = def ? { host: net.data?.connectHost ?? net.data?.publicIp ?? def.ip, port: def.port } : null;
+  // 주소는 늘 이름(name.mine.pub 등)으로만 보여 준다. IP:포트 는 보여 주지 않는다
+  const host = (net.data?.domains.find((d) => d.type === "SUBDOMAIN") ?? net.data?.domains[0])?.hostname ?? null;
+  const addr = host;
+  const addrPort = host && net.data?.needsPort && def ? def.port : undefined;
+  const bedrockAddr = def && host ? { host, port: def.port } : null;
   const bedrockAble = s.category === "MINECRAFT" && s.backend === "PTERODACTYL" && ["paper", "purpur", "spigot", "folia"].includes((s.egg?.variant ?? "").toLowerCase());
   const goBilling = () => { setMain("settings"); setSub((x) => ({ ...x, settings: "billing" })); };
 
@@ -161,7 +183,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
             </div>
             {(addr || bedrockAble) && (
               <div className="mt-4 flex flex-wrap items-stretch gap-2">
-                <Addr label="서버 주소" value={addr} />
+                <Addr label="서버 주소" value={addr} port={addrPort} />
                 {bedrockAble && <Bedrock s={s} addr={bedrockAddr} reload={reload} />}
               </div>
             )}
@@ -173,6 +195,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         </div>
       </header>
 
+      {s.needsEula && s.status === "ACTIVE" && <EulaCard s={s} reload={reload} />}
       {s.status === "EXPIRED" && <Notice>기간이 끝나 멈췄어요. {s.deleteAt ? `${day(s.deleteAt)}까지 ` : ""}<button onClick={goBilling} className="font-bold underline">연장</button>하면 그대로 돌아와요.</Notice>}
       {s.status === "SUSPENDED" && <Notice>운영 정책으로 정지됐어요. 고객지원에 문의해 주세요.</Notice>}
       {s.status === "INSTALL_FAILED" && <Notice>설치에 실패했어요. 고객지원에 문의해 주세요.</Notice>}
@@ -181,7 +204,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       {/* 큰 메뉴와 작은 메뉴(파일·백업 등)를 한 줄에. 설정의 작은 메뉴는 왼쪽 목록으로 */}
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1"><MainNav items={mains.map((m) => ({ id: m.id, label: m.label }))} value={cur.id} onChange={setMain} /></div>
-        {cur.subs.length > 1 && cur.id !== "settings" && cur.id !== "world" && (
+        {cur.subs.length > 1 && cur.id !== "settings" && cur.id !== "game" && (
           <div key={cur.id} className="sub-in flex shrink-0 gap-1 rounded-full border border-line bg-white/[0.03] p-1">
             {cur.subs.map((x) => (
               <button key={x.id} onClick={() => setSub((v) => ({ ...v, [cur.id]: x.id }))}
@@ -193,7 +216,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
 
       {/* 작은 메뉴 (2개 이상일 때만) */}
       <Slide k={cur.id} index={mains.findIndex((m) => m.id === cur.id)}>
-      {(cur.id === "settings" || cur.id === "world") && cur.subs.length > 1 ? (
+      {(cur.id === "settings" || cur.id === "game") && cur.subs.length > 1 ? (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
           <div className="flex gap-1 overflow-x-auto md:flex-col">
             {cur.subs.map((x) => (
@@ -236,7 +259,7 @@ function Power({ s, reload }: Props) {
   const btn = "rounded-full px-5 py-2.5 text-sm font-bold transition disabled:opacity-40";
   return (
     <div className="flex items-center gap-2">
-      <button disabled={off || !!busy} onClick={() => power("start", "켜는 중이에요.")} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>켜기</button>
+      <button disabled={off || !!busy} onClick={() => s.needsEula ? window.dispatchEvent(new Event("aude:eula")) : void power("start", "켜는 중이에요.")} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>켜기</button>
       <button disabled={off || !!busy} onClick={() => setAsk1("restart")} className={cx(btn, "border border-white/20 hover:border-white/50")}>재시작</button>
       <button disabled={off || !!busy} onClick={() => setAsk1("stop")} className={cx(btn, "border border-white/20 hover:border-white/50")}>끄기</button>
       <Modal open={!!ask1} onClose={() => setAsk1(null)} title={ask1 === "stop" ? "서버 끄기" : "서버 다시 켜기"}>
@@ -310,7 +333,7 @@ function Addr({ label, value, port, note }: { label: string; value: string | nul
       <span className="text-xs text-muted">{label}</span>
       {value
         ? <><span className="font-mono text-base font-bold md:text-lg">{value}</span><Copy text={value} /></>
-        : <span className="text-sm text-muted">준비 중</span>}
+        : <span className="text-sm text-muted">주소를 만드는 중이에요</span>}
       {value && port !== undefined && <><span className="text-xs text-muted">포트</span><span className="font-mono text-base font-bold md:text-lg">{port}</span><Copy text={String(port)} /></>}
       {value && note && <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-semibold text-warn">{note}</span>}
     </div>
@@ -330,6 +353,39 @@ function Bedrock({ s, addr, reload }: { s: TabProps["s"]; addr: { host: string; 
       className="rounded-2xl border border-dashed border-line px-4 text-sm font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-50">
       {busy ? "켜는 중…" : "+ 휴대폰 · 콘솔 주소 만들기"}
     </button>
+  );
+}
+
+/** 마인크래프트 EULA: 주인이 한 번 동의하면 eula.txt 를 대신 써 준다 */
+function EulaCard({ s, reload }: Props) {
+  const [open, setOpen] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const { busy, run } = useAction();
+  useEffect(() => { const on = () => setOpen(true); window.addEventListener("aude:eula", on); return () => window.removeEventListener("aude:eula", on); }, []);
+  const agree = (start: boolean) => run("eula", async () => { await api(`/api/servers/${s.id}/eula`, { body: { agree: true, start } }); setOpen(false); await reload(); }, start ? "동의했어요. 서버를 켜는 중이에요." : "동의했어요.");
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-warn/40 bg-warn/10 px-5 py-4">
+        <div className="text-sm"><b>마인크래프트 EULA 에 동의해야 서버를 켤 수 있어요.</b><p className="mt-0.5 text-muted">마인크래프트 서버를 열려면 Mojang 의 최종 사용자 약관에 동의해야 해요. 동의하면 eula.txt 는 저희가 맞춰 둘게요.</p></div>
+        {s.permissions.power && <button onClick={() => setOpen(true)} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">약관 보고 동의하기</button>}
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title="마인크래프트 EULA">
+        <div className="space-y-4 text-sm">
+          <p className="text-muted">서버를 열기 전에 Minecraft 최종 사용자 라이선스 계약(EULA)을 읽어 주세요. 서버로 돈을 벌거나 유료 아이템을 팔 때 지켜야 할 규칙이 들어 있어요.</p>
+          <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener noreferrer" className="inline-block font-semibold text-accent">Minecraft EULA 읽기 ↗</a>
+          <ul className="list-disc space-y-1 pl-5 text-muted">
+            <li>서버 접속권이나 게임에 영향을 주는 아이템을 돈 받고 팔 수 없어요.</li>
+            <li>후원은 받을 수 있지만, 후원했다고 게임에서 더 유리해지면 안 돼요.</li>
+            <li>만 14세 미만은 보호자와 함께 읽어 주세요.</li>
+          </ul>
+          <label className="flex items-start gap-2 rounded-2xl border border-line p-3"><input type="checkbox" className="mt-0.5 accent-[#8b6bff]" checked={checked} onChange={(e) => setChecked(e.target.checked)} /><span>Minecraft EULA 를 읽었고 동의해요.</span></label>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button disabled={!checked || !!busy} onClick={() => void agree(false)} className="rounded-full border border-white/20 px-5 py-2.5 font-bold disabled:opacity-40">동의만 하기</button>
+            <button disabled={!checked || !!busy} onClick={() => void agree(true)} className="rounded-full bg-ok px-5 py-2.5 font-bold text-[#05060a] disabled:opacity-40">동의하고 켜기</button>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }
 

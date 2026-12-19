@@ -1,3 +1,4 @@
+import { needsEula } from "@aude/core/mcEula";
 import { z } from "zod";
 import { db, t, eq } from "@aude/db";
 import { deleteServer, newStatusSlug, deletionDate, EXPIRED_RETENTION_DAYS } from "@aude/core/provisioning";
@@ -28,7 +29,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
     statusSlug: s.statusSlug, statusPublic: s.statusPublic, discordInvite: s.discordInvite,
     staticMode: s.staticMode, autoRestartCrash: s.autoRestartCrash, crashExplain: s.crashExplain, aiAuto: !!s.features?.aiAuto,
     healthcheck: { type: s.healthcheckType, target: s.healthcheckTarget, autoRestart: s.healthcheckAutoRestart, lastOk: s.lastHealthOk, lastAt: s.lastHealthAt },
-    mcLoader: s.mcLoader, bedrock: s.bedrock, botMode: s.botMode, lxcIp: s.lxcIp, sshUser: s.sshUser,
+    mcLoader: s.mcLoader, bedrock: s.bedrock, needsEula: await needsEula(s), botMode: s.botMode, lxcIp: s.lxcIp, sshUser: s.sshUser,
     permissions: Object.fromEntries(perms.map((p) => [p, can(a.role, p)])),
   };
 });

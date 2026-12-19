@@ -358,6 +358,13 @@
       "when": 1797727200000,
       "tag": "0050_ip6_edges",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797730800000,
+      "tag": "0051_mc_eula",
+      "breakpoints": true
     }
   ]
 }

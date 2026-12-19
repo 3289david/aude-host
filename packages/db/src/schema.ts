@@ -311,6 +311,8 @@ export const servers = pgTable("servers", {
   mcLoader: text("mc_loader"),
   /** Bedrock 접속(Geyser): PENDING 설치 대기 → INSTALLED 첫 실행 대기 → ON, 실패면 FAILED, 안 쓰면 null */
   bedrock: text("bedrock"),
+  /** 마인크래프트 EULA 에 주인이 동의한 때. 동의해야 서버를 켤 수 있다 (eula.txt 를 대신 써 준다) */
+  mcEulaAt: timestamp("mc_eula_at", { withTimezone: true }),
   /** 마크 부가 기능 상태: 실시간 지도 · 화이트리스트 신청 링크 */
   features: jsonb("features").$type<ServerFeatures>().notNull().default({}),
   botMode: text("bot_mode"), // 텔레그램: POLLING | WEBHOOK

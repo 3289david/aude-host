@@ -53,7 +53,7 @@ export async function defaultAddress(server: ServerRow): Promise<string | null> 
   if (sd) return connectAddress(await connectKind(server), sd.hostname, ep.port);
   const node = server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, server.nodeId) }) : null;
   const host = server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? purposeHost(server.category) : defaultHost(node);
-  return ep.port ? `${host}:${ep.port}` : host;
+  return host;
 }
 
 /** mc-shield 를 쓰면 마인크래프트(자바) 주소는 실드로 향하게 한다 (MC_SHIELD_IP 설정 시) */
@@ -150,10 +150,9 @@ export async function reissueSubdomain(domainId: string) {
 }
 
 /** 사용자가 게임/프로그램에 입력할 접속 주소 */
-export function connectAddress(kind: ConnectKind, host: string, port: number): string {
-  if (kind === "web") return `https://${host}`;
-  if (SRV_SERVICE[kind] || !port) return host;
-  return `${host}:${port}`;
+/** 보여 줄 접속 주소: 이름만 (포트는 붙이지 않는다. 마크 자바 · 팀스피크는 SRV 로, 그 밖은 포트 칸을 따로 보여 준다) */
+export function connectAddress(kind: ConnectKind, host: string, _port: number): string {
+  return kind === "web" ? `https://${host}` : host;
 }
 
 async function subdomainCount(ownerId: string) {

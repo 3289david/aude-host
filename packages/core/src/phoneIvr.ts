@@ -16,6 +16,7 @@ import { logActivity } from "./activity";
 import { smsAnswer, maskDigits } from "./phoneAi";
 import { remoteBlock } from "./workspaces";
 import { defaultAddress } from "./domains";
+import { needsEula, ensureEulaFile } from "./mcEula";
 
 /** 문자로 서버를 관리하는 대표번호 */
 export const PHONE_NUMBER = "070-5237-0764";
@@ -402,6 +403,10 @@ async function run(user: { id: string; role: "USER" | "ADMIN"; totpEnabled: bool
       await logActivity({ userId: user.id, serverId: sv.id, action: "backup.create", meta });
       await log(user.id, messageId, "backup", "ok", { lineId: line.id, serverId: sv.id });
       return `Audest: ${sv.name} 백업을 시작했어요. 끝나면 대시보드의 백업 탭에서 볼 수 있어요.`;
+    }
+    if (act === "start" || act === "restart") {
+      if (await needsEula(sv)) return `Audest: ${sv.name} 서버는 먼저 대시보드에서 마인크래프트 EULA 에 동의해야 켤 수 있어요.`;
+      await ensureEulaFile(sv);
     }
     await ops.power(sv, act as PowerAction);
     await logActivity({ userId: user.id, serverId: sv.id, action: `power.${act}`, meta });

@@ -1,17 +1,22 @@
 import { db, t, eq } from "@aude/db";
 import { pteroClient } from "@aude/core/pterodactyl";
 import { logActivity } from "@aude/core/activity";
-import { defaultHost } from "@aude/core/domains";
+import { defaultHost, autoSubdomain, connectKind } from "@aude/core/domains";
 import { gatewaysActive } from "@aude/core/shield";
 import { purposeHost } from "@aude/core/shieldEdge";
 import { route, requireServer } from "@/lib/http";
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "network");
-  const domains = await db.select().from(t.domains).where(eq(t.domains.serverId, id));
+  let domains = await db.select().from(t.domains).where(eq(t.domains.serverId, id));
+  // 주소는 이름으로만 보여 준다. 예전에 만든 서버도 처음 열 때 name.mine.pub 를 받는다
+  if (a.server.status === "ACTIVE" && !domains.some((d) => d.type === "SUBDOMAIN") && (await autoSubdomain(a.server).catch(() => null))) domains = await db.select().from(t.domains).where(eq(t.domains.serverId, id));
+  const kind = await connectKind(a.server);
+  // 마크 자바 · 팀스피크는 SRV, 웹은 https 라 포트가 필요 없다. 봇은 들어오는 주소를 쓰지 않는다
+  const needsPort = (kind === "bedrock" || kind === "tcp") && a.server.category !== "DISCORD_BOT" && a.server.category !== "TELEGRAM_BOT";
   const allocations = a.server.backend === "PTERODACTYL" ? await pteroClient.allocations(a.server.pteroIdentifier!) : [];
   const node = a.server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, a.server.nodeId) }) : null;
-  return { allocations, domains, connectHost: a.server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? purposeHost(a.server.category) : defaultHost(node), publicIp: node?.publicIp ?? null, lxcIp: a.server.lxcIp, dedicatedIp: a.server.dedicatedIp, portStart: a.server.portStart, portCount: a.server.portCount, baseDomain: process.env.SUBDOMAIN_BASE ?? null, cnameTarget: process.env.CF_SAAS_CNAME_TARGET ?? null };
+  return { allocations, domains, needsPort, connectHost: a.server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? purposeHost(a.server.category) : defaultHost(node), publicIp: node?.publicIp ?? null, lxcIp: a.server.lxcIp, dedicatedIp: a.server.dedicatedIp, portStart: a.server.portStart, portCount: a.server.portCount, baseDomain: process.env.SUBDOMAIN_BASE ?? null, cnameTarget: process.env.CF_SAAS_CNAME_TARGET ?? null };
 });
 
 export const POST = route<{ id: string }>(async (_req, { id }) => {
