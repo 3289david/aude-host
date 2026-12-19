@@ -12,6 +12,7 @@ import { Name, Tile } from "../Tile";
 import { Overview } from "./Overview";
 import { CacheTab, Crawlers, Https, Ports, SpeedTab } from "./Perf";
 import { Tools } from "./Tools";
+import { Ddns } from "./Ddns";
 
 type Extras = {
   firewall?: { blockIps?: string[]; allowIps?: string[]; blockCountries?: string[]; challengeCountries?: string[]; blockPaths?: string[] };
@@ -22,9 +23,9 @@ type Extras = {
   monitor?: { on: boolean; path?: string; lastOk?: boolean; lastAt?: string; lastMs?: number; lastStatus?: number };
 };
 export type Zone = { id: string; name: string; status: string; nameServers: string[]; purchased: boolean; verifiedAt: string | null; workspaceId: string | null; ownerId: string; expiresAt: string | null; extras: Extras };
-type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "log" | "check" | "https" | "cache" | "crawlers";
+type Tab = "overview" | "care" | "dns" | "security" | "speed" | "redirects" | "mail" | "analytics" | "backup" | "log" | "check" | "https" | "cache" | "crawlers" | "ddns";
 
-const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "log", "mail", "analytics", "check", "https", "cache", "crawlers"];
+const TABS: Tab[] = ["overview", "care", "dns", "security", "speed", "redirects", "backup", "log", "mail", "analytics", "check", "https", "cache", "crawlers", "ddns"];
 
 function Box({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -55,6 +56,7 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
         {tab === "care" && <Care id={id} name={d.name} />}
         {!["overview", "care", "dns"].includes(tab) && !ready && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">네임서버를 바꾼 뒤에 쓸 수 있어요.</p>}
         {tab === "dns" && <Dns id={id} name={d.name} live={ready} locked={!!d.extras.protect} />}
+        {tab === "ddns" && <Ddns id={id} name={d.name} live={ready} />}
         {ready && tab === "security" && <Security z={d} reload={z.reload} />}
         {ready && tab === "log" && <BlockLog id={id} blocked={d.extras.firewall?.blockIps ?? []} block={async (ip) => { await api(`/api/zones/${id}/security`, { method: "PUT", body: { kind: "firewall", ...d.extras.firewall, blockIps: [...(d.extras.firewall?.blockIps ?? []), ip] } }); await z.reload(); }} />}
         {ready && tab === "https" && <Https id={id} />}

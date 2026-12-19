@@ -20,7 +20,7 @@
 }
 
 # 우리 서비스. 손님에게 보이는 인증서는 Cloudflare 가 맡고, Cloudflare 와 이 서버 사이는 Caddy 가 만든 인증서를 쓴다 (SSL 모드: 전체)
-audest.kr, dash.audest.kr, accounts.audest.kr, domain.audest.kr, business.audest.kr, business-dash.audest.kr, docs.audest.kr {
+audest.kr, dash.audest.kr, accounts.audest.kr, domain.audest.kr, business.audest.kr, business-dash.audest.kr, docs.audest.kr, status.audest.kr {
 	tls internal
 	import app
 }

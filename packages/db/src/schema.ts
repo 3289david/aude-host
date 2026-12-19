@@ -1538,3 +1538,17 @@ export const ip6Backups = pgTable("ip6_backups", {
   data: json("data").$type<Record<string, unknown>>().notNull(),
   createdAt: createdAt(),
 }, (tb) => [index("ip6_backups_owner").on(tb.ownerId, tb.createdAt)]);
+
+/** 동적 DNS: 집처럼 IP 가 바뀌는 곳의 주소를 토큰 하나로 맞춘다 (손님 도메인의 이름 하나) */
+export const ddnsHosts = pgTable("ddns_hosts", {
+  id: id(),
+  zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }),
+  hostname: text("hostname").notNull().unique(),
+  tokenHash: text("token_hash").notNull().unique(),
+  recordA: text("record_a"),
+  recordAaaa: text("record_aaaa"),
+  lastIp4: text("last_ip4"),
+  lastIp6: text("last_ip6"),
+  lastAt: timestamp("last_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (tb) => [index("ddns_hosts_zone").on(tb.zoneId)]);

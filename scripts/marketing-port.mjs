@@ -1,4 +1,4 @@
-// 로컬에서 서비스마다 다른 주소를 흉내 낸다: 3001 랜딩 · 3002 계정 · 3003 도메인 · 3004 기업 소개 · 3005 기업 관리 · 3006 API · 3007 가이드 → 모두 3000 으로 넘겨준다.
+// 로컬에서 서비스마다 다른 주소를 흉내 낸다: 3001 랜딩 · 3002 계정 · 3003 도메인 · 3004 기업 소개 · 3005 기업 관리 · 3006 API · 3007 가이드 · 3008 상태 → 모두 3000 으로 넘겨준다.
 // Host 헤더(localhost:3002 등)는 그대로 둬서, 앱이 어느 서비스 요청인지 알아본다.
 import http from "node:http";
 import net from "node:net";
@@ -35,4 +35,5 @@ open(3003, "domain.audest.kr");
 open(3004, "business.audest.kr (소개)");
 open(3005, "business-dash.audest.kr");
 open(3006, "api.audest.kr");
+open(3008, "status.audest.kr");
 open(3007, "docs.audest.kr");

@@ -8,6 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
  *  - domain.audest.kr (DOMAIN_URL): 도메인 (소개와 관리)
  *  - business.audest.kr (BUSINESS_URL): Audest Business 소개와 도입 문의
  *  - business-dash.audest.kr (BUSINESS_DASH_URL): 문의해서 계약한 회사의 관리 화면. 보통 팀의 워크스페이스는 dash 에서
+ *  - status.audest.kr (STATUS_URL): 서비스 상태와 서버마다의 상태 페이지
  *  - docs.audest.kr (DOCS_URL): 사용 가이드 · 자주 묻는 질문 · API 문서. 글 주소는 docs.audest.kr/글이름
  *  - api.audest.kr (API_URL): 공개 API 와 밖에서 부르는 웹훅만
  *  - 그 밖의 호스트: 사용자 웹사이트 (/serve)
@@ -26,7 +27,7 @@ const portOf = (u: string | undefined) => { try { return u ? new URL(u).port : "
 function ownHosts(): Set<string> {
   const set = new Set<string>();
   const e = process.env;
-  for (const u of [e.APP_URL ?? "https://dash.audest.kr", e.MARKETING_URL, e.ACCOUNTS_URL, e.DOMAIN_URL, e.BUSINESS_URL, e.BUSINESS_DASH_URL, e.API_URL, e.DOCS_URL]) { const h = hostOf(u); if (h) set.add(h); }
+  for (const u of [e.APP_URL ?? "https://dash.audest.kr", e.MARKETING_URL, e.ACCOUNTS_URL, e.DOMAIN_URL, e.BUSINESS_URL, e.BUSINESS_DASH_URL, e.API_URL, e.DOCS_URL, e.STATUS_URL]) { const h = hostOf(u); if (h) set.add(h); }
   for (const h of (e.APP_HOSTS ?? "").split(",")) if (h.trim()) set.add(h.trim().toLowerCase());
   return set;
 }
@@ -48,6 +49,8 @@ const products = (): Product[] => [
   { id: "domains", url: () => process.env.DOMAIN_URL, own: /^\/domains(\/|$)/, home: "/about/domains" },
   { id: "business", url: () => process.env.BUSINESS_URL, own: NONE, home: "/about/business" },
   { id: "docs", url: () => process.env.DOCS_URL, own: /^\/(docs|faq)(\/|$)/, home: "/docs" },
+  // 첫 화면이 전체 상태, /status/이름 은 서버 하나의 상태 페이지
+  { id: "status", url: () => process.env.STATUS_URL, own: /^\/status\/[^/]+/, home: "/status" },
   // 워크스페이스의 서버와 도메인도 기업 화면 안에서 연다
   { id: "business", url: () => process.env.BUSINESS_DASH_URL, own: WS, more: /^\/(servers|domains)\/[^/]+/, start: "/workspaces", only: true },
 ];
@@ -130,7 +133,7 @@ function parentDomain(): string | undefined {
 /** api.audest.kr: 토큰으로 부르는 공개 API(/v1)와 밖에서 오는 웹훅만. 로그인 쿠키를 쓰는 화면용 API 는 열지 않는다 */
 function apiHost(req: NextRequest, path: string) {
   const p = path.replace(/^\/api(?=\/)/, "");
-  if (/^\/(v1|webhooks)\//.test(p) || /^\/(phone\/(voice|sms)|mail\/inbound)$/.test(p)) {
+  if (/^\/(v1|webhooks)\//.test(p) || /^\/(phone\/(voice|sms)|mail\/inbound|ddns\/update)$/.test(p)) {
     const u = req.nextUrl.clone(); u.pathname = `/api${p}`;
     const h = new Headers(req.headers); h.delete("cookie");
     return NextResponse.rewrite(u, { request: { headers: h } });

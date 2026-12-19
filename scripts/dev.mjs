@@ -42,7 +42,7 @@ if (!existsSync(envFile)) {
   const sites = resolve(root, ".sites"); mkdirSync(sites, { recursive: true });
   writeFileSync(envFile, [
     `DATABASE_URL=${dbUrl}`, "APP_URL=http://localhost:3000", "MARKETING_URL=http://localhost:3001",
-    "ACCOUNTS_URL=http://localhost:3002", "DOMAIN_URL=http://localhost:3003", "BUSINESS_URL=http://localhost:3004", "BUSINESS_DASH_URL=http://localhost:3005", "API_URL=http://localhost:3006", "DOCS_URL=http://localhost:3007", "S3_URL=http://localhost:3011", `STORAGE_DIR=${resolve(root, ".sites/storage")}`,
+    "ACCOUNTS_URL=http://localhost:3002", "DOMAIN_URL=http://localhost:3003", "BUSINESS_URL=http://localhost:3004", "BUSINESS_DASH_URL=http://localhost:3005", "API_URL=http://localhost:3006", "DOCS_URL=http://localhost:3007", "STATUS_URL=http://localhost:3008", "S3_URL=http://localhost:3011", `STORAGE_DIR=${resolve(root, ".sites/storage")}`,
     `ENCRYPTION_KEY=${randomBytes(32).toString("hex")}`,
     "SUBDOMAIN_BASES=krl.kr,mine.pub", `SITES_DIR=${sites}`, "SITES_CNAME_TARGET=sites.audest.kr",
     "SMTP_HOST=127.0.0.1", `SMTP_PORT=${SMTP_PORT}`, "SMTP_SECURE=false", "SMTP_USER=dev", "SMTP_PASS=dev",

@@ -66,8 +66,7 @@ export function StatusPage(p: TabProps) {
   const { s } = p;
   const { patch } = usePatch(p);
   const [invite, setInvite] = useState(s.discordInvite ?? "");
-  const origin = typeof window !== "undefined" ? location.origin : "";
-  const url = s.statusSlug ? `${origin}/status/${s.statusSlug}` : "";
+  const url = s.statusUrl ?? "";
   return (
     <Folds>
       {s.category === "MINECRAFT" && <ShowcaseCard serverId={s.id} />}
@@ -75,7 +74,7 @@ export function StatusPage(p: TabProps) {
         <Toggle checked={s.statusPublic} onChange={(v) => patch({ statusPublic: v }, v ? "상태 페이지를 공개했어요." : "상태 페이지를 닫았어요.")} label="누구나 볼 수 있게 공개" />
         {s.statusPublic && s.statusSlug && (
           <div className="mt-5 space-y-3 text-sm">
-            <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3"><a className="min-w-0 flex-1 truncate font-mono text-accent hover:underline" href={`/status/${s.statusSlug}`} target="_blank">{url}</a><Copy text={url} /></div>
+            <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3"><a className="min-w-0 flex-1 truncate font-mono text-accent hover:underline" href={url} target="_blank">{url}</a><Copy text={url} /></div>
             {/* GitHub README 용 배지는 개발자 서버(봇 · 앱 · 사이트)에서만 */}
             {s.category !== "MINECRAFT" && <div className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}

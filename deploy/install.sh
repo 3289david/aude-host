@@ -180,6 +180,7 @@ setenv BUSINESS_URL "https://business.${DOMAIN}"
 setenv BUSINESS_DASH_URL "https://business-dash.${DOMAIN}"
 setenv API_URL "https://api.${DOMAIN}"
 setenv DOCS_URL "https://docs.${DOMAIN}"
+setenv STATUS_URL "https://status.${DOMAIN}"
 setenv S3_URL "https://s3.${DOMAIN}"
 setenv STORAGE_DIR "/var/lib/aude/storage"
 setenv SMTP_HOST "mail"
@@ -304,7 +305,7 @@ ok "넣었어요"
 
 # ───────── 9. DNS · Cloudflare ─────────
 # API 토큰(CF_API_TOKEN) 또는 API 키(CF_API_KEY + CF_API_EMAIL) 중 하나. 존 ID 는 DOMAIN 으로 찾는다
-PROXIED="@ dash accounts domain business business-dash api docs s3 agent"
+PROXIED="@ dash accounts domain business business-dash api docs status s3 agent"
 DIRECT="ssh join mail"
 CF_OK=0
 if [ -n "${CF_API_TOKEN:-}" ] || { [ -n "${CF_API_KEY:-}" ] && [ -n "${CF_API_EMAIL:-}" ]; }; then

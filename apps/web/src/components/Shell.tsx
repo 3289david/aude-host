@@ -16,7 +16,7 @@ import { DISCORD_URL, DiscordIcon } from "./Discord";
 import { COMPANY_LINE } from "@/lib/company";
 import { inEnterprise } from "@aude/core/workspaces";
 import { workspaces } from "@/lib/ws";
-import { appUrl, accountsUrl, domainUrl, businessUrl, docsUrl } from "@aude/core/env";
+import { appUrl, accountsUrl, domainUrl, businessUrl, docsUrl, statusUrl } from "@aude/core/env";
 import { SITES, siteId, cameFrom } from "@/lib/where";
 import { SiteSwitcher } from "./SiteSwitcher";
 import { LEGAL_DOCS } from "@/lib/legal";
@@ -177,7 +177,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
           <span>© {new Date().getFullYear()} Lab Audest</span>
           <div className="flex flex-wrap gap-5">
-            {own || id === "account" ? <a href={where.home}>Audest 홈</a> : <><Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/status">서비스 상태</a><a href="/reviews">이용 후기</a><a href="/about">Audest 소개</a><a href={businessUrl("/")}>Audest Business</a><a href="/about/storage">S3 Storage</a><a href={domainUrl("/")}>Audest Domains</a><a href="/about/cloudflare">Cloudflare vs Audest</a><a href="/advisor">AI 서버 상담</a><a href={docsUrl("/faq")}>자주 묻는 질문</a><a href={docsUrl("/")}>사용 가이드</a></>}{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
+            {own || id === "account" ? <a href={where.home}>Audest 홈</a> : <><Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href={statusUrl("/")}>서비스 상태</a><a href="/reviews">이용 후기</a><a href="/about">Audest 소개</a><a href={businessUrl("/")}>Audest Business</a><a href="/about/storage">S3 Storage</a><a href={domainUrl("/")}>Audest Domains</a><a href="/about/cloudflare">Cloudflare vs Audest</a><a href="/advisor">AI 서버 상담</a><a href={docsUrl("/faq")}>자주 묻는 질문</a><a href={docsUrl("/")}>사용 가이드</a></>}{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
           </div>
         </div>
         <p className="mx-auto mt-4 max-w-6xl px-5 text-xs leading-relaxed text-muted/80">{COMPANY_LINE}</p>
