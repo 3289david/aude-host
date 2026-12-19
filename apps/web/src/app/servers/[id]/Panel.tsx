@@ -68,7 +68,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   useEffect(() => {
     const q = new URLSearchParams(location.search), t = q.get("tab"), sb = q.get("sub");
     // 예전 주소: ?tab=shield · ?tab=players · ?tab=world · sub=ipv6 · sub=schedules
-    const OLD: Record<string, [string, string?]> = { shield: ["settings", "shield"], players: ["game", "players"], world: ["game", sb ?? "rules"] };
+    const OLD: Record<string, [string, string?]> = { shield: ["settings", "shield"], players: ["players"], world: ["game", sb ?? "rules"] };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation" };
     if (t) { const [m, x] = OLD[t] ?? [t, sb ? SUB[sb] ?? sb : undefined]; setMain(m); if (x) setSub((v) => ({ ...v, [m]: x })); }
   }, []);
@@ -76,7 +76,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   useEffect(() => {
     const on = (e: Event) => {
       const d = (e as CustomEvent<{ main: string; sub?: string }>).detail;
-      const OLD: Record<string, [string, string?]> = { shield: ["settings", "shield"], players: ["game", "players"], world: ["game", d.sub ?? "rules"] };
+      const OLD: Record<string, [string, string?]> = { shield: ["settings", "shield"], players: ["players"], world: ["game", d.sub ?? "rules"] };
       const SUB: Record<string, string> = { ipv6: "network", schedules: "automation" };
       const [m, x] = OLD[d.main] ?? [d.main, d.sub ? SUB[d.sub] ?? d.sub : undefined];
       setMain(m); if (x) setSub((v) => ({ ...v, [m]: x })); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -105,9 +105,9 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
         { id: "telegram", label: "텔레그램", show: p.settings && s.category === "TELEGRAM_BOT", el: (x) => <Telegram {...x} /> },
       ] },
-    // 마인크래프트: 플레이어 · 월드를 한 메뉴로
+    { id: "players", label: "플레이어", subs: mc ? [{ id: "players", label: "플레이어", show: p.players, el: (x) => <Players {...x} /> }] : [] },
+    // 마인크래프트 월드 설정
     { id: "game", label: "게임", subs: mc ? [
-      { id: "players", label: "플레이어", show: p.players, el: (x) => <Players {...x} /> },
       { id: "rules", label: "게임 규칙", show: p.settings, el: (x) => <GameRules {...x} /> },
       { id: "motd", label: "MOTD · 아이콘", show: p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
