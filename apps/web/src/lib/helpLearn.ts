@@ -58,9 +58,7 @@ sftp -P 포트 사용자@주소
 - 안드로이드: **Termius** 나 **Material Files** 앱
 - 아이폰: **Termius** 앱
 
-앱에서 SFTP 연결을 새로 만들고 같은 정보를 넣으면 돼요.
-
-> 폰으로 고칠 때는 작은 설정 파일만 고치세요. 큰 파일은 컴퓨터가 안전해요.
+SFTP 연결을 만들고 같은 정보를 넣어요.
 ` },
   { slug: "ssh-start", cat: "learn", minutes: 5, title: "SSH로 서버에 들어가기", desc: "터미널로 서버에 들어가 명령을 직접 넣어요.", body: `
 ## 1. 명령어 받기
@@ -107,21 +105,19 @@ sftp -P 포트 사용자@주소
 | \`df -h\` | 저장공간이 얼마나 남았는지 보여 줘요 |
 | \`curl -6 ifconfig.co\` | 내 서버의 IPv6 주소를 보여 줘요 |
 
-> \`rm -rf\` 는 폴더를 통째로 지워요. 무엇을 지우는지 꼭 확인하고 쓰세요. 지우기 전에 **백업** 을 먼저 만들면 안전해요.
+> \`rm -rf\` 는 되돌릴 수 없어요. 먼저 **백업** 하세요.
 ` },
-  { slug: "first-discord-bot", cat: "learn", minutes: 8, title: "처음 만드는 디스코드 봇 (Node.js)", desc: "코드 한 파일로 대답하는 봇을 만들어 24시간 켜 둬요.", body: `
-"안녕" 이라고 하면 "반가워요!" 라고 대답하는 봇을 만들어 봐요.
-
+  { slug: "first-discord-bot", cat: "learn", minutes: 8, title: "디스코드 봇 만들기 (Node.js)", desc: "코드 한 파일로 대답하는 봇을 만들어 24시간 켜 둬요.", body: `
 ## 1. 디스코드에서 봇 만들기
 1. discord.com/developers/applications 에서 **New Application** 을 눌러요.
 2. 왼쪽 **Bot** 메뉴에서 **Reset Token** 을 눌러 토큰을 복사해요.
 3. 같은 화면 아래 **Message Content Intent** 를 켜요.
 4. **OAuth2 → URL Generator** 에서 \`bot\` 을 고르고, 나온 주소로 내 디스코드 서버에 봇을 초대해요.
 
-> 토큰은 봇의 비밀번호예요. 친구에게도, 유튜브 화면에도 보여 주면 안 돼요.
+> 토큰은 남에게 보여 주지 마세요.
 
 ## 2. 서버 만들기
-Audest **주문** 에서 **디스코드 봇** 을 고르고, 언어는 **Node.js** 로 골라요. 무료 서버도 괜찮아요.
+Audest **주문** 에서 **디스코드 봇** 을 고르고, 언어는 **Node.js** 로 골라요.
 
 ## 3. 토큰 넣기
 서버를 열고 **봇 관리 → 봇 연결** 에 복사한 토큰을 붙여 넣어요. 코드에서는 \`process.env.DISCORD_TOKEN\` 으로 꺼내 써요.
@@ -153,7 +149,7 @@ bot.login(process.env.DISCORD_TOKEN);
 \`\`\`
 
 ## 5. 켜기
-**콘솔** 에서 **켜기** 를 눌러요. "켜졌어요!" 가 나오면 성공이에요. 내 디스코드 서버에 "안녕" 이라고 쳐 보세요.
+**콘솔** 에서 **켜기** 를 눌러요. "켜졌어요!" 가 나오면 성공이에요.
 
 ## 안 될 때
 - **Used disallowed intents**: 1단계 3번 Message Content Intent 를 켜요.
@@ -161,7 +157,7 @@ bot.login(process.env.DISCORD_TOKEN);
 - **Cannot find module 'discord.js'**: package.json 이 있는지 보고 다시 켜요.
 ` },
   { slug: "first-python-bot", cat: "learn", minutes: 6, title: "파이썬으로 디스코드 봇 만들기", desc: "discord.py 로 같은 봇을 파이썬으로 만들어요.", body: `
-디스코드 개발자 화면에서 봇을 만드는 방법은 **처음 만드는 디스코드 봇** 1단계와 같아요.
+디스코드 개발자 화면에서 봇을 만드는 방법은 **디스코드 봇 만들기 (Node.js)** 1단계와 같아요.
 
 ## 1. 서버 만들기
 **주문** 에서 **디스코드 봇** 을 고르고 언어를 **Python** 으로 골라요.

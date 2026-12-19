@@ -82,7 +82,7 @@ export type Doc = { slug: string; title: string; desc: string; cat: string; minu
 export type DocCat = { id: string; name: string; img: string };
 
 export const DOC_CATS: DocCat[] = [
-  { id: "learn", name: "처음 배우기", img: "/img/ipv6/guide.webp" },
+  { id: "learn", name: "기초", img: "/img/ipv6/guide.webp" },
   { id: "start", name: "시작하기", img: "/img/order/free.webp" },
   { id: "minecraft", name: "마인크래프트", img: "/img/minecraft.webp" },
   { id: "bots", name: "봇 · 웹사이트", img: "/img/discord-bot.webp" },
@@ -316,15 +316,13 @@ Geyser 를 켜면 **베드락 주소**가 따로 생겨요. 그 주소로 들어
   // 서버 관리
   { slug: "files", cat: "manage", minutes: 2, title: "파일 · SFTP 접속", desc: "브라우저나 프로그램으로 파일을 관리해요.", body: `
 ## 브라우저에서
-'파일' 탭에서 폴더를 만들고, 파일을 올리고, 바로 고칠 수 있어요. 맨 위 '홈'이 서버의 첫 폴더예요.
+'파일' 탭에서 올리고 고쳐요.
 
 ## 프로그램으로 (SFTP)
-큰 파일은 FileZilla 같은 프로그램이 더 빨라요.
-1. '설정 → 고급 → 외부 프로그램 접속'에서 주소 · 포트 · 아이디 · 비밀번호를 확인해요.
-2. 프로그램에 그대로 넣고 접속해요.
+'설정 → 고급 → 외부 프로그램 접속'의 정보를 FileZilla 같은 프로그램에 넣어요. 자세히는 [FileZilla 가이드](/docs/sftp-filezilla).
 
 ## SSH
-같은 곳에 터미널로 바로 접속하는 SSH 명령어도 있어요.
+같은 곳에서 명령어를 받아요. 자세히는 [SSH 가이드](/docs/ssh-start).
 ` },
   { slug: "backups", cat: "manage", minutes: 2, title: "백업 · 복원", desc: "서버마다 백업을 10개까지 만들어요.", body: `
 ## 백업 만들기
