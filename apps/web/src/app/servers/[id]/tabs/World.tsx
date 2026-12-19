@@ -260,7 +260,7 @@ export function AutoSetup({ s }: TabProps) {
   const [title, sub] = a ? STEP[a.state] ?? [a.state, ""] : ["아직 안 했어요", "버튼 한 번으로 필요한 것들을 깔고 설정해요."];
   const have = new Set(a?.installed ?? []);
   const items = [
-    { name: "Bedrock 접속", why: "모바일 · 콘솔도 같은 주소로", on: have.has("Geyser") },
+    { name: "베드락 접속", why: "베드락에서도 들어와요", on: have.has("Geyser") },
     ...d.data.essentials.map((e) => ({ name: e.name, why: e.why, on: have.has(e.name) })),
     { name: "전면 한국어", why: "서버 안내 문구를 한국어로", on: !!d.data.korean },
   ];

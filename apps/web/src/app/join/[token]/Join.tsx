@@ -41,7 +41,7 @@ export function Join({ token }: { token: string }) {
             <h1 className="mt-1 text-center text-2xl font-extrabold">{info.name}</h1>
             {info.bedrock && (
               <div className="mt-6 grid grid-cols-2 gap-2 rounded-full bg-white/5 p-1">
-                {(["java", "bedrock"] as const).map((e) => <button key={e} onClick={() => setEdition(e)} className={cx("rounded-full py-2 text-sm font-semibold transition", edition === e ? "bg-white text-[#05060a]" : "text-white/60")}>{e === "java" ? "Java (PC)" : "Bedrock (모바일 · 콘솔)"}</button>)}
+                {(["java", "bedrock"] as const).map((e) => <button key={e} onClick={() => setEdition(e)} className={cx("rounded-full py-2 text-sm font-semibold transition", edition === e ? "bg-white text-[#05060a]" : "text-white/60")}>{e === "java" ? "자바" : "베드락"}</button>)}
               </div>
             )}
             <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && name.trim().length >= 3) void submit(); }}
