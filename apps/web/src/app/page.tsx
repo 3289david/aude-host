@@ -33,7 +33,7 @@ const ROWS: { slug: string; line: string; href: string; title: string; preset: P
   { slug: "database", line: "DATABASE", href: "/order?mode=pool&line=DATABASE", title: "데이터베이스", preset: "rack" },
 ];
 
-const WORDS = ["무료 마인크래프트 서버를", "24시간 켜진 디스코드 봇을", "데이터베이스를", "나만의 웹사이트를", "친구들과 쓰는 서버를"];
+const WORDS = ["무료 마인크래프트 서버", "24시간 켜진 디스코드 봇", "데이터베이스", "나만의 웹사이트", "친구들과 쓰는 서버"];
 
 const PAGES = ["시작", "무료 서버", "서버 고르기", "AI", "공격 막기", "도메인 · 회사", "후기", "지금 시작"];
 
@@ -54,7 +54,7 @@ export default async function Home() {
         <div className="relative mx-auto max-w-7xl px-5 pb-[26vh] pt-12 text-center md:pt-20">
           <h1 className="fade-up fp-h-xl font-extrabold tracking-tight">
             <span className="block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>
-            <span className="text-grad mt-1 block">누구나 만들 수 있어요</span>
+            <span className="text-grad mt-1 block">누구나 가능한 호스팅</span>
           </h1>
           <p className="fade-up mx-auto mt-6 fp-lead text-white/75">무료로 시작할 수 있고, 만든 서버는 24시간 켜져 있어요.</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -92,7 +92,7 @@ export default async function Home() {
           <div className="mt-5 grid grid-cols-2 gap-3 md:mt-8 md:gap-4 lg:grid-cols-4">
             {ROWS.map((r) => (
               <Link key={r.slug} href={r.href} className="reveal group block overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-1 hover:border-white/25 md:rounded-3xl">
-                <div className="overflow-hidden bg-[#0b0d14]">
+                <div className="overflow-hidden">
                   {photo(r.slug) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img loading="lazy" decoding="async" src={photo(r.slug)!} alt={r.title} className="h-[13svh] w-full object-cover transition duration-500 group-hover:scale-[1.05] md:h-[clamp(120px,18vh,300px)]" />

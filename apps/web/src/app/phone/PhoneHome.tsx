@@ -17,17 +17,13 @@ const PERMS: [keyof Form["perms"], string, string][] = [
   ["console", "콘솔", "로그 보기, 콘솔에 명령 보내기"],
   ["backup", "백업", "지금 백업 만들기"],
 ];
-const COMMANDS: [string, string, string][] = [
-  ["목록", "목록", "다룰 수 있는 서버와 켜짐 · 꺼짐"],
-  ["상태 [서버]", "상태 1", "켜진 시간, CPU, 메모리, 디스크"],
-  ["주소 [서버]", "주소 마크", "접속 주소"],
-  ["켜기 [서버]", "켜기 마크", "끄기 · 재시작 · 강제종료도 같아요"],
-  ["로그 [서버]", "로그 봇", "최근 콘솔 로그 8줄"],
-  ["명령 [서버] 내용", "명령 마크 say 곧 점검해요", "콘솔에 보내고 나온 글을 답장"],
-  ["백업 [서버]", "백업 마크", "지금 백업 만들기"],
-  ["기본 [서버]", "기본 마크", "다음부터 서버 이름을 빼도 돼요"],
-  ["잠금", "잠금", "이 번호를 바로 멈춰요"],
-  ["도움말 [명령]", "도움말 명령", "명령 설명"],
+/** 보낼 수 있는 문자 예시. 말로 보내도 되고 짧은 명령으로 보내도 된다 */
+const EXAMPLES: [string, string][] = [
+  ["마크 서버 켜 줘", "켜기 마크"],
+  ["봇 상태 어때?", "상태 봇"],
+  ["마크에 say 안녕 보내 줘", "명령 마크 say 안녕"],
+  ["최근 로그 보여 줘", "로그"],
+  ["서버 목록", "목록"],
 ];
 
 const permText = (p: Perms) => [p.power && "켜고 끄기", p.console && "콘솔", p.backup && "백업"].filter(Boolean).join(" · ") || "보기만";
@@ -46,7 +42,7 @@ export function PhoneHome({ guide }: { guide: string }) {
       <header className="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">문자로 서버를 관리해요</h1>
-          <p className="mt-2 max-w-xl text-muted">컴퓨터가 없어도 휴대폰 문자로 서버를 켜고 끄고, 로그를 보고, 콘솔에 명령을 보낼 수 있어요. 등록한 번호로 보낸 문자만 받아요.</p>
+          <p className="mt-2 text-muted">하고 싶은 일을 그냥 문자로 보내면 돼요.</p>
         </div>
         <div className="rounded-3xl border border-line bg-white/[0.03] px-6 py-4">
           <div className="text-xs text-muted">문자 보낼 번호</div>
@@ -56,7 +52,7 @@ export function PhoneHome({ guide }: { guide: string }) {
 
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div><h2 className="text-xl font-extrabold">등록한 번호</h2><p className="mt-1 text-sm text-muted">번호마다 할 수 있는 일과 다룰 서버를 따로 정해요. {max}개까지 등록할 수 있어요.</p></div>
+          <h2 className="text-xl font-extrabold">등록한 번호 <span className="text-sm font-normal text-muted">{lines.filter((l) => l.verified).length} / {max}</span></h2>
           <Button disabled={lines.filter((l) => l.verified).length >= max} onClick={() => setAdding(true)}>번호 추가</Button>
         </div>
         {lines.some((l) => l.verified) ? (
@@ -89,22 +85,17 @@ export function PhoneHome({ guide }: { guide: string }) {
         )}
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        {[
-          ["번호로 확인해요", "비밀번호를 외울 필요가 없어요. 등록할 때 그 휴대폰으로 인증 문자를 한 번 보내면 돼요."],
-          ["바꾸는 명령은 한 번 더 확인해요", "켜고 끄거나 명령을 보내면 답장으로 확인 코드 4자리가 와요. 3분 안에 그 코드를 보내야 실행해요."],
-          ["잃어버리면 바로 멈춰요", "다른 휴대폰으로 대시보드에 들어와 끄거나, 그 번호로 '잠금' 을 보내면 바로 멈춰요."],
-        ].map(([h, p]) => <div key={h} className="rounded-3xl border border-line bg-white/[0.02] p-5"><h3 className="font-bold">{h}</h3><p className="mt-1.5 text-sm text-muted">{p}</p></div>)}
-      </section>
-
       <section>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div><h2 className="text-xl font-extrabold">보낼 수 있는 명령</h2><p className="mt-1 text-sm text-muted">[서버] 자리에는 목록의 번호나 서버 이름(앞부분만 써도 돼요)을 넣어요. 서버가 하나면 빼도 돼요.</p></div>
-          <a href={guide} className="text-sm font-semibold text-accent">자세한 사용법 →</a>
+        <div className="mb-4 flex items-end justify-between gap-3"><h2 className="text-xl font-extrabold">이렇게 보내요</h2><a href={guide} className="text-sm font-semibold text-accent">사용법 →</a></div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {EXAMPLES.map(([say, cmd]) => (
+            <div key={say} className="rounded-2xl border border-line bg-white/[0.02] px-4 py-3">
+              <div className="font-semibold">&ldquo;{say}&rdquo;</div>
+              <div className="mt-0.5 text-xs text-muted">짧게: <code>{cmd}</code></div>
+            </div>
+          ))}
         </div>
-        <div className="overflow-hidden rounded-3xl border border-line">
-          <Table head={["명령", "예시", "하는 일"]} rows={COMMANDS.map(([c, e, w]) => [<code key="c" className="font-semibold">{c}</code>, <span key="e" className="inline-flex items-center gap-1.5"><code className="rounded-md bg-black/40 px-2 py-0.5 text-xs">{e}</code></span>, <span key="w" className="text-muted">{w}</span>])} />
-        </div>
+        <p className="mt-3 text-sm text-muted">켜고 끄는 일은 답장으로 온 확인 코드 4자리를 보내야 실행돼요.</p>
       </section>
 
       <section>

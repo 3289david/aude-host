@@ -14,19 +14,6 @@ type Order = { id: string; type: string; status: string; amountKrw: number; crea
 type Msg = { id: string; title: string; body: string; readAt: string | null };
 type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 type Pool = Spec & { id: string; expiresAt: string; used: Spec; servers?: { name: string }[]; autoRenew?: boolean; isOwner?: boolean };
-type Feature = { id: string; state: "on" | "ready" | "soon"; value: string };
-const FEATURES: Record<string, [string, string, string]> = {
-  shield: ["공격 막기", "모든 서버에 추가 요금 없이 들어 있어요.", "/servers"],
-  address: ["자동 주소", "서버마다 이름.mine.pub 주소가 생겨요. 포트를 외우지 않아도 돼요.", "/sites"],
-  ipv6: ["무료 IPv6", "서버마다 자기 주소가 있어서 봇이 남 때문에 막히지 않아요.", "/ipv6"],
-  phone: ["문자로 서버 관리", "휴대폰 문자로 켜고 끄고 로그를 봐요.", "/phone"],
-  storage: ["S3 Storage", "파일과 백업을 올려 두는 저장소예요.", "/storage"],
-  domains: ["도메인", "도메인을 사거나 가진 도메인을 이어요.", "/domains"],
-  ddns: ["동적 DNS", "집 컴퓨터 서버에 내 도메인 이름을 붙여요.", "/domains"],
-  discord: ["디스코드 연동", "디스코드 명령으로 서버를 다뤄요.", "/account?tab=links"],
-  api: ["API", "내 프로그램에서 서버를 만들고 관리해요.", "/account?tab=dev"],
-};
-const STATE: Record<Feature["state"], [string, string]> = { on: ["쓰는 중", "bg-ok/15 text-ok"], ready: ["사용 가능", "bg-accent/15 text-accent"], soon: ["준비 중", "bg-white/10 text-muted"] };
 type Overview = {
   uptime: Record<string, { ratio: number; lastOk: boolean }>;
 };
@@ -50,7 +37,6 @@ export function Dashboard({ name }: { name: string }) {
   const orders = useApi<Order[]>("/api/orders");
   const msgs = useApi<Msg[]>("/api/me/messages");
   const ov = useApi<Overview>("/api/me/overview");
-  const feats = useApi<{ features: Feature[] }>("/api/me/features");
   useEffect(() => { if (me.data?.unreadMessages) void fetch("/api/me/messages", { method: "POST" }); }, [me.data?.unreadMessages]);
 
   const list = servers.data ?? [];
@@ -167,25 +153,6 @@ export function Dashboard({ name }: { name: string }) {
                     <Link href={`/servers/${s.id}`} className="ml-auto rounded-full bg-white px-5 py-2 text-center text-sm font-bold text-[#05060a] transition hover:-translate-y-px">관리하기</Link>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section>
-        <div className="mb-3"><h2 className="text-sm font-semibold tracking-widest text-muted">쓸 수 있는 기능</h2></div>
-        {feats.data && (
-          <div className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {feats.data.features.filter((f) => FEATURES[f.id]).map((f) => {
-              const [title, desc, href] = FEATURES[f.id]!;
-              const [label, tone] = STATE[f.state];
-              return (
-                <Link key={f.id} href={href} className={cx("group rounded-3xl border border-line bg-white/[0.02] p-5 transition hover:border-accent/50", f.state === "soon" && "pointer-events-none opacity-60")}>
-                  <div className="flex items-center justify-between gap-3"><span className="font-bold group-hover:text-accent">{title}</span><span className={cx("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold", tone)}>{label}</span></div>
-                  <p className="mt-1.5 text-sm text-muted">{desc}</p>
-                  <div className="mt-3 text-sm font-semibold">{f.value}</div>
-                </Link>
               );
             })}
           </div>
