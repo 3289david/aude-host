@@ -68,7 +68,7 @@ export function Dashboard({ name }: { name: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4"><h1 className="text-3xl font-extrabold tracking-tight">안녕하세요, {name}님</h1><Link href="/order" className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">서버 받기</Link></div>
+      <div className="flex flex-wrap items-end justify-between gap-4"><h1 className="text-3xl font-extrabold tracking-tight">안녕하세요, {name}님</h1><Link href="/order" className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">구매하기</Link></div>
       {due.length > 0 && (
         <div className="pop-in flex flex-wrap items-center gap-4 rounded-3xl border border-warn/40 bg-warn/10 px-5 py-4">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-warn/20 text-lg text-warn">⏰</span>
