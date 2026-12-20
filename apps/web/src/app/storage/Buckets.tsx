@@ -8,7 +8,7 @@ import { BucketIcon, Head } from "./Head";
 import { size } from "./size";
 
 type B = { name: string; public: boolean; files: number; bytes: number; createdAt: string };
-type D = { buckets: B[]; used: { bytes: number; files: number }; bill: { owed: number; unpaid: boolean; blocked: boolean }; endpoint: string };
+type D = { buckets: B[]; used: { bytes: number; files: number }; bill: { owed: number; unpaid: boolean; blocked: boolean; personal: boolean }; endpoint: string };
 type Col = "name" | "files" | "bytes" | "createdAt";
 export function Buckets() {
   const d = useApi<D>("/api/storage"), { busy, run } = useAction(), [mk, setMk] = useState(false), [f, setF] = useState({ name: "", public: false }), [q, setQ] = useState(""), [sort, setSort] = useState<[Col, 1 | -1]>(["name", 1]);
@@ -19,7 +19,7 @@ export function Buckets() {
   return (
     <div className="mx-auto max-w-6xl">
       <Head endpoint={d.data.endpoint}><Button onClick={() => setMk(true)}>버킷 만들기</Button></Head>
-      {bill.unpaid && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn/40 bg-warn/10 px-5 py-3.5"><span className="text-sm font-semibold">{bill.blocked ? "요금이 밀려서 새 파일을 올릴 수 없어요." : `요금 ${bill.owed.toLocaleString()}원이 밀려 있어요.`}</span><Link href="/points" className="rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a]">포인트 충전</Link></div>}
+      {bill.unpaid && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn/40 bg-warn/10 px-5 py-3.5"><span className="text-sm font-semibold">{bill.blocked ? "요금이 밀려서 새 파일을 올릴 수 없어요." : `요금 ${bill.owed.toLocaleString()}원이 밀려 있어요.`}{!bill.personal && " 워크스페이스 주인이 포인트를 충전하면 돼요."}</span>{bill.personal && <Link href="/points" className="rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a]">포인트 충전</Link>}</div>}
       <dl className="mb-6 grid grid-cols-2 divide-line rounded-2xl border border-line bg-white/[0.02] lg:grid-cols-4 lg:divide-x">
         {[["버킷", `${buckets.length}개`], ["객체", `${used.files.toLocaleString()}개`], ["저장 용량", size(used.bytes)], ["한 달 요금", `${Math.round(monthlyCost(used.bytes)).toLocaleString()}원`]].map(([l, v]) => <div key={l} className="px-5 py-4"><dt className="text-xs text-muted">{l}</dt><dd className="mt-1 text-xl font-extrabold tabular-nums">{v}</dd></div>)}
       </dl>
@@ -44,7 +44,7 @@ export function Buckets() {
             </table>
           </div>)}
       </section>
-      <p className="mt-3 text-xs text-muted">{STORAGE_PRICE.freeGb}GB까지 무료이고, 그다음은 1GB에 한 달 {STORAGE_PRICE.perGb}원이에요.</p>
+      <p className="mt-3 text-xs text-muted">{bill.personal ? `${STORAGE_PRICE.freeGb}GB까지 무료이고, 그다음은 1GB에 한 달 ${STORAGE_PRICE.perGb}원이에요.` : `1GB에 한 달 ${STORAGE_PRICE.perGb}원이고, 워크스페이스 주인의 포인트에서 빠져요.`}</p>
 
       <Modal open={mk} onClose={() => setMk(false)} title="버킷 만들기">
         <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void run("mk", async () => { await api("/api/storage", { body: { do: "bucket", ...f } }); setMk(false); setF({ name: "", public: false }); await d.reload(); }, "만들었어요."); }}>

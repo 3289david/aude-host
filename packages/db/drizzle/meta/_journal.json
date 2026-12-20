@@ -379,6 +379,13 @@
       "when": 1797738000000,
       "tag": "0053_drop_ip6_tunnels",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797824400000,
+      "tag": "0054_storage_workspaces",
+      "breakpoints": true
     }
   ]
 }

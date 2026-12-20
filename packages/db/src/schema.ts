@@ -1426,17 +1426,22 @@ export const storageKeys = pgTable("storage_keys", {
   id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), accessKey: text("access_key").notNull(),
   /** 서명을 확인하려면 원래 값이 있어야 해서 암호화해 둔다 */
   secret: text("secret").notNull(), readOnly: boolean("read_only").notNull().default(false), buckets: text("buckets").array().notNull().default([]), lastUsedAt: ts("last_used_at"), createdAt: createdAt(),
-}, (tb) => [uniqueIndex("storage_keys_access").on(tb.accessKey), index("storage_keys_user").on(tb.userId)]);
+  /** 비어 있으면 만든 사람의 개인 워크스페이스 */
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+}, (tb) => [uniqueIndex("storage_keys_access").on(tb.accessKey), index("storage_keys_user").on(tb.userId), index("storage_keys_ws").on(tb.workspaceId)]);
 export const storageBuckets = pgTable("storage_buckets", {
   id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), name: text("name").notNull(), public: boolean("public").notNull().default(false),
   cors: jsonb("cors").$type<{ origins: string[]; methods: string[] }[]>().notNull().default([]), expireDays: integer("expire_days"), createdAt: createdAt(),
-}, (tb) => [uniqueIndex("storage_buckets_name").on(tb.name), index("storage_buckets_user").on(tb.userId)]);
+  /** 비어 있으면 만든 사람의 개인 워크스페이스. 있으면 그 워크스페이스 멤버가 함께 쓰고, 요금은 워크스페이스 주인의 포인트로 낸다 */
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+}, (tb) => [uniqueIndex("storage_buckets_name").on(tb.name), index("storage_buckets_user").on(tb.userId), index("storage_buckets_ws").on(tb.workspaceId)]);
 /** 이름 순서는 S3 처럼 바이트 순서 (마이그레이션에서 COLLATE "C" 로 색인을 만든다) */
 export const storageObjects = pgTable("storage_objects", { id: id(), bucketId: text("bucket_id").notNull().references(() => storageBuckets.id, { onDelete: "cascade" }), key: text("key").notNull(), size: bigint("size", { mode: "number" }).notNull(), etag: text("etag").notNull(), ...fileMeta, createdAt: createdAt() });
 export const storageUploads = pgTable("storage_uploads", { id: id(), bucketId: text("bucket_id").notNull().references(() => storageBuckets.id, { onDelete: "cascade" }), key: text("key").notNull(), ...fileMeta, createdAt: createdAt() }, (tb) => [index("storage_uploads_bucket").on(tb.bucketId)]);
 export const storageParts = pgTable("storage_parts", { id: id(), uploadId: text("upload_id").notNull().references(() => storageUploads.id, { onDelete: "cascade" }), n: integer("n").notNull(), size: bigint("size", { mode: "number" }).notNull(), etag: text("etag").notNull(), createdAt: createdAt() }, (tb) => [uniqueIndex("storage_parts_n").on(tb.uploadId, tb.n)]);
 /** 저장 요금: 쌓인 값(owed)과 마지막으로 잰 때. 무료 용량을 한 번이라도 넘긴 사람만 있다 */
-export const storageAccounts = pgTable("storage_accounts", { userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), owed: doublePrecision("owed").notNull().default(0), measuredAt: ts("measured_at").notNull().defaultNow(), paidAt: ts("paid_at").notNull().defaultNow(), unpaidSince: ts("unpaid_since") });
+/** 저장 요금 장부. scope 는 워크스페이스 ID (개인용은 사용자 ID) */
+export const storageAccounts = pgTable("storage_accounts", { scope: text("scope").primaryKey(), owed: doublePrecision("owed").notNull().default(0), measuredAt: ts("measured_at").notNull().defaultNow(), paidAt: ts("paid_at").notNull().defaultNow(), unpaidSince: ts("unpaid_since") });
 /** 저장소의 파일을 손님 도메인으로 여는 사이트 */
 export const bucketSites = pgTable("bucket_sites", { id: id(), zoneId: text("zone_id").notNull().references(() => dnsZones.id, { onDelete: "cascade" }), bucketId: text("bucket_id").notNull().references(() => storageBuckets.id, { onDelete: "cascade" }), hostname: text("hostname").notNull(), /** 이 폴더만 연다 ("" 또는 "site/") */ prefix: text("prefix").notNull().default(""), spa: boolean("spa").notNull().default(false), recordId: text("record_id"), createdAt: createdAt() }, (tb) => [uniqueIndex("bucket_sites_host").on(tb.hostname), index("bucket_sites_bucket").on(tb.bucketId)]);
 /** 소유 확인을 기다리는 도메인. token 은 사람마다 다르고 확인하면 지워진다 */

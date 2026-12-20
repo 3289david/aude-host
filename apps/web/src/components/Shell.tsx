@@ -94,8 +94,6 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
     // 워크스페이스가 맨 위에 있고, 서버와 도메인은 그 안에 있다. 고르기 전에는 안의 화면을 열지 않는다
     const inside = id === "servers" || id === "domains", ws = inside ? await workspaces(user.id).catch(() => null) : null, at = (await headers()).get("x-aude-at") ?? "";
     if (ws && !ws.chosen && !root && !space && INSIDE.test(at)) redirect(appUrl(`/workspaces?next=${encodeURIComponent(here.url(at))}`));
-    // S3 Storage 는 아직 개인용에만 있다
-    if (ws && !ws.now.personal) { const i = items.findIndex((x) => x.href === "/storage"); if (i >= 0) items.splice(i, 1); }
     if (ws && !space && inside) items.unshift({ href: appUrl(`/workspaces/${ws.now.id}`), label: ws.now.name, icon: "back" });
     const menu: SideItem[] = space && ws ? [{ href: `/workspaces/${ws.now.id}`, label: "홈", icon: "home" }, { href: "/dashboard", label: "서버", icon: "servers" }, { href: domainUrl("/domains"), label: "도메인", icon: "dns" }, points, help] : items;
     const sites = ([...(["servers", "domains"] as const), ...(id === "business" || corp ? (["business"] as const) : [])]).map((k) => ({ id: k, name: SITES[k].name, href: SITES[k].url(SITES[k].home) }));

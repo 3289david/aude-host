@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import https from "node:https";
 import http from "node:http";
 import path from "node:path";
-import { db, t, eq, desc } from "@aude/db";
+import { db, t, eq, and, isNull, desc } from "@aude/db";
 import type { ZoneExtras } from "@aude/db/schema";
 import { cf } from "./cloudflare";
 import { env } from "./env";
@@ -12,7 +12,7 @@ import { hostTaken, HOST_RE } from "./hostnames";
 import { contentType, ownDomains, siteDnsTarget } from "./sites";
 import { webDirect } from "./shieldEdge";
 import { saveExtras, zoneAccess, type DnsRec, type ZoneRow } from "./zones";
-import { bucketBy, type Bucket, type Obj } from "./s3/store";
+import { bucketBy, inSpace, type Bucket, type Obj, type Space } from "./s3/store";
 
 type U = { id: string; role?: string };
 const cfz = (z: ZoneRow) => { if (!z.cfZoneId || z.status !== "ACTIVE") throw new Error("네임서버를 연결한 뒤에 쓸 수 있어요."); return z.cfZoneId; };
@@ -31,10 +31,10 @@ function siteTarget(): string {
   const own = (() => { try { return new URL(process.env.MARKETING_URL ?? "").hostname; } catch { return ""; } })();
   if (webDirect() && own.includes(".")) return own; throw new Error("사이트 서버 주소가 아직 준비되지 않았어요. 고객지원에 알려 주세요.");
 }
-export const listBucketSites = (userId: string) => db.select({ id: t.bucketSites.id, hostname: t.bucketSites.hostname, prefix: t.bucketSites.prefix, spa: t.bucketSites.spa, bucket: t.storageBuckets.name, zoneId: t.bucketSites.zoneId, createdAt: t.bucketSites.createdAt }).from(t.bucketSites).innerJoin(t.storageBuckets, eq(t.storageBuckets.id, t.bucketSites.bucketId)).where(eq(t.storageBuckets.userId, userId)).orderBy(desc(t.bucketSites.createdAt));
+export const listBucketSites = (sp: Space) => db.select({ id: t.bucketSites.id, hostname: t.bucketSites.hostname, prefix: t.bucketSites.prefix, spa: t.bucketSites.spa, bucket: t.storageBuckets.name, zoneId: t.bucketSites.zoneId, createdAt: t.bucketSites.createdAt }).from(t.bucketSites).innerJoin(t.storageBuckets, eq(t.storageBuckets.id, t.bucketSites.bucketId)).where(sp.ws ? eq(t.storageBuckets.workspaceId, sp.ws) : and(eq(t.storageBuckets.userId, sp.userId), isNull(t.storageBuckets.workspaceId))).orderBy(desc(t.bucketSites.createdAt));
 const cleanPrefix = (p?: string) => { const s = (p ?? "").trim().replace(/^\/+|\/+$/g, ""); return s ? `${s}/` : ""; };
-export async function connectBucket(user: U, b: { zoneId: string; name: string; bucket: string; prefix?: string; spa: boolean }) {
-  const z = await zoneAccess(b.zoneId, user, true), cfId = cfz(z), bucket = await bucketBy(b.bucket, user.id), hostname = hostIn(z, b.name), target = siteTarget();
+export async function connectBucket(user: U, sp: Space, b: { zoneId: string; name: string; bucket: string; prefix?: string; spa: boolean }) {
+  const z = await zoneAccess(b.zoneId, user, true), cfId = cfz(z), bucket = await bucketBy(b.bucket, sp), hostname = hostIn(z, b.name), target = siteTarget();
   if (await hostTaken(hostname)) throw new Error("이미 다른 서버나 사이트에 연결된 주소예요.");
   if ((await recordsOf(cfId, hostname)).some((r) => ["A", "AAAA", "CNAME"].includes(r.type))) throw new Error(`${hostname} 에 이미 DNS 레코드가 있어요. DNS 탭에서 지운 뒤 다시 연결해 주세요.`);
   const [row] = await db.insert(t.bucketSites).values({ zoneId: z.id, bucketId: bucket.id, hostname, prefix: cleanPrefix(b.prefix), spa: b.spa }).onConflictDoNothing().returning(); if (!row) throw new Error("이미 연결된 주소예요.");
@@ -42,13 +42,13 @@ export async function connectBucket(user: U, b: { zoneId: string; name: string; 
   catch (e) { await db.delete(t.bucketSites).where(eq(t.bucketSites.id, row.id)); throw e; }
   return { hostname };
 }
-async function myBucketSite(user: U, id: string) {
+async function myBucketSite(sp: Space, id: string) {
   const s = await db.query.bucketSites.findFirst({ where: eq(t.bucketSites.id, id) }), b = s && await db.query.storageBuckets.findFirst({ where: eq(t.storageBuckets.id, s.bucketId) });
-  if (!s || b?.userId !== user.id) throw new Error("사이트를 찾을 수 없어요."); return s;
+  if (!s || !b || !inSpace(b, sp)) throw new Error("사이트를 찾을 수 없어요."); return s;
 }
-export async function updateBucketSite(user: U, id: string, p: { spa?: boolean; prefix?: string }) { await myBucketSite(user, id); await db.update(t.bucketSites).set({ ...(p.spa !== undefined ? { spa: p.spa } : {}), ...(p.prefix !== undefined ? { prefix: cleanPrefix(p.prefix) } : {}) }).where(eq(t.bucketSites.id, id)); }
-export async function disconnectBucket(user: U, id: string) {
-  const s = await myBucketSite(user, id), z = await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, s.zoneId) });
+export async function updateBucketSite(sp: Space, id: string, p: { spa?: boolean; prefix?: string }) { await myBucketSite(sp, id); await db.update(t.bucketSites).set({ ...(p.spa !== undefined ? { spa: p.spa } : {}), ...(p.prefix !== undefined ? { prefix: cleanPrefix(p.prefix) } : {}) }).where(eq(t.bucketSites.id, id)); }
+export async function disconnectBucket(sp: Space, id: string) {
+  const s = await myBucketSite(sp, id), z = await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, s.zoneId) });
   if (z?.cfZoneId && s.recordId) await cf("DELETE", `/zones/${z.cfZoneId}/dns_records/${s.recordId}`).catch(() => undefined);
   await db.delete(t.bucketSites).where(eq(t.bucketSites.id, id));
 }

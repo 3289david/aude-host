@@ -6,7 +6,7 @@ import { mkdir, rename, rm } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { Transform, type Readable } from "node:stream";
 import path from "node:path";
-import { db, t, eq, and, asc, desc, lt, inArray, sql, count } from "@aude/db";
+import { db, t, eq, and, asc, desc, lt, inArray, isNull, sql, count } from "@aude/db";
 import { encrypt, decrypt } from "../security";
 import { env, s3Url } from "../env";
 import { canStore } from "./billing";
@@ -21,48 +21,71 @@ const C = (x: unknown) => sql`${x} collate "C"`;
 export const noKey = () => new S3Error("NoSuchKey", "The specified key does not exist.", 404);
 export const noBucket = () => new S3Error("NoSuchBucket", "The specified bucket does not exist", 404);
 
+// ───── 어디의 저장소인지 ─────
+/** ws 가 없으면 userId 의 개인 저장소, 있으면 그 워크스페이스의 저장소 (userId 는 지금 쓰는 사람) */
+export type Space = { userId: string; ws: string | null };
+/** 요금 장부 · S3 Owner ID 로 쓰는 값 */
+export const scopeOf = (s: Space) => s.ws ?? s.userId;
+export const bucketScope = (b: { userId: string; workspaceId: string | null }) => b.workspaceId ?? b.userId;
+export const inSpace = (b: { userId: string; workspaceId: string | null }, s: Space) => (s.ws ? b.workspaceId === s.ws : !b.workspaceId && b.userId === s.userId);
+const bucketsIn = (s: Space) => (s.ws ? eq(t.storageBuckets.workspaceId, s.ws) : and(eq(t.storageBuckets.userId, s.userId), isNull(t.storageBuckets.workspaceId)));
+const keysIn = (s: Space) => (s.ws ? eq(t.storageKeys.workspaceId, s.ws) : and(eq(t.storageKeys.userId, s.userId), isNull(t.storageKeys.workspaceId)));
+/** 워크스페이스에서 이 사람이 할 수 있는 일. 멤버가 아니면 null */
+async function wsRole(ws: string, userId: string) {
+  const m = await db.query.workspaceMembers.findFirst({ where: and(eq(t.workspaceMembers.workspaceId, ws), eq(t.workspaceMembers.userId, userId)), columns: { role: true } });
+  return m?.role ?? null;
+}
+const WRITERS = ["OWNER", "ADMIN", "MEMBER"];
+
 // ───── 키 ─────
 /** 콘솔이 브라우저에 주는 미리 서명한 주소용. 손님에게 보이지 않고 DB 에도 없다 */
-const consoleSecret = (userId: string) => createHmac("sha256", env("ENCRYPTION_KEY")).update(`s3-console:${userId}`).digest("hex");
-const consoleKey = (userId: string) => `ADCONSOLE.${userId}`;
-export type Who = { userId: string; canWrite: boolean; buckets: string[]; console: boolean };
+const consoleSecret = (s: Space) => createHmac("sha256", env("ENCRYPTION_KEY")).update(s.ws ? `s3-console:${s.userId}:${s.ws}` : `s3-console:${s.userId}`).digest("hex");
+const consoleKey = (s: Space) => (s.ws ? `ADCONSOLE.${s.userId}.${s.ws}` : `ADCONSOLE.${s.userId}`);
+export type Who = { space: Space; canWrite: boolean; buckets: string[]; console: boolean };
 export async function whoIs(accessKey: string): Promise<{ who: Who; secret: string } | null> {
   const alive = async (id: string) => { const u = await db.query.users.findFirst({ where: eq(t.users.id, id), columns: { banned: true, deletedAt: true } }); return !!u && !u.banned && !u.deletedAt; };
-  if (accessKey.startsWith("ADCONSOLE.")) { const id = accessKey.slice(10); return (await alive(id)) ? { who: { userId: id, canWrite: true, buckets: [], console: true }, secret: consoleSecret(id) } : null; }
+  if (accessKey.startsWith("ADCONSOLE.")) {
+    const [userId = "", ws = null] = accessKey.slice(10).split("."), space: Space = { userId, ws }; if (!(await alive(userId))) return null;
+    // 워크스페이스에서 나간 사람의 주소는 바로 못 쓴다
+    const role = ws ? await wsRole(ws, userId) : "OWNER"; if (!role) return null;
+    return { who: { space, canWrite: WRITERS.includes(role), buckets: [], console: true }, secret: consoleSecret(space) };
+  }
   const k = await db.query.storageKeys.findFirst({ where: eq(t.storageKeys.accessKey, accessKey) }); if (!k || !(await alive(k.userId))) return null;
+  // 워크스페이스 키는 만든 사람이 멤버로 남아 있을 때만
+  if (k.workspaceId && !(await wsRole(k.workspaceId, k.userId))) return null;
   if (!k.lastUsedAt || Date.now() - k.lastUsedAt.getTime() > 60_000) await db.update(t.storageKeys).set({ lastUsedAt: new Date() }).where(eq(t.storageKeys.id, k.id));
-  return { who: { userId: k.userId, canWrite: !k.readOnly, buckets: k.buckets, console: false }, secret: decrypt(k.secret) };
+  return { who: { space: { userId: k.userId, ws: k.workspaceId }, canWrite: !k.readOnly, buckets: k.buckets, console: false }, secret: decrypt(k.secret) };
 }
-export const listKeys = (userId: string) => db.select({ id: t.storageKeys.id, name: t.storageKeys.name, accessKey: t.storageKeys.accessKey, readOnly: t.storageKeys.readOnly, buckets: t.storageKeys.buckets, lastUsedAt: t.storageKeys.lastUsedAt, createdAt: t.storageKeys.createdAt }).from(t.storageKeys).where(eq(t.storageKeys.userId, userId)).orderBy(desc(t.storageKeys.createdAt));
-export async function createKey(userId: string, b: { name: string; readOnly: boolean; buckets: string[] }) {
-  if ((await listKeys(userId)).length >= STORAGE.keys) throw new Error(`키는 ${STORAGE.keys}개까지 만들 수 있어요.`);
-  const mine = (await listBuckets(userId)).map((x) => x.name), buckets = b.buckets.filter((x) => mine.includes(x)); if (b.buckets.length !== buckets.length) throw new Error("버킷을 확인해 주세요.");
+export const listKeys = (s: Space) => db.select({ id: t.storageKeys.id, name: t.storageKeys.name, accessKey: t.storageKeys.accessKey, readOnly: t.storageKeys.readOnly, buckets: t.storageKeys.buckets, lastUsedAt: t.storageKeys.lastUsedAt, createdAt: t.storageKeys.createdAt }).from(t.storageKeys).where(keysIn(s)).orderBy(desc(t.storageKeys.createdAt));
+export async function createKey(s: Space, b: { name: string; readOnly: boolean; buckets: string[] }) {
+  if ((await listKeys(s)).length >= STORAGE.keys) throw new Error(`키는 ${STORAGE.keys}개까지 만들 수 있어요.`);
+  const mine = (await listBuckets(s)).map((x) => x.name), buckets = b.buckets.filter((x) => mine.includes(x)); if (b.buckets.length !== buckets.length) throw new Error("버킷을 확인해 주세요.");
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", accessKey = `AD${Array.from({ length: 18 }, () => A[randomInt(32)]).join("")}`, secret = randomBytes(30).toString("base64url");
-  await db.insert(t.storageKeys).values({ userId, name: b.name.trim().slice(0, 60) || "키", accessKey, secret: encrypt(secret), readOnly: b.readOnly, buckets }); return { accessKey, secret };
+  await db.insert(t.storageKeys).values({ userId: s.userId, workspaceId: s.ws, name: b.name.trim().slice(0, 60) || "키", accessKey, secret: encrypt(secret), readOnly: b.readOnly, buckets }); return { accessKey, secret };
 }
-export async function deleteKey(userId: string, id: string) { await db.delete(t.storageKeys).where(and(eq(t.storageKeys.id, id), eq(t.storageKeys.userId, userId))); }
+export async function deleteKey(s: Space, id: string) { await db.delete(t.storageKeys).where(and(eq(t.storageKeys.id, id), keysIn(s))); }
 
 // ───── 저장소 ─────
-export async function usedBytes(userId: string) {
-  const [a] = await db.select({ n: sql<string>`coalesce(sum(${t.storageObjects.size}), 0)`, files: count() }).from(t.storageObjects).innerJoin(t.storageBuckets, eq(t.storageBuckets.id, t.storageObjects.bucketId)).where(eq(t.storageBuckets.userId, userId));
-  const [p] = await db.select({ n: sql<string>`coalesce(sum(${t.storageParts.size}), 0)` }).from(t.storageParts).innerJoin(t.storageUploads, eq(t.storageUploads.id, t.storageParts.uploadId)).innerJoin(t.storageBuckets, eq(t.storageBuckets.id, t.storageUploads.bucketId)).where(eq(t.storageBuckets.userId, userId));
+export async function usedBytes(s: Space) {
+  const [a] = await db.select({ n: sql<string>`coalesce(sum(${t.storageObjects.size}), 0)`, files: count() }).from(t.storageObjects).innerJoin(t.storageBuckets, eq(t.storageBuckets.id, t.storageObjects.bucketId)).where(bucketsIn(s));
+  const [p] = await db.select({ n: sql<string>`coalesce(sum(${t.storageParts.size}), 0)` }).from(t.storageParts).innerJoin(t.storageUploads, eq(t.storageUploads.id, t.storageParts.uploadId)).innerJoin(t.storageBuckets, eq(t.storageBuckets.id, t.storageUploads.bucketId)).where(bucketsIn(s));
   return { bytes: Number(a?.n ?? 0) + Number(p?.n ?? 0), files: a?.files ?? 0 };
 }
-export async function listBuckets(userId: string) {
-  const b = await db.select().from(t.storageBuckets).where(eq(t.storageBuckets.userId, userId)).orderBy(asc(t.storageBuckets.name)); if (!b.length) return [];
+export async function listBuckets(sp: Space) {
+  const b = await db.select().from(t.storageBuckets).where(bucketsIn(sp)).orderBy(asc(t.storageBuckets.name)); if (!b.length) return [];
   const s = await db.select({ id: t.storageObjects.bucketId, files: count(), bytes: sql<string>`sum(${t.storageObjects.size})` }).from(t.storageObjects).where(inArray(t.storageObjects.bucketId, b.map((x) => x.id))).groupBy(t.storageObjects.bucketId);
   return b.map((x) => { const y = s.find((z) => z.id === x.id); return { ...x, files: y?.files ?? 0, bytes: Number(y?.bytes ?? 0) }; });
 }
-export async function createBucket(userId: string, name: string, isPublic = false) {
+export async function createBucket(s: Space, name: string, isPublic = false) {
   if (!/^(?!xn--)(?!.*\.\.)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(name) || /^\d+\.\d+\.\d+\.\d+$/.test(name)) throw new S3Error("InvalidBucketName", "이름은 영문 소문자, 숫자, - 로 3~63자예요.");
   const old = await db.query.storageBuckets.findFirst({ where: eq(t.storageBuckets.name, name) });
-  if (old) throw old.userId === userId ? new S3Error("BucketAlreadyOwnedByYou", "이미 만든 버킷이에요.", 409) : new S3Error("BucketAlreadyExists", "다른 사람이 쓰는 이름이에요.", 409);
-  if ((await db.select({ n: count() }).from(t.storageBuckets).where(eq(t.storageBuckets.userId, userId)))[0]!.n >= STORAGE.buckets) throw new S3Error("TooManyBuckets", `버킷은 ${STORAGE.buckets}개까지 만들 수 있어요.`);
-  const [b] = await db.insert(t.storageBuckets).values({ userId, name, public: isPublic }).onConflictDoNothing().returning(); if (!b) throw new S3Error("BucketAlreadyExists", "다른 사람이 쓰는 이름이에요.", 409); return b;
+  if (old) throw inSpace(old, s) ? new S3Error("BucketAlreadyOwnedByYou", "이미 만든 버킷이에요.", 409) : new S3Error("BucketAlreadyExists", "다른 사람이 쓰는 이름이에요.", 409);
+  if ((await db.select({ n: count() }).from(t.storageBuckets).where(bucketsIn(s)))[0]!.n >= STORAGE.buckets) throw new S3Error("TooManyBuckets", `버킷은 ${STORAGE.buckets}개까지 만들 수 있어요.`);
+  const [b] = await db.insert(t.storageBuckets).values({ userId: s.userId, workspaceId: s.ws, name, public: isPublic }).onConflictDoNothing().returning(); if (!b) throw new S3Error("BucketAlreadyExists", "다른 사람이 쓰는 이름이에요.", 409); return b;
 }
-export async function bucketBy(name: string, userId?: string): Promise<Bucket> {
+export async function bucketBy(name: string, s?: Space): Promise<Bucket> {
   const b = await db.query.storageBuckets.findFirst({ where: eq(t.storageBuckets.name, name) }); if (!b) throw noBucket();
-  if (userId !== undefined && b.userId !== userId) throw new S3Error("AccessDenied", "Access Denied", 403); return b;
+  if (s !== undefined && !inSpace(b, s)) throw new S3Error("AccessDenied", "Access Denied", 403); return b;
 }
 export async function updateBucket(b: Bucket, p: { public?: boolean; cors?: Bucket["cors"]; expireDays?: number | null }) { await db.update(t.storageBuckets).set(p).where(eq(t.storageBuckets.id, b.id)); }
 export async function deleteBucket(b: Bucket, force = false) {
@@ -101,9 +124,9 @@ async function swap(b: Bucket, key: string, f: { id: string; size: number; etag:
   if (old) await wipe([old.id]); return row;
 }
 export async function put(b: Bucket, key: string, src: Readable, m: Meta, o: { sha256?: string; md5?: string; through?: Transform } = {}) {
-  checkKey(key); await canStore(b.userId); return swap(b, key, await save(src, o), m);
+  checkKey(key); await canStore(bucketScope(b)); return swap(b, key, await save(src, o), m);
 }
-export async function copy(from: Obj, b: Bucket, key: string, m: Meta | null) { checkKey(key); await canStore(b.userId); return swap(b, key, await save(read(from.id)), m ?? { type: from.type, meta: from.meta, headers: from.headers }).then(async (o) => { if (from.etag.includes("-")) { await db.update(t.storageObjects).set({ etag: o.etag }).where(eq(t.storageObjects.id, o.id)); } return o; }); }
+export async function copy(from: Obj, b: Bucket, key: string, m: Meta | null) { checkKey(key); await canStore(bucketScope(b)); return swap(b, key, await save(read(from.id)), m ?? { type: from.type, meta: from.meta, headers: from.headers }).then(async (o) => { if (from.etag.includes("-")) { await db.update(t.storageObjects).set({ etag: o.etag }).where(eq(t.storageObjects.id, o.id)); } return o; }); }
 export async function remove(b: Bucket, keys: string[]) { if (!keys.length) return; const g = await db.delete(t.storageObjects).where(and(eq(t.storageObjects.bucketId, b.id), inArray(t.storageObjects.key, keys))).returning({ id: t.storageObjects.id }); await wipe(g.map((x) => x.id)); }
 /** 폴더째 지우기 (콘솔) */
 export async function removePrefix(b: Bucket, prefix: string) { const g = await db.delete(t.storageObjects).where(and(eq(t.storageObjects.bucketId, b.id), starts(prefix))).returning({ id: t.storageObjects.id }); await wipe(g.map((x) => x.id)); return g.length; }
@@ -129,7 +152,7 @@ export async function list(b: Bucket, o: { prefix?: string; delimiter?: string; 
 }
 
 // ───── 나눠 올리기 ─────
-export async function startUpload(b: Bucket, key: string, m: Meta) { checkKey(key); await canStore(b.userId); const [u] = await db.insert(t.storageUploads).values({ bucketId: b.id, key, ...m }).returning(); return u!; }
+export async function startUpload(b: Bucket, key: string, m: Meta) { checkKey(key); await canStore(bucketScope(b)); const [u] = await db.insert(t.storageUploads).values({ bucketId: b.id, key, ...m }).returning(); return u!; }
 export async function uploadOf(b: Bucket, key: string, id: string) { const u = await db.query.storageUploads.findFirst({ where: and(eq(t.storageUploads.id, id), eq(t.storageUploads.bucketId, b.id), eq(t.storageUploads.key, key)) }); if (!u) throw new S3Error("NoSuchUpload", "The specified upload does not exist.", 404); return u; }
 export async function putPart(b: Bucket, uploadId: string, n: number, src: Readable, o: { sha256?: string; md5?: string; through?: Transform } = {}) {
   if (!(Number.isInteger(n) && n >= 1 && n <= 10_000)) throw new S3Error("InvalidArgument", "Part number must be an integer between 1 and 10000, inclusive");
@@ -151,7 +174,7 @@ export async function abortUpload(id: string) { const p = await partsOf(id); awa
 export const uploadsOf = (b: Bucket) => db.select().from(t.storageUploads).where(eq(t.storageUploads.bucketId, b.id)).orderBy(asc(t.storageUploads.key)).limit(1000);
 
 // ───── 콘솔 · 공유 링크 ─────
-export const signUrl = (userId: string, method: string, bucket: string, key: string, seconds: number, query: Record<string, string> = {}) => presign({ endpoint: s3Url(), accessKey: consoleKey(userId), secret: consoleSecret(userId), method, path: `/${bucket}/${key}`, seconds, query });
+export const signUrl = (s: Space, method: string, bucket: string, key: string, seconds: number, query: Record<string, string> = {}) => presign({ endpoint: s3Url(), accessKey: consoleKey(s), secret: consoleSecret(s), method, path: `/${bucket}/${key}`, seconds, query });
 export const publicUrl = (bucket: string, key: string) => `${s3Url()}/${bucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
 
 /** 워커: 끝내지 않은 올리기(7일)와 자동 삭제 */
@@ -159,7 +182,12 @@ export async function cleanStorage() {
   for (const u of await db.select({ id: t.storageUploads.id }).from(t.storageUploads).where(lt(t.storageUploads.createdAt, new Date(Date.now() - 7 * 86_400_000)))) await abortUpload(u.id);
   for (const b of await db.select().from(t.storageBuckets).where(sql`${t.storageBuckets.expireDays} is not null`)) { const g = await db.delete(t.storageObjects).where(and(eq(t.storageObjects.bucketId, b.id), lt(t.storageObjects.createdAt, new Date(Date.now() - b.expireDays! * 86_400_000)))).returning({ id: t.storageObjects.id }); await wipe(g.map((x) => x.id)); }
 }
-export async function deleteStorageOf(userId: string) { for (const b of await db.select().from(t.storageBuckets).where(eq(t.storageBuckets.userId, userId))) await deleteBucket(b, true); await db.delete(t.storageKeys).where(eq(t.storageKeys.userId, userId)); }
+/** 탈퇴: 개인 저장소를 지운다. 워크스페이스에 만든 버킷은 워크스페이스에 남는다 */
+export async function deleteStorageOf(userId: string) {
+  const me: Space = { userId, ws: null };
+  for (const b of await db.select().from(t.storageBuckets).where(bucketsIn(me))) await deleteBucket(b, true);
+  await db.delete(t.storageKeys).where(eq(t.storageKeys.userId, userId)); await db.delete(t.storageAccounts).where(eq(t.storageAccounts.scope, userId));
+}
 export const tokenOf = (s: string) => Buffer.from(s, "utf8").toString("base64url");
 export const fromToken = (s: string) => Buffer.from(s, "base64url").toString("utf8");
 export { sha256hex };

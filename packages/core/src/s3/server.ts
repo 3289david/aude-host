@@ -39,25 +39,25 @@ async function slow(c: Ctx, work: () => Promise<string>) {
 async function own(c: Ctx, write: boolean) {
   if (!c.who) { await S.bucketBy(c.bucket); throw new S3Error("AccessDenied", "Access Denied", 403); }
   if ((write && !c.who.canWrite) || (c.who.buckets.length && !c.who.buckets.includes(c.bucket))) throw new S3Error("AccessDenied", "Access Denied", 403);
-  return S.bucketBy(c.bucket, c.who.userId);
+  return S.bucketBy(c.bucket, c.who.space);
 }
 
 async function service(c: Ctx) {
   if (!c.who) { c.r.writeHead(302, { location: appUrl("/storage") }); return c.r.end(); }
-  const all = (await S.listBuckets(c.who.userId)).filter((b) => !c.who!.buckets.length || c.who!.buckets.includes(b.name));
-  xml(c, `<ListAllMyBucketsResult ${NS}><Owner><ID>${c.who.userId}</ID><DisplayName>audest</DisplayName></Owner><Buckets>${all.map((b) => `<Bucket><Name>${b.name}</Name><CreationDate>${iso(b.createdAt)}</CreationDate></Bucket>`).join("")}</Buckets></ListAllMyBucketsResult>`);
+  const all = (await S.listBuckets(c.who.space)).filter((b) => !c.who!.buckets.length || c.who!.buckets.includes(b.name));
+  xml(c, `<ListAllMyBucketsResult ${NS}><Owner><ID>${S.scopeOf(c.who.space)}</ID><DisplayName>audest</DisplayName></Owner><Buckets>${all.map((b) => `<Bucket><Name>${b.name}</Name><CreationDate>${iso(b.createdAt)}</CreationDate></Bucket>`).join("")}</Buckets></ListAllMyBucketsResult>`);
 }
 const NOT_SET: Record<string, [string, string]> = { policy: ["NoSuchBucketPolicy", "The bucket policy does not exist"], tagging: ["NoSuchTagSet", "The TagSet does not exist"], website: ["NoSuchWebsiteConfiguration", "The specified bucket does not have a website configuration"], encryption: ["ServerSideEncryptionConfigurationNotFoundError", "The server side encryption configuration was not found"], "object-lock": ["ObjectLockConfigurationNotFoundError", "Object Lock configuration does not exist for this bucket"], replication: ["ReplicationConfigurationNotFoundError", "The replication configuration was not found"], publicAccessBlock: ["NoSuchPublicAccessBlockConfiguration", "The public access block configuration was not found"] };
 
 async function bucketOp(c: Ctx) {
   const m = c.q.method!;
-  if (m === "PUT" && !c.has("cors") && !c.has("acl") && !c.has("lifecycle") && !c.p.toString()) { if (!c.who?.canWrite || c.who.buckets.length) throw new S3Error("AccessDenied", "Access Denied", 403); await text(c); await S.createBucket(c.who.userId, c.bucket, c.h("x-amz-acl") === "public-read"); c.r.writeHead(200, { location: `/${c.bucket}` }); return c.r.end(); }
+  if (m === "PUT" && !c.has("cors") && !c.has("acl") && !c.has("lifecycle") && !c.p.toString()) { if (!c.who?.canWrite || c.who.buckets.length) throw new S3Error("AccessDenied", "Access Denied", 403); await text(c); await S.createBucket(c.who.space, c.bucket, c.h("x-amz-acl") === "public-read"); c.r.writeHead(200, { location: `/${c.bucket}` }); return c.r.end(); }
   const b = await own(c, m !== "GET" && m !== "HEAD" && !(m === "POST" && c.has("delete") && !c.who?.canWrite));
   if (m === "HEAD") { c.r.writeHead(200, { "x-amz-bucket-region": "auto" }); return c.r.end(); }
   if (m === "GET") {
     if (c.has("location")) return xml(c, `<LocationConstraint ${NS}>auto</LocationConstraint>`);
     if (c.has("versioning")) return xml(c, `<VersioningConfiguration ${NS}/>`);
-    if (c.has("acl")) return xml(c, acl(c.who!.userId, b.public));
+    if (c.has("acl")) return xml(c, acl(S.scopeOf(c.who!.space), b.public));
     if (c.has("cors")) { if (!b.cors.length) throw new S3Error("NoSuchCORSConfiguration", "The CORS configuration does not exist", 404); return xml(c, `<CORSConfiguration ${NS}>${b.cors.map((r) => `<CORSRule>${r.origins.map((o) => `<AllowedOrigin>${x(o)}</AllowedOrigin>`).join("")}${r.methods.map((o) => `<AllowedMethod>${x(o)}</AllowedMethod>`).join("")}<AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader></CORSRule>`).join("")}</CORSConfiguration>`); }
     if (c.has("lifecycle")) { if (!b.expireDays) throw new S3Error("NoSuchLifecycleConfiguration", "The lifecycle configuration does not exist", 404); return xml(c, `<LifecycleConfiguration ${NS}><Rule><ID>expire</ID><Filter/><Status>Enabled</Status><Expiration><Days>${b.expireDays}</Days></Expiration></Rule></LifecycleConfiguration>`); }
     if (c.has("uploads")) return xml(c, `<ListMultipartUploadsResult ${NS}><Bucket>${c.bucket}</Bucket><MaxUploads>1000</MaxUploads><IsTruncated>false</IsTruncated>${(await S.uploadsOf(b)).map((u) => `<Upload><Key>${x(u.key)}</Key><UploadId>${u.id}</UploadId><StorageClass>STANDARD</StorageClass><Initiated>${iso(u.createdAt)}</Initiated></Upload>`).join("")}</ListMultipartUploadsResult>`);
@@ -81,14 +81,14 @@ const acl = (id: string, pub: boolean) => `<AccessControlPolicy ${NS}><Owner><ID
 
 async function source(c: Ctx) {
   const [p] = c.h("x-amz-copy-source").split("?"); let s: string; try { s = decodeURIComponent(p!).replace(/^\//, ""); } catch { throw new S3Error("InvalidArgument", "Invalid copy source"); } const i = s.indexOf("/"); if (i < 1) throw new S3Error("InvalidArgument", "Invalid copy source");
-  const name = s.slice(0, i); if (c.who!.buckets.length && !c.who!.buckets.includes(name)) throw new S3Error("AccessDenied", "Access Denied", 403); return S.head(await S.bucketBy(name, c.who!.userId), s.slice(i + 1));
+  const name = s.slice(0, i); if (c.who!.buckets.length && !c.who!.buckets.includes(name)) throw new S3Error("AccessDenied", "Access Denied", 403); return S.head(await S.bucketBy(name, c.who!.space), s.slice(i + 1));
 }
 async function objectOp(c: Ctx) {
   const m = c.q.method!, up = c.p.get("uploadId");
   if ((m === "GET" || m === "HEAD") && !up && !c.has("acl") && !c.has("tagging")) return getObject(c);
   const b = await own(c, m !== "GET");
   if (m === "GET" && up) { const u = await S.uploadOf(b, c.key, up), ps = await S.partsOf(u.id); return xml(c, `<ListPartsResult ${NS}><Bucket>${c.bucket}</Bucket><Key>${x(c.key)}</Key><UploadId>${up}</UploadId><StorageClass>STANDARD</StorageClass><MaxParts>10000</MaxParts><IsTruncated>false</IsTruncated>${ps.map((p) => `<Part><PartNumber>${p.n}</PartNumber><LastModified>${iso(p.createdAt)}</LastModified><ETag>&quot;${p.etag}&quot;</ETag><Size>${p.size}</Size></Part>`).join("")}</ListPartsResult>`); }
-  if (m === "GET" && c.has("acl")) { await S.head(b, c.key); return xml(c, acl(c.who!.userId, b.public)); }
+  if (m === "GET" && c.has("acl")) { await S.head(b, c.key); return xml(c, acl(S.scopeOf(c.who!.space), b.public)); }
   if (m === "GET" && c.has("tagging")) { await S.head(b, c.key); return xml(c, `<Tagging ${NS}><TagSet/></Tagging>`); }
   if (m === "POST" && c.has("uploads")) { await text(c); const u = await S.startUpload(b, c.key, metaOf(c)); return xml(c, `<InitiateMultipartUploadResult ${NS}><Bucket>${c.bucket}</Bucket><Key>${x(c.key)}</Key><UploadId>${u.id}</UploadId></InitiateMultipartUploadResult>`); }
   if (m === "POST" && up) {
