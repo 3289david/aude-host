@@ -9,7 +9,6 @@ import { HeaderActions } from "./HeaderActions";
 import { QuickSearch } from "./QuickSearch";
 import { Logo } from "./Logo";
 import { Stars } from "./Stars";
-import { DomainHelper } from "./DomainHelper";
 import { SideNav, type SideItem } from "./SideNav";
 import { MobileMenu } from "./MobileMenu";
 import { DISCORD_URL, DiscordIcon } from "./Discord";
@@ -121,7 +120,6 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
           <div className="min-w-0 flex-1">
             {hero && <div className="relative"><PageHero {...hero} /></div>}
             <main className={`page-in relative ${bare ? "" : `mx-auto w-full max-w-6xl px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
-            {id === "domains" && !root && <DomainHelper />}
           </div>
         </div>
       </div>
