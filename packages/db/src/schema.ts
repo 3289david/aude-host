@@ -1572,3 +1572,12 @@ export const adminMails = pgTable("admin_mails", {
   /** 보낸 주소가 회원이면 그 회원 */
   userId: text("user_id"), read: boolean("read").notNull().default(false), repliedAt: ts("replied_at"), createdAt: createdAt(),
 }, (tb) => [index("admin_mails_list").on(tb.folder, tb.createdAt), uniqueIndex("admin_mails_mid").on(tb.messageId)]);
+
+/** 다른 곳(Storage Box)에 올린 우리 백업. 워커가 매일 한 번, 관리자가 누르면 바로 */
+export type BackupStep = { name: string; ok: boolean; ms: number; bytes?: number; detail?: string };
+export const backupRuns = pgTable("backup_runs", {
+  id: id(), trigger: text("trigger").$type<"auto" | "manual">().notNull().default("auto"),
+  status: text("status").$type<"QUEUED" | "RUNNING" | "OK" | "FAIL">().notNull().default("QUEUED"),
+  steps: jsonb("steps").$type<BackupStep[]>().notNull().default([]), bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+  error: text("error"), requestedBy: text("requested_by"), createdAt: createdAt(), startedAt: ts("started_at"), finishedAt: ts("finished_at"),
+}, (tb) => [index("backup_runs_created").on(tb.createdAt)]);

@@ -19,7 +19,8 @@ services:
     command: npm -w @aude/worker run start
     restart: unless-stopped
     env_file: ../.env
-    volumes: [plugins:/var/lib/aude/plugins, storage:/var/lib/aude/storage]
+    # 백업: Storage Box 키는 /etc/aude/storagebox_key, DKIM 키도 함께 올린다
+    volumes: [plugins:/var/lib/aude/plugins, storage:/var/lib/aude/storage, dkim:/var/lib/aude/dkim:ro, /etc/aude:/etc/aude]
     depends_on: [db, mail]
   # S3 호환 저장소 (https://s3.audest.kr → Caddy → 3011)
   s3:

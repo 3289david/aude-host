@@ -10,6 +10,7 @@ import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, E
 import { Reviews, PromoSettings } from "./Reviews";
 import { Business } from "./Business";
 import { Broadcasts, Inbox } from "./Care";
+import { Backups } from "./Backups";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
 const F: Record<string, FieldDef[]> = {
@@ -33,7 +34,7 @@ const F: Record<string, FieldDef[]> = {
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
   { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "business", label: "기업 · 로그인" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }] },
   { group: "고객 관리", items: [{ id: "users", label: "회원" }, { id: "tickets", label: "고객지원" }, { id: "mails", label: "받은 메일" }, { id: "broadcasts", label: "안내 보내기" }, { id: "announcements", label: "공지 배너" }] },
-  { group: "인프라", items: [{ id: "shield", label: "Audefend" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "ipv6", label: "IPv6" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }, { id: "domains", label: "도메인" }] },
+  { group: "인프라", items: [{ id: "shield", label: "Audefend" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "ipv6", label: "IPv6" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }, { id: "domains", label: "도메인" }, { id: "backups", label: "백업" }] },
   { group: "결제", items: [{ id: "taxDocs", label: "세금 증빙" }, { id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
   { group: "콘텐츠", items: [{ id: "reviews", label: "후기 · 홍보" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
@@ -94,6 +95,7 @@ export function Admin() {
         {sec === "shield" && <AdminShield />}
         {sec === "domains" && <Domains />}
         {sec === "ipv6" && <Ipv6 />}
+        {sec === "backups" && <Backups />}
         {F[sec] && !["nodes", "eggs"].includes(sec) && <Resource key={sec} res={sec} title={LABEL[sec]!} fields={F[sec]!} columns={sec === "plans" ? ["name", "category", "memoryMb", "diskMb", "cpuPercent", "priceKrw", "isFree", "active"] : undefined} pk={sec === "discordConfig" || sec === "siteSettings" ? "key" : "id"} />}
       </div>
     </div>
