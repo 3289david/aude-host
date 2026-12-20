@@ -2,7 +2,7 @@
 // 역할: OWNER(모든 것) · ADMIN(멤버 · 서버 · 설정) · MEMBER(서버 관리) · BILLING(결제 · 보기) · VIEWER(보기만)
 // 보안 정책: IP 허용 목록, 2단계 인증 필수, SSO 필수 (sso.ts). 모든 중요한 일은 감사 기록(workspace_audit)에 남는다.
 import { isIP } from "node:net";
-import { isNull, db, t, eq, and, gt, inArray, desc, count, ne } from "@aude/db";
+import { isNull, db, t, eq, and, gt, lt, inArray, desc, count, ne, sql } from "@aude/db";
 import type { WorkspaceRole } from "@aude/db/schema";
 import { randomToken, sha256, encrypt, decrypt, hmacSha256Hex } from "./security";
 import { assertPublicUrl } from "./netGuard";
@@ -27,7 +27,7 @@ export async function audit(workspaceId: string, actorId: string | null, action:
 }
 
 // ───── 기업 요금제 ─────
-export const ENTERPRISE_ONLY = "기업 고객만 쓸 수 있는 기능이에요. business.audest.kr 에서 도입 문의를 남겨 주세요.";
+export const ENTERPRISE_ONLY = "기업 기능이에요. 워크스페이스 화면의 \"기업으로 업그레이드\"에서 무료 체험을 시작하거나 도입 문의를 남겨 주세요.";
 export async function isEnterprise(workspaceId: string) {
   const ws = await db.query.workspaces.findFirst({ where: eq(t.workspaces.id, workspaceId), columns: { plan: true } });
   return ws?.plan === "ENTERPRISE";
@@ -35,6 +35,50 @@ export async function isEnterprise(workspaceId: string) {
 export async function requireEnterprise(workspaceId: string) {
   if (!(await isEnterprise(workspaceId))) throw new Error(ENTERPRISE_ONLY);
 }
+export const TRIAL_DAYS = 14;
+/** 팀 워크스페이스를 14일 동안 기업으로 (워크스페이스마다 한 번) */
+export async function startTrial(workspaceId: string, actor: { id: string }, ip?: string) {
+  const { ws } = await wsAccess(workspaceId, actor, "ADMIN");
+  if (ws.personal) throw new Error("팀 워크스페이스에서만 쓸 수 있어요.");
+  if (ws.plan === "ENTERPRISE") throw new Error("이미 기업 기능을 쓰고 있어요.");
+  const endsAt = new Date(Date.now() + TRIAL_DAYS * 86400_000);
+  const [ok] = await db.update(t.workspaces).set({ plan: "ENTERPRISE", trialEndsAt: endsAt, trialUsedAt: new Date() })
+    .where(and(eq(t.workspaces.id, workspaceId), eq(t.workspaces.plan, "TEAM"), isNull(t.workspaces.trialUsedAt))).returning({ id: t.workspaces.id });
+  if (!ok) throw new Error("무료 체험은 워크스페이스마다 한 번만 쓸 수 있어요.");
+  await audit(workspaceId, actor.id, "plan.trial_started", { meta: { endsAt: endsAt.toISOString() }, ip });
+  return { endsAt };
+}
+
+/** 체험이 끝난 워크스페이스를 팀으로 되돌린다. 설정은 남겨 두고, 다시 기업이 되면 그대로 쓴다 */
+export async function endTrials() {
+  const gone = await db.update(t.workspaces).set({ plan: "TEAM", trialEndsAt: null, ssoEnforced: false, ipAllowlist: [], sessionMaxHours: null, sessionIdleMinutes: null })
+    .where(and(eq(t.workspaces.plan, "ENTERPRISE"), lt(t.workspaces.trialEndsAt, new Date()))).returning({ id: t.workspaces.id, name: t.workspaces.name, ownerId: t.workspaces.ownerId });
+  for (const w of gone) {
+    await audit(w.id, null, "plan.trial_ended");
+    const o = await db.query.users.findFirst({ where: eq(t.users.id, w.ownerId), columns: { email: true } });
+    if (o) await sendMail(o.email, "기업 기능 체험이 끝났어요", `<p><b>${esc(w.name)}</b> 워크스페이스의 기업 기능 체험이 끝나서 팀 요금제로 돌아왔어요. 설정은 그대로 남아 있어서, 계약하면 바로 다시 켜져요.</p>${button(businessDashUrl("/about/business#contact"), "도입 문의하기")}`).catch(() => undefined);
+  }
+  return gone.length;
+}
+
+/** 기업 세션 정책: 이 세션이 끝나야 하는지 (로그인 유지 시간 · 자동 로그아웃). 가장 엄한 워크스페이스를 따른다 */
+const policyCache = new Map<string, { at: number; max: number | null; idle: number | null }>();
+export async function sessionExpired(userId: string, s: { createdAt: Date; lastSeenAt: Date | null }): Promise<boolean> {
+  let p = policyCache.get(userId);
+  if (!p || Date.now() - p.at > 60_000) {
+    const [r] = await db.select({ max: sql<number | null>`min(${t.workspaces.sessionMaxHours})`, idle: sql<number | null>`min(${t.workspaces.sessionIdleMinutes})` })
+      .from(t.workspaceMembers).innerJoin(t.workspaces, eq(t.workspaces.id, t.workspaceMembers.workspaceId))
+      .where(and(eq(t.workspaceMembers.userId, userId), eq(t.workspaces.plan, "ENTERPRISE")));
+    p = { at: Date.now(), max: r?.max ?? null, idle: r?.idle ?? null };
+    if (policyCache.size > 20_000) policyCache.clear();
+    policyCache.set(userId, p);
+  }
+  if (p.max && Date.now() - s.createdAt.getTime() > p.max * 3600_000) return true;
+  // 마지막 사용은 5분마다 적으니 5분 여유를 둔다
+  if (p.idle && Date.now() - (s.lastSeenAt ?? s.createdAt).getTime() > (p.idle + 5) * 60_000) return true;
+  return false;
+}
+
 /** 기업 워크스페이스에 속한 사람인지 (인증서 로그인처럼 계정에 붙는 기업 기능) */
 export async function inEnterprise(userId: string) {
   const [x] = await db.select({ id: t.workspaces.id }).from(t.workspaceMembers).innerJoin(t.workspaces, eq(t.workspaces.id, t.workspaceMembers.workspaceId))
@@ -149,11 +193,13 @@ export async function workspaceDetail(workspaceId: string, user: { id: string; r
     .from(t.workspaceInvites).where(and(eq(t.workspaceInvites.workspaceId, workspaceId))) : [];
   const servers = await db.select({ id: t.servers.id, name: t.servers.name, category: t.servers.category, status: t.servers.status, ownerId: t.servers.ownerId, expiresAt: t.servers.expiresAt })
     .from(t.servers).where(ws.personal ? and(eq(t.servers.ownerId, ws.ownerId), isNull(t.servers.workspaceId)) : eq(t.servers.workspaceId, workspaceId));
+  const scim = new Set((await db.select({ id: t.workspaceScimUsers.userId }).from(t.workspaceScimUsers).where(and(eq(t.workspaceScimUsers.workspaceId, workspaceId), eq(t.workspaceScimUsers.active, true)))).map((x) => x.id));
   const zones = await db.select({ id: t.dnsZones.id, name: t.dnsZones.name, status: t.dnsZones.status }).from(t.dnsZones).where(ws.personal ? and(eq(t.dnsZones.ownerId, ws.ownerId), isNull(t.dnsZones.workspaceId)) : eq(t.dnsZones.workspaceId, workspaceId));
   return {
     id: ws.id, name: ws.name, slug: ws.slug, plan: ws.plan, personal: ws.personal, role,
-    policy: { ipAllowlist: ws.ipAllowlist, require2fa: ws.require2fa, ssoEnforced: ws.ssoEnforced },
-    members: members.map((m) => ({ ...m, email: atLeast(role, "ADMIN") || m.id === user.id ? m.email : null })),
+    policy: { ipAllowlist: ws.ipAllowlist, require2fa: ws.require2fa, ssoEnforced: ws.ssoEnforced, sessionMaxHours: ws.sessionMaxHours, sessionIdleMinutes: ws.sessionIdleMinutes },
+    trial: { endsAt: ws.trialEndsAt, used: !!ws.trialUsedAt },
+    members: members.map((m) => ({ ...m, email: atLeast(role, "ADMIN") || m.id === user.id ? m.email : null, scim: scim.has(m.id) })),
     invites: invites.filter((i) => i.expiresAt > new Date()),
     servers: servers.filter((s) => s.status !== "DELETED"),
     zones,
@@ -268,10 +314,10 @@ export function validRule(rule: string) {
   return isIP(ip) === 4 && /^\d{1,2}$/.test(bits) && Number(bits) <= 32;
 }
 
-export async function setPolicy(workspaceId: string, actor: { id: string }, p: { ipAllowlist?: string[]; require2fa?: boolean; ssoEnforced?: boolean }, ip?: string) {
+export async function setPolicy(workspaceId: string, actor: { id: string }, p: { ipAllowlist?: string[]; require2fa?: boolean; ssoEnforced?: boolean; sessionMaxHours?: number | null; sessionIdleMinutes?: number | null }, ip?: string) {
   await wsAccess(workspaceId, actor, "ADMIN");
-  // 2단계 인증 필수는 누구나, IP 제한과 SSO 필수는 기업만 (끄는 것은 언제나 된다)
-  if (p.ipAllowlist?.some((x) => x.trim()) || p.ssoEnforced) await requireEnterprise(workspaceId);
+  // 2단계 인증 필수는 누구나, IP 제한 · SSO 필수 · 세션 정책은 기업만 (끄는 것은 언제나 된다)
+  if (p.ipAllowlist?.some((x) => x.trim()) || p.ssoEnforced || p.sessionMaxHours || p.sessionIdleMinutes) await requireEnterprise(workspaceId);
   const set: Partial<typeof t.workspaces.$inferInsert> = {};
   if (p.ipAllowlist) {
     const list = [...new Set(p.ipAllowlist.map((x) => x.trim()).filter(Boolean))];
@@ -282,6 +328,14 @@ export async function setPolicy(workspaceId: string, actor: { id: string }, p: {
     set.ipAllowlist = list.slice(0, 50);
   }
   if (p.require2fa !== undefined) set.require2fa = p.require2fa;
+  if (p.sessionMaxHours !== undefined) {
+    if (p.sessionMaxHours !== null && (!Number.isInteger(p.sessionMaxHours) || p.sessionMaxHours < 1 || p.sessionMaxHours > 720)) throw new Error("로그인 유지 시간은 1시간에서 30일 사이로 정해 주세요.");
+    set.sessionMaxHours = p.sessionMaxHours;
+  }
+  if (p.sessionIdleMinutes !== undefined) {
+    if (p.sessionIdleMinutes !== null && (!Number.isInteger(p.sessionIdleMinutes) || p.sessionIdleMinutes < 15 || p.sessionIdleMinutes > 10080)) throw new Error("자동 로그아웃 시간은 15분에서 7일 사이로 정해 주세요.");
+    set.sessionIdleMinutes = p.sessionIdleMinutes;
+  }
   if (p.ssoEnforced !== undefined) {
     if (p.ssoEnforced) {
       const sso = await db.query.workspaceSso.findFirst({ where: eq(t.workspaceSso.workspaceId, workspaceId) });

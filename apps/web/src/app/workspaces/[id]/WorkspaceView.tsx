@@ -8,12 +8,14 @@ import { SsoSettings } from "./SsoSettings";
 import { Apps } from "./Apps";
 import { Hooks } from "./Hooks";
 import { Upgrade } from "./Upgrade";
+import { Scim } from "./Scim";
 
 type Role = "OWNER" | "ADMIN" | "MEMBER" | "BILLING" | "VIEWER";
 type Detail = {
   id: string; name: string; slug: string; plan: string; personal: boolean; role: Role;
-  policy: { ipAllowlist: string[]; require2fa: boolean; ssoEnforced: boolean };
-  members: { id: string; name: string; email: string | null; role: Role; totp: boolean; joinedAt: string }[];
+  policy: { ipAllowlist: string[]; require2fa: boolean; ssoEnforced: boolean; sessionMaxHours: number | null; sessionIdleMinutes: number | null };
+  trial: { endsAt: string | null; used: boolean };
+  members: { id: string; name: string; email: string | null; role: Role; totp: boolean; joinedAt: string; scim: boolean }[];
   invites: { id: string; email: string; role: Role; expiresAt: string }[];
   servers: { id: string; name: string; category: string; status: string; ownerId: string; expiresAt: string }[];
   zones: { id: string; name: string; status: string }[];
@@ -35,6 +37,9 @@ const ACTION: Record<string, string> = {
   "webhook.added": "기록 웹훅을 넣었어요", "webhook.removed": "기록 웹훅을 지웠어요", "member.signed_out": "멤버를 로그아웃시켰어요", "plan.changed": "요금제가 바뀌었어요",
   "zone.nameservers": "네임서버를 바꿨어요", "zone.locked": "도메인을 잠갔어요", "zone.unlocked": "도메인 잠금을 풀었어요", "zone.transfer_lock": "이전 잠금을 바꿨어요", "zone.transfer_code": "도메인 인증 코드를 요청했어요", "zone.dnssec": "DNSSEC 를 바꿨어요", "zone.dns_import": "DNS 파일을 넣었어요",
   "sso.updated": "SSO 설정을 바꿨어요", "sso.verified": "회사 도메인을 확인했어요", "sso.login": "SSO 로 로그인했어요", "zone.added": "도메인을 넣었어요",
+  "saml.login": "SAML 로 로그인했어요", "sso.roles_updated": "SSO 역할 매핑을 바꿨어요", "member.joined_sso": "SSO 로 처음 들어왔어요", "member.role_synced": "회사 그룹에 맞춰 역할이 바뀌었어요",
+  "scim.token_rotated": "SCIM 토큰을 만들었어요", "scim.disabled": "SCIM 을 껐어요", "scim.user_created": "SCIM 으로 직원이 들어왔어요", "scim.user_activated": "SCIM 으로 직원을 다시 켰어요",
+  "scim.user_deactivated": "SCIM 으로 직원을 사용 중지했어요", "scim.user_deleted": "SCIM 으로 직원을 뺐어요", "plan.trial_started": "기업 기능 체험을 시작했어요", "plan.trial_ended": "기업 기능 체험이 끝났어요",
 };
 type Tab = "members" | "servers" | "apps" | "security" | "audit";
 
@@ -45,16 +50,17 @@ export function WorkspaceView({ id }: { id: string }) {
   const w = d.data;
   const admin = RANK[w.role] >= RANK.ADMIN, biz = w.plan === "ENTERPRISE";
   const shown = w.personal ? "servers" : tab;
+  const trialLeft = biz && w.trial.endsAt ? Math.max(0, Math.ceil((new Date(w.trial.endsAt).getTime() - Date.now()) / 86400_000)) : null;
   const tabs: [Tab, string][] = [["servers", "홈"], ...(w.personal ? [] : [["members", "멤버"]] as [Tab, string][]), ...(admin && !w.personal ? [...(biz ? [["apps", "서비스 로그인"]] as [Tab, string][] : []), ["security", "보안"], ["audit", "감사 기록"]] as [Tab, string][] : [])];
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4">
         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/20 text-2xl font-black text-[#c4b5fd]">{w.name.slice(0, 1)}</span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-2xl font-extrabold">{w.name}<Badge tone={biz ? "brand" : "muted"}>{biz ? "기업" : w.personal ? "나만" : "팀"}</Badge></div>
+        <div className="min-w-[14rem] flex-1">
+          <div className="flex flex-wrap items-center gap-2 text-2xl font-extrabold"><span className="break-all">{w.name}</span><Badge tone={biz ? "brand" : "muted"}>{trialLeft !== null ? `기업 체험 ${trialLeft}일 남음` : biz ? "기업" : w.personal ? "나만" : "팀"}</Badge></div>
           <div className="text-sm text-muted">{!w.personal && `내 역할: ${ROLE[w.role]} · 멤버 ${w.members.length}명 · `}서버 {w.servers.length}개 · 도메인 {w.zones.length}개</div>
         </div>
-        {admin && !w.personal && !biz && <Upgrade />}
+        {admin && !w.personal && (!biz || trialLeft !== null) && <Upgrade workspaceId={w.id} trialUsed={w.trial.used} trialLeft={trialLeft} />}
         {!w.personal && <div className="no-bar flex max-w-full overflow-x-auto rounded-full border border-line bg-white/[0.03] p-1 text-sm">
           {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx("rounded-full px-4 py-2 font-semibold transition", tab === k ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{l}</button>)}
         </div>}
@@ -62,7 +68,7 @@ export function WorkspaceView({ id }: { id: string }) {
       <div key={shown} className="tab-in-r space-y-5">
         {shown === "members" && <Members w={w} reload={d.reload} />}
         {shown === "servers" && <Servers w={w} reload={d.reload} />}
-        {tab === "security" && <><Policy w={w} reload={d.reload} />{biz && <SsoSettings workspaceId={w.id} canEdit={admin} />}</>}
+        {tab === "security" && <><Policy w={w} reload={d.reload} />{biz && <><SsoSettings workspaceId={w.id} canEdit={admin} /><Scim workspaceId={w.id} /></>}</>}
         {tab === "apps" && biz && <Apps workspaceId={w.id} />}
         {tab === "audit" && <>{biz && <Hooks workspaceId={w.id} />}<Audit id={w.id} /></>}
       </div>
@@ -109,7 +115,7 @@ function Members({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
           {w.members.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-sm font-bold">{m.name.slice(0, 1)}</span>
-              <span className="min-w-0 flex-1"><span className="block font-semibold">{m.name} {!m.totp && w.policy.require2fa && <Badge tone="warn">2단계 인증 꺼짐</Badge>}</span><span className="text-xs text-muted">{m.email ?? ""}</span></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">{m.name} {m.scim && <Badge tone="muted">SCIM</Badge>} {!m.totp && w.policy.require2fa && <Badge tone="warn">2단계 인증 꺼짐</Badge>}</span><span className="text-xs text-muted">{m.email ?? ""}</span></span>
               {admin && m.role !== "OWNER" ? (
                 <Select aria-label="역할" className="!w-32 !py-1.5" value={m.role} onChange={(e) => void (async () => {
                   const next = e.target.value as Role;
@@ -157,6 +163,9 @@ function Servers({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
   );
 }
 
+const MAX_HOURS: [string, string][] = [["", "제한 없음"], ["8", "8시간"], ["12", "12시간"], ["24", "1일"], ["168", "7일"], ["720", "30일"]];
+const IDLE_MIN: [string, string][] = [["", "제한 없음"], ["15", "15분"], ["30", "30분"], ["60", "1시간"], ["240", "4시간"], ["1440", "1일"]];
+
 function Policy({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
   const { busy, run } = useAction();
   const [ips, setIps] = useState(w.policy.ipAllowlist.join("\n"));
@@ -172,6 +181,21 @@ function Policy({ w, reload }: { w: Detail; reload: () => Promise<unknown> }) {
           <p className="mt-1 text-xs text-muted">한 줄에 하나씩 적어요. 비우면 제한하지 않아요.</p>
           <textarea value={ips} onChange={(e) => setIps(e.target.value)} rows={4} className="mt-2 w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 font-mono text-sm outline-none focus:border-accent" />
           <Button className="mt-2" loading={busy === "pol"} onClick={() => void save({ ipAllowlist: ips.split(/\s+/).filter(Boolean) }, "IP 허용 목록을 저장했어요.")}>저장</Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <div className="text-sm font-semibold">로그인 유지 시간</div>
+            <Select aria-label="로그인 유지 시간" className="mt-2" value={String(w.policy.sessionMaxHours ?? "")} onChange={(e) => void save({ sessionMaxHours: e.target.value ? Number(e.target.value) : null }, "로그인 유지 시간을 바꿨어요.")}>
+              {MAX_HOURS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
+            </Select>
+          </div>
+          <div>
+            <div className="text-sm font-semibold">쓰지 않으면 자동 로그아웃</div>
+            <Select aria-label="자동 로그아웃" className="mt-2" value={String(w.policy.sessionIdleMinutes ?? "")} onChange={(e) => void save({ sessionIdleMinutes: e.target.value ? Number(e.target.value) : null }, "자동 로그아웃 시간을 바꿨어요.")}>
+              {IDLE_MIN.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
+            </Select>
+          </div>
+          <p className="text-xs text-muted sm:col-span-2">멤버의 모든 기기에 적용돼요. 여러 회사에 속한 멤버는 가장 짧은 시간을 따라요.</p>
         </div>
         </>}
       </div>

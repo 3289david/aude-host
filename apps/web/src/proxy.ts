@@ -55,7 +55,7 @@ const products = (): Product[] => [
   { id: "business", url: () => process.env.BUSINESS_DASH_URL, own: WS, more: /^\/(servers|domains)\/[^/]+/, start: "/workspaces", only: true },
 ];
 /** 소셜 로그인은 쿠키를 심은 주소로 돌아와야 해서 늘 accounts 에서 한다 */
-const SOCIAL = /^\/api\/auth\/(discord|google|github|kakao|naver|sso\/callback)(\/|$)/;
+const SOCIAL = /^\/api\/auth\/(discord|google|github|kakao|naver|sso\/callback|sso\/saml)(\/|$)/;
 
 export function proxy(req: NextRequest) {
   const full = (req.headers.get("host") ?? "").toLowerCase();
@@ -130,10 +130,10 @@ function parentDomain(): string | undefined {
   return mk && hostOf(process.env.APP_URL).endsWith(`.${mk}`) ? mk : undefined;
 }
 
-/** api.audest.kr: 토큰으로 부르는 공개 API(/v1)와 밖에서 오는 웹훅만. 로그인 쿠키를 쓰는 화면용 API 는 열지 않는다 */
+/** api.audest.kr: 토큰으로 부르는 공개 API(/v1) · SCIM · 밖에서 오는 웹훅만. 로그인 쿠키를 쓰는 화면용 API 는 열지 않는다 */
 function apiHost(req: NextRequest, path: string) {
   const p = path.replace(/^\/api(?=\/)/, "");
-  if (/^\/(v1|webhooks)\//.test(p) || /^\/(phone\/(voice|sms)|mail\/inbound|ddns\/update)$/.test(p)) {
+  if (/^\/(v1|webhooks|scim)\//.test(p) || /^\/(phone\/(voice|sms)|mail\/inbound|ddns\/update)$/.test(p)) {
     const u = req.nextUrl.clone(); u.pathname = `/api${p}`;
     const h = new Headers(req.headers); h.delete("cookie");
     return NextResponse.rewrite(u, { request: { headers: h } });

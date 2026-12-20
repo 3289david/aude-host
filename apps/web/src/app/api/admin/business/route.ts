@@ -21,6 +21,6 @@ export const PATCH = route(async (req) => {
   const a = await requireAdminArea("users");
   const b = await body(req, z.union([z.object({ workspaceId: z.string(), plan: z.enum(["TEAM", "ENTERPRISE"]) }), z.object({ inquiryId: z.string() })]));
   if ("inquiryId" in b) await db.update(t.businessInquiries).set({ handledAt: new Date() }).where(eq(t.businessInquiries.id, b.inquiryId));
-  else { await db.update(t.workspaces).set({ plan: b.plan }).where(eq(t.workspaces.id, b.workspaceId)); await audit(b.workspaceId, a.id, "plan.changed", { meta: { plan: b.plan } }); }
+  else { await db.update(t.workspaces).set({ plan: b.plan, trialEndsAt: null }).where(eq(t.workspaces.id, b.workspaceId)); await audit(b.workspaceId, a.id, "plan.changed", { meta: { plan: b.plan } }); }
   return { ok: true };
 });

@@ -4,6 +4,7 @@ import { db, t, eq, and, gt } from "@aude/db";
 import { randomToken, sha256 } from "@aude/core/security";
 import { ssoRequiredFor } from "@aude/core/sso";
 import { endSession } from "@aude/core/identity";
+import { sessionExpired } from "@aude/core/workspaces";
 
 /** 데모는 실제 서비스(.audest.kr)의 로그인 쿠키와 섞이지 않게 이름을 바꾼다 (SESSION_COOKIE_NAME) */
 export const SESSION_COOKIE = process.env.SESSION_COOKIE_NAME || "aude_session";
@@ -81,7 +82,7 @@ export async function getUser(): Promise<SessionUser | null> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const rows = await db
-    .select({ user: t.users, sid: t.sessions.id, seen: t.sessions.lastSeenAt })
+    .select({ user: t.users, sid: t.sessions.id, seen: t.sessions.lastSeenAt, created: t.sessions.createdAt })
     .from(t.sessions)
     .innerJoin(t.users, eq(t.users.id, t.sessions.userId))
     .where(and(eq(t.sessions.tokenHash, sha256(token)), gt(t.sessions.expiresAt, new Date())))
@@ -89,6 +90,12 @@ export async function getUser(): Promise<SessionUser | null> {
   const r = rows[0];
   const u = r?.user ?? null;
   if (u?.banned) return null;
+  // 기업 세션 정책 (로그인 유지 시간 · 자동 로그아웃)
+  if (r && await sessionExpired(r.user.id, { createdAt: r.created, lastSeenAt: r.seen })) {
+    const gone = await db.delete(t.sessions).where(eq(t.sessions.id, r.sid)).returning({ id: t.sessions.id });
+    await endSession(gone.map((x) => x.id)).catch(() => undefined);
+    return null;
+  }
   // 로그인 기기 목록용: 5분에 한 번만 '마지막 사용'을 적는다 (기다리지 않음)
   if (r && (!r.seen || Date.now() - r.seen.getTime() > 5 * 60_000)) {
     void clientIp().then((ip) => db.update(t.sessions).set({ lastSeenAt: new Date(), ip }).where(eq(t.sessions.id, r.sid))).catch(() => undefined);

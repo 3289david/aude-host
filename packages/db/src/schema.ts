@@ -1109,6 +1109,14 @@ export const workspaces = pgTable("workspaces", {
   ipAllowlist: text("ip_allowlist").array().notNull().default([]),
   /** 멤버 모두 2단계 인증(또는 패스키 · 인증서)을 써야 관리 가능 */
   require2fa: boolean("require_2fa").notNull().default(false),
+  /** 기업: 로그인 뒤 이 시간이 지나면 다시 로그인 (비면 제한 없음) */
+  sessionMaxHours: integer("session_max_hours"),
+  /** 기업: 이만큼 쓰지 않으면 로그아웃 (비면 제한 없음) */
+  sessionIdleMinutes: integer("session_idle_minutes"),
+  /** 기업 무료 체험이 끝나는 때. 지나면 TEAM 으로 돌아간다 */
+  trialEndsAt: ts("trial_ends_at"),
+  /** 체험은 워크스페이스마다 한 번 */
+  trialUsedAt: ts("trial_used_at"),
   createdAt: createdAt(),
 }, (tb) => [uniqueIndex("workspaces_slug").on(tb.slug)]);
 
@@ -1146,10 +1154,21 @@ export const workspaceAudit = pgTable("workspace_audit", {
 /** 회사 SSO (OpenID Connect: Google Workspace · Microsoft Entra ID · Okta 등) */
 export const workspaceSso = pgTable("workspace_sso", {
   workspaceId: text("workspace_id").primaryKey().references(() => workspaces.id, { onDelete: "cascade" }),
+  /** oidc | saml */
+  protocol: text("protocol").$type<"oidc" | "saml">().notNull().default("oidc"),
+  /** OIDC: Issuer 주소. SAML: IdP Entity ID */
   issuer: text("issuer").notNull(),
-  clientId: text("client_id").notNull(),
+  clientId: text("client_id"),
   /** 암호화해서 저장 */
-  clientSecret: text("client_secret").notNull(),
+  clientSecret: text("client_secret"),
+  /** SAML: IdP 로그인 주소 (HTTP-Redirect) */
+  samlEntryPoint: text("saml_entry_point"),
+  /** SAML: IdP 서명 인증서 (PEM 본문) */
+  samlCert: text("saml_cert"),
+  /** 처음 들어온 직원의 역할 */
+  defaultRole: text("default_role").$type<WorkspaceRole>().notNull().default("MEMBER"),
+  /** 회사 그룹 이름 → 역할. 로그인할 때마다 맞춘다 */
+  groupRoles: jsonb("group_roles").$type<Record<string, WorkspaceRole>>().notNull().default({}),
   /** 회사 이메일 도메인 (예: company.co.kr). DNS TXT 로 소유 확인 */
   emailDomain: text("email_domain").notNull(),
   verifyToken: text("verify_token").notNull(),
@@ -1157,6 +1176,25 @@ export const workspaceSso = pgTable("workspace_sso", {
   enabled: boolean("enabled").notNull().default(false),
   createdAt: createdAt(),
 }, (tb) => [uniqueIndex("workspace_sso_domain").on(tb.emailDomain)]);
+
+/** SCIM 2.0: 회사 계정 시스템(Okta · Entra ID 등)이 멤버를 자동으로 넣고 빼는 토큰 */
+export const workspaceScim = pgTable("workspace_scim", {
+  workspaceId: text("workspace_id").primaryKey().references(() => workspaces.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  lastUsedAt: ts("last_used_at"),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("workspace_scim_token").on(tb.tokenHash)]);
+
+/** SCIM 으로 들어온 사람. 꺼지면(active=false) 멤버에서 빠지고 이 줄은 남는다 */
+export const workspaceScimUsers = pgTable("workspace_scim_users", {
+  id: id(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  externalId: text("external_id"),
+  active: boolean("active").notNull().default(true),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (tb) => [uniqueIndex("workspace_scim_users_ws_user").on(tb.workspaceId, tb.userId)]);
 
 /** 인증서 로그인: 브라우저에 설치한 클라이언트 인증서(지문 SHA-256) */
 export const userCerts = pgTable("user_certs", {

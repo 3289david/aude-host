@@ -194,7 +194,7 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
 
 export function Badge({ tone = "muted", children }: { tone?: "ok" | "warn" | "bad" | "muted" | "brand"; children: ReactNode }) {
   const c = { ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/15 text-bad", muted: "bg-line text-muted", brand: "bg-brand/20 text-brand2" }[tone];
-  return <span className={cx("inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium", c)}>{children}</span>;
+  return <span className={cx("inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium", c)}>{children}</span>;
 }
 
 export function StatusBadge({ s }: { s: string }) {

@@ -794,22 +794,46 @@ IP, 나라, 경로로 막거나 확인 화면을 보여 줄 수 있어요.
 ## 감사 기록
 누가 언제 무엇을 했는지 볼 수 있어요. 팀은 30일, 기업은 1년 동안 보관해요.
 
-## 기업 고객만 쓰는 기능
-회사 SSO, 접속 IP 제한, 인증서 로그인, Audest Identity, 기록 내보내기, 멤버 로그아웃이에요. [도입 문의](https://business.audest.kr/#contact)를 남겨 주세요.
+## 기업 기능
+회사 SSO(OpenID Connect · SAML), 자동 계정 관리(SCIM), 접속 IP 제한, 세션 정책, 인증서 로그인, Audest Identity, 기록 내보내기, 멤버 로그아웃이에요. 팀 워크스페이스의 관리자는 화면 위쪽 '기업으로 업그레이드'에서 14일 동안 무료로 써 볼 수 있어요. 체험이 끝나면 팀으로 돌아가고, 설정은 남아 있어서 계약하면 바로 다시 켜져요.
+
+## 세션 정책
+'보안'에서 로그인 유지 시간과, 쓰지 않으면 자동으로 로그아웃되는 시간을 정해요. 멤버의 모든 기기에 적용되고, 여러 회사에 속한 멤버는 가장 짧은 시간을 따라요.
 ` },
   { slug: "sso", cat: "business", minutes: 3, title: "회사 SSO 설정하기", desc: "직원이 회사 계정으로 로그인하게 해요.", body: `
 > 기업 고객이 쓸 수 있는 기능이에요.
 
-## 준비하기
-Google Workspace, Microsoft Entra ID, Okta 처럼 OpenID Connect 를 지원하는 곳이면 돼요. 그곳에 앱을 만들고 돌아올 주소를 아래처럼 적어요.
+## OpenID Connect
+Google Workspace, Microsoft Entra ID, Okta 같은 곳에 웹 앱을 만들고 돌아올 주소를 \`https://accounts.audest.kr/api/auth/sso/callback\` 로 적어요. '워크스페이스 → 보안 → 회사 SSO'에 Issuer, Client ID, 비밀 키를 넣어요.
 
-\`https://accounts.audest.kr/api/auth/sso/callback\`
+## SAML 2.0
+Entra ID, Okta, ADFS, Keycloak 같은 곳에 SAML 앱을 만들어요. Audest 메타데이터 주소(\`https://accounts.audest.kr/api/auth/sso/saml/metadata\`)를 올리면 ACS URL 과 Entity ID 가 한 번에 들어가요. 이름 ID 는 이메일로 보내 주세요. 그다음 회사 SSO 에서 'SAML 2.0'을 고르고 IdP 메타데이터 주소나 XML 을 넣어요.
 
-## 연결하기
-'워크스페이스 → 보안 → 회사 SSO'에 설정 주소(Issuer), Client ID, 비밀 키를 넣어요. 회사 도메인은 DNS 에 TXT 레코드를 넣어 확인해요.
+## 회사 도메인 확인
+DNS 에 TXT 레코드를 넣어 회사 도메인을 확인해요. 확인한 도메인의 이메일만 SSO 로 들어올 수 있어요.
+
+## 역할
+처음 들어온 직원의 역할을 정하고, 회사 그룹을 역할에 이어 둘 수 있어요. 로그인할 때마다 그룹에 맞춰 역할을 바꿔요. OpenID Connect 는 \`groups\` 클레임, SAML 은 \`groups\` 속성(Entra ID 의 그룹 클레임도 돼요)을 읽어요.
 
 ## 필수로 켜기
 먼저 한 번 로그인해서 잘 되는지 확인한 뒤 'SSO 필수'를 켜요. 그러면 회사 도메인 이메일을 쓰는 직원은 SSO 로만 로그인할 수 있어요.
+` },
+  { slug: "scim", cat: "business", minutes: 3, title: "자동 계정 관리 (SCIM)", desc: "회사 계정 시스템에서 직원을 자동으로 넣고 빼요.", body: `
+> 기업 기능이에요. 회사 SSO 에서 회사 도메인을 먼저 확인해 주세요.
+
+## 켜기
+'워크스페이스 → 보안 → 자동 계정 관리'에서 'SCIM 켜기'를 누르면 SCIM 주소와 토큰이 나와요. 토큰은 한 번만 보여 드려요.
+
+## Okta · Entra ID 에 넣기
+- SCIM 주소: \`https://api.audest.kr/scim/v2\`
+- 인증: Bearer 토큰 (HTTP Header)
+- 이름 형식: userName 에 회사 이메일
+
+## 어떻게 동작해요
+- 직원을 앱에 배정하면 계정이 만들어지고 멤버로 들어와요.
+- 사용 중지하거나 배정을 빼면 멤버에서 빠지고 모든 기기에서 로그아웃돼요. 계정은 남아요.
+- 회사 도메인 이메일만 만들 수 있고, 워크스페이스 소유자는 바꾸지 않아요.
+- 그룹 푸시 대신 회사 SSO 의 그룹 → 역할 매핑을 써요.
 ` },
   { slug: "identity", cat: "business", minutes: 5, title: "Audest Identity (개발자)", desc: "내 서비스에 Audest 로그인을 붙여요.", body: `
 > 기업 고객이 쓸 수 있는 기능이에요.
