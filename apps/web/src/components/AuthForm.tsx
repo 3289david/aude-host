@@ -19,7 +19,7 @@ export function AuthForm({ mode, go, social, service }: { /** 로그인하면 �
   const next = go;
   const keep = sp.get("next") ? `?next=${encodeURIComponent(sp.get("next")!)}` : "";
   const leave = () => { window.location.href = next; };
-  const [qr, setQr] = useState(false), [sent, setSent] = useState(false);
+  const [qr, setQr] = useState(false), [sent, setSent] = useState(false), [more, setMore] = useState(false);
   const [f, setF] = useState({ email: "", password: "", name: "", totp: "", agree: false });
   const [needTotp, setNeedTotp] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -73,74 +73,64 @@ export function AuthForm({ mode, go, social, service }: { /** 로그인하면 �
     catch (e) { toast.err(e); setBusy(false); }
   };
 
+  const socials: { href: string; label: string; tile: string; icon: React.ReactNode }[] = [
+    { href: `/api/auth/discord?next=${encodeURIComponent(next)}`, label: "Discord", tile: "bg-[#5865F2] text-white", icon: <DiscordIcon /> },
+    ...(social.kakao ? [{ href: `/api/auth/kakao?next=${encodeURIComponent(next)}`, label: "카카오", tile: "bg-[#FEE500] text-[#191600]", icon: <b className="text-sm">K</b> }] : []),
+    ...(social.naver ? [{ href: `/api/auth/naver?next=${encodeURIComponent(next)}`, label: "네이버", tile: "bg-[#03C75A] text-white", icon: <b className="text-lg">N</b> }] : []),
+    { href: `/api/auth/google?next=${encodeURIComponent(next)}`, label: "Google", tile: "bg-white", icon: <GoogleIcon /> },
+    { href: `/api/auth/github/login?next=${encodeURIComponent(next)}`, label: "GitHub", tile: "bg-[#24292f] text-white ring-1 ring-white/15", icon: <GithubIcon /> },
+  ];
+  const link = "font-semibold text-[#c4b5fd] hover:text-white";
+
   return (
-    <div className="mx-auto grid max-w-4xl items-center gap-14 md:grid-cols-2"><div>
-      <h1 className="text-3xl font-extrabold tracking-tight">{mode === "login" ? `${service}에 로그인해요` : "계정 만들기"}</h1>
-      <p className="mt-2 text-sm text-muted">{mode === "login" ? "Audest 계정 하나로 모든 서비스를 쓸 수 있어요." : `가입하면 ${service}(으)로 바로 돌아가요.`}</p>
+    <div className="mx-auto w-full max-w-sm">
+      <h1 className="text-center text-2xl font-extrabold tracking-tight">{mode === "login" ? "로그인" : "계정 만들기"}</h1>
+      <p className="mt-1 text-center text-sm text-muted">{mode === "login" ? `${service}에 들어가요` : `가입하면 ${service}(으)로 바로 돌아가요`}</p>
       {err && <p className="mt-4 rounded-lg bg-bad/10 p-3 text-sm text-bad">{ERRORS[err] ?? err}</p>}
-      <div className="mt-7 space-y-2.5">
-        <Social href={`/api/auth/discord?next=${encodeURIComponent(next)}`} label="Discord" glow="88,101,242" tile="bg-[#5865F2] text-white" icon={<DiscordIcon />} />
-        {social.kakao && <Social href={`/api/auth/kakao?next=${encodeURIComponent(next)}`} label="카카오" glow="254,229,0" tile="bg-[#FEE500] text-[#191600]" icon={<b className="text-sm">K</b>} />}
-        {social.naver && <Social href={`/api/auth/naver?next=${encodeURIComponent(next)}`} label="네이버" glow="3,199,90" tile="bg-[#03C75A] text-white" icon={<b className="text-lg">N</b>} />}
-        <Social href={`/api/auth/google?next=${encodeURIComponent(next)}`} label="Google" glow="66,133,244" tile="bg-white" icon={<GoogleIcon />} />
-        <Social href={`/api/auth/github/login?next=${encodeURIComponent(next)}`} label="GitHub" glow="200,210,230" tile="bg-[#24292f] text-white ring-1 ring-white/15" icon={<GithubIcon />} />
-        {mode === "login" && (
-          <button type="button" onClick={() => void passkey()} disabled={busy} style={{ ["--glow" as string]: "139,108,255" }}
-            className="group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[rgba(var(--glow),.55)] hover:bg-white/[0.06] disabled:opacity-60">
-            <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-white shadow-sm"><KeyIcon /></span>
-            <span className="relative flex-1 text-[15px] tracking-tight"><b className="font-semibold">패스키</b><span className="text-muted">로 로그인 (지문 · 얼굴)</span></span>
-            <span className="relative mr-2 text-muted transition group-hover:translate-x-1 group-hover:text-white">→</span>
-          </button>
-        )}
-      </div>
-      {mode === "login" && (
-        <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
-          <button type="button" onClick={() => void magic()} className="font-semibold text-[#c4b5fd] hover:text-white">메일 링크로 로그인</button>
-          <button type="button" onClick={() => setQr(true)} className="font-semibold text-[#c4b5fd] hover:text-white">QR 로 로그인</button>
-          <button type="button" onClick={() => void sso()} className="font-semibold text-[#c4b5fd] hover:text-white">회사 계정(SSO)으로 로그인</button>
-          {process.env.NEXT_PUBLIC_CERT_LOGIN_URL && <a href={process.env.NEXT_PUBLIC_CERT_LOGIN_URL} className="font-semibold text-[#c4b5fd] hover:text-white">인증서로 로그인</a>}
-        </div>
-      )}
-      {sent && <p role="status" className="pop-in mt-4 rounded-2xl border border-ok/40 bg-ok/10 p-4 text-sm">가입된 이메일이면 로그인 링크를 보냈어요. 메일함을 확인해 주세요. 링크는 10분 동안 쓸 수 있어요.</p>}
-      <QrLogin open={qr} onClose={() => setQr(false)} onDone={leave} />
-      <div className="my-7 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />또는 이메일로<span className="h-px flex-1 bg-line" /></div>
-      <form onSubmit={submit} className="space-y-4">
-        {mode === "register" && <Field label="이름"><Input className="auth-input" required minLength={2} maxLength={30} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>}
-        <Field label="이메일"><Input className="auth-input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" /></Field>
-        <Field label="비밀번호"><Input className="auth-input" type="password" required minLength={mode === "register" ? 8 : 1} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete={mode === "login" ? "current-password" : "new-password"} /></Field>
+
+      <form onSubmit={submit} className="mt-6 space-y-3">
+        {mode === "register" && <Input className="auth-input" aria-label="이름" placeholder="이름" required minLength={2} maxLength={30} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}
+        <Input className="auth-input" aria-label="이메일" placeholder="이메일" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" />
+        <Input className="auth-input" aria-label="비밀번호" placeholder={mode === "register" ? "비밀번호 (8자 이상)" : "비밀번호"} type="password" required minLength={mode === "register" ? 8 : 1} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete={mode === "login" ? "current-password" : "new-password"} />
         {needTotp && <Field label="2단계 인증 코드"><Input className="auth-input" autoComplete="one-time-code" placeholder="6자리 숫자 또는 백업 코드" maxLength={12} autoFocus value={f.totp} onChange={(e) => setF({ ...f, totp: e.target.value })} /></Field>}
         {mode === "register" && (
-          <>
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-white/[0.03] p-3.5 text-sm transition hover:border-accent/40"><input type="checkbox" checked={f.agree} onChange={(e) => setF({ ...f, agree: e.target.checked })} className="mt-0.5" /><span><Link href="/legal/terms" className="underline" target="_blank">약관</Link>과 <Link href="/legal/privacy" className="underline" target="_blank">개인정보처리방침</Link>에 동의</span></label>
-          </>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-muted"><input type="checkbox" checked={f.agree} onChange={(e) => setF({ ...f, agree: e.target.checked })} /><span><Link href="/legal/terms" className="underline" target="_blank">약관</Link>과 <Link href="/legal/privacy" className="underline" target="_blank">개인정보처리방침</Link>에 동의해요</span></label>
         )}
         <Captcha ref={captcha} />
         <Button className="w-full !py-3 !text-base" loading={busy} disabled={mode === "register" && !f.agree}>{mode === "login" ? "로그인" : "가입하기"}</Button>
       </form>
-      <div className="mt-6 flex justify-between text-sm text-muted">
+
+      <div className="my-6 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />또는<span className="h-px flex-1 bg-line" /></div>
+      <div className="flex justify-center gap-2.5">
+        {socials.map((x) => (
+          <a key={x.label} href={x.href} title={`${x.label}로 계속하기`} aria-label={`${x.label}로 계속하기`} className={`grid h-11 w-11 place-items-center rounded-xl shadow-sm transition hover:-translate-y-0.5 ${x.tile}`}>{x.icon}</a>
+        ))}
+        {mode === "login" && <button type="button" onClick={() => void passkey()} disabled={busy} title="패스키로 로그인 (지문 · 얼굴)" aria-label="패스키로 로그인" className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-white shadow-sm transition hover:-translate-y-0.5 disabled:opacity-60"><KeyIcon /></button>}
+      </div>
+
+      {mode === "login" && (
+        <div className="mt-5 text-center text-sm">
+          {!more ? <button type="button" onClick={() => setMore(true)} className="text-muted hover:text-white">다른 방법으로 로그인</button> : (
+            <div className="pop-in flex flex-wrap justify-center gap-x-4 gap-y-1">
+              <button type="button" onClick={() => void magic()} className={link}>메일 링크</button>
+              <button type="button" onClick={() => setQr(true)} className={link}>QR</button>
+              <button type="button" onClick={() => void sso()} className={link}>회사 계정(SSO)</button>
+              {process.env.NEXT_PUBLIC_CERT_LOGIN_URL && <a href={process.env.NEXT_PUBLIC_CERT_LOGIN_URL} className={link}>인증서</a>}
+            </div>
+          )}
+        </div>
+      )}
+      {sent && <p role="status" className="pop-in mt-4 rounded-2xl border border-ok/40 bg-ok/10 p-4 text-sm">가입된 이메일이면 로그인 링크를 보냈어요. 10분 안에 메일함에서 눌러 주세요.</p>}
+      <QrLogin open={qr} onClose={() => setQr(false)} onDone={leave} />
+
+      <div className="mt-8 flex justify-center gap-4 text-sm text-muted">
         {/* 가입 ↔ 로그인을 오가도 돌아갈 곳(next)은 그대로 */}
-        {mode === "login" ? <><Link href={`/register${keep}`}>계정 만들기</Link><Link href="/forgot-password">비밀번호 찾기</Link></> : <Link href={`/login${keep}`}>로그인</Link>}
-      </div>
-      </div>
-      <div className="hidden aspect-[3/4] overflow-hidden rounded-3xl border border-line bg-[#05060a] shadow-[0_30px_100px_-30px_rgba(139,107,255,.45)] md:block">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img fetchPriority="high" decoding="async" src={mode === "login" ? "/img/auth-login.webp" : "/img/auth-register.webp"} alt="" className="h-full w-full object-cover" width={1000} height={1333} />
+        {mode === "login" ? <><Link href={`/register${keep}`} className="hover:text-white">계정 만들기</Link><span className="text-line">|</span><Link href="/forgot-password" className="hover:text-white">비밀번호 찾기</Link></> : <span>이미 계정이 있나요? <Link href={`/login${keep}`} className="font-semibold text-white">로그인</Link></span>}
       </div>
     </div>
   );
 }
 
-function Social({ href, label, icon, tile, glow }: { href: string; label: string; icon: React.ReactNode; tile: string; glow: string }) {
-  return (
-    <a href={href} style={{ ["--glow" as string]: glow }}
-      className="group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-2.5 transition duration-200 hover:-translate-y-0.5 hover:border-[rgba(var(--glow),.55)] hover:bg-white/[0.06] hover:shadow-[0_10px_40px_-12px_rgba(var(--glow),.55)]">
-      <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_120%_at_0%_50%,rgba(var(--glow),.16),transparent)] opacity-0 transition group-hover:opacity-100" />
-      <span className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl shadow-sm ${tile}`}>{icon}</span>
-      <span className="relative flex-1 text-[15px] tracking-tight"><b className="font-semibold">{label}</b><span className="text-muted">로 계속하기</span></span>
-      <span className="relative mr-2 text-muted transition group-hover:translate-x-1 group-hover:text-white">→</span>
-    </a>
-  );
-}
 const KeyIcon = () => (
   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4" /><path d="M10.85 12.15 19 4M18 5l2 2M15 8l2 2" /></svg>
 );

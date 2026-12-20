@@ -31,6 +31,7 @@ export const ticketStatus = pgEnum("ticket_status", ["OPEN", "ANSWERED", "CLOSED
 export const aiActionStatus = pgEnum("ai_action_status", ["EXECUTED", "PENDING_APPROVAL", "APPROVED", "REJECTED", "FAILED"]);
 
 // ───────────────────────── 계정/인증 ─────────────────────────
+export type RemoteChannels = { sms?: boolean; discord?: boolean; telegram?: boolean; mcp?: boolean };
 export const users = pgTable("users", {
   id: id(),
   email: text("email").notNull().unique(),
@@ -79,6 +80,8 @@ export const users = pgTable("users", {
   mailPrefs: jsonb("mail_prefs").$type<Partial<Record<"expiry" | "support" | "events" | "marketing", boolean>>>().notNull().default({}),
   /** 회원 탈퇴한 때 (개인정보는 지우고, 결제 기록만 법정 기간 동안 남긴다) */
   deletedAt: ts("deleted_at"),
+  /** 채널별 서버 관리 끄기 (없으면 켜짐) */
+  remote: jsonb("remote").$type<RemoteChannels>().notNull().default({}),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -1302,6 +1305,9 @@ export const phoneLines = pgTable("phone_lines", {
   /** 보내는 번호 해시. 인증 전에는 null. 같은 번호는 한 계정에만 */
   phoneHash: text("phone_hash"),
   phoneLast4: text("phone_last4"),
+  /** sms | telegram. 텔레그램은 chat_id 로 사람을 알아본다 */
+  channel: text("channel").$type<"sms" | "telegram">().notNull().default("sms"),
+  chatId: text("chat_id"),
   label: text("label").notNull(),
   /** 인증 문자에 넣을 코드 해시 (등록 중일 때만) */
   verifyHash: text("verify_hash"),
@@ -1311,12 +1317,12 @@ export const phoneLines = pgTable("phone_lines", {
   perms: jsonb("perms").$type<PhonePerms>().notNull(),
   /** null 이면 내가 다룰 수 있는 모든 서버 */
   serverIds: jsonb("server_ids").$type<string[] | null>(),
-  /** 바꾸는 명령은 답장으로 받은 확인 코드를 한 번 더 보내야 실행 */
+  /** 바꾸는 명령은 "예" 로 한 번 더 답해야 실행 */
   confirm: boolean("confirm").notNull().default(true),
   /** 서버 이름을 빼고 보냈을 때 쓸 서버 */
   defaultServerId: text("default_server_id"),
   /** 확인을 기다리는 명령 하나 */
-  pending: jsonb("pending").$type<{ codeHash: string; until: number; action: string; serverId: string; arg?: string; tries: number } | null>(),
+  pending: jsonb("pending").$type<{ codeHash?: string; until: number; action: string; serverId: string; arg?: string; tries: number } | null>(),
   lastUsedAt: ts("last_used_at"),
   createdAt: createdAt(),
 }, (tb) => [uniqueIndex("phone_lines_phone").on(tb.phoneHash), index("phone_lines_user").on(tb.userId)]);

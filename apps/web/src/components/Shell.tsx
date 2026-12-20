@@ -85,7 +85,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       { href: "/order", label: L("nav.order"), icon: "cart" },
       { href: "/storage", label: "S3 Storage", icon: "box" },
       { href: "/sites", label: L("nav.sites"), icon: "globe" },
-      { href: "/phone", label: "문자 관리", icon: "phone" },
+      { href: "/phone", label: "원격 관리", icon: "phone" },
       points,
       { href: "/event", label: "이벤트", icon: "gift" },
       help,

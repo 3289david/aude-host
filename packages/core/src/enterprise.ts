@@ -8,7 +8,7 @@ import { randomToken, sha256 } from "./security";
 import { wsAccess, audit, requireEnterprise, isEnterprise } from "./workspaces";
 
 // ───── 회사 API 토큰 ─────
-export const WS_TOKEN_SCOPES = ["servers:read", "servers:power", "servers:deploy", "usage:read"] as const;
+export const WS_TOKEN_SCOPES = ["servers:read", "servers:power", "servers:console", "servers:backup", "servers:deploy", "usage:read"] as const;
 export type WsTokenScope = (typeof WS_TOKEN_SCOPES)[number];
 const EXPIRY_DAYS = [30, 90, 180, 365];
 

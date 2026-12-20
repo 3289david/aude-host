@@ -7,6 +7,7 @@ import {
 import { db, t, eq, and, gte, sql } from "@aude/db";
 import { ops, getServerAccess, can, logActivity, stripAnsi, diagnose, assertAiQuota, recordAiUse, type Permission, type ServerAccess } from "@aude/core";
 import { remoteBlock } from "@aude/core/workspaces";
+import { channelOff } from "@aude/core/phoneIvr";
 import { card, note, eph, btn, linkBtn, linkedUser, kindImg } from "./util";
 
 type I = ChatInputCommandInteraction | ButtonInteraction | ModalSubmitInteraction;
@@ -19,6 +20,9 @@ export async function gate(i: I, serverId: string, perm: Permission): Promise<(S
   const user = await linkedUser(i.user.id);
   if (!user) return no("먼저 `/연동` 으로 웹 계정과 연결해 주세요.");
   if (user.banned || user.deletedAt) return no("이용할 수 없는 계정이에요.");
+  // 계정에서 "디스코드로 서버 관리" 를 껐으면 바꾸는 일은 하지 않는다
+  const off = await channelOff(user.id, "discord");
+  if (off) return no(off);
   const a = await getServerAccess(serverId, user);
   if (!a) return no("서버를 찾을 수 없어요.");
   if (!can(a.role, perm)) return no("이 서버에서 그 일을 할 권한이 없어요.");

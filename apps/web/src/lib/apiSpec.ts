@@ -10,6 +10,8 @@ export type Endpoint = {
 export const SCOPES: [string, string][] = [
   ["servers:read", "서버 목록과 상태 보기"],
   ["servers:power", "서버 켜기 · 끄기 · 재시작"],
+  ["servers:console", "콘솔 명령 · 로그 (MCP)"],
+  ["servers:backup", "백업 만들기 (MCP)"],
   ["servers:deploy", "Git 배포 시작"],
   ["usage:read", "사용량 보기"],
   ["mail:send", "내 도메인 주소로 메일 보내기"],

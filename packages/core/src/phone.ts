@@ -1,4 +1,4 @@
-// 휴대폰 본인인증: PortOne(구 아임포트) V1 본인인증 결과 조회
+// 휴대폰 본인인증: PortOne(구 아임포트) V1 본인인증 결과 조회 · 코리아AI텔 번호 인증
 // 프론트에서 IMP.certification() 으로 imp_uid 를 받고, 서버에서 결과를 검증한다.
 import { db, t, eq, and, ne } from "@aude/db";
 import { env } from "./env";
@@ -48,51 +48,81 @@ export async function completePhoneVerification(userId: string, impUid: string, 
   return { ok: true };
 }
 
-// ───── 옥토모(OCTOMO) 문자 인증: 사용자가 휴대폰으로 인증 문자를 보내면 번호 소유가 확인된다 ─────
-// https://octomo.octoverse.kr/api-docs/sdk/backend/
+// ───── 휴대폰 번호 인증 (코리아AI텔): 문자 · 전화 · 내가 문자 보내기 · 내가 전화 걸기 ─────
+// 시작하면 인증 ID 를 암호화한 토큰을 주고, 끝낼 때 그 토큰(+ 받은 코드)을 받는다. 토큰은 이 계정 · 이 번호에만 쓸 수 있다.
+import { katCreate, katGet, katCheck, katCancel, katMethods, KatError, type KatChannel } from "./kat";
+import { encrypt, decrypt } from "./security";
 
-const OCTOMO = "https://api.octoverse.kr/octomo/v1";
+type Pending = { vid: string; phone: string; userId: string; method: KatChannel; at: number };
+const TOKEN_MS = 15 * 60_000;
 
-async function octomo<T>(path: string, body: unknown): Promise<T> {
-  const key = process.env.OCTOMO_API_KEY;
-  if (!key) throw new Error("휴대폰 인증이 아직 준비되지 않았어요.");
-  const res = await fetch(`${OCTOMO}${path}`, {
-    method: "POST",
-    headers: { Authorization: `Octomo ${key}`, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (res.ok) return (await res.json()) as T;
-  // 상태 코드로만 나눈다 (옥토모 문서 권장)
-  const msg: Record<number, string> = {
-    400: "휴대폰 번호를 다시 확인해 주세요. (010 으로 시작하는 11자리)",
-    404: "인증을 처음부터 다시 해 주세요.",
-    409: "아직 문자가 오지 않았어요. 문자를 보냈다면 잠시 뒤 다시 눌러 주세요.",
-    410: "시간이 지났어요. 처음부터 다시 해 주세요.",
-    429: "잠시 뒤 다시 시도해 주세요.",
-  };
-  throw Object.assign(new Error(msg[res.status] ?? "휴대폰 인증 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."), { status: res.status });
-}
+export const phoneMethods = () => katMethods();
 
-/** 1단계: 번호를 받아 인증을 시작한다. 사용자는 code 를 receiver 로 문자 보낸다 */
-export async function startPhoneVerification(phoneNumber: string) {
+/** 1단계: 고른 방법으로 인증을 시작한다 */
+export async function startPhoneVerification(userId: string, phoneNumber: string, method: KatChannel = "sms") {
   const phone = phoneNumber.replace(/\D/g, "");
   if (!/^010\d{8}$/.test(phone)) throw new Error("010 으로 시작하는 휴대폰 번호 11자리를 넣어 주세요.");
-  const r = await octomo<{ verificationToken: string; verificationCode: string; receiver: string; expiresAt: number }>("/public/sdk/verifications", { phoneNumber: phone });
-  return { token: r.verificationToken, code: r.verificationCode, receiver: r.receiver, expiresAt: r.expiresAt };
+  if (!katMethods().includes(method)) throw new Error("지금은 이 방법을 쓸 수 없어요. 다른 방법을 골라 주세요.");
+  const phoneHash = sha256(`phone:${phone}`);
+  const other = await db.query.users.findFirst({ where: and(eq(t.users.phoneHash, phoneHash), ne(t.users.id, userId)), columns: { id: true } });
+  if (other) throw new Error("이 번호는 이미 다른 계정에서 인증했어요. 고객센터에 문의해 주세요.");
+  const inbound = method === "sms_inbound" || method === "call_inbound";
+  const v = await katCreate({ to: phone, channel: method, ttlSeconds: inbound ? 600 : 300 });
+  const token = encrypt(JSON.stringify({ vid: v.verificationId, phone, userId, method, at: Date.now() } satisfies Pending));
+  const i = v.instruction;
+  return {
+    token, method, codeLength: v.codeLength, expiresAt: v.expiresAt,
+    // 내가 보내는 방법: 어디로 무엇을 보내는지
+    instruction: inbound && i ? { sendTo: i.sendTo ?? null, body: i.body ?? null, callTo: i.callTo ?? null, code: i.code ?? null, deadline: i.deadline ?? v.expiresAt } : null,
+  };
 }
 
-/** 2단계: 문자가 도착했는지 확인하고 계정에 연결한다. 같은 번호는 한 계정에만 */
-export async function finishPhoneVerification(userId: string, token: string) {
-  const r = await octomo<{ status: string; phoneNumber: string; verificationId: string }>("/public/sdk/verifications/consume", { verificationToken: token });
-  if (r.status !== "consumed" || !r.phoneNumber) throw new Error("휴대폰 인증이 끝나지 않았어요.");
-  const key = `octomo:${r.verificationId}`;
+function readPending(userId: string, token: string): Pending {
+  let p: Pending;
+  try { p = JSON.parse(decrypt(token)); } catch { throw new Error("인증을 처음부터 다시 해 주세요."); }
+  if (p.userId !== userId || Date.now() - p.at > TOKEN_MS) throw new Error("인증을 처음부터 다시 해 주세요.");
+  return p;
+}
+
+/** 2단계: 코드를 맞춰 보거나(문자 · 전화), 사용자가 보낸 것이 도착했는지 본다(내가 보내기). 아직이면 { pending: true } */
+export async function finishPhoneVerification(userId: string, token: string, code?: string): Promise<{ ok: true } | { pending: true; message: string }> {
+  const p = readPending(userId, token);
+  const key = `kat:${p.vid}`;
   const prior = await db.query.phoneVerifications.findFirst({ where: eq(t.phoneVerifications.impUid, key) });
   if (prior && prior.userId !== userId) throw new Error("이미 사용된 인증이에요.");
-  const phoneHash = sha256(`phone:${r.phoneNumber.replace(/\D/g, "")}`);
+  if (!prior) {
+    if (p.method === "sms" || p.method === "call") {
+      if (!code?.trim()) throw new Error("받은 숫자를 넣어 주세요.");
+      const r = await katCheck(p.vid, code).catch((e) => { throw new Error(e instanceof KatError ? e.message : "확인하지 못했어요."); });
+      if (!r.valid) throw new Error(r.remainingAttempts > 0 ? `숫자가 맞지 않아요. ${r.remainingAttempts}번 더 해 볼 수 있어요.` : "여러 번 틀렸어요. 처음부터 다시 해 주세요.");
+    } else {
+      const v = await katGet(p.vid).catch((e) => { throw new Error(e instanceof KatError ? e.message : "확인하지 못했어요."); });
+      const hooked = await db.query.rateLimitBuckets.findFirst({ where: eq(t.rateLimitBuckets.key, `kat-ok:${p.vid}`) });
+      const done = v.status === "verified" || !!v.verifiedAt || !!hooked;
+      if (!done) {
+        if (v.status === "expired" || v.status === "failed" || v.status === "canceled") throw new Error("시간이 지났어요. 처음부터 다시 해 주세요.");
+        return { pending: true, message: p.method === "sms_inbound" ? "아직 문자가 오지 않았어요." : "아직 전화가 오지 않았어요." };
+      }
+      if (v.to.replace(/\D/g, "").replace(/^82/, "0") !== p.phone) throw new Error("인증한 번호가 맞지 않아요. 처음부터 다시 해 주세요.");
+    }
+  }
+  const phoneHash = sha256(`phone:${p.phone}`);
   const other = await db.query.users.findFirst({ where: and(eq(t.users.phoneHash, phoneHash), ne(t.users.id, userId)) });
-  if (!prior) await db.insert(t.phoneVerifications).values({ impUid: key, userId, purpose: "octomo", phoneHash, verifiedAt: new Date() });
+  if (!prior) await db.insert(t.phoneVerifications).values({ impUid: key, userId, purpose: `kat:${p.method}`, phoneHash, verifiedAt: new Date() });
   if (other) throw new Error("이 번호는 이미 다른 계정에서 인증했어요. 고객센터에 문의해 주세요.");
-  await db.update(t.users).set({ phoneHash, phoneVerifiedAt: new Date(), phoneEnc: sealPhone(r.phoneNumber), ...(await changed(userId, phoneHash)) }).where(eq(t.users.id, userId));
-  await (await import("./phoneIvr")).addVerifiedLine(userId, r.phoneNumber).catch((e) => console.error("[phone] 자동 등록", e));
+  await db.update(t.users).set({ phoneHash, phoneVerifiedAt: new Date(), phoneEnc: sealPhone(p.phone), ...(await changed(userId, phoneHash)) }).where(eq(t.users.id, userId));
+  await (await import("./phoneIvr")).addVerifiedLine(userId, p.phone).catch((e) => console.error("[phone] 자동 등록", e));
   return { ok: true };
+}
+
+/** 그만두기 (다른 방법으로 바꿀 때) */
+export async function cancelPhoneVerification(userId: string, token: string) {
+  const p = readPending(userId, token);
+  await katCancel(p.vid);
+}
+
+/** 웹훅: 인증 끝 표시 (내가 보내기 방법은 결과가 여기로 온다) */
+export async function markKatVerified(verificationId: string) {
+  if (!/^VE[\w-]{4,60}$/.test(verificationId)) return;
+  await db.insert(t.rateLimitBuckets).values({ key: `kat-ok:${verificationId}`, count: 1, resetAt: new Date(Date.now() + 3600_000) }).onConflictDoNothing();
 }

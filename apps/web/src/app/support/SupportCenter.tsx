@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { api, dt } from "@/lib/api";
 import { StatusBadge, useApi, cx, toast, ask } from "@/components/ui";
 import { COMPANY } from "@/lib/company";
-import { FaqItem } from "@/components/HelpSearch";
-import { FAQ, DOCS, DOC_CATS } from "@/lib/help";
 
 type Role = "user" | "ai" | "staff";
 type Msg = { id: string; role: Role; body: string; author: string; createdAt: string };
@@ -23,8 +21,7 @@ export function SupportCenter({ loggedIn }: { loggedIn: boolean }) {
           <Link href="/login?next=/support" className="mt-10 inline-block rounded-full bg-white px-7 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">로그인하고 상담하기</Link>
         </div>
       )}
-      <Help />
-      <Contacts />
+      <Links />
       {loggedIn && <PastTickets />}
     </div>
   );
@@ -154,62 +151,12 @@ function Bubble({ role, body, typing }: { role: Role; body: string; typing?: boo
   );
 }
 
-/** 다른 연락 방법: 한 줄 */
-// 많이 묻는 것 · 많이 보는 가이드 (FAQ · 가이드는 audest.kr 에 있어서 a 로 연다)
-const TOP_FAQ = ["start", "price", "minecraft", "trouble", "included"].map((id) => FAQ.find((g) => g.id === id)!.items[0]!);
-const TOP_DOCS = ["free-server", "plugins", "discord-bot", "backups", "files", "ai"].map((s) => DOCS.find((d) => d.slug === s)!);
-
-function Help() {
+/** FAQ · 가이드 · 다른 연락 방법: 한 줄 (FAQ · 가이드는 audest.kr 에 있어서 a 로 연다) */
+function Links() {
+  const items: [string, string, boolean][] = [["자주 묻는 질문", "/faq", false], ["사용 가이드", "/docs", false], ["디스코드", COMPANY.discord, true], [`문자 ${COMPANY.sms}`, `sms:${COMPANY.sms}`, false]];
   return (
-    <div className="mt-12 space-y-8">
-      <div className="grid grid-cols-2 gap-3">
-        <a href="/faq" target="_blank" className="group rounded-2xl border border-line bg-white/[0.04] px-5 py-5 transition hover:-translate-y-0.5 hover:border-accent/60">
-          <div className="text-xs font-semibold text-muted">{FAQ.reduce((n, g) => n + g.items.length, 0)}개 질문</div>
-          <div className="mt-1 text-lg font-extrabold">자주 묻는 질문 <span className="inline-block transition group-hover:translate-x-1">→</span></div>
-        </a>
-        <a href="/docs" target="_blank" className="group rounded-2xl border border-line bg-white/[0.04] px-5 py-5 transition hover:-translate-y-0.5 hover:border-accent/60">
-          <div className="text-xs font-semibold text-muted">{DOCS.length}개 가이드</div>
-          <div className="mt-1 text-lg font-extrabold">사용 가이드 <span className="inline-block transition group-hover:translate-x-1">→</span></div>
-        </a>
-      </div>
-
-      <section>
-        <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-muted">많이 묻는 질문</span><a href="/faq" target="_blank" className="text-muted hover:text-white">전체 보기</a></div>
-        <div className="overflow-hidden rounded-2xl border border-line bg-white/[0.03]">{TOP_FAQ.map((i) => <FaqItem key={i.q} q={i.q} a={i.a} />)}</div>
-      </section>
-
-      <section>
-        <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-muted">많이 보는 가이드</span><a href="/docs" target="_blank" className="text-muted hover:text-white">전체 보기</a></div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {TOP_DOCS.map((d) => (
-            <a key={d.slug} href={`/docs/${d.slug}`} className="group flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] p-2.5 pr-4 transition hover:border-accent/60">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img loading="lazy" decoding="async" src={DOC_CATS.find((c) => c.id === d.cat)!.img} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{d.title}</span><span className="block truncate text-xs text-muted">{d.desc}</span></span>
-              <span className="text-muted transition group-hover:translate-x-1">→</span>
-            </a>
-          ))}
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function Contacts() {
-  return (
-    <div className="mt-10 grid gap-3 sm:grid-cols-3">
-      <a href={`sms:${COMPANY.sms}`} className="group rounded-2xl border border-line bg-white/[0.04] px-5 py-4 transition hover:-translate-y-0.5 hover:border-accent/60">
-        <div className="text-xs font-semibold tracking-wider text-muted">문자 상담</div>
-        <div className="mt-1 text-lg font-extrabold tabular-nums group-hover:text-accent">{COMPANY.sms}</div>
-      </a>
-      <div className="rounded-2xl border border-line bg-white/[0.04] px-5 py-4">
-        <div className="text-xs font-semibold tracking-wider text-muted">팩스</div>
-        <div className="mt-1 text-lg font-extrabold tabular-nums">{COMPANY.fax}</div>
-      </div>
-      <a href={COMPANY.discord} target="_blank" rel="noopener noreferrer" className="group rounded-2xl border border-[#5865F2]/50 bg-[#5865F2]/15 px-5 py-4 transition hover:-translate-y-0.5 hover:border-[#5865F2] hover:bg-[#5865F2]/25">
-        <div className="text-xs font-semibold tracking-wider text-[#aab3ff]">커뮤니티</div>
-        <div className="mt-1 flex items-center gap-1.5 text-lg font-extrabold">디스코드 참여 <span className="transition group-hover:translate-x-1">→</span></div>
-      </a>
+    <div className="mt-10 flex flex-wrap justify-center gap-2">
+      {items.map(([label, href, ext]) => <a key={label} href={href} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-accent hover:text-white">{label}</a>)}
     </div>
   );
 }
@@ -222,7 +169,7 @@ function PastTickets() {
     <div className="mt-12">
       <div className="mb-2 text-sm font-bold text-muted">지난 상담</div>
       <div className="divide-y divide-line rounded-2xl border border-line">
-        {done.slice(0, 8).map((t) => (
+        {done.slice(0, 5).map((t) => (
           <Link key={t.id} href={`/support/${t.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-white/[0.03]">
             <span className="truncate">{t.subject}</span><span className="flex shrink-0 items-center gap-3"><StatusBadge s={t.status} /><span className="hidden text-xs text-muted sm:inline">{dt(t.updatedAt)}</span></span>
           </Link>

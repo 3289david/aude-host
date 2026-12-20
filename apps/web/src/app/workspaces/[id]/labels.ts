@@ -11,5 +11,5 @@ export const ACTION: Record<string, string> = {
   "scim.token_rotated": "SCIM 토큰을 만들었어요", "scim.disabled": "SCIM 을 껐어요", "scim.user_created": "SCIM 으로 직원이 들어왔어요", "scim.user_activated": "SCIM 으로 직원을 다시 켰어요",
   "scim.user_deactivated": "SCIM 으로 직원을 사용 중지했어요", "scim.user_deleted": "SCIM 으로 직원을 뺐어요", "plan.trial_started": "기업 기능 체험을 시작했어요", "plan.trial_ended": "기업 기능 체험이 끝났어요",
   "member.joined_domain": "회사 도메인으로 들어왔어요", "sso.auto_join": "회사 도메인 자동 가입을 바꿨어요", "token.created": "회사 API 토큰을 만들었어요", "token.revoked": "회사 API 토큰을 지웠어요",
-  "server.power_api": "API 로 서버 전원을 바꿨어요", "server.deploy_api": "API 로 배포했어요",
+  "server.power_api": "API 로 서버 전원을 바꿨어요", "server.deploy_api": "API 로 배포했어요", "server.console_api": "API 로 콘솔 명령을 보냈어요", "server.backup_api": "API 로 백업했어요",
 };

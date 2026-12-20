@@ -4,8 +4,8 @@
 // 인증은 비밀번호가 아니라 "번호" 로 한다.
 //  - 대시보드에서 번호를 추가하면 6자리 코드가 나오고, 그 휴대폰으로 "인증 123456" 을 070 으로 보내면 번호가 묶인다.
 //  - 번호마다 할 수 있는 일(보기 · 켜고 끄기 · 콘솔 · 백업)과 다룰 서버를 따로 정한다.
-//  - 보내는 번호는 속일 수 있으니, 바꾸는 명령은 답장으로 보낸 4자리 확인 코드를 3분 안에 한 번 더 보내야 실행한다.
-//    답장은 진짜 번호로만 가므로 번호를 속인 사람은 코드를 받을 수 없다. 강제 종료는 늘 확인을 받는다.
+//  - 바꾸는 명령은 3분 안에 "예" 로 한 번 더 답해야 실행한다 ("아니오" 면 취소). 강제 종료 · AI 가 알아들은 명령은 늘 묻는다.
+//  - 같은 엔진을 텔레그램도 쓴다 (remoteCommand). 계정에서 채널을 끄면 그 채널로는 아무것도 하지 않는다.
 import { createHmac, randomInt } from "node:crypto";
 import { db, t, eq, and, ne, inArray, desc, gt, isNull, sql } from "@aude/db";
 import type { PhonePerms } from "@aude/db/schema";
@@ -24,7 +24,7 @@ export const PHONE_NUMBER = "070-5237-0764";
 export const smsNumber = () => process.env.PHONE_IVR_NUMBER ?? PHONE_NUMBER;
 /** 한 계정에 등록할 수 있는 번호 수 */
 export const MAX_LINES = 5;
-const VERIFY_MS = 10 * 60_000, CONFIRM_MS = 3 * 60_000, CONFIRM_TRIES = 3;
+const VERIFY_MS = 10 * 60_000, CONFIRM_MS = 3 * 60_000;
 
 const digits = (s: string) => s.replace(/\D/g, "");
 /** 국제 형식(+8210…)이나 010… 모두 010… 로 */
@@ -37,7 +37,7 @@ export const FULL: PhonePerms = { view: true, power: true, console: false, backu
 
 // ───── 대시보드 ─────
 const pub = (l: Line) => ({
-  id: l.id, label: l.label, last4: l.phoneLast4, verified: !!l.verifiedAt, enabled: l.enabled, perms: l.perms, serverIds: l.serverIds,
+  id: l.id, channel: l.channel, label: l.label, last4: l.phoneLast4, verified: !!l.verifiedAt, enabled: l.enabled, perms: l.perms, serverIds: l.serverIds,
   confirm: l.confirm, defaultServerId: l.defaultServerId, lastUsedAt: l.lastUsedAt, createdAt: l.createdAt,
   verifying: !l.verifiedAt && !!l.verifyUntil && l.verifyUntil > new Date(),
 });
@@ -60,6 +60,14 @@ export async function addVerifiedLine(userId: string, phone?: string) {
   await done();
 }
 
+/** 채널별 서버 관리 켜기 · 끄기 */
+export async function setRemote(userId: string, ch: "sms" | "telegram" | "discord" | "mcp", on: boolean) {
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { remote: true } });
+  await db.update(t.users).set({ remote: { ...(u?.remote ?? {}), [ch]: on } }).where(eq(t.users.id, userId));
+  if (!on) await db.update(t.phoneLines).set({ pending: null }).where(eq(t.phoneLines.userId, userId));
+  await logActivity({ userId, action: "remote.channel", meta: { channel: ch, on } });
+}
+
 export async function phoneOverview(userId: string) {
   await addVerifiedLine(userId).catch((e) => console.error("[phone] 자동 등록", e));
   const lines = await db.select().from(t.phoneLines).where(eq(t.phoneLines.userId, userId)).orderBy(t.phoneLines.createdAt);
@@ -67,8 +75,12 @@ export async function phoneOverview(userId: string) {
   const servers = await serversOf(userId);
   const names = new Map(servers.map((s) => [s.id, s.name]));
   const labels = new Map(lines.map((l) => [l.id, `${l.label}${l.phoneLast4 ? ` (${l.phoneLast4})` : ""}`]));
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { remote: true } });
+  const tg = await import("./telegramManage");
   return {
     number: smsNumber(), max: MAX_LINES,
+    remote: { sms: u?.remote?.sms !== false, telegram: u?.remote?.telegram !== false, discord: u?.remote?.discord !== false, mcp: u?.remote?.mcp !== false },
+    telegram: { ready: tg.telegramReady(), bot: await tg.botUsername().catch(() => null) },
     lines: lines.filter((l) => l.verifiedAt || (l.verifyUntil && l.verifyUntil > new Date())).map(pub),
     servers,
     calls: calls.map((c) => ({ id: c.id, action: c.action, result: c.result, detail: c.detail, server: c.serverId ? names.get(c.serverId) ?? null : null, line: c.lineId ? labels.get(c.lineId) ?? null : null, createdAt: c.createdAt })),
@@ -89,8 +101,8 @@ export async function startLine(userId: string, input: { label: string; perms?: 
   const label = input.label.trim().slice(0, 30) || "내 휴대폰";
   const now = new Date();
   // 끝나지 않은 등록은 지운다
-  await db.delete(t.phoneLines).where(and(eq(t.phoneLines.userId, userId), isNull(t.phoneLines.verifiedAt)));
-  const have = await db.select({ id: t.phoneLines.id }).from(t.phoneLines).where(eq(t.phoneLines.userId, userId));
+  await db.delete(t.phoneLines).where(and(eq(t.phoneLines.userId, userId), eq(t.phoneLines.channel, "sms"), isNull(t.phoneLines.verifiedAt)));
+  const have = await db.select({ id: t.phoneLines.id }).from(t.phoneLines).where(and(eq(t.phoneLines.userId, userId), eq(t.phoneLines.channel, "sms")));
   if (have.length >= MAX_LINES) throw new Error(`번호는 ${MAX_LINES}개까지 등록할 수 있어요.`);
   let code = "";
   for (let i = 0; i < 10 && !code; i++) {
@@ -153,7 +165,7 @@ async function log(userId: string | null, callId: string | undefined, action: st
 }
 
 /** 내가 다룰 수 있는 서버 (주인 · 멤버 · 워크스페이스) */
-async function serversOf(userId: string) {
+export async function serversOf(userId: string) {
   const memberOf = await db.select({ id: t.serverMembers.serverId }).from(t.serverMembers).where(eq(t.serverMembers.userId, userId));
   const ws = await db.select({ id: t.workspaceMembers.workspaceId }).from(t.workspaceMembers).where(eq(t.workspaceMembers.userId, userId));
   const ids = new Set(memberOf.map((m) => m.id));
@@ -199,7 +211,7 @@ const VERB: Record<string, [string, string]> = {
 export function helpText(p: PhonePerms | null, topic?: string): string {
   const topics: Record<string, string> = {
     상태: "상태 [서버]\n켜짐 · 꺼짐, 켜진 시간, CPU, 메모리, 디스크를 알려 드려요.",
-    켜기: "켜기 · 끄기 · 재시작 · 강제종료 [서버]\n답장으로 온 확인 코드 4자리를 3분 안에 보내면 실행해요.",
+    켜기: "켜기 · 끄기 · 재시작 · 강제종료 [서버]\n'켤까요?' 하고 물으면 3분 안에 '예' 로 답해 주세요.",
     명령: "명령 [서버] 내용\n콘솔에 명령을 보내고 나온 글을 답장으로 보내요.\n예) 명령 마크 say 곧 점검해요\n서버가 하나면 서버 이름을 빼도 돼요.",
     로그: "로그 [서버]\n최근 콘솔 로그 8줄을 보내 드려요.",
     백업: "백업 [서버]\n지금 백업을 하나 만들어요.",
@@ -243,7 +255,41 @@ function pickServer(list: Server[], q: string, fallback: string | null): Server 
   return `'${s}' 서버를 찾지 못했어요. '목록' 을 보내 보세요.`;
 }
 
+/** 답: 글 + "예 · 아니오" 를 물었는지 (텔레그램은 버튼을 단다) */
+export type RemoteReply = { text: string; ask?: boolean };
+const YES = /^(예|네|넵|넹|응|웅|ㅇㅇ|ㅇ|좋아|좋아요|그래|해 ?줘|확인|yes|y|ok|okay)[.!~]*$/i;
+const NO = /^(아니오|아니요|아니|ㄴㄴ|ㄴ|싫어|됐어|그만|no|n|취소|cancel)[.!~]*$/i;
+export const isYesNo = (s: string) => (YES.test(s.trim()) ? "yes" : NO.test(s.trim()) ? "no" : null);
+
+/** 채널 스위치: 계정에서 끈 채널이면 이유 */
+export async function channelOff(userId: string, ch: "sms" | "telegram" | "discord" | "mcp") {
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { remote: true } });
+  if (u?.remote?.[ch] === false) return `${({ sms: "문자", telegram: "텔레그램", discord: "디스코드", mcp: "MCP" })[ch]}로 서버 관리하기가 꺼져 있어요. 대시보드의 원격 관리에서 켤 수 있어요.`;
+  return null;
+}
+
 export async function handleSms(from: string, text: string, messageId?: string): Promise<string> {
+  const body = text.replace(/\s+/g, " ").trim();
+  const fromHash = phoneHashOf(from);
+  // 1) 번호 등록: "인증 123456"
+  const v = /^(?:인증|verify)\s*(\d{6})$/i.exec(body);
+  if (v) return reply(await verifyLine(fromHash, normalizeKr(from), v[1]!, messageId));
+  const line = await db.query.phoneLines.findFirst({ where: and(eq(t.phoneLines.phoneHash, fromHash), eq(t.phoneLines.channel, "sms")) });
+  if (line?.verifiedAt) {
+    const off = await channelOff(line.userId, "sms");
+    if (off) return reply(`Audest: ${off}`);
+    return reply((await remoteCommand(line, body, { messageId, chat: (s) => smsAnswer(from, s) })).text);
+  }
+  // 등록하지 않은 번호: 짧은 도움말 명령이 아니면 AI 상담
+  if (ALIAS[(body.split(" ")[0] ?? "").toLowerCase()] === "help") return reply(helpText(null));
+  const a = await smsAnswer(from, text);
+  return reply(a.ok ? a.text : "Audest: 지금은 AI 상담이 어려워요. 잠시 뒤 다시 보내 주시거나 대시보드의 고객지원 채팅에 남겨 주세요.");
+}
+
+/** 채널과 상관없는 명령 처리. line 은 인증을 마친 번호 · 텔레그램 연결 */
+export async function remoteCommand(line: Line, text: string, o: { messageId?: string; chat?: (s: string) => Promise<{ ok: boolean; text: string }> } = {}): Promise<RemoteReply> {
+  const { messageId } = o;
+  const R = (s: string, ask = false): RemoteReply => ({ text: s, ask });
   const body = text.replace(/\s+/g, " ").trim();
   const words = body.split(" ");
   const head = (words[0] ?? "").replace(/[.!?]$/, "").toLowerCase();
@@ -251,127 +297,111 @@ export async function handleSms(from: string, text: string, messageId?: string):
   const rest = words.slice(1).join(" ").replace(/[.!?]$/, "");
   /** AI 가 알아들은 서버 · 명령 내용 (보통 말로 보냈을 때) */
   let ai: { server: string; arg: string } | null = null;
-  const fromHash = phoneHashOf(from);
 
-  // 1) 번호 등록: "인증 123456"
-  const v = /^(?:인증|verify)\s*(\d{6})$/i.exec(body);
-  if (v) return reply(await verifyLine(fromHash, normalizeKr(from), v[1]!, messageId));
+  if (!line.enabled) return R("Audest: 이 연결의 서버 관리가 멈춰 있어요. 대시보드의 원격 관리에서 다시 켜 주세요.");
+  // 확인을 기다리는 명령이 있으면 "예" · "아니오" 를 먼저 본다
+  const yn = isYesNo(body);
+  if (line.pending && yn) return R(await confirm(line, yn === "yes", messageId));
 
-  const line = await db.query.phoneLines.findFirst({ where: eq(t.phoneLines.phoneHash, fromHash) });
-  // 2) 확인 코드: "1234" 또는 "확인 1234"
-  const c = /^(?:확인|ok)?\s*(\d{4})$/i.exec(body);
-  if (c && line?.pending) return reply(await confirm(line, c[1]!, messageId));
-
-  // 3) 명령이 아니면 AI 가 답한다 (등록하지 않은 사람도). 짧은 명령 꼴이 아닌 말은 명령으로 보지 않는다
+  // 짧은 명령 꼴이 아닌 말은 AI 가 명령으로 바꾼다 ("마크 서버 꺼 줘")
   const strict = act === "help" || act === "list" || act === "lock" || act === "cancel";
   const looksCommand = act && (act === "cmd" ? rest.length > 0 : strict ? !rest || act === "help" : rest.split(" ").length <= 3);
-  if ((!act || !looksCommand) && line?.verifiedAt && line.enabled) {
-    // 등록한 번호가 보통 말로 보내면 ("마크 서버 꺼 줘") AI 가 명령으로 바꾼다
+  if (!act || !looksCommand) {
     const names = await serversOf(line.userId).then((all) => (line.serverIds ? all.filter((x) => line.serverIds!.includes(x.id)) : all).map((x) => x.name)).catch(() => []);
     const it = await understand(body, names);
     if (it && it.action !== "chat") { act = it.action; ai = { server: it.server, arg: it.arg }; }
-  }
-  if (!ai && (!act || !looksCommand)) {
-    if (!line && !act) {
-      const a = await smsAnswer(from, text);
-      return reply(a.ok ? a.text : "Audest: 지금은 AI 상담이 어려워요. 잠시 뒤 다시 보내 주시거나 대시보드의 고객지원 채팅에 남겨 주세요.");
-    }
-    if (line) {
-      const a = await smsAnswer(from, text);
-      return reply(a.ok ? `${a.text}\n(서버 관리 명령은 '도움말')` : helpText(line.perms));
+    else {
+      const a = o.chat ? await o.chat(text) : { ok: false, text: "" };
+      return R(a.ok ? `${a.text}\n(서버 관리 명령은 '도움말')` : helpText(line.perms));
     }
   }
-  if (act === "help") return reply(helpText(line?.verifiedAt ? line.perms : null, rest || undefined));
-  if (!line?.verifiedAt) return reply(`Audest: 등록하지 않은 번호예요. 대시보드의 문자 관리에서 이 번호를 추가해 주세요.`);
-  if (!line.enabled) return reply("Audest: 이 번호의 문자 관리가 멈춰 있어요. 대시보드의 문자 관리에서 다시 켜 주세요.");
+  if (act === "help") return R(helpText(line.perms, rest || undefined));
   const user = await db.query.users.findFirst({ where: eq(t.users.id, line.userId) });
-  if (!user || user.banned || user.deletedAt) return reply("Audest: 이용할 수 없는 계정이에요.");
+  if (!user || user.banned || user.deletedAt) return R("Audest: 이용할 수 없는 계정이에요.");
   await db.update(t.phoneLines).set({ lastUsedAt: new Date() }).where(eq(t.phoneLines.id, line.id));
   const L = { lineId: line.id, detail: body };
 
   if (act === "cancel") {
     await db.update(t.phoneLines).set({ pending: null }).where(eq(t.phoneLines.id, line.id));
-    return reply(line.pending ? "Audest: 기다리던 명령을 취소했어요." : "Audest: 취소할 명령이 없어요.");
+    return R(line.pending ? "Audest: 기다리던 명령을 취소했어요." : "Audest: 취소할 명령이 없어요.");
   }
   if (act === "lock") {
     await db.update(t.phoneLines).set({ enabled: false, pending: null }).where(eq(t.phoneLines.id, line.id));
     await logActivity({ userId: user.id, action: "phone.line.lock", meta: { line: line.label } });
     await log(user.id, messageId, "lock", "ok", L);
-    return reply("Audest: 이 번호의 문자 관리를 멈췄어요. 다시 쓰려면 대시보드의 문자 관리에서 켜 주세요.");
+    return R("Audest: 이 연결의 서버 관리를 멈췄어요. 다시 쓰려면 대시보드의 원격 관리에서 켜 주세요.");
   }
 
   const all = await serversOf(user.id);
   const list = line.serverIds ? all.filter((s) => line.serverIds!.includes(s.id)) : all;
   if (act === "list") {
-    if (!list.length) return reply("Audest: 이 번호로 다룰 수 있는 켜진 서버가 없어요.");
+    if (!list.length) return R("Audest: 다룰 수 있는 켜진 서버가 없어요.");
     const rows = await Promise.all(list.slice(0, 12).map(async (x, i) => {
       const sv = await db.query.servers.findFirst({ where: eq(t.servers.id, x.id) });
       const r = sv ? await ops.resources(sv).catch(() => null) : null;
       return `${i + 1}. ${x.name} ${r?.state === "running" ? "켜짐" : r ? "꺼짐" : "확인 불가"}${x.id === line.defaultServerId ? " (기본)" : ""}`;
     }));
     await log(user.id, messageId, "list", "ok", L);
-    return reply(`Audest 내 서버\n${rows.join("\n")}`);
+    return R(`Audest 내 서버\n${rows.join("\n")}`);
   }
 
   // 명령 [서버] 내용: 서버 이름은 첫 낱말, 서버가 하나이거나 기본 서버가 있으면 생략 가능
   let target = ai ? ai.server : rest, arg = ai?.arg ?? "";
   if (act === "cmd" && ai) {
-    if (!arg) return reply("Audest: 콘솔에 보낼 명령을 알아듣지 못했어요. 예) 명령 say 안녕");
+    if (!arg) return R("Audest: 콘솔에 보낼 명령을 알아듣지 못했어요. 예) 명령 say 안녕");
   } else if (act === "cmd") {
     const [first, ...more] = rest.split(" ");
     const p = first ? pickServer(list, first, null) : "";
     if (typeof p !== "string" && more.length) { target = first!; arg = more.join(" "); } else { target = ""; arg = rest; }
-    if (!arg) return reply("Audest: 보낼 명령을 적어 주세요. 예) 명령 say 안녕");
-    if (arg.length > 200) return reply("Audest: 명령은 200자까지 보낼 수 있어요.");
+    if (!arg) return R("Audest: 보낼 명령을 적어 주세요. 예) 명령 say 안녕");
+    if (arg.length > 200) return R("Audest: 명령은 200자까지 보낼 수 있어요.");
   }
   const pick = pickServer(list, target, line.defaultServerId);
-  if (typeof pick === "string") return reply(`Audest: ${pick}`);
+  if (typeof pick === "string") return R(`Audest: ${pick}`);
   const need = NEED[act!];
   if (need && !line.perms[need.line]) {
     await log(user.id, messageId, act!, "denied", { ...L, serverId: pick.id });
-    return reply(`Audest: 이 번호에는 ${need.line === "power" ? "켜고 끄는" : need.line === "console" ? "콘솔" : need.line === "backup" ? "백업" : "보기"} 권한이 없어요. 대시보드의 문자 관리에서 바꿀 수 있어요.`);
+    return R(`Audest: 이 연결에는 ${need.line === "power" ? "켜고 끄는" : need.line === "console" ? "콘솔" : need.line === "backup" ? "백업" : "보기"} 권한이 없어요. 대시보드의 원격 관리에서 바꿀 수 있어요.`);
   }
   const acc = await getServerAccess(pick.id, user);
-  if (!acc) return reply("Audest: 서버를 찾을 수 없어요.");
-  if (need && !can(acc.role, need.role)) return reply("Audest: 이 서버에서 그 일을 할 권한이 없어요.");
+  if (!acc) return R("Audest: 서버를 찾을 수 없어요.");
+  if (need && !can(acc.role, need.role)) return R("Audest: 이 서버에서 그 일을 할 권한이 없어요.");
   const why = await remoteBlock(acc.server.workspaceId, user);
-  if (why) return reply(`Audest: ${why}`);
+  if (why) return R(`Audest: ${why}`);
   const sv = acc.server;
 
   if (act === "use") {
     await db.update(t.phoneLines).set({ defaultServerId: sv.id }).where(eq(t.phoneLines.id, line.id));
-    return reply(`Audest: 이제 서버 이름을 빼면 '${sv.name}' 서버로 보내요.`);
+    return R(`Audest: 이제 서버 이름을 빼면 '${sv.name}' 서버로 보내요.`);
   }
   if (act === "addr") {
     const a = await defaultAddress(sv).catch(() => null);
-    return reply(a ? `Audest: ${sv.name}\n접속 주소: ${a}` : `Audest: ${sv.name} 서버는 아직 접속 주소가 없어요.`);
+    return R(a ? `Audest: ${sv.name}\n접속 주소: ${a}` : `Audest: ${sv.name} 서버는 아직 접속 주소가 없어요.`);
   }
   if (act === "status") {
     const r = await ops.resources(sv).catch(() => null);
     await log(user.id, messageId, "status", r ? "ok" : "error", { ...L, serverId: sv.id });
-    if (!r) return reply(`Audest: ${sv.name} 상태를 확인하지 못했어요.`);
+    if (!r) return R(`Audest: ${sv.name} 상태를 확인하지 못했어요.`);
     const on = r.state === "running";
-    return reply([`Audest · ${sv.name}`, on ? `켜짐 · ${ago(r.uptimeMs)}째` : r.state === "starting" ? "켜는 중" : "꺼짐",
+    return R([`Audest · ${sv.name}`, on ? `켜짐 · ${ago(r.uptimeMs)}째` : r.state === "starting" ? "켜는 중" : "꺼짐",
       `CPU ${Math.round(r.cpuPercent)}% · 메모리 ${size(r.memoryMb)}${r.memoryLimitMb ? `/${size(r.memoryLimitMb)}` : ""}`,
       `디스크 ${size(r.diskMb)}${r.diskLimitMb ? `/${size(r.diskLimitMb)}` : ""}`].join("\n"));
   }
   if (act === "logs") {
     const lines = await ops.recentLogs(sv).catch(() => null);
     await log(user.id, messageId, "logs", lines ? "ok" : "error", { ...L, serverId: sv.id });
-    return reply(lines?.length ? `Audest · ${sv.name} 최근 로그\n${clip(lines)}` : `Audest: ${sv.name} 로그가 비어 있거나 가져오지 못했어요.`);
+    return R(lines?.length ? `Audest · ${sv.name} 최근 로그\n${clip(lines)}` : `Audest: ${sv.name} 로그가 비어 있거나 가져오지 못했어요.`);
   }
-  if (!WRITES.has(act!)) return reply(helpText(line.perms));
+  if (!WRITES.has(act!)) return R(helpText(line.perms));
 
-  // 바꾸는 명령: 확인 코드
-  // AI 가 알아들은 명령은 잘못 알아들었을 수 있으니 늘 확인을 받는다
+  // 바꾸는 명령은 "예" 로 한 번 더 답해야 실행한다. AI 가 알아들은 명령과 강제 종료는 늘 묻는다
   if (line.confirm || act === "kill" || ai) {
-    const code = String(randomInt(0, 10_000)).padStart(4, "0");
-    await db.update(t.phoneLines).set({ pending: { codeHash: codeHash("ok", code), until: Date.now() + CONFIRM_MS, action: act!, serverId: sv.id, ...(arg ? { arg } : {}), tries: 0 } }).where(eq(t.phoneLines.id, line.id));
+    await db.update(t.phoneLines).set({ pending: { until: Date.now() + CONFIRM_MS, action: act!, serverId: sv.id, ...(arg ? { arg } : {}), tries: 0 } }).where(eq(t.phoneLines.id, line.id));
     await log(user.id, messageId, act!, "asked", { ...L, serverId: sv.id });
     const what = act === "cmd" ? `${obj(arg.slice(0, 40))} ${sv.name} 콘솔에 보낼까요` : `${obj(sv.name)} ${VERB[act!]![0]}`;
-    return reply(`Audest: ${what}?${ai ? " (보낸 말을 이렇게 알아들었어요)" : ""}\n3분 안에 답장으로 확인 코드를 보내 주세요.\n확인 코드: ${code}\n그만두려면 '취소'`);
+    return R(`Audest: ${what}?${ai ? " (보낸 말을 이렇게 알아들었어요)" : ""}\n3분 안에 '예' 또는 '아니오'로 답해 주세요.`, true);
   }
-  return reply(await run(user, line, act!, sv.id, arg, messageId));
+  return R(await run(user, line, act!, sv.id, arg, messageId));
 }
 
 const AI_ACTS: Act[] = ["list", "status", "start", "stop", "restart", "kill", "cmd", "logs", "backup", "addr", "use", "lock", "cancel", "help"];
@@ -427,18 +457,17 @@ async function verifyLine(fromHash: string, phone: string, code: string, message
   return `Audest: '${l.label}' 번호로 등록했어요.\n'목록' 을 보내면 서버를 알려 드리고, '도움말' 을 보내면 쓸 수 있는 명령을 알려 드려요.`;
 }
 
-async function confirm(line: Line, code: string, messageId?: string) {
+async function confirm(line: Line, yes: boolean, messageId?: string) {
   const p = line.pending!;
-  if (!line.enabled) return "Audest: 이 번호의 문자 관리가 멈춰 있어요.";
+  if (!line.enabled) return "Audest: 이 연결의 서버 관리가 멈춰 있어요.";
   if (p.until < Date.now()) {
     await db.update(t.phoneLines).set({ pending: null }).where(eq(t.phoneLines.id, line.id));
     return "Audest: 확인 시간이 지났어요. 명령을 처음부터 다시 보내 주세요.";
   }
-  if (!safeEqual(codeHash("ok", code), p.codeHash)) {
-    const tries = p.tries + 1;
-    await db.update(t.phoneLines).set({ pending: tries >= CONFIRM_TRIES ? null : { ...p, tries } }).where(eq(t.phoneLines.id, line.id));
-    await log(line.userId, messageId, p.action, "wrong", { lineId: line.id, serverId: p.serverId });
-    return tries >= CONFIRM_TRIES ? "Audest: 확인 코드를 세 번 틀려서 명령을 취소했어요." : "Audest: 확인 코드가 맞지 않아요.";
+  if (!yes) {
+    await db.update(t.phoneLines).set({ pending: null }).where(eq(t.phoneLines.id, line.id));
+    await log(line.userId, messageId, p.action, "canceled", { lineId: line.id, serverId: p.serverId });
+    return "Audest: 알겠어요. 하지 않을게요.";
   }
   await db.update(t.phoneLines).set({ pending: null }).where(eq(t.phoneLines.id, line.id));
   const user = await db.query.users.findFirst({ where: eq(t.users.id, line.userId) });

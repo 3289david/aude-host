@@ -435,6 +435,13 @@
       "when": 1798256402000,
       "tag": "0061_enterprise_more",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798256403000,
+      "tag": "0062_remote_channels",
+      "breakpoints": true
     }
   ]
 }

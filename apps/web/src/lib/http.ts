@@ -140,14 +140,15 @@ export function tokenCovers(token: { serverId: string | null; workspaceId: strin
 }
 
 /** 공개 API: Authorization: Bearer aude_xxx */
-export async function apiTokenUser(req: NextRequest, scope: string) {
+export async function apiTokenUser(req: NextRequest, scope: string | null) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token.startsWith("aude_")) throw new HttpError(401, "API 토큰이 필요해요.");
   const row = await db.query.apiTokens.findFirst({ where: eq(t.apiTokens.tokenHash, sha256(token)) });
   if (!row) throw new HttpError(401, "유효하지 않은 토큰이에요.");
   if (row.expiresAt && row.expiresAt < new Date()) throw new HttpError(401, "만료된 토큰이에요.");
-  if (!row.scopes.includes("*") && !row.scopes.includes(scope)) throw forbidden(`토큰에 ${scope} 권한이 없어요.`);
+  // scope 가 null 이면 부르는 쪽(MCP 도구)이 따로 본다
+  if (scope && !row.scopes.includes("*") && !row.scopes.includes(scope)) throw forbidden(`토큰에 ${scope} 권한이 없어요.`);
   await rateLimit(`api:${row.id}`, 120, 60);
   void db.update(t.apiTokens).set({ lastUsedAt: new Date() }).where(eq(t.apiTokens.id, row.id)).catch(() => undefined);
   // 회사 토큰: 회사(소유자 권한)로 움직이고 그 워크스페이스 서버만 다룬다
