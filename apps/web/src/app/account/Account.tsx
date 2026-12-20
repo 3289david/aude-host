@@ -157,7 +157,7 @@ function Photo({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
             }} />
           </label>
         </div>
-        {social.length === 0 && <p className="mt-1 text-xs text-muted">연결한 계정의 사진도 고를 수 있어요.</p>}
+        
       </div>
     </div>
   );
@@ -228,7 +228,7 @@ function MailPrefs({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
     ["events", "이벤트 · 쿠폰", "이벤트로 쿠폰을 받으면 알려 드려요."],
   ];
   return (
-    <Box title="알림 메일" sub="결제와 보안 메일은 늘 보내 드려요.">
+    <Box title="알림 메일">
       {items.map(([k, label, sub]) => {
         const on = u.mailPrefs[k];
         return (
@@ -396,7 +396,7 @@ function Payments() {
   const list = useApi<Ord[]>("/api/orders");
   const paid = (list.data ?? []).filter((o) => (o.status === "PAID" || o.status === "FULFILLED") && o.amountKrw > 0);
   return (
-    <Box open title="결제 내역" sub="눌러서 거래명세서와 증빙을 봐요.">
+    <Box open title="결제 내역">
       {!list.data ? <Loading error={list.error} /> : paid.length === 0 ? <p className="text-sm text-muted">아직 결제한 내역이 없어요.</p> : (
         <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
           {paid.map((o) => (
@@ -416,7 +416,7 @@ function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
   const { busy, run } = useAction();
   return (
     <div className="space-y-5">
-      <Box open title="연결된 계정" sub="연결하면 그 계정으로 바로 로그인할 수 있어요.">
+      <Box open title="연결된 계정">
         <div className="divide-y divide-line">
           {([["discord", "디스코드", u.discord?.username, "/api/auth/discord?next=/account?tab=links", true], ["google", "Google", u.google && "연결됨", "/api/auth/google?next=/account", true], ["github", "GitHub", u.github?.login, "/api/auth/github", true], ["kakao", "카카오", u.kakao && "연결됨", "/api/auth/kakao?next=/account", u.social.kakao], ["naver", "네이버", u.naver && "연결됨", "/api/auth/naver?next=/account", u.social.naver]] as const).filter(([, , on, , can]) => on || can).map(([id, label, on, href]) => (
             <Row key={id} label={<div className="font-semibold">{label}</div>}>{on ? <span className="flex items-center gap-3"><Ok>{on}</Ok><button className="text-xs text-muted hover:text-bad" onClick={() => void (async () => { if (await ask.confirm(`${label} 연결을 끊을까요?`)) await run(`un${id}`, async () => { await api("/api/me/links", { method: "DELETE", body: { provider: id } }); await reload(); }, "연결을 끊었어요."); })()}>끊기</button></span> : <a href={href} className={ghost}>연결하기</a>}</Row>
@@ -447,7 +447,7 @@ function Tokens() {
   const tokens = d.data?.tokens ?? [];
   return (
     <div id="tokens">
-      <Box open title="API 토큰" sub="GitHub Actions 같은 곳에서 서버를 다룰 때 써요." actions={<button className={primary} onClick={() => { setCreated(null); setWin(true); }}>만들기</button>}>
+      <Box open title="API 토큰" actions={<button className={primary} onClick={() => { setCreated(null); setWin(true); }}>만들기</button>}>
         <Modal open={win} onClose={() => setWin(false)} title="API 토큰 만들기">
         <div className="grid gap-2 sm:grid-cols-[1fr_180px_auto]">
           <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="토큰 이름" className={input} />

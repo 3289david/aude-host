@@ -55,7 +55,7 @@ export function McStatusTool() {
           <div className="border-t border-line px-6 py-4"><ShareButtons url={`/tools/mc-status?address=${encodeURIComponent(r.address)}`} text={`${r.host} 마크 서버 상태`} /></div>
         </div>
       )}
-      <p className="mt-6 text-center text-xs text-muted">자바 에디션 서버를 확인해요. 같은 사람이 10분에 30번까지 확인할 수 있어요.</p>
+      <p className="mt-6 text-center text-xs text-muted">자바 에디션 서버를 확인해요.</p>
     </div>
   );
 }

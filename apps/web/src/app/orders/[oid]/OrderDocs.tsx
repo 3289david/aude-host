@@ -92,7 +92,7 @@ function InvoiceForm({ orderId, email, last, done }: { orderId: string; email: s
   const ok = f.bizNo && f.company && f.ceo && f.email;
   return (
     <div className="space-y-3">
-      {last && <p className="rounded-2xl bg-accent/10 px-4 py-2.5 text-sm text-muted">지난번 정보를 채워 두었어요.</p>}
+      
       <input value={f.bizNo} onChange={set("bizNo")} inputMode="numeric" placeholder="사업자등록번호" className={field} />
       <div className="grid gap-3 sm:grid-cols-2">
         <input value={f.company} onChange={set("company")} placeholder="상호 (회사 이름)" className={field} />

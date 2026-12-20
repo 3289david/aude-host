@@ -171,8 +171,8 @@ function Mail({ id, name }: { id: string; name: string }) {
   const r = m.data.routing;
   return (
     <>
-      <Fold title="메일함" sub="Audest에서 바로 받고 답장해요." actions={<a href="/domains/mail" className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">열기</a>} />
-      <Fold title="다른 메일 서비스" sub="필요한 DNS를 대신 넣어요."><div className="flex flex-wrap gap-2">{([["google", "Google Workspace"], ["microsoft", "Microsoft 365"], ["naver", "네이버웍스"], ["zoho", "Zoho Mail"]] as const).map(([k, l]) => <Button key={k} variant="ghost" loading={busy === k} onClick={() => void (async () => { if (await ask.confirm(`${l}(으)로 메일을 받을까요? 지금 쓰는 메일 받기(MX) 설정이 바뀌어요.`)) await run(k, async () => { await api("/api/mailbox", { body: { do: "provider", zoneId: id, id: k } }); await m.reload(); }, `${l} 설정을 넣었어요.`); })()}>{l}</Button>)}</div></Fold>
+      <Fold title="메일함" actions={<a href="/domains/mail" className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">열기</a>} />
+      <Fold title="다른 메일 서비스"><div className="flex flex-wrap gap-2">{([["google", "Google Workspace"], ["microsoft", "Microsoft 365"], ["naver", "네이버웍스"], ["zoho", "Zoho Mail"]] as const).map(([k, l]) => <Button key={k} variant="ghost" loading={busy === k} onClick={() => void (async () => { if (await ask.confirm(`${l}(으)로 메일을 받을까요? 지금 쓰는 메일 받기(MX) 설정이 바뀌어요.`)) await run(k, async () => { await api("/api/mailbox", { body: { do: "provider", zoneId: id, id: k } }); await m.reload(); }, `${l} 설정을 넣었어요.`); })()}>{l}</Button>)}</div></Fold>
       <Fold title="메일 전달" sub={`hello@${name} 주소로 온 메일을 내 메일로 보내요.`}>
         {"error" in r ? <p className="text-sm text-bad">{r.error}</p> : !r.enabled ? (
           <Button loading={busy === "en"} onClick={() => post({ kind: "enableRouting" }, "메일 받기를 켰어요. 필요한 DNS(MX)를 넣었어요.", "en")}>메일 받기 켜기</Button>

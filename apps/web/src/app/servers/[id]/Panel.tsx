@@ -359,12 +359,12 @@ function EulaCard({ s, reload }: Props) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-warn/40 bg-warn/10 px-5 py-4">
-        <div className="text-sm"><b>마인크래프트 EULA 에 동의해야 서버를 켤 수 있어요.</b><p className="mt-0.5 text-muted">동의하면 eula.txt 는 저희가 맞춰 둘게요.</p></div>
+        <div className="text-sm"><b>마인크래프트 EULA 에 동의해야 서버를 켤 수 있어요.</b></div>
         {s.permissions.power && <button onClick={() => setOpen(true)} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">약관 보고 동의하기</button>}
       </div>
       <Modal open={open} onClose={() => setOpen(false)} title="마인크래프트 EULA">
         <div className="space-y-4 text-sm">
-          <p className="text-muted">서버를 열기 전에 Minecraft 최종 사용자 라이선스 계약(EULA)을 읽어 주세요. 서버로 돈을 벌거나 유료 아이템을 팔 때 지켜야 할 규칙이 들어 있어요.</p>
+          <p className="text-muted">서버를 열기 전에 Minecraft EULA를 읽어 주세요.</p>
           <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener noreferrer" className="inline-block font-semibold text-accent">Minecraft EULA 읽기 ↗</a>
           <ul className="list-disc space-y-1 pl-5 text-muted">
             <li>서버 접속권이나 게임에 영향을 주는 아이템을 돈 받고 팔 수 없어요.</li>

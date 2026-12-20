@@ -124,7 +124,6 @@ function Charge() {
             ? <input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="쿠폰 코드" autoFocus className="mt-5 w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-2.5 text-sm outline-none focus:border-accent" />
             : <button onClick={() => setShowCoupon(true)} className="mt-5 text-sm text-muted underline-offset-4 hover:text-white hover:underline">쿠폰이 있어요</button>}
           <button onClick={() => void submit()} disabled={!ok || busy} className="mt-5 w-full rounded-full bg-white py-3.5 text-base font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">{busy ? "잠시만요…" : "충전하기"}</button>
-          <p className="mt-3 text-center text-xs text-muted">1P = 1원 · 결제가 확인되면 바로 들어와요</p>
         </div>
       </div>
     </div>

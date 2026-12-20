@@ -75,7 +75,7 @@ function Backups({ id, done }: { id: string; done: () => Promise<unknown> }) {
     </div>
   );
   return (
-    <div><div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted">바꾸기 전과 하루에 한 번, 최근 30개까지 남아요.</p><Button variant="ghost" loading={busy === "b"} onClick={() => void run("b", async () => { await post(id, { do: "backup" }); await d.reload(); }, "지금 모습을 남겼어요.")}>지금 백업</Button></div>
+    <div><div className="flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" loading={busy === "b"} onClick={() => void run("b", async () => { await post(id, { do: "backup" }); await d.reload(); }, "지금 모습을 남겼어요.")}>지금 백업</Button></div>
       {!d.data.list.length ? <p className="py-10 text-center text-sm text-muted">아직 백업이 없어요.</p> : <ul className="mt-3 divide-y divide-line">{d.data.list.map((x) => <li key={x.id} className="flex items-center gap-4 py-3 text-sm"><span className="flex-1">{dt(x.createdAt)}</span><span className="text-muted">레코드 {x.count}개</span><Button variant="ghost" loading={busy === x.id} onClick={() => void run(x.id, async () => setPick({ id: x.id, at: x.createdAt, ...(await api<{ add: Rec[]; remove: Rec[] }>(`/api/zones/${id}/tools?snap=${x.id}`)) }))}>비교</Button></li>)}</ul>}
     </div>
   );

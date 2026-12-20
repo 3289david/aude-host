@@ -116,11 +116,11 @@ export function CacheTab({ id, name, rules, reload }: { id: string; name: string
   const c = d.data, st = c.stats, ttl = Number(v.browser_cache_ttl ?? 14_400), level = LEVEL.find(([k]) => k === v.cache_level);
   return (
     <>
-      <Fold title="캐시 현황" sub="하루 동안 서버 대신 보낸 비율이에요." value={st?.rate != null ? <b className={st.rate >= 70 ? "text-ok" : "text-warn"}>{st.rate}%</b> : "기록 없음"} button="보기">
+      <Fold title="캐시 현황" value={st?.rate != null ? <b className={st.rate >= 70 ? "text-ok" : "text-warn"}>{st.rate}%</b> : "기록 없음"} button="보기">
         {!st ? <p className="py-6 text-center text-sm text-muted">통계를 불러오지 못했어요.</p> : (
           <div className="space-y-6">
             <div className="grid grid-cols-3 gap-3 text-center">{[["캐시에서 보냄", st.hit], ["서버에서 가져옴", st.miss], ["저장하지 않음", st.skipped]].map(([l, n]) => <div key={l} className="rounded-2xl border border-line p-4"><div className="text-2xl font-extrabold tabular-nums">{n!.toLocaleString()}</div><div className="mt-0.5 text-xs text-muted">{l}</div></div>)}</div>
-            {st.top.length > 0 && <section><b className="text-sm">서버까지 자주 가는 주소</b><ul className="mt-2 divide-y divide-line text-sm">{st.top.map((x) => <li key={x.path} className="flex gap-4 py-2.5"><span className="min-w-0 flex-1 truncate font-mono">{x.path}</span><span className="tabular-nums text-muted">{x.count.toLocaleString()}번</span></li>)}</ul><p className="mt-2 text-xs text-muted">바뀌지 않는 파일이라면 캐시 규칙에 넣어 보세요.</p></section>}
+            {st.top.length > 0 && <section><b className="text-sm">서버까지 자주 가는 주소</b><ul className="mt-2 divide-y divide-line text-sm">{st.top.map((x) => <li key={x.path} className="flex gap-4 py-2.5"><span className="min-w-0 flex-1 truncate font-mono">{x.path}</span><span className="tabular-nums text-muted">{x.count.toLocaleString()}번</span></li>)}</ul></section>}
           </div>)}
       </Fold>
       <Fold title="캐시 비우기" sub="고친 파일이 예전 모습으로 보일 때 써요." button="비우기"><Purge id={id} name={name} /></Fold>

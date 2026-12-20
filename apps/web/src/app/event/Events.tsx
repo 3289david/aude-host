@@ -93,7 +93,6 @@ export function Events() {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-muted">가장 큰 할인 하나가 자동으로 붙어요.</p>
       </section>
       <Modal open={review} onClose={() => setReview(false)} title="후기 쓰기"><ReviewBox /></Modal>
     </div>

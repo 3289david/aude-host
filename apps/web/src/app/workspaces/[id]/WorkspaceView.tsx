@@ -182,7 +182,7 @@ function Audit({ id }: { id: string }) {
   const list = useApi<Log[]>(`/api/workspaces/${id}/audit`);
   if (!list.data) return <Loading error={list.error} />;
   return (
-    <Box title="감사 기록" sub="최근 200개까지 보여요.">
+    <Box title="감사 기록">
       {list.data.length === 0 ? <p className="text-sm text-muted">아직 없어요.</p> : (
         <ul className="divide-y divide-line text-sm">
           {list.data.map((l) => (

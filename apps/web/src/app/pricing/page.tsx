@@ -18,7 +18,6 @@ export default function Pricing() {
         {/* 서버 (가장 크게) */}
         <section className="mt-16">
           <h2 className="fp-h font-extrabold tracking-tight">서버</h2>
-          <p className="mt-3 fp-lead text-muted">종류와 크기를 고르면 바로 서버가 만들어져요.</p>
           <div className="mt-8"><ServerPlans /></div>
         </section>
 

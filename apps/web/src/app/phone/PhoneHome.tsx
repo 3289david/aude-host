@@ -123,7 +123,7 @@ function LineForm({ servers, init, submit, loading, onSubmit, extra }: { servers
     <div className="space-y-5">
       <Field label="이름" hint="예: 내 휴대폰, 친구 폰"><Input value={f.label} maxLength={30} onChange={(e) => setF({ ...f, label: e.target.value })} /></Field>
       <div>
-        <div className="mb-2 text-xs font-medium text-muted">할 수 있는 일 (목록 · 상태 · 주소 보기는 늘 돼요)</div>
+        <div className="mb-2 text-xs font-medium text-muted">할 수 있는 일</div>
         <div className="space-y-3">{PERMS.map(([k, name, hint]) => <div key={k}><Toggle checked={f.perms[k]} label={name} onChange={(v) => setF({ ...f, perms: { ...f.perms, [k]: v } })} /><p className="ml-[60px] text-xs text-muted">{hint}</p></div>)}</div>
       </div>
       <div>

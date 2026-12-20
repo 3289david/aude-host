@@ -95,7 +95,7 @@ export function Startup({ s }: TabProps) {
       </Box>
 
       {st.data && (
-        <Box title="고급" sub="잘 모르면 그대로 두세요." right={<button onClick={() => setAdv(!adv)} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:text-white">{adv ? "접기" : "펼치기"}</button>}>
+        <Box title="고급" right={<button onClick={() => setAdv(!adv)} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:text-white">{adv ? "접기" : "펼치기"}</button>}>
           {adv ? (
             <div className="space-y-5">
               <div><div className="mb-2 text-sm text-muted">시작 명령</div><code className="block break-all rounded-2xl bg-black/30 p-4 font-mono text-xs">{st.data.meta.startup_command}</code></div>

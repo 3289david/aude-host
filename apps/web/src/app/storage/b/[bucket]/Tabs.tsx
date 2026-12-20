@@ -47,7 +47,7 @@ export function Permissions({ bucket }: { bucket: string }) {
       <Panel title="CORS" sub="다른 웹사이트가 이 버킷을 쓸 수 있게 해요.">
         <form onSubmit={(e) => { e.preventDefault(); void run("cors", async () => { await save(bucket, { origins: cors.split(/\s+/).filter(Boolean) }); setText(null); await d.reload(); }, "저장했어요."); }}><textarea aria-label="허용할 주소" rows={4} value={cors} onChange={(e) => setText(e.target.value)} placeholder="https://example.com" className="w-full rounded-xl border border-line bg-black/30 px-4 py-3 font-mono text-[13px] outline-none focus:border-accent" /><Button className="mt-3" loading={busy === "cors"} disabled={text === null}>저장</Button></form>
       </Panel>
-      <Panel title="액세스 키" sub="키마다 쓸 수 있는 버킷과 권한을 정해요." actions={<Link href="/storage/keys" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">키 관리</Link>}><p className="text-sm text-muted">읽기만 되는 키나 이 버킷에만 쓰는 키를 만들 수 있어요.</p></Panel>
+      <Panel title="액세스 키" sub="키마다 쓸 수 있는 버킷과 권한을 정해요." actions={<Link href="/storage/keys" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">키 관리</Link>}></Panel>
     </div>
   );
 }

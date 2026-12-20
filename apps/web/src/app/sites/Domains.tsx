@@ -38,7 +38,6 @@ export function Domains() {
         <div className="absolute inset-0 bg-[radial-gradient(55%_60%_at_50%_0%,rgba(139,107,255,.25),transparent)]" />
         <div className="relative mx-auto max-w-5xl px-5 py-16 text-center md:py-24">
           <h1 className="fp-h font-extrabold tracking-tight"><span className="text-grad">내 서버에</span><br /><span className="text-grad-accent">주소를 달아요.</span></h1>
-          <p className="fp-lead mx-auto mt-6 max-w-xl text-muted">어떤 서버든 기억하기 쉬운 주소 하나로 연결하세요.</p>
 
           <div className="mx-auto mt-12 max-w-3xl">
             <div className="flex items-center rounded-3xl border border-white/15 bg-white/[0.04] p-2 pl-6 shadow-[0_30px_90px_-30px_rgba(139,107,255,.6)] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/25">

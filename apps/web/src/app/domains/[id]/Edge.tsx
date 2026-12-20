@@ -61,7 +61,7 @@ const ACT: Record<string, string> = { block: "막음", managed_challenge: "확�
 export function BlockLog({ id, blocked, block }: { id: string; blocked: string[]; block: (ip: string) => Promise<void> }) {
   const d = useApi<{ events: { at: string; action: string; ip: string; country: string; host: string; path: string; method: string }[] }>(`/api/zones/${id}/edge?s=events`), { busy, run } = useAction();
   return (
-    <Box title="막은 요청" sub="최근 하루 동안의 기록이에요." actions={<Button variant="ghost" onClick={() => void d.reload()}>새로고침</Button>}>
+    <Box title="막은 요청" actions={<Button variant="ghost" onClick={() => void d.reload()}>새로고침</Button>}>
       {d.error ? <p className="text-sm text-muted">기록을 불러오지 못했어요.</p> : !d.data ? <div className="skeleton h-24 rounded-2xl" /> : !d.data.events.length ? <p className="text-sm text-muted">막은 요청이 없어요.</p> : (
         <ul className="max-h-[28rem] divide-y divide-line overflow-y-auto text-sm">{d.data.events.map((e, i) => <li key={i} className="flex items-center gap-3 py-2.5"><Badge tone={e.action === "block" ? "bad" : "warn"}>{ACT[e.action] ?? e.action}</Badge><span className="w-8 shrink-0 text-xs text-muted">{e.country}</span><span className="w-36 shrink-0 truncate font-mono text-xs" title={e.ip}>{e.ip}</span><span className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={`${e.method} ${e.host}${e.path}`}>{e.method} {e.host}{e.path}</span><span className="hidden shrink-0 text-xs text-muted sm:inline">{dt(e.at)}</span>{blocked.includes(e.ip) ? <span className="shrink-0 text-xs text-muted">차단됨</span> : <button disabled={!!busy} className="shrink-0 text-xs text-accent hover:text-white" onClick={() => void run(e.ip, () => block(e.ip), `${e.ip} 를 막았어요.`)}>IP 막기</button>}</li>)}</ul>)}
     </Box>

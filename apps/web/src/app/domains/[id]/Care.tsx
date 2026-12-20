@@ -43,7 +43,7 @@ export function Care({ id, name }: { id: string; name: string }) {
   return (
     <>
       {modal}
-      <Fold title="보호 점검" sub="도메인을 지키는 설정이 켜져 있는지 봐요." value={`${pass} / ${d.checks.length}`} button="보기">
+      <Fold title="보호 점검" value={`${pass} / ${d.checks.length}`} button="보기">
         <div className="h-2 overflow-hidden rounded-full bg-line"><div className="h-2 rounded-full bg-ok transition-[width] duration-700" style={{ width: `${(pass / d.checks.length) * 100}%` }} /></div>
         <ul className="mt-4 space-y-2.5 text-sm">{d.checks.map((x) => (
           <li key={x.id} className="flex items-start gap-3"><span aria-hidden="true" className={cx("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold", x.ok ? "bg-ok/20 text-ok" : "bg-warn/20 text-warn")}>{x.ok ? "✓" : "!"}</span>
@@ -113,7 +113,7 @@ export function DnsTools({ id, name, reload }: { id: string; name: string; reloa
   return (
     <>
       <Button variant="ghost" onClick={() => setWin("server")}>서버 연결</Button><Button variant="ghost" onClick={() => setWin("file")}>가져오기 · 내보내기</Button>
-      <Modal open={win === "server"} onClose={() => setWin("")} title="내 서버 연결하기"><p className="mb-4 text-sm text-muted">필요한 레코드를 대신 넣어 드려요.</p>
+      <Modal open={win === "server"} onClose={() => setWin("")} title="내 서버 연결하기">
         {list.length ? (
           <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void run("cs", async () => { const r = await api<{ host: string }>(url, { body: { kind: "connect", ...f } }); toast.ok(`${r.host} 주소를 연결했어요.`); setWin(""); setF({ serverId: "", sub: "" }); await reload(); }); }}>
             <Select aria-label="서버" className="!w-48" value={f.serverId} onChange={(e) => setF({ ...f, serverId: e.target.value })}><option value="">서버 고르기</option>{list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>

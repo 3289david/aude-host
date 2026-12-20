@@ -50,7 +50,7 @@ export function Buy({ prices }: { prices: [string, number, number][] }) {
         <img src="/img/domains/buy.webp" alt="" className="pointer-events-none absolute -right-10 top-1/2 hidden h-[125%] -translate-y-1/2 opacity-90 lg:block" />
         <div className="relative max-w-xl"><h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">어떤 이름을<br />갖고 싶나요?</h1><div className="mt-8">{bar}</div></div>
       </div>
-      <div className="mb-3 mt-10 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold">첫해 가격</h2><span className="text-sm text-[#a3e68c]">오래 사거나 여러 개 사면 {COUNT_OFF[0]![1]}%까지 할인돼요</span></div>
+      <div className="mb-3 mt-10 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold">첫해 가격</h2><span className="text-sm text-[#a3e68c]">오래 사거나 여러 개 사면 할인돼요</span></div>
       <ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{prices.map(([x, p, next]) => <li key={x} className="flex items-baseline justify-between rounded-2xl border border-line bg-white/[0.02] px-5 py-4"><span className="text-xl font-extrabold text-[#b9a5ff]">.{x}</span><span className="text-right text-sm tabular-nums">{krw(p)}{next !== p && <span className="block text-xs text-muted">연장 {krw(next)}</span>}</span></li>)}</ul>
     </div>
   );

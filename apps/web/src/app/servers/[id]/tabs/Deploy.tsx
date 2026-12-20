@@ -32,7 +32,7 @@ export function Deploy({ s }: TabProps) {
               <Field label="레포지토리"><Select value={f.repo} onChange={(e) => { const r = g.repos?.find((x) => x.fullName === e.target.value); setF({ ...f, repo: e.target.value, branch: r?.defaultBranch ?? "" }); }}><option value="">선택...</option>{g.repos?.map((r) => <option key={r.fullName} value={r.fullName}>{r.fullName}{r.private ? " (비공개)" : ""}</option>)}</Select></Field>
               <Field label="브랜치"><Select value={f.branch} onChange={(e) => setF({ ...f, branch: e.target.value })}>{branches.map((b) => <option key={b}>{b}</option>)}{!branches.includes(f.branch) && f.branch && <option>{f.branch}</option>}</Select></Field>
               <Field label="배포 경로" hint="레포 내용을 풀어놓을 서버 내 폴더"><Input value={f.deployPath} onChange={(e) => setF({ ...f, deployPath: e.target.value })} className="font-mono" /></Field>
-              <Field label="빌드 명령 (VPS 전용)" hint="게임/봇/앱 서버는 시작 설정의 패키지 설치 단계가 빌드를 맡아요."><Input value={f.buildCommand} onChange={(e) => setF({ ...f, buildCommand: e.target.value })} className="font-mono" placeholder="npm ci && npm run build" /></Field>
+              <Field label="빌드 명령 (VPS 전용)"><Input value={f.buildCommand} onChange={(e) => setF({ ...f, buildCommand: e.target.value })} className="font-mono" placeholder="npm ci && npm run build" /></Field>
             </div>
             <Toggle checked={f.autoDeploy} onChange={(v) => setF({ ...f, autoDeploy: v })} label="푸시하면 자동 배포 (웹훅)" />
             <div className="flex gap-2">
@@ -74,7 +74,6 @@ function LogStream({ serverId, id }: { serverId: string; id: string }) {
 function ApiTokens({ serverId, apiBase }: { serverId: string; apiBase: string }) {
   return (
     <Card title="API · CLI">
-      <p className="text-sm text-muted">계정 설정에서 이 서버 전용 API 토큰을 만들어 CI 에서 배포를 트리거할 수 있어요.</p>
       <pre className="mt-3 overflow-auto rounded bg-panel2 p-3 font-mono text-xs">{`curl -X POST ${apiBase}/v1/servers/${serverId}/deploy \\\n  -H "Authorization: Bearer $AUDE_TOKEN"`}</pre>
       <Link href="/account#tokens" className="mt-2 inline-block text-sm text-brand2">토큰 관리</Link> · <Link href="/docs/api" target="_blank" className="text-sm text-brand2">API 문서</Link>
     </Card>

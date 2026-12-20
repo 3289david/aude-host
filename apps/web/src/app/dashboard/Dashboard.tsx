@@ -74,7 +74,6 @@ export function Dashboard({ name }: { name: string }) {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-warn/20 text-lg text-warn">⏰</span>
           <div className="min-w-0 flex-1">
             <div className="font-bold">{due[0]!.servers?.[0]?.name ? `"${due[0]!.servers[0].name}" 서버` : "설치 전 유료 서버"}{due.length > 1 ? ` 외 ${due.length - 1}개` : ""}가 {daysLeft(due[0]!.expiresAt) <= 0 ? "기간이 끝났어요" : `${daysLeft(due[0]!.expiresAt)}일 뒤에 끝나요`}</div>
-            <div className="text-sm text-muted">자동 연장을 켜 두면 알아서 연장돼요.</div>
           </div>
           <Link href={`/servers?renew=${due[0]!.id}`} className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">연장 · 자동 연장</Link>
         </div>

@@ -49,7 +49,7 @@ export function Mailbox() {
               <button aria-label={m.star ? "별표 빼기" : "별표"} onClick={() => void change([m.id], { star: !m.star })} className={cx("text-lg leading-none", m.star ? "text-[#ffd166]" : "text-white/20 hover:text-white/60")}>★</button>
               <button onClick={() => setOpen(m.id)} className="flex min-w-0 flex-1 items-center gap-4 py-3.5 text-left text-sm"><span className={cx("w-32 shrink-0 truncate sm:w-44", !m.read && "font-bold")}>{m.folder === "sent" ? m.toAddr : m.fromName || m.fromAddr}</span><span className="min-w-0 flex-1 truncate"><span className={cx(!m.read && "font-bold")}>{m.subject}</span><span className="hidden text-muted sm:inline"> {m.preview}</span></span>{m.files > 0 && <span className="text-xs text-muted">첨부 {m.files}</span>}<span className="shrink-0 text-xs text-muted">{when(m.createdAt)}</span></button>
             </li>))}</ul> : <div className="py-12 text-center">{/* eslint-disable-next-line @next/next/no-img-element */}{!q && <img src="/img/domains/mail.webp" alt="" className="mx-auto h-40" />}<p className="mt-2 text-sm text-muted">{q ? "찾는 메일이 없어요." : "비어 있어요."}</p></div>}
-          {list.data?.more && <p className="border-t border-line py-3 text-center text-xs text-muted">최근 50통이에요. 검색하면 더 찾을 수 있어요.</p>}
+          
         </div>
       )}
       <Write draft={draft} box={box} onClose={() => setDraft(null)} done={() => { setDraft(null); void again(); }} />

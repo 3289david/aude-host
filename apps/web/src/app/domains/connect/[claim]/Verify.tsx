@@ -47,7 +47,7 @@ export function Verify({ id }: { id: string }) {
           </div>
           {v.sentTo && <p role="status" className="rounded-2xl border border-ok/40 bg-ok/10 p-4 text-sm">{v.sentTo} 로 보냈어요. 링크는 1시간 동안 쓸 수 있어요.</p>}
         </>}
-        {m !== "mail" && <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5"><Button loading={busy === "check"} onClick={() => void run("check", () => check(m, true))}>확인하기</Button>{!quiet && <span className="flex items-center gap-2 text-sm text-muted"><i className="h-2 w-2 animate-pulse rounded-full bg-accent" />30초마다 자동으로 확인하고 있어요</span>}</div>}
+        {m !== "mail" && <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5"><Button loading={busy === "check"} onClick={() => void run("check", () => check(m, true))}>확인하기</Button></div>}
       </section>
       <div className="mt-4 flex justify-between text-sm text-muted"><span>{dt(v.expiresAt)}까지 확인해 주세요.</span><button className="hover:text-bad" onClick={() => void (async () => { if (await ask.confirm(`${v.name} 연결을 그만둘까요?`)) await run("drop", async () => { await api(`/api/domain-claims/${id}`, { method: "DELETE" }); navTo(router, "/domains"); }); })()}>그만두기</button></div>
     </div>

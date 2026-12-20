@@ -123,7 +123,7 @@ export function MotdIcon({ s }: TabProps) {
 
   return (
     <div className="space-y-5">
-      <Box title="MOTD" sub="서버 목록에 보이는 두 줄 소개예요.">
+      <Box title="MOTD">
         {/* 마크 서버 목록처럼 보기 */}
         <div className="flex items-center gap-3 rounded-xl bg-[#1d1d1d] p-3 font-mono text-[15px] leading-6 shadow-inner" style={{ fontFamily: "Minecraft, ui-monospace, monospace" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -265,7 +265,7 @@ export function AutoSetup({ s }: TabProps) {
     { name: "전면 한국어", why: "서버 안내 문구를 한국어로", on: !!d.data.korean },
   ];
   return (
-    <Box title="자동 세팅" sub="새 서버는 처음부터 다 해 둬요."
+    <Box title="자동 세팅"
       right={<button disabled={busy === "auto" || a?.state === "PENDING" || a?.state === "INSTALLED"} onClick={() => void run("auto", async () => { await api(`/api/servers/${s.id}/mc/auto`, { method: "POST" }); await d.reload(); }, "다시 시작했어요. 1~2분 안에 진행돼요.")} className={ghost}>{a ? "다시 하기" : "지금 하기"}</button>}>
       <div className={cx("mb-5 flex items-center gap-3 rounded-2xl px-4 py-3", a?.state === "DONE" ? "bg-ok/10 text-ok" : "bg-white/[0.04]")}>
         <i className={cx("h-2.5 w-2.5 rounded-full", a?.state === "DONE" ? "bg-ok" : a ? "animate-pulse bg-warn" : "bg-white/30")} />

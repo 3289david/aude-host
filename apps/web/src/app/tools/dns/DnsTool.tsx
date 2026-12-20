@@ -17,7 +17,6 @@ export function DnsTool() {
     <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
       <section className="rounded-3xl border border-line bg-white/[0.03] p-6">
         <h2 className="text-xl font-extrabold">도메인 레코드</h2>
-        <p className="mt-1 text-sm text-muted">도메인을 연결했는데 안 들어가질 때, 레코드가 제대로 들어갔는지 봐요.</p>
         <form onSubmit={(e) => { e.preventDefault(); void lookup(); }} className="mt-4 flex gap-2">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="example.com" className={inp} />
           <button disabled={dBusy || !name.trim()} className={btn}>{dBusy ? "…" : "조회"}</button>
@@ -44,7 +43,6 @@ export function DnsTool() {
             <div className="mt-1 text-sm text-white/75">{p.ip}:{p.port}{p.latencyMs !== null ? ` · ${p.latencyMs}ms` : ""}{p.error ? ` · ${p.error}` : ""}</div>
           </div>
         )}
-        <p className="mt-4 text-xs text-muted">같은 사람이 10분에 10번까지 확인할 수 있어요.</p>
       </section>
     </div>
   );
