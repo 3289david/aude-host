@@ -112,6 +112,9 @@ export const apiTokens = pgTable("api_tokens", {
   tokenHash: text("token_hash").notNull().unique(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   serverId: text("server_id"),
+  /** 워크스페이스 토큰: 만든 사람이 아니라 회사(소유자 권한)로 움직이고, 그 워크스페이스 서버만 다룬다 */
+  workspaceId: text("workspace_id"),
+  expiresAt: ts("expires_at"),
   scopes: text("scopes").array().notNull().default([]),
   lastUsedAt: ts("last_used_at"),
   createdAt: createdAt(),
@@ -1117,6 +1120,8 @@ export const workspaces = pgTable("workspaces", {
   trialEndsAt: ts("trial_ends_at"),
   /** 체험은 워크스페이스마다 한 번 */
   trialUsedAt: ts("trial_used_at"),
+  /** 기업: 중요한 변경을 소유자 · 관리자에게 메일로 */
+  securityAlerts: boolean("security_alerts").notNull().default(true),
   createdAt: createdAt(),
 }, (tb) => [uniqueIndex("workspaces_slug").on(tb.slug)]);
 
@@ -1174,6 +1179,8 @@ export const workspaceSso = pgTable("workspace_sso", {
   verifyToken: text("verify_token").notNull(),
   domainVerifiedAt: ts("domain_verified_at"),
   enabled: boolean("enabled").notNull().default(false),
+  /** 회사 도메인 이메일을 확인한 사람은 로그인하면 자동으로 멤버가 된다 */
+  autoJoin: boolean("auto_join").notNull().default(false),
   createdAt: createdAt(),
 }, (tb) => [uniqueIndex("workspace_sso_domain").on(tb.emailDomain)]);
 
@@ -1383,6 +1390,20 @@ export const workspaceWebhooks = pgTable("workspace_webhooks", {
   lastAt: ts("last_at"),
   createdAt: createdAt(),
 });
+
+/** 감사 기록 웹훅 보내기. 실패하면 늘어나는 간격으로 다시 보낸다 */
+export const workspaceHookDeliveries = pgTable("workspace_hook_deliveries", {
+  id: id(),
+  hookId: text("hook_id").notNull().references(() => workspaceWebhooks.id, { onDelete: "cascade" }),
+  eventId: text("event_id").notNull(),
+  body: text("body").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  nextAt: ts("next_at").notNull().defaultNow(),
+  lastStatus: integer("last_status"),
+  deliveredAt: ts("delivered_at"),
+  failedAt: ts("failed_at"),
+  createdAt: createdAt(),
+}, (tb) => [index("hook_deliveries_hook").on(tb.hookId, tb.createdAt)]);
 
 // ───────────── Audest Identity (OpenID Connect 제공자) ─────────────
 export type IdentityAccess = "MEMBERS" | "ASSIGNED" | "ANYONE";

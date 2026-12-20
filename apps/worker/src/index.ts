@@ -52,6 +52,9 @@ every("zoneMonitors", 5 * 60_000, () => runZoneMonitors());
 every("autoRenew", 30 * 60_000, () => runAutoRenew());
 // 기업 무료 체험이 끝난 워크스페이스를 팀으로
 every("trials", 30 * 60_000, async () => { await (await import("@aude/core/workspaces")).endTrials(); });
+// 감사 기록 웹훅 다시 보내기 · 오래 지난 회사 토큰 정리
+every("auditHooks", 60_000, async () => { await (await import("@aude/core/workspaces")).runHookDeliveries(); });
+every("tokens", DAY, async () => { await (await import("@aude/core/enterprise")).cleanExpiredTokens(); });
 
 // ── 만료 / 갱신 알림 ──
 every("domainCare", 60 * 60_000, async () => { await (await import("@aude/core/domainCare")).runDomainCare(); await (await import("@aude/core/domainTools")).runDomainWatch(); });

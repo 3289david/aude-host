@@ -10,7 +10,7 @@ type S = {
   sso: {
     protocol: "oidc" | "saml"; issuer: string; clientId: string; entryPoint: string; certInfo: { subject: string; validTo: string } | null;
     emailDomain: string; enabled: boolean; verified: boolean; txtName: string; txtValue: string;
-    defaultRole: Role; groupRoles: Record<string, Role>;
+    defaultRole: Role; groupRoles: Record<string, Role>; autoJoin: boolean;
   } | null;
 };
 
@@ -111,6 +111,7 @@ export function SsoSettings({ workspaceId, canEdit }: { workspaceId: string; can
             <p className="mt-1 text-muted">회사 도메인의 DNS 에 아래 TXT 레코드를 넣은 뒤 확인을 눌러 주세요.</p>
             <div className="mt-2 grid gap-2 sm:grid-cols-2"><CopyRow label="이름" value={s.txtName} /><CopyRow label="값" value={s.txtValue} /></div>
             {canEdit && !s.verified && <Button className="mt-2" variant="ghost" loading={busy === "verify"} onClick={() => run("verify", async () => { await api(`/api/workspaces/${workspaceId}/sso`, { method: "POST" }); await d.reload(); }, "회사 도메인을 확인했어요.")}>확인하기</Button>}
+            {s.verified && <div className="mt-3"><Toggle checked={s.autoJoin} disabled={!canEdit} onChange={(v) => void run("aj", async () => { await api(`/api/workspaces/${workspaceId}/auto-join`, { method: "PATCH", body: { enabled: v } }); await d.reload(); }, v ? `@${s.emailDomain} 이메일로 로그인하면 자동으로 들어와요.` : "자동 가입을 껐어요.")} label={`@${s.emailDomain} 이메일을 확인한 사람은 로그인하면 자동으로 멤버로`} /></div>}
           </div>
           <Roles workspaceId={workspaceId} canEdit={canEdit} initial={s} reload={d.reload} />
           <div>

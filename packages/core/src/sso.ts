@@ -35,7 +35,7 @@ export async function ssoSettings(workspaceId: string, user: { id: string }) {
     sso: s ? {
       protocol: s.protocol, issuer: s.issuer, clientId: s.clientId ?? "", entryPoint: s.samlEntryPoint ?? "", certInfo: s.samlCert ? certInfo(s.samlCert) : null,
       emailDomain: s.emailDomain, enabled: s.enabled, verified: !!s.domainVerifiedAt, txtName: `_audest.${s.emailDomain}`, txtValue: `audest-verify=${s.verifyToken}`,
-      defaultRole: s.defaultRole, groupRoles: s.groupRoles,
+      defaultRole: s.defaultRole, groupRoles: s.groupRoles, autoJoin: s.autoJoin,
     } : null,
   };
 }

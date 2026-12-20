@@ -1,4 +1,5 @@
 import "server-only";
+import { domainJoin } from "@aude/core/enterprise";
 import { headers } from "next/headers";
 import { db, t, eq, and, ne, inArray, gt, isNull } from "@aude/db";
 import { randomToken, sha256 } from "@aude/core/security";
@@ -45,6 +46,8 @@ export async function recordLogin(userId: string, fingerprint?: string | null, m
   const h = await headers();
   // 기록을 남기기 전에 아는 기기인지 본다 (메일은 기다리지 않는다)
   await newDeviceAlert(userId, ip, fingerprint ?? null, h.get("user-agent")).catch(() => undefined);
+  // 회사 도메인 자동 가입 (기다리지 않는다)
+  void db.query.users.findFirst({ where: eq(t.users.id, userId) }).then((u) => u && domainJoin(u)).catch(() => undefined);
   await db.insert(t.loginEvents).values({ userId, ip, method, fingerprint: fingerprint?.slice(0, 128) ?? null, userAgent: h.get("user-agent")?.slice(0, 300) ?? null });
   const conds = [eq(t.loginEvents.ip, ip)];
   const byIp = await db.selectDistinct({ userId: t.loginEvents.userId }).from(t.loginEvents).where(and(conds[0]!, ne(t.loginEvents.userId, userId))).limit(10);

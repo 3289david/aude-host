@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { db, t, eq, desc } from "@aude/db";
+import { db, t, eq, and, desc, isNull } from "@aude/db";
 import { randomToken, sha256 } from "@aude/core/security";
 import { route, requireVerifiedUser, body, bad } from "@/lib/http";
 
@@ -8,7 +8,7 @@ const SCOPES = ["servers:read", "servers:power", "servers:deploy", "usage:read",
 export const GET = route(async () => {
   const u = await requireVerifiedUser();
   const rows = await db.select({ id: t.apiTokens.id, name: t.apiTokens.name, prefix: t.apiTokens.prefix, scopes: t.apiTokens.scopes, serverId: t.apiTokens.serverId, lastUsedAt: t.apiTokens.lastUsedAt, createdAt: t.apiTokens.createdAt })
-    .from(t.apiTokens).where(eq(t.apiTokens.userId, u.id)).orderBy(desc(t.apiTokens.createdAt));
+    .from(t.apiTokens).where(and(eq(t.apiTokens.userId, u.id), isNull(t.apiTokens.workspaceId))).orderBy(desc(t.apiTokens.createdAt));
   return { tokens: rows, scopes: SCOPES };
 });
 

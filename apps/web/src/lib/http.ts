@@ -131,6 +131,14 @@ export async function rateLimit(key: string, limit: number, windowSec: number) {
   if ((rows[0]?.count ?? 0) > limit) throw new HttpError(429, "요청이 너무 많아요. 잠시 후 다시 시도하세요.");
 }
 
+import { wsTokenActor } from "@aude/core/enterprise";
+
+/** 토큰이 다룰 수 있는 서버인지 (서버 하나로 묶인 토큰 · 회사 토큰) */
+export function tokenCovers(token: { serverId: string | null; workspaceId: string | null }, server: { id: string; workspaceId: string | null }) {
+  if (token.serverId && token.serverId !== server.id) throw forbidden();
+  if (token.workspaceId && server.workspaceId !== token.workspaceId) throw notFound("서버를 찾을 수 없어요.");
+}
+
 /** 공개 API: Authorization: Bearer aude_xxx */
 export async function apiTokenUser(req: NextRequest, scope: string) {
   const auth = req.headers.get("authorization") ?? "";
@@ -138,11 +146,18 @@ export async function apiTokenUser(req: NextRequest, scope: string) {
   if (!token.startsWith("aude_")) throw new HttpError(401, "API 토큰이 필요해요.");
   const row = await db.query.apiTokens.findFirst({ where: eq(t.apiTokens.tokenHash, sha256(token)) });
   if (!row) throw new HttpError(401, "유효하지 않은 토큰이에요.");
+  if (row.expiresAt && row.expiresAt < new Date()) throw new HttpError(401, "만료된 토큰이에요.");
   if (!row.scopes.includes("*") && !row.scopes.includes(scope)) throw forbidden(`토큰에 ${scope} 권한이 없어요.`);
   await rateLimit(`api:${row.id}`, 120, 60);
+  void db.update(t.apiTokens).set({ lastUsedAt: new Date() }).where(eq(t.apiTokens.id, row.id)).catch(() => undefined);
+  // 회사 토큰: 회사(소유자 권한)로 움직이고 그 워크스페이스 서버만 다룬다
+  if (row.workspaceId) {
+    const a = await wsTokenActor(row.workspaceId);
+    if (!a) throw new HttpError(401, "기업 기능이 꺼진 워크스페이스의 토큰이에요.");
+    return { user: a.owner, token: row };
+  }
   const user = await db.query.users.findFirst({ where: eq(t.users.id, row.userId) });
   if (!user || user.banned) throw new HttpError(401, "비활성 계정이에요.");
-  void db.update(t.apiTokens).set({ lastUsedAt: new Date() }).where(eq(t.apiTokens.id, row.id)).catch(() => undefined);
   return { user, token: row };
 }
 

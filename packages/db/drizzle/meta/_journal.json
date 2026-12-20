@@ -428,6 +428,13 @@
       "when": 1798256401000,
       "tag": "0060_enterprise",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798256402000,
+      "tag": "0061_enterprise_more",
+      "breakpoints": true
     }
   ]
 }

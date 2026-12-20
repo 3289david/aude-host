@@ -2,7 +2,7 @@
 // 역할: OWNER(모든 것) · ADMIN(멤버 · 서버 · 설정) · MEMBER(서버 관리) · BILLING(결제 · 보기) · VIEWER(보기만)
 // 보안 정책: IP 허용 목록, 2단계 인증 필수, SSO 필수 (sso.ts). 모든 중요한 일은 감사 기록(workspace_audit)에 남는다.
 import { isIP } from "node:net";
-import { isNull, db, t, eq, and, gt, lt, inArray, desc, count, ne, sql } from "@aude/db";
+import { isNull, db, t, eq, and, gt, lt, lte, inArray, desc, count, ne, sql } from "@aude/db";
 import type { WorkspaceRole } from "@aude/db/schema";
 import { randomToken, sha256, encrypt, decrypt, hmacSha256Hex } from "./security";
 import { assertPublicUrl } from "./netGuard";
@@ -22,8 +22,33 @@ export function serverRoleOf(role: WorkspaceRole): MemberRole {
 }
 
 export async function audit(workspaceId: string, actorId: string | null, action: string, opts: { target?: string; meta?: Record<string, unknown>; ip?: string } = {}) {
-  await db.insert(t.workspaceAudit).values({ workspaceId, actorId, action, target: opts.target ?? null, meta: opts.meta ?? null, ip: opts.ip ?? null }).catch(() => undefined);
-  void sendAuditHooks(workspaceId, { action, actorId, target: opts.target ?? null, meta: opts.meta ?? null, ip: opts.ip ?? null, at: new Date().toISOString() }).catch(() => undefined);
+  const [row] = await db.insert(t.workspaceAudit).values({ workspaceId, actorId, action, target: opts.target ?? null, meta: opts.meta ?? null, ip: opts.ip ?? null }).returning({ id: t.workspaceAudit.id, at: t.workspaceAudit.createdAt }).catch(() => [] as { id: string; at: Date }[]);
+  if (!row) return;
+  const event = { id: row.id, action, actorId, target: opts.target ?? null, meta: opts.meta ?? null, ip: opts.ip ?? null, at: row.at.toISOString() };
+  void queueAuditHooks(workspaceId, event).catch((e) => console.error("[audit hooks]", e));
+  void securityAlert(workspaceId, event).catch((e) => console.error("[audit alert]", e));
+}
+
+// ───── 보안 알림 (기업): 중요한 변경을 소유자 · 관리자에게 메일로 ─────
+const ALERT: Record<string, string> = {
+  "owner.transferred": "소유권을 넘겼어요", "member.role": "멤버 역할을 바꿨어요", "member.removed": "멤버를 내보냈어요", "policy.updated": "보안 정책을 바꿨어요",
+  "sso.updated": "회사 SSO 설정을 바꿨어요", "sso.roles_updated": "SSO 역할 매핑을 바꿨어요", "sso.auto_join": "회사 도메인 자동 가입을 바꿨어요",
+  "scim.token_rotated": "SCIM 토큰을 새로 만들었어요", "scim.disabled": "SCIM 을 껐어요", "webhook.added": "감사 기록 웹훅을 넣었어요", "webhook.removed": "감사 기록 웹훅을 지웠어요",
+  "token.created": "회사 API 토큰을 만들었어요", "token.revoked": "회사 API 토큰을 지웠어요", "app.secret": "서비스 로그인 비밀 키를 새로 만들었어요", "plan.changed": "요금제가 바뀌었어요",
+};
+async function securityAlert(workspaceId: string, e: { id: string; action: string; actorId: string | null; target: string | null; meta: Record<string, unknown> | null; ip: string | null; at: string }) {
+  const label = ALERT[e.action];
+  if (!label) return;
+  if (e.action === "member.role" && !["ADMIN", "OWNER"].includes(String(e.meta?.to)) && !["ADMIN", "OWNER"].includes(String(e.meta?.from))) return; // 관리 권한이 바뀔 때만
+  const ws = await db.query.workspaces.findFirst({ where: eq(t.workspaces.id, workspaceId) });
+  if (!ws || ws.plan !== "ENTERPRISE" || !ws.securityAlerts) return;
+  const to = await db.select({ id: t.users.id, email: t.users.email }).from(t.workspaceMembers).innerJoin(t.users, eq(t.users.id, t.workspaceMembers.userId))
+    .where(and(eq(t.workspaceMembers.workspaceId, workspaceId), inArray(t.workspaceMembers.role, ["OWNER", "ADMIN"])));
+  const actor = e.actorId ? await db.query.users.findFirst({ where: eq(t.users.id, e.actorId), columns: { name: true, email: true } }) : null;
+  const who = actor ? `${esc(actor.name)} (${esc(actor.email)})` : "시스템";
+  const when = new Date(e.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
+  const html = `<p><b>${esc(ws.name)}</b> 워크스페이스에서 ${who}님이 ${label}.</p><p style="color:#666">${when}${e.ip ? ` · IP ${esc(e.ip)}` : ""}</p><p>직접 한 일이 아니라면 바로 확인해 주세요.</p>${button(businessDashUrl(`/workspaces/${workspaceId}`), "감사 기록 보기")}`;
+  for (const r of to) if (r.id !== e.actorId) await sendMail(r.email, `[보안 알림] ${ws.name}: ${label}`, html).catch(() => undefined);
 }
 
 // ───── 기업 요금제 ─────
@@ -87,17 +112,80 @@ export async function inEnterprise(userId: string) {
 }
 
 // ───── 감사 기록 웹훅 (기업) ─────
-async function sendAuditHooks(workspaceId: string, event: Record<string, unknown>) {
-  const hooks = await db.select().from(t.workspaceWebhooks).where(eq(t.workspaceWebhooks.workspaceId, workspaceId));
+// 이벤트마다 보낼 일을 쌓아 두고 바로 한 번 보낸다. 실패하면 1분 · 5분 · 15분 · 1시간 · 3시간 · 6시간 · 12시간 뒤 다시 (최대 8번)
+const RETRY_MIN = [1, 5, 15, 60, 180, 360, 720];
+async function queueAuditHooks(workspaceId: string, event: { id: string } & Record<string, unknown>) {
+  const hooks = await db.select({ id: t.workspaceWebhooks.id }).from(t.workspaceWebhooks).where(eq(t.workspaceWebhooks.workspaceId, workspaceId));
   if (!hooks.length || !(await isEnterprise(workspaceId))) return;
-  const body = JSON.stringify({ type: "workspace.audit", workspaceId, event });
-  for (const h of hooks) {
-    const status = await assertPublicUrl(h.url).then((u) => fetch(u, {
-      method: "POST", redirect: "manual", body, signal: AbortSignal.timeout(5000),
-      headers: { "content-type": "application/json", "x-audest-signature": `sha256=${hmacSha256Hex(decrypt(h.secret), body)}` },
-    })).then((r) => r.status, () => 0);
-    await db.update(t.workspaceWebhooks).set({ lastStatus: status, lastAt: new Date() }).where(eq(t.workspaceWebhooks.id, h.id));
-  }
+  const body = JSON.stringify({ type: "workspace.audit", id: event.id, workspaceId, event });
+  const rows = await db.insert(t.workspaceHookDeliveries).values(hooks.map((h) => ({ hookId: h.id, eventId: event.id, body }))).returning({ id: t.workspaceHookDeliveries.id });
+  for (const r of rows) await deliverHook(r.id);
+}
+
+/** 한 건 보내기. 다른 곳(웹 · 워커)이 동시에 잡지 않게 next_at 을 먼저 미룬다 */
+export async function deliverHook(deliveryId: string) {
+  const [d] = await db.update(t.workspaceHookDeliveries).set({ nextAt: new Date(Date.now() + 2 * 60_000) })
+    .where(and(eq(t.workspaceHookDeliveries.id, deliveryId), isNull(t.workspaceHookDeliveries.deliveredAt), isNull(t.workspaceHookDeliveries.failedAt), lte(t.workspaceHookDeliveries.nextAt, new Date()))).returning();
+  if (!d) return;
+  const h = await db.query.workspaceWebhooks.findFirst({ where: eq(t.workspaceWebhooks.id, d.hookId) });
+  if (!h) return;
+  const ts = Math.floor(Date.now() / 1000), secret = decrypt(h.secret);
+  const status = await assertPublicUrl(h.url).then((u) => fetch(u, {
+    method: "POST", redirect: "manual", body: d.body, signal: AbortSignal.timeout(10_000),
+    headers: {
+      "content-type": "application/json", "user-agent": "Audest-Webhooks/1.0", "x-audest-event-id": d.eventId, "x-audest-timestamp": String(ts),
+      "x-audest-signature": `sha256=${hmacSha256Hex(secret, d.body)}`,
+      // v2: 시각을 같이 서명해서 오래된 요청을 다시 보내는 공격을 막을 수 있다
+      "x-audest-signature-v2": `t=${ts},v1=${hmacSha256Hex(secret, `${ts}.${d.body}`)}`,
+    },
+  })).then((r) => r.status, () => 0);
+  const ok = status >= 200 && status < 300, attempts = d.attempts + 1;
+  await db.update(t.workspaceHookDeliveries).set(ok ? { attempts, lastStatus: status, deliveredAt: new Date() }
+    : attempts > RETRY_MIN.length ? { attempts, lastStatus: status, failedAt: new Date() }
+    : { attempts, lastStatus: status, nextAt: new Date(Date.now() + RETRY_MIN[attempts - 1]! * 60_000) }).where(eq(t.workspaceHookDeliveries.id, d.id));
+  await db.update(t.workspaceWebhooks).set({ lastStatus: status, lastAt: new Date() }).where(eq(t.workspaceWebhooks.id, h.id));
+}
+
+/** 워커: 다시 보낼 차례가 된 것들 */
+export async function runHookDeliveries() {
+  const due = await db.select({ id: t.workspaceHookDeliveries.id }).from(t.workspaceHookDeliveries)
+    .where(and(isNull(t.workspaceHookDeliveries.deliveredAt), isNull(t.workspaceHookDeliveries.failedAt), lte(t.workspaceHookDeliveries.nextAt, new Date()))).limit(100);
+  for (const d of due) await deliverHook(d.id).catch((e) => console.error("[hook]", e));
+  // 30일 지난 기록은 정리
+  await db.delete(t.workspaceHookDeliveries).where(lt(t.workspaceHookDeliveries.createdAt, new Date(Date.now() - 30 * 86400_000)));
+}
+
+/** 시험 이벤트 보내기 */
+export async function testHook(workspaceId: string, user: { id: string }, id: string) {
+  await wsAccess(workspaceId, user, "ADMIN");
+  await requireEnterprise(workspaceId);
+  const h = await db.query.workspaceWebhooks.findFirst({ where: and(eq(t.workspaceWebhooks.id, id), eq(t.workspaceWebhooks.workspaceId, workspaceId)) });
+  if (!h) throw new Error("웹훅을 찾을 수 없어요.");
+  const eventId = `test_${randomToken(8).replace(/[^A-Za-z0-9]/g, "")}`;
+  const body = JSON.stringify({ type: "workspace.test", id: eventId, workspaceId, event: { id: eventId, action: "webhook.test", actorId: user.id, at: new Date().toISOString() } });
+  const [d] = await db.insert(t.workspaceHookDeliveries).values({ hookId: h.id, eventId, body }).returning();
+  await deliverHook(d!.id);
+  const after = await db.query.workspaceHookDeliveries.findFirst({ where: eq(t.workspaceHookDeliveries.id, d!.id) });
+  return { status: after?.lastStatus ?? 0, ok: !!after?.deliveredAt };
+}
+
+/** 웹훅마다 최근 보낸 기록 */
+export async function hookDeliveries(workspaceId: string, user: { id: string }, id: string) {
+  await wsAccess(workspaceId, user, "ADMIN");
+  const h = await db.query.workspaceWebhooks.findFirst({ where: and(eq(t.workspaceWebhooks.id, id), eq(t.workspaceWebhooks.workspaceId, workspaceId)) });
+  if (!h) throw new Error("웹훅을 찾을 수 없어요.");
+  return db.select({ id: t.workspaceHookDeliveries.id, eventId: t.workspaceHookDeliveries.eventId, attempts: t.workspaceHookDeliveries.attempts, lastStatus: t.workspaceHookDeliveries.lastStatus, nextAt: t.workspaceHookDeliveries.nextAt, deliveredAt: t.workspaceHookDeliveries.deliveredAt, failedAt: t.workspaceHookDeliveries.failedAt, createdAt: t.workspaceHookDeliveries.createdAt })
+    .from(t.workspaceHookDeliveries).where(eq(t.workspaceHookDeliveries.hookId, id)).orderBy(desc(t.workspaceHookDeliveries.createdAt)).limit(50);
+}
+
+/** 실패한 것을 지금 다시 보내기 */
+export async function retryHookDelivery(workspaceId: string, user: { id: string }, deliveryId: string) {
+  await wsAccess(workspaceId, user, "ADMIN");
+  const [d] = await db.select({ id: t.workspaceHookDeliveries.id }).from(t.workspaceHookDeliveries).innerJoin(t.workspaceWebhooks, eq(t.workspaceWebhooks.id, t.workspaceHookDeliveries.hookId))
+    .where(and(eq(t.workspaceHookDeliveries.id, deliveryId), eq(t.workspaceWebhooks.workspaceId, workspaceId)));
+  if (!d) throw new Error("보낸 기록을 찾을 수 없어요.");
+  await db.update(t.workspaceHookDeliveries).set({ failedAt: null, nextAt: new Date(0), attempts: 0 }).where(and(eq(t.workspaceHookDeliveries.id, d.id), isNull(t.workspaceHookDeliveries.deliveredAt)));
+  await deliverHook(d.id);
 }
 export async function listHooks(workspaceId: string, user: { id: string }) {
   await wsAccess(workspaceId, user, "ADMIN");
@@ -197,7 +285,7 @@ export async function workspaceDetail(workspaceId: string, user: { id: string; r
   const zones = await db.select({ id: t.dnsZones.id, name: t.dnsZones.name, status: t.dnsZones.status }).from(t.dnsZones).where(ws.personal ? and(eq(t.dnsZones.ownerId, ws.ownerId), isNull(t.dnsZones.workspaceId)) : eq(t.dnsZones.workspaceId, workspaceId));
   return {
     id: ws.id, name: ws.name, slug: ws.slug, plan: ws.plan, personal: ws.personal, role,
-    policy: { ipAllowlist: ws.ipAllowlist, require2fa: ws.require2fa, ssoEnforced: ws.ssoEnforced, sessionMaxHours: ws.sessionMaxHours, sessionIdleMinutes: ws.sessionIdleMinutes },
+    policy: { ipAllowlist: ws.ipAllowlist, require2fa: ws.require2fa, ssoEnforced: ws.ssoEnforced, sessionMaxHours: ws.sessionMaxHours, sessionIdleMinutes: ws.sessionIdleMinutes, securityAlerts: ws.securityAlerts },
     trial: { endsAt: ws.trialEndsAt, used: !!ws.trialUsedAt },
     members: members.map((m) => ({ ...m, email: atLeast(role, "ADMIN") || m.id === user.id ? m.email : null, scim: scim.has(m.id) })),
     invites: invites.filter((i) => i.expiresAt > new Date()),
@@ -314,7 +402,7 @@ export function validRule(rule: string) {
   return isIP(ip) === 4 && /^\d{1,2}$/.test(bits) && Number(bits) <= 32;
 }
 
-export async function setPolicy(workspaceId: string, actor: { id: string }, p: { ipAllowlist?: string[]; require2fa?: boolean; ssoEnforced?: boolean; sessionMaxHours?: number | null; sessionIdleMinutes?: number | null }, ip?: string) {
+export async function setPolicy(workspaceId: string, actor: { id: string }, p: { ipAllowlist?: string[]; require2fa?: boolean; ssoEnforced?: boolean; sessionMaxHours?: number | null; sessionIdleMinutes?: number | null; securityAlerts?: boolean }, ip?: string) {
   await wsAccess(workspaceId, actor, "ADMIN");
   // 2단계 인증 필수는 누구나, IP 제한 · SSO 필수 · 세션 정책은 기업만 (끄는 것은 언제나 된다)
   if (p.ipAllowlist?.some((x) => x.trim()) || p.ssoEnforced || p.sessionMaxHours || p.sessionIdleMinutes) await requireEnterprise(workspaceId);
@@ -328,6 +416,7 @@ export async function setPolicy(workspaceId: string, actor: { id: string }, p: {
     set.ipAllowlist = list.slice(0, 50);
   }
   if (p.require2fa !== undefined) set.require2fa = p.require2fa;
+  if (p.securityAlerts !== undefined) set.securityAlerts = p.securityAlerts;
   if (p.sessionMaxHours !== undefined) {
     if (p.sessionMaxHours !== null && (!Number.isInteger(p.sessionMaxHours) || p.sessionMaxHours < 1 || p.sessionMaxHours > 720)) throw new Error("로그인 유지 시간은 1시간에서 30일 사이로 정해 주세요.");
     set.sessionMaxHours = p.sessionMaxHours;
