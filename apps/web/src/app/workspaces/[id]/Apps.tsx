@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
 import { Button, Input, Field, Copy, Loading, Toggle, Badge, useApi, useAction, ask, cx, Select } from "@/components/ui";
-import { Locked } from "./Locked";
 
 type Access = "MEMBERS" | "ASSIGNED" | "ANYONE";
 type App = { id: string; name: string; logoUrl: string | null; brandColor: string | null; clientId: string; confidential: boolean; redirectUris: string[]; logoutUris: string[]; backchannelUri: string | null; scopes: string[]; accessMode: Access; accessTtl: number; refreshTtl: number; sandbox: boolean; enabled: boolean };
@@ -25,7 +24,7 @@ export function Apps({ workspaceId }: { workspaceId: string }) {
   const { busy, run } = useAction();
   const [f, setF] = useState({ name: "", uri: "", confidential: true }), [secret, setSecret] = useState(""), [open, setOpen] = useState<string | null>(null);
   if (!d.data) return <Loading error={d.error} />;
-  if (!d.data.enterprise) return <Locked title="Audest Identity" text="회사의 여러 서비스를 로그인 한 번으로 쓰게 해요." />;
+  if (!d.data.enterprise) return null;
   if (open) return <AppView id={open} back={() => { setOpen(null); void d.reload(); }} />;
   return (
     <>

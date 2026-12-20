@@ -7,7 +7,7 @@ import { Button, Input, Loading, Modal, useApi, useAction, cx, ask, Badge, Toggl
 import { SsoSettings } from "./SsoSettings";
 import { Apps } from "./Apps";
 import { Hooks } from "./Hooks";
-import { Locked } from "./Locked";
+import { Upgrade } from "./Upgrade";
 
 type Role = "OWNER" | "ADMIN" | "MEMBER" | "BILLING" | "VIEWER";
 type Detail = {
@@ -45,7 +45,7 @@ export function WorkspaceView({ id }: { id: string }) {
   const w = d.data;
   const admin = RANK[w.role] >= RANK.ADMIN, biz = w.plan === "ENTERPRISE";
   const shown = w.personal ? "servers" : tab;
-  const tabs: [Tab, string][] = [["servers", "홈"], ...(w.personal ? [] : [["members", "멤버"]] as [Tab, string][]), ...(admin && !w.personal ? [["apps", "서비스 로그인"], ["security", "보안"], ["audit", "감사 기록"]] as [Tab, string][] : [])];
+  const tabs: [Tab, string][] = [["servers", "홈"], ...(w.personal ? [] : [["members", "멤버"]] as [Tab, string][]), ...(admin && !w.personal ? [...(biz ? [["apps", "서비스 로그인"]] as [Tab, string][] : []), ["security", "보안"], ["audit", "감사 기록"]] as [Tab, string][] : [])];
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4">
@@ -54,6 +54,7 @@ export function WorkspaceView({ id }: { id: string }) {
           <div className="flex items-center gap-2 text-2xl font-extrabold">{w.name}<Badge tone={biz ? "brand" : "muted"}>{biz ? "기업" : w.personal ? "나만" : "팀"}</Badge></div>
           <div className="text-sm text-muted">{!w.personal && `내 역할: ${ROLE[w.role]} · 멤버 ${w.members.length}명 · `}서버 {w.servers.length}개 · 도메인 {w.zones.length}개</div>
         </div>
+        {admin && !w.personal && !biz && <Upgrade />}
         {!w.personal && <div className="no-bar flex max-w-full overflow-x-auto rounded-full border border-line bg-white/[0.03] p-1 text-sm">
           {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx("rounded-full px-4 py-2 font-semibold transition", tab === k ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{l}</button>)}
         </div>}
@@ -61,9 +62,9 @@ export function WorkspaceView({ id }: { id: string }) {
       <div key={shown} className="tab-in-r space-y-5">
         {shown === "members" && <Members w={w} reload={d.reload} />}
         {shown === "servers" && <Servers w={w} reload={d.reload} />}
-        {tab === "security" && <><Policy w={w} reload={d.reload} />{biz ? <SsoSettings workspaceId={w.id} canEdit={admin} /> : <Locked title="회사 SSO와 접속 IP 제한" text="직원이 회사 계정으로 로그인하게 하고, 정해진 IP에서만 서버를 관리하게 할 수 있어요." />}</>}
-        {tab === "apps" && <Apps workspaceId={w.id} />}
-        {tab === "audit" && <>{biz ? <Hooks workspaceId={w.id} /> : <Locked title="감사 기록 내보내기" text="기록을 1년 동안 보관하고, CSV로 받거나 회사의 보안 시스템으로 보낼 수 있어요." />}<Audit id={w.id} /></>}
+        {tab === "security" && <><Policy w={w} reload={d.reload} />{biz && <SsoSettings workspaceId={w.id} canEdit={admin} />}</>}
+        {tab === "apps" && biz && <Apps workspaceId={w.id} />}
+        {tab === "audit" && <>{biz && <Hooks workspaceId={w.id} />}<Audit id={w.id} /></>}
       </div>
     </div>
   );
