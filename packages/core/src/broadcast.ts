@@ -1,6 +1,6 @@
 // 관리자 안내 보내기: 알림함 · 이메일 · 문자를 한 번에.
 // 만들면 바로 SENDING 이 되고, 워커가 30초마다 회원 100명씩 이어서 보낸다 (cursor 에 마지막 회원 ID).
-// 광고 · 이벤트(ad)는 이벤트 메일을 끈 회원에게 보내지 않고, 제목 앞에 (광고) 와 수신 거부 방법을 붙인다.
+// 광고 · 이벤트(ad)는 광고 받기에 동의한 회원에게만 보내고, 제목 앞에 (광고) 와 수신 거부 방법을 붙인다.
 import { db, t, eq, and, gt, inArray, isNull, sql, desc, count, type SQL } from "@aude/db";
 import type { BroadcastAudience, BroadcastChannel } from "@aude/db/schema";
 import { sendMail, escapeHtml as esc } from "./mail";
@@ -18,7 +18,8 @@ function audienceWhere(a: BroadcastAudience, ad: boolean): SQL {
   if (a.kind === "servers") parts.push(sql`exists (select 1 from servers s where s.owner_id = ${u.id} and s.status = 'ACTIVE')`);
   if (a.kind === "paid") parts.push(sql`exists (select 1 from orders o where o.user_id = ${u.id} and o.status in ('PAID', 'FULFILLED'))`);
   if (a.kind === "emails") { const list = cleanEmails(a.emails ?? []); parts.push(list.length ? inArray(sql`lower(${u.email})`, list) : sql`false`); }
-  if (ad) parts.push(sql`coalesce(${u.mailPrefs}->>'events', 'true') <> 'false'`);
+  // 광고는 받기로 한 사람에게만 (기본 꺼짐)
+  if (ad) parts.push(sql`${u.mailPrefs}->>'marketing' = 'true'`);
   return and(...parts)!;
 }
 export const cleanEmails = (list: string[]) => [...new Set(list.map((e) => e.trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))].slice(0, 5000);

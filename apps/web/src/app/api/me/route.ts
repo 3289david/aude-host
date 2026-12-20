@@ -17,7 +17,7 @@ export const GET = route(async () => {
     google: !!u.googleId, kakao: !!u.kakaoId, naver: !!u.naverId, social: { kakao: socialOn("kakao"), naver: socialOn("naver") }, enterprise: await inEnterprise(u.id),
     points: u.points,
     avatar: u.avatar, oauthAvatars: u.oauthAvatars ?? {}, mcName: u.mcName,
-    unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash, loginAlerts: u.loginAlerts, mailPrefs: { expiry: u.mailPrefs?.expiry !== false, support: u.mailPrefs?.support !== false, events: u.mailPrefs?.events !== false },
+    unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash, loginAlerts: u.loginAlerts, mailPrefs: { expiry: u.mailPrefs?.expiry !== false, support: u.mailPrefs?.support !== false, events: u.mailPrefs?.events !== false, marketing: u.mailPrefs?.marketing === true },
   };
 });
 
@@ -29,7 +29,7 @@ const Patch = z.object({
   // 직접 올린 사진(작은 data URL) · 소셜 계정 사진 · null(기본 글자)
   avatar: z.string().max(200_000).nullable().optional(),
   loginAlerts: z.boolean().optional(),
-  mailPrefs: z.object({ expiry: z.boolean().optional(), support: z.boolean().optional(), events: z.boolean().optional() }).optional(),
+  mailPrefs: z.object({ expiry: z.boolean().optional(), support: z.boolean().optional(), events: z.boolean().optional(), marketing: z.boolean().optional() }).optional(),
   mcName: z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "마크 닉네임은 영문 · 숫자 · _ 로 3~16자예요.").nullable().optional(),
 });
 

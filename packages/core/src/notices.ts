@@ -6,8 +6,9 @@ import { appUrl, accountsUrl, domainUrl } from "./env";
 
 type User = { id: string; email: string; name: string; deletedAt?: Date | null; mailPrefs?: Partial<Record<MailKind, boolean>> | null };
 /** 사용자가 끌 수 있는 메일 종류. 결제 · 보안 · 비밀번호 · 탈퇴 메일은 끌 수 없다 */
-export type MailKind = "expiry" | "support" | "events";
-export const wantsMail = (u: { mailPrefs?: Partial<Record<MailKind, boolean>> | null }, kind: MailKind) => u.mailPrefs?.[kind] !== false;
+/** marketing(광고성 정보)은 받기로 한 사람에게만 (기본 꺼짐, 정보통신망법 제50조) */
+export type MailKind = "expiry" | "support" | "events" | "marketing";
+export const wantsMail = (u: { mailPrefs?: Partial<Record<MailKind, boolean>> | null }, kind: MailKind) => (kind === "marketing" ? u.mailPrefs?.marketing === true : u.mailPrefs?.[kind] !== false);
 
 /** key 가 처음이면 true (그 뒤로는 false) */
 export async function once(key: string): Promise<boolean> {

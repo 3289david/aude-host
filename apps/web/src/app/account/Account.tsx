@@ -9,7 +9,7 @@ import { Avatar } from "@/components/Avatar";
 import { startRegistration } from "@simplewebauthn/browser";
 import { BackupCodes, ChangeEmail, LoginHistory, ConnectedApps } from "./Extra";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; kakao: boolean; naver: boolean; social: { kakao: boolean; naver: boolean }; enterprise: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; kakao: boolean; naver: boolean; social: { kakao: boolean; naver: boolean }; enterprise: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean; marketing: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "pay" | "links" | "dev";
@@ -226,6 +226,7 @@ function MailPrefs({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
     ["expiry", "만료 예정 · 자동 연장", "서버가 곧 끝날 때와 포인트로 자동 연장했을 때 알려 드려요."],
     ["support", "고객지원 답변", "문의에 답변이 오면 알려 드려요."],
     ["events", "이벤트 · 쿠폰", "이벤트로 쿠폰을 받으면 알려 드려요."],
+    ["marketing", "이벤트 · 할인 소식 (광고)", "새 이벤트와 할인 소식을 메일 · 문자로 받아요."],
   ];
   return (
     <Box title="알림 메일">

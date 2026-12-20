@@ -83,7 +83,7 @@ function Compose({ open, onClose, onSent }: { open: boolean; onClose: () => void
         </Field>
         <Field label="받는 사람"><Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Kind })}>{(Object.keys(KIND) as Kind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</Select></Field>
         {f.kind === "emails" && <Field label="이메일 (줄마다 또는 쉼표로)"><Textarea rows={4} value={f.emails} onChange={(e) => setF({ ...f, emails: e.target.value })} /></Field>}
-        <Toggle checked={f.ad} onChange={(v) => setF({ ...f, ad: v })} label="광고 · 이벤트 소식 (받기를 끈 회원은 빼고, 제목에 (광고)를 붙여요)" />
+        <Toggle checked={f.ad} onChange={(v) => setF({ ...f, ad: v })} label="광고 · 이벤트 소식 (광고 받기에 동의한 회원에게만, 제목에 (광고)를 붙여요)" />
         <div className="rounded-xl bg-white/[0.04] px-4 py-3 text-sm">
           {!pv ? "받는 사람을 세는 중이에요." : <>회원 <b>{pv.members.toLocaleString()}명</b>{ch.includes("sms") && <> · 문자는 번호가 있는 {pv.withPhone.toLocaleString()}명에게만 가요{!pv.smsReady && <span className="text-bad"> (문자 발송 설정이 아직 없어요)</span>}</>}</>}
         </div>
