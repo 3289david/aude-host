@@ -84,7 +84,7 @@ export function Servers() {
 }
 
 type UserRow = { id: string; email: string; name: string; role: string; points: number; banned: boolean; discordUsername: string | null; phoneVerifiedAt: string | null; createdAt: string };
-type UserDetail = { user: UserRow & { banReason: string | null }; servers: { id: string; name: string; status: string }[]; orders: { id: string; type: string; status: string; amountKrw: number; createdAt: string }[]; points: { delta: number; reason: string; createdAt: string }[]; logins: { ip: string; userAgent: string | null; createdAt: string }[]; alts: { id: string; email: string; banned: boolean }[] };
+type UserDetail = { canSms: boolean; tickets: { id: string; subject: string; status: string; createdAt: string }[]; user: UserRow & { banReason: string | null; adminNote: string | null; phoneLast4: string | null }; servers: { id: string; name: string; status: string }[]; orders: { id: string; type: string; status: string; amountKrw: number; createdAt: string }[]; points: { delta: number; reason: string; createdAt: string }[]; logins: { ip: string; userAgent: string | null; createdAt: string }[]; alts: { id: string; email: string; banned: boolean }[] };
 export function Users() {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -93,12 +93,13 @@ export function Users() {
   const det = useApi<UserDetail>(sel ? `/api/admin/users/${sel}` : null, [sel]);
   const { run } = useAction();
   const [grant, setGrant] = useState({ kind: "SERVER_DAYS", amount: "", serverId: "", days: "", memoryMb: "", diskMb: "", cpuPercent: "", reason: "" });
-  const [msg, setMsg] = useState({ title: "", body: "" });
+  const [msg, setMsg] = useState({ via: "message", title: "", body: "" });
+  const [note, setNote] = useState<string | null>(null);
   const act = (body: Record<string, unknown>, m: string) => run(String(body.action), async () => { await api(`/api/admin/users/${sel}`, { body }); await det.reload(); await d.reload(); }, m);
   return (
     <Card title="유저" actions={<form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이메일/이름/디스코드 ID" className="!py-1 text-xs" /></form>}>
       {!d.data ? <Loading error={d.error} /> : <Table head={["이메일", "이름", "포인트", "디스코드", "본인인증", "가입", ""]} rows={d.data.map((u) => [<span key="e">{u.email} {u.role === "ADMIN" && <Badge tone="warn">ADMIN</Badge>} {u.banned && <Badge tone="bad">BAN</Badge>}</span>, u.name, u.points.toLocaleString(), u.discordUsername ?? "-", u.phoneVerifiedAt ? "O" : "-", dt(u.createdAt), <button key="d" className="text-xs text-brand2" onClick={() => setSel(u.id)}>상세</button>])} />}
-      <Modal open={!!sel} onClose={() => setSel(null)} title={det.data?.user.email ?? ""}>
+      <Modal open={!!sel} onClose={() => { setSel(null); setNote(null); }} title={det.data?.user.email ?? ""}>
         {!det.data ? <Loading error={det.error} /> : <div className="space-y-4 text-sm">
           <div className="flex flex-wrap gap-2">
             {det.data.user.banned ? <Button size="sm" onClick={async () => act({ action: "unban" }, "해제했어요.")}>제재 해제</Button> : <Button size="sm" variant="danger" onClick={async () => { const r = await ask.prompt("제재 사유"); if (r) void act({ action: "ban", reason: r }, "제재했어요."); }}>제재</Button>}
@@ -118,7 +119,19 @@ export function Users() {
               <Button onClick={() => { const p: Record<string, string | number> = grant.kind === "POINTS" || grant.kind === "AI_CREDIT" ? { amount: Number(grant.amount) } : { serverId: grant.serverId, days: Number(grant.days), memoryMb: Number(grant.memoryMb || 0), diskMb: Number(grant.diskMb || 0), cpuPercent: Number(grant.cpuPercent || 0) }; void act({ action: "grant", kind: grant.kind, payload: p, reason: grant.reason }, "승인 대기열에 올렸어요."); }}>요청</Button>
             </div>
           </div>
-          <div className="space-y-2"><b>메시지 보내기</b><Input placeholder="제목" value={msg.title} onChange={(e) => setMsg({ ...msg, title: e.target.value })} /><Textarea rows={3} className="font-sans" value={msg.body} onChange={(e) => setMsg({ ...msg, body: e.target.value })} /><Button size="sm" onClick={() => act({ action: "message", ...msg }, "보냈어요.")}>보내기</Button></div>
+          <div className="space-y-2"><b>관리자 메모</b> <span className="text-xs text-muted">회원에게 보이지 않아요.</span>
+            <Textarea rows={2} className="font-sans" value={note ?? det.data.user.adminNote ?? ""} onChange={(e) => setNote(e.target.value)} />
+            {note !== null && note !== (det.data.user.adminNote ?? "") && <Button size="sm" variant="subtle" onClick={async () => { await act({ action: "note", note }, "메모를 저장했어요."); setNote(null); }}>메모 저장</Button>}
+          </div>
+          <div className="space-y-2"><b>연락하기</b>
+            <div className="flex gap-1">{([["message", "알림함"], ["email", "이메일"], ["sms", det.data.user.phoneLast4 ? `문자 (끝자리 ${det.data.user.phoneLast4})` : "문자"]] as const).map(([v, l]) => (
+              <button key={v} disabled={v === "sms" && !det.data!.canSms} onClick={() => setMsg({ ...msg, via: v })} className={`rounded-full px-3 py-1 text-xs font-semibold disabled:opacity-40 ${msg.via === v ? "bg-accent/20 text-white" : "text-muted hover:text-white"}`}>{l}</button>
+            ))}</div>
+            {msg.via !== "sms" && <Input placeholder="제목" value={msg.title} onChange={(e) => setMsg({ ...msg, title: e.target.value })} />}
+            <Textarea rows={3} className="font-sans" value={msg.body} onChange={(e) => setMsg({ ...msg, body: e.target.value })} />
+            <Button size="sm" onClick={async () => { const body = msg.via === "message" ? { action: "message", title: msg.title, body: msg.body } : msg.via === "email" ? { action: "email", subject: msg.title, body: msg.body } : { action: "sms", body: msg.body }; await act(body, "보냈어요."); setMsg({ ...msg, title: "", body: "" }); }}>보내기</Button>
+          </div>
+          {det.data.tickets.length > 0 && <details><summary className="cursor-pointer">고객지원 {det.data.tickets.length}</summary><Table head={["제목", "상태", "일시"]} rows={det.data.tickets.map((x) => [x.subject, <StatusBadge key="s" s={x.status} />, dt(x.createdAt)])} /></details>}
           <details><summary className="cursor-pointer">주문 {det.data.orders.length}</summary><Table head={["종류", "금액", "상태", "일시"]} rows={det.data.orders.map((o) => [ko(o.type), krw(o.amountKrw), <StatusBadge key="s" s={o.status} />, dt(o.createdAt)])} /></details>
           <details><summary className="cursor-pointer">포인트 내역</summary><Table head={["사유", "변동", "일시"]} rows={det.data.points.map((p) => [p.reason, p.delta, dt(p.createdAt)])} /></details>
           <details><summary className="cursor-pointer">로그인 기록</summary><Table head={["IP", "브라우저", "일시"]} rows={det.data.logins.map((l) => [l.ip, <span key="u" className="line-clamp-1 text-xs">{l.userAgent}</span>, dt(l.createdAt)])} /></details>

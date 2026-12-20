@@ -1,0 +1,140 @@
+"use client";
+// 고객 관리: 안내 보내기(알림함 · 이메일 · 문자)와 회사 주소로 온 메일함
+import { useEffect, useState } from "react";
+import { api, dt } from "@/lib/api";
+import { Button, Card, Input, Select, Textarea, Field, Table, Loading, useApi, useAction, Badge, Modal, Toggle, ask, cx } from "@/components/ui";
+
+type Channel = "inbox" | "email" | "sms";
+type Kind = "all" | "servers" | "paid" | "emails";
+type Bc = { id: string; title: string; body: string; channels: Channel[]; audience: { kind: Kind; emails?: string[] }; ad: boolean; status: "SENDING" | "DONE" | "CANCELED"; total: number; done: number; counts: Record<string, number>; createdAt: string; finishedAt: string | null };
+type Preview = { members: number; withPhone: number; smsReady: boolean };
+
+const CH: Record<Channel, string> = { inbox: "알림함", email: "이메일", sms: "문자" };
+const KIND: Record<Kind, string> = { all: "모든 회원", servers: "서버를 쓰는 회원", paid: "결제한 적 있는 회원", emails: "이메일로 직접 고르기" };
+const STATUS: Record<Bc["status"], [string, "ok" | "warn" | "muted"]> = { SENDING: ["보내는 중", "warn"], DONE: ["다 보냄", "ok"], CANCELED: ["취소함", "muted"] };
+
+function result(b: Bc) {
+  return b.channels.map((c) => {
+    const s = b.counts[`${c}.sent`] ?? 0, f = b.counts[`${c}.fail`] ?? 0, k = b.counts[`${c}.skip`] ?? 0;
+    return `${CH[c]} ${s.toLocaleString()}${f ? ` · 실패 ${f}` : ""}${k ? ` · 번호 없음 ${k}` : ""}`;
+  }).join(" / ");
+}
+
+export function Broadcasts() {
+  const list = useApi<Bc[]>("/api/admin/broadcasts");
+  const [open, setOpen] = useState(false), [view, setView] = useState<Bc | null>(null);
+  const { run } = useAction();
+  const sending = list.data?.some((b) => b.status === "SENDING");
+  // 보내는 중이면 5초마다 진행을 새로
+  useEffect(() => { if (!sending) return; const id = setInterval(() => void list.reload(), 5000); return () => clearInterval(id); }, [sending, list]);
+  return (
+    <Card title="안내 보내기" actions={<Button size="sm" onClick={() => setOpen(true)}>새 안내</Button>}>
+      {!list.data ? <Loading error={list.error} /> : <Table empty="아직 보낸 안내가 없어요." head={["제목", "받는 사람", "진행", "결과", "상태", "보낸 때", ""]} rows={list.data.map((b) => [
+        <button key="t" className="text-left font-semibold hover:text-accent" onClick={() => setView(b)}>{b.ad && <Badge tone="warn">광고</Badge>} {b.title}</button>,
+        KIND[b.audience.kind],
+        `${b.done.toLocaleString()} / ${b.total.toLocaleString()}`,
+        <span key="r" className="text-xs text-muted">{result(b)}</span>,
+        <Badge key="s" tone={STATUS[b.status][1]}>{STATUS[b.status][0]}</Badge>,
+        dt(b.createdAt),
+        b.status === "SENDING" ? <button key="c" className="text-xs text-bad" onClick={async () => { if (await ask.confirm("남은 사람에게 보내지 않을까요?")) void run("cancel", async () => { await api("/api/admin/broadcasts", { body: { do: "cancel", id: b.id } }); await list.reload(); }, "멈췄어요."); }}>멈추기</button> : null,
+      ])} />}
+      <Compose open={open} onClose={() => setOpen(false)} onSent={() => { setOpen(false); void list.reload(); }} />
+      <Modal open={!!view} onClose={() => setView(null)} title={view?.title ?? ""}>
+        {view && <div className="space-y-3 text-sm">
+          <div className="text-muted">{view.channels.map((c) => CH[c]).join(" · ")} · {KIND[view.audience.kind]}{view.audience.emails ? ` ${view.audience.emails.length}명` : ""}</div>
+          <p className="whitespace-pre-wrap rounded-xl bg-white/[0.04] p-4">{view.body}</p>
+          <div className="text-xs text-muted">{result(view)}</div>
+        </div>}
+      </Modal>
+    </Card>
+  );
+}
+
+function Compose({ open, onClose, onSent }: { open: boolean; onClose: () => void; onSent: () => void }) {
+  const [f, setF] = useState({ title: "", body: "", ad: false, kind: "all" as Kind, emails: "" });
+  const [ch, setCh] = useState<Channel[]>(["inbox", "email"]);
+  const [pv, setPv] = useState<Preview | null>(null);
+  const { busy, run } = useAction();
+  const audience = { kind: f.kind, ...(f.kind === "emails" ? { emails: f.emails.split(/[\s,;]+/).filter(Boolean) } : {}) };
+  const key = JSON.stringify([audience, f.ad]);
+  // 받는 사람 수를 바로 보여 준다
+  useEffect(() => {
+    if (!open) return;
+    const id = setTimeout(() => { void api<Preview>("/api/admin/broadcasts", { body: { do: "preview", audience, ad: f.ad } }).then(setPv).catch(() => setPv(null)); }, 300);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, open]);
+  const draft = { title: f.title, body: f.body, channels: ch, audience, ad: f.ad };
+  const flip = (c: Channel) => setCh((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]));
+  const send = async () => {
+    if (!(await ask.confirm(`${(pv?.members ?? 0).toLocaleString()}명에게 ${ch.map((c) => CH[c]).join(" · ")}로 보낼까요? 보내기 시작하면 되돌릴 수 없어요.`))) return;
+    const r = await run("send", () => api("/api/admin/broadcasts", { body: { do: "send", ...draft } }), "보내기 시작했어요.");
+    if (r) { setF({ title: "", body: "", ad: false, kind: "all", emails: "" }); onSent(); }
+  };
+  return (
+    <Modal open={open} onClose={onClose} title="새 안내">
+      <div className="space-y-4">
+        <Field label="제목"><Input value={f.title} maxLength={120} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="예: 12월 28일 새벽 점검 안내" /></Field>
+        <Field label="내용"><Textarea rows={7} className="font-sans" value={f.body} maxLength={5000} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+        <Field label="보낼 곳">
+          <div className="flex flex-wrap gap-2">{(Object.keys(CH) as Channel[]).map((c) => (
+            <button key={c} type="button" onClick={() => flip(c)} className={cx("rounded-full border px-4 py-1.5 text-sm font-semibold transition", ch.includes(c) ? "border-accent bg-accent/20 text-white" : "border-line text-muted hover:text-white")}>{CH[c]}</button>
+          ))}</div>
+        </Field>
+        <Field label="받는 사람"><Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Kind })}>{(Object.keys(KIND) as Kind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</Select></Field>
+        {f.kind === "emails" && <Field label="이메일 (줄마다 또는 쉼표로)"><Textarea rows={4} value={f.emails} onChange={(e) => setF({ ...f, emails: e.target.value })} /></Field>}
+        <Toggle checked={f.ad} onChange={(v) => setF({ ...f, ad: v })} label="광고 · 이벤트 소식 (받기를 끈 회원은 빼고, 제목에 (광고)를 붙여요)" />
+        <div className="rounded-xl bg-white/[0.04] px-4 py-3 text-sm">
+          {!pv ? "받는 사람을 세는 중이에요." : <>회원 <b>{pv.members.toLocaleString()}명</b>{ch.includes("sms") && <> · 문자는 번호가 있는 {pv.withPhone.toLocaleString()}명에게만 가요{!pv.smsReady && <span className="text-bad"> (문자 발송 설정이 아직 없어요)</span>}</>}</>}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="subtle" loading={busy === "test"} onClick={() => run("test", () => api("/api/admin/broadcasts", { body: { do: "test", ...draft } }), "나에게 보냈어요.")}>나에게 테스트</Button>
+          <Button loading={busy === "send"} disabled={!pv?.members} onClick={() => void send()}>보내기</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+type Mail = { id: string; fromAddr: string; fromName: string | null; toAddr: string; subject: string; read: boolean; repliedAt: string | null; userId: string | null; createdAt: string };
+type MailFull = Mail & { text: string; folder: Folder };
+type Folder = "inbox" | "archive" | "spam";
+const FOLDERS: [Folder, string][] = [["inbox", "받은 메일"], ["archive", "보관함"], ["spam", "스팸"]];
+
+export function Inbox() {
+  const [folder, setFolder] = useState<Folder>("inbox"), [q, setQ] = useState(""), [query, setQuery] = useState("");
+  const list = useApi<{ mails: Mail[]; domains: string[] }>(`/api/admin/mails?folder=${folder}&q=${encodeURIComponent(query)}`, [folder, query]);
+  const [sel, setSel] = useState<string | null>(null);
+  const mail = useApi<MailFull>(sel ? `/api/admin/mails?id=${sel}` : null, [sel]);
+  const [reply, setReply] = useState("");
+  const { busy, run } = useAction();
+  const move = (p: { folder?: Folder; erase?: boolean }, msg: string) => run("move", async () => { await api("/api/admin/mails", { body: { do: "move", ids: [sel], ...p } }); setSel(null); await list.reload(); }, msg);
+  return (
+    <Card title="받은 메일" actions={<form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="보낸 사람 · 제목" className="!py-1 text-xs" /></form>}>
+      <div className="mb-4 flex gap-1">{FOLDERS.map(([id, label]) => <button key={id} onClick={() => setFolder(id)} className={cx("rounded-full px-4 py-1.5 text-sm font-semibold", folder === id ? "bg-accent/20 text-white" : "text-muted hover:text-white")}>{label}</button>)}</div>
+      {!list.data ? <Loading error={list.error} /> : <>
+        <Table empty={`${list.data.domains.map((d) => `@${d}`).join(", ")} 주소로 온 메일이 여기에 보여요.`} head={["보낸 사람", "제목", "받은 주소", "받은 때"]} rows={list.data.mails.map((m) => [
+          <button key="f" onClick={() => { setSel(m.id); setReply(""); }} className={cx("text-left", !m.read && "font-bold text-white")}>{m.fromName ? `${m.fromName} ` : ""}<span className="text-muted">{m.fromAddr}</span>{m.userId && <Badge tone="brand">회원</Badge>}</button>,
+          <button key="s" onClick={() => { setSel(m.id); setReply(""); }} className={cx("text-left", !m.read && "font-bold text-white")}>{m.subject}{m.repliedAt && <span className="ml-2 text-xs text-ok">답장함</span>}</button>,
+          <span key="t" className="text-xs text-muted">{m.toAddr}</span>, dt(m.createdAt),
+        ])} />
+      </>}
+      <Modal open={!!sel} onClose={() => { setSel(null); void list.reload(); }} title={mail.data?.subject ?? ""}>
+        {!mail.data ? <Loading error={mail.error} /> : <div className="space-y-4 text-sm">
+          <div className="text-muted">{mail.data.fromName ? `${mail.data.fromName} · ` : ""}{mail.data.fromAddr} → {mail.data.toAddr} · {dt(mail.data.createdAt)}</div>
+          <pre className="max-h-[45vh] overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-white/[0.04] p-4 font-sans">{mail.data.text || "(내용 없음)"}</pre>
+          <Textarea rows={5} className="font-sans" placeholder="답장 내용" value={reply} onChange={(e) => setReply(e.target.value)} />
+          <div className="flex flex-wrap justify-between gap-2">
+            <div className="flex gap-2">
+              {mail.data.folder !== "archive" && <Button size="sm" variant="subtle" onClick={() => void move({ folder: "archive" }, "보관했어요.")}>보관</Button>}
+              {mail.data.folder !== "inbox" && <Button size="sm" variant="subtle" onClick={() => void move({ folder: "inbox" }, "받은 메일로 옮겼어요.")}>받은 메일로</Button>}
+              {mail.data.folder !== "spam" && <Button size="sm" variant="subtle" onClick={() => void move({ folder: "spam" }, "스팸으로 옮겼어요.")}>스팸</Button>}
+              <Button size="sm" variant="danger" onClick={async () => { if (await ask.confirm("이 메일을 지울까요? 되돌릴 수 없어요.")) void move({ erase: true }, "지웠어요."); }}>삭제</Button>
+            </div>
+            <Button loading={busy === "reply"} disabled={!reply.trim()} onClick={() => run("reply", async () => { await api("/api/admin/mails", { body: { do: "reply", id: sel, text: reply } }); setReply(""); await mail.reload(); }, "답장했어요.")}>답장</Button>
+          </div>
+        </div>}
+      </Modal>
+    </Card>
+  );
+}

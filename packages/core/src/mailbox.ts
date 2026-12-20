@@ -117,6 +117,8 @@ function suspicious(headers: { key: string; value: string }[]): boolean {
   return /dmarc=fail/.test(a) || (/spf=(fail|softfail)/.test(a) && !/dkim=pass/.test(a));
 }
 export async function receiveMail(raw: Buffer, rcpt: string, envFrom: string): Promise<"ok" | "none" | "full"> {
+  // 회사 주소(support@audest.kr 등)는 관리자 받은 메일함으로
+  { const site = await import("./adminMail"); if (site.isSiteMail(rcpt)) return site.receiveSiteMail(raw, rcpt, envFrom); }
   const m = /^(.+)@([^@]+)$/.exec(rcpt.trim().toLowerCase()); if (!m) return "none";
   const zone = await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.name, m[2]!) }); if (!zone) return "none";
   const boxes = await db.select().from(t.mailBoxes).where(eq(t.mailBoxes.zoneId, zone.id)), local = m[1]!;

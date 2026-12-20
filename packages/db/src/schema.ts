@@ -42,6 +42,10 @@ export const users = pgTable("users", {
   phoneHash: text("phone_hash").unique(),
   /** 인증한 휴대폰을 문자 관리 번호로 넣은 때. 한 번만 넣고, 지우면 다시 넣지 않는다 (번호가 바뀌면 비운다) */
   smsLineAt: ts("sms_line_at"),
+  /** 본인 인증한 휴대폰 번호 (암호화). 관리자 안내 문자를 보낼 때만 풀어 쓴다 */
+  phoneEnc: text("phone_enc"),
+  /** 관리자끼리 보는 메모 (회원에게 보이지 않음) */
+  adminNote: text("admin_note"),
   ciHash: text("ci_hash").unique(),
   totpSecret: text("totp_secret"),
   totpEnabled: boolean("totp_enabled").notNull().default(false),
@@ -1541,3 +1545,30 @@ export const ddnsHosts = pgTable("ddns_hosts", {
   lastAt: timestamp("last_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (tb) => [index("ddns_hosts_zone").on(tb.zoneId)]);
+
+/** 관리자가 보내는 안내 (알림함 · 이메일 · 문자). 워커가 조금씩 나눠 보낸다 */
+export type BroadcastAudience = { kind: "all" | "servers" | "paid" | "emails"; emails?: string[] };
+export type BroadcastChannel = "inbox" | "email" | "sms";
+export const broadcasts = pgTable("broadcasts", {
+  id: id(), createdBy: text("created_by"), title: text("title").notNull(), body: text("body").notNull(),
+  channels: text("channels").array().$type<BroadcastChannel[]>().notNull().default([]),
+  audience: jsonb("audience").$type<BroadcastAudience>().notNull(),
+  /** 광고 · 이벤트: 받기를 끈 사람에게는 안 보내고 제목 앞에 (광고) 를 붙인다 */
+  ad: boolean("ad").notNull().default(false),
+  /** SENDING | DONE | CANCELED */
+  status: text("status").$type<"SENDING" | "DONE" | "CANCELED">().notNull().default("SENDING"),
+  /** 마지막으로 보낸 회원 ID (이어 보내기) */
+  cursor: text("cursor"), total: integer("total").notNull().default(0), done: integer("done").notNull().default(0),
+  /** 채널마다 보낸 수 · 건너뛴 수 · 실패 수 */
+  counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
+  createdAt: createdAt(), finishedAt: ts("finished_at"),
+}, (tb) => [index("broadcasts_status").on(tb.status)]);
+
+/** 회사 주소(support@ 등)로 온 메일. 관리자 화면의 받은 메일함 */
+export const adminMails = pgTable("admin_mails", {
+  id: id(), folder: text("folder").$type<"inbox" | "archive" | "spam">().notNull().default("inbox"),
+  fromAddr: text("from_addr").notNull(), fromName: text("from_name"), toAddr: text("to_addr").notNull(), subject: text("subject").notNull(),
+  text: text("text").notNull().default(""), messageId: text("message_id"),
+  /** 보낸 주소가 회원이면 그 회원 */
+  userId: text("user_id"), read: boolean("read").notNull().default(false), repliedAt: ts("replied_at"), createdAt: createdAt(),
+}, (tb) => [index("admin_mails_list").on(tb.folder, tb.createdAt), uniqueIndex("admin_mails_mid").on(tb.messageId)]);

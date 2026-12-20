@@ -1,0 +1,100 @@
+// 관리자 안내 보내기: 알림함 · 이메일 · 문자를 한 번에.
+// 만들면 바로 SENDING 이 되고, 워커가 30초마다 회원 100명씩 이어서 보낸다 (cursor 에 마지막 회원 ID).
+// 광고 · 이벤트(ad)는 이벤트 메일을 끈 회원에게 보내지 않고, 제목 앞에 (광고) 와 수신 거부 방법을 붙인다.
+import { db, t, eq, and, gt, inArray, isNull, sql, desc, count, type SQL } from "@aude/db";
+import type { BroadcastAudience, BroadcastChannel } from "@aude/db/schema";
+import { sendMail, escapeHtml as esc } from "./mail";
+import { sendSms, openPhone, smsReady } from "./sms";
+import { accountsUrl, APP_NAME } from "./env";
+
+export const CHANNELS: BroadcastChannel[] = ["inbox", "email", "sms"];
+const BATCH = 100;
+type Draft = { title: string; body: string; channels: BroadcastChannel[]; audience: BroadcastAudience; ad: boolean };
+type Who = { id: string; email: string; phoneEnc: string | null };
+
+/** 받을 회원 조건 */
+function audienceWhere(a: BroadcastAudience, ad: boolean): SQL {
+  const u = t.users, parts: (SQL | undefined)[] = [isNull(u.deletedAt), eq(u.banned, false), sql`${u.email} not like '%@deleted.invalid'`];
+  if (a.kind === "servers") parts.push(sql`exists (select 1 from servers s where s.owner_id = ${u.id} and s.status = 'ACTIVE')`);
+  if (a.kind === "paid") parts.push(sql`exists (select 1 from orders o where o.user_id = ${u.id} and o.status in ('PAID', 'FULFILLED'))`);
+  if (a.kind === "emails") { const list = cleanEmails(a.emails ?? []); parts.push(list.length ? inArray(sql`lower(${u.email})`, list) : sql`false`); }
+  if (ad) parts.push(sql`coalesce(${u.mailPrefs}->>'events', 'true') <> 'false'`);
+  return and(...parts)!;
+}
+export const cleanEmails = (list: string[]) => [...new Set(list.map((e) => e.trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))].slice(0, 5000);
+
+function check(d: Draft) {
+  if (!d.title.trim() || !d.body.trim()) throw new Error("제목과 내용을 적어 주세요.");
+  if (!d.channels.length) throw new Error("보낼 곳을 하나 이상 골라 주세요.");
+  if (d.channels.includes("sms") && !smsReady()) throw new Error("문자 발송 설정이 아직 없어요. 문자는 빼고 보내 주세요.");
+}
+
+/** 몇 명에게 가는지 (채널마다) */
+export async function previewAudience(audience: BroadcastAudience, ad: boolean) {
+  const w = audienceWhere(audience, ad);
+  const [r] = await db.select({ all: count(), phone: sql<number>`count(${t.users.phoneEnc})::int` }).from(t.users).where(w);
+  return { members: r?.all ?? 0, withPhone: r?.phone ?? 0, smsReady: smsReady() };
+}
+
+// ───── 내용 ─────
+const subjectOf = (d: Pick<Draft, "title" | "ad">) => (d.ad ? `(광고) ${d.title}` : d.title);
+function mailHtml(d: Pick<Draft, "body" | "ad">) {
+  const body = esc(d.body).replace(/\n/g, "<br>");
+  return d.ad ? `${body}<p style="margin-top:24px;font-size:12px;color:#8a8a84">이벤트 소식을 받고 싶지 않으면 <a href="${esc(accountsUrl("/account"))}">계정 설정</a>에서 끌 수 있어요.</p>` : body;
+}
+const smsText = (d: Pick<Draft, "title" | "body" | "ad">) => `${d.ad ? "(광고)" : ""}[${APP_NAME}] ${d.title}\n${d.body}${d.ad ? "\n수신 거부: 계정 설정 > 알림" : ""}`.slice(0, 1000);
+
+/** 한 사람에게 채널마다 보낸다. 결과: 채널.sent / 채널.skip / 채널.fail */
+async function deliver(d: Draft, u: Who, tally: Record<string, number>) {
+  const add = (k: string) => { tally[k] = (tally[k] ?? 0) + 1; };
+  for (const ch of d.channels) {
+    try {
+      if (ch === "inbox") await db.insert(t.userMessages).values({ userId: u.id, title: subjectOf(d), body: d.body });
+      else if (ch === "email") await sendMail(u.email, subjectOf(d), mailHtml(d));
+      else { const to = openPhone(u.phoneEnc); if (!to) { add(`${ch}.skip`); continue; } await sendSms(to, smsText(d)); }
+      add(`${ch}.sent`);
+    } catch (e) { add(`${ch}.fail`); console.error("[broadcast]", ch, u.id, e instanceof Error ? e.message : e); }
+  }
+}
+
+// ───── 관리자 ─────
+export async function createBroadcast(adminId: string, d: Draft) {
+  check(d);
+  const audience: BroadcastAudience = d.audience.kind === "emails" ? { kind: "emails", emails: cleanEmails(d.audience.emails ?? []) } : { kind: d.audience.kind };
+  const [r] = await db.select({ n: count() }).from(t.users).where(audienceWhere(audience, d.ad));
+  if (!r?.n) throw new Error("받을 회원이 없어요.");
+  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: d.title.trim().slice(0, 120), body: d.body.trim().slice(0, 5000), channels: d.channels, audience, ad: d.ad, total: r.n }).returning();
+  return row!;
+}
+/** 보내기 전에 나에게만 */
+export async function testBroadcast(admin: { id: string; email: string }, d: Draft) {
+  check(d);
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, admin.id), columns: { id: true, email: true, phoneEnc: true } });
+  const tally: Record<string, number> = {}; await deliver({ ...d, title: `[테스트] ${d.title}` }, u!, tally); return tally;
+}
+export async function cancelBroadcast(id: string) {
+  await db.update(t.broadcasts).set({ status: "CANCELED", finishedAt: new Date() }).where(and(eq(t.broadcasts.id, id), eq(t.broadcasts.status, "SENDING")));
+}
+export const listBroadcasts = () => db.select().from(t.broadcasts).orderBy(desc(t.broadcasts.createdAt)).limit(50);
+
+// ───── 워커 ─────
+let busy = false;
+/** 보내는 중인 안내마다 다음 100명 */
+export async function runBroadcasts() {
+  if (busy) return; busy = true;
+  try {
+    for (const b of await db.select().from(t.broadcasts).where(eq(t.broadcasts.status, "SENDING"))) {
+      const people = await db.select({ id: t.users.id, email: t.users.email, phoneEnc: t.users.phoneEnc }).from(t.users)
+        .where(and(audienceWhere(b.audience, b.ad), b.cursor ? gt(t.users.id, b.cursor) : undefined)).orderBy(t.users.id).limit(BATCH);
+      const tally: Record<string, number> = { ...b.counts };
+      for (const u of people) {
+        // 도중에 취소했으면 멈춘다
+        if (people.indexOf(u) % 20 === 0 && (await db.query.broadcasts.findFirst({ where: eq(t.broadcasts.id, b.id), columns: { status: true } }))?.status !== "SENDING") break;
+        await deliver(b, u, tally);
+        await db.update(t.broadcasts).set({ cursor: u.id, done: sql`${t.broadcasts.done} + 1`, counts: tally }).where(and(eq(t.broadcasts.id, b.id), eq(t.broadcasts.status, "SENDING")));
+      }
+      if (people.length < BATCH) await db.update(t.broadcasts).set({ status: "DONE", finishedAt: new Date() }).where(and(eq(t.broadcasts.id, b.id), eq(t.broadcasts.status, "SENDING")));
+    }
+  } finally { busy = false; }
+}
+

@@ -3,6 +3,7 @@
 import { db, t, eq, and, ne } from "@aude/db";
 import { env } from "./env";
 import { sha256 } from "./security";
+import { sealPhone } from "./sms";
 
 async function portoneToken(): Promise<string> {
   const res = await fetch("https://api.iamport.kr/users/getToken", {
@@ -42,7 +43,7 @@ export async function completePhoneVerification(userId: string, impUid: string, 
   const other = await db.query.users.findFirst({ where: and(eq(t.users.ciHash, ciHash), ne(t.users.id, userId)) });
   await db.insert(t.phoneVerifications).values({ impUid, userId, purpose, ciHash, phoneHash, verifiedAt: new Date() });
   if (other) throw new Error("이미 다른 계정에서 인증된 명의예요. 고객센터에 문의하세요.");
-  await db.update(t.users).set({ ciHash, phoneHash, phoneVerifiedAt: new Date(), ...(await changed(userId, phoneHash)) }).where(eq(t.users.id, userId));
+  await db.update(t.users).set({ ciHash, phoneHash, phoneVerifiedAt: new Date(), phoneEnc: sealPhone(r.phone), ...(await changed(userId, phoneHash)) }).where(eq(t.users.id, userId));
   await (await import("./phoneIvr")).addVerifiedLine(userId, r.phone).catch((e) => console.error("[phone] 자동 등록", e));
   return { ok: true };
 }
@@ -91,7 +92,7 @@ export async function finishPhoneVerification(userId: string, token: string) {
   const other = await db.query.users.findFirst({ where: and(eq(t.users.phoneHash, phoneHash), ne(t.users.id, userId)) });
   if (!prior) await db.insert(t.phoneVerifications).values({ impUid: key, userId, purpose: "octomo", phoneHash, verifiedAt: new Date() });
   if (other) throw new Error("이 번호는 이미 다른 계정에서 인증했어요. 고객센터에 문의해 주세요.");
-  await db.update(t.users).set({ phoneHash, phoneVerifiedAt: new Date(), ...(await changed(userId, phoneHash)) }).where(eq(t.users.id, userId));
+  await db.update(t.users).set({ phoneHash, phoneVerifiedAt: new Date(), phoneEnc: sealPhone(r.phoneNumber), ...(await changed(userId, phoneHash)) }).where(eq(t.users.id, userId));
   await (await import("./phoneIvr")).addVerifiedLine(userId, r.phoneNumber).catch((e) => console.error("[phone] 자동 등록", e));
   return { ok: true };
 }

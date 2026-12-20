@@ -9,6 +9,7 @@ import { AdminShield } from "./AdminShield";
 import { Orders, CryptoReview, Preorders, Servers, Users, Grants, NodesStatus, EggImport, Tickets, Logs, StorageRequests, TaxDocs, MailTest } from "./Sections";
 import { Reviews, PromoSettings } from "./Reviews";
 import { Business } from "./Business";
+import { Broadcasts, Inbox } from "./Care";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
 const F: Record<string, FieldDef[]> = {
@@ -30,17 +31,18 @@ const F: Record<string, FieldDef[]> = {
 };
 
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
-  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "users", label: "유저" }, { id: "business", label: "기업 · 로그인" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }, { id: "tickets", label: "고객지원" }] },
+  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "business", label: "기업 · 로그인" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }] },
+  { group: "고객 관리", items: [{ id: "users", label: "회원" }, { id: "tickets", label: "고객지원" }, { id: "mails", label: "받은 메일" }, { id: "broadcasts", label: "안내 보내기" }, { id: "announcements", label: "공지 배너" }] },
   { group: "인프라", items: [{ id: "shield", label: "Audefend" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "ipv6", label: "IPv6" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }, { id: "domains", label: "도메인" }] },
   { group: "결제", items: [{ id: "taxDocs", label: "세금 증빙" }, { id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
-  { group: "콘텐츠", items: [{ id: "reviews", label: "후기 · 홍보" }, { id: "announcements", label: "공지 배너" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
+  { group: "콘텐츠", items: [{ id: "reviews", label: "후기 · 홍보" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
   { group: "설정", items: [{ id: "discordConfig", label: "디스코드 설정" }, { id: "linktreeLinks", label: "링크트리" }, { id: "siteSettings", label: "사이트 설정 · 약관" }, { id: "adminRoles", label: "관리자 권한" }, { id: "logs", label: "로그" }] },
 ];
 const LABEL = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.id, i.label])));
 
 /** 메뉴 옆에 띄울 처리 대기 수 */
-const QUEUE: Record<string, string> = { orders: "pendingOrders", crypto: "cryptoReview", preorders: "preorders", grants: "grants", tickets: "openTickets", taxDocs: "taxDocs", storage: "storage", reviews: "reviews" };
+const QUEUE: Record<string, string> = { orders: "pendingOrders", crypto: "cryptoReview", preorders: "preorders", grants: "grants", tickets: "openTickets", taxDocs: "taxDocs", storage: "storage", reviews: "reviews", mails: "mails" };
 
 export function Admin() {
   const [sec, setSecState] = useState("stats");
@@ -81,6 +83,8 @@ export function Admin() {
         {sec === "business" && <Business />}
         {sec === "grants" && <Grants />}
         {sec === "tickets" && <Tickets />}
+        {sec === "mails" && <Inbox />}
+        {sec === "broadcasts" && <Broadcasts />}
         {sec === "storage" && <StorageRequests />}
         {sec === "taxDocs" && <TaxDocs />}
         {sec === "reviews" && <><PromoSettings /><Reviews /></>}

@@ -59,7 +59,7 @@ export async function deleteAccount(userId: string) {
   // 3) 개인정보를 알아볼 수 없게
   await db.update(t.users).set({
     email: `deleted-${userId}@deleted.invalid`, name: "탈퇴한 회원", passwordHash: null,
-    totpSecret: null, totpEnabled: false, phoneVerifiedAt: null, phoneHash: null, ciHash: null,
+    totpSecret: null, totpEnabled: false, phoneVerifiedAt: null, phoneHash: null, ciHash: null, phoneEnc: null, adminNote: null,
     discordId: null, discordUsername: null, githubId: null, googleId: null, kakaoId: null, naverId: null, githubToken: null, githubLogin: null,
     avatar: null, oauthAvatars: null, mcName: null, refCode: null, points: 0, emailVerifiedAt: null,
     banned: true, banReason: "회원 탈퇴", deletedAt: new Date(),

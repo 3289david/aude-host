@@ -209,6 +209,7 @@ every("deploy-recovery", 60_000, async () => {
 
 // ── 저장소 요금 ──
 every("storage.bill", 3600_000, async () => { await (await import("@aude/core/s3/billing")).billStorage(); });
+every("broadcast.send", 30_000, async () => { await (await import("@aude/core/broadcast")).runBroadcasts(); });
 
 // ── 정리 ──
 every("cleanup", 6 * 3600_000, async () => {

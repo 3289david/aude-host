@@ -393,6 +393,13 @@
       "when": 1797910800000,
       "tag": "0055_sms_auto_line",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797997200000,
+      "tag": "0056_customer_care",
+      "breakpoints": true
     }
   ]
 }

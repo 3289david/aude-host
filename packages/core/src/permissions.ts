@@ -56,6 +56,12 @@ export async function serversFor(userId: string) {
 // 관리자 영역 권한 (AdminRole 분리)
 export type AdminArea = "billing" | "servers" | "support" | "discord" | "content" | "users" | "nodes" | "promo" | "settings";
 
+/** 영역 제한이 없는 전체 관리자인지 (관리자 만들기 같은 일은 이 사람만) */
+export async function isFullAdmin(user: { id: string; role: "USER" | "ADMIN" }): Promise<boolean> {
+  if (user.role !== "ADMIN") return false;
+  const assigned = await db.select().from(t.adminRoleAssignments).where(eq(t.adminRoleAssignments.userId, user.id));
+  return assigned.length === 0 || assigned.some((a) => a.area === "all");
+}
 export async function hasAdminArea(user: { id: string; role: "USER" | "ADMIN" }, area: AdminArea): Promise<boolean> {
   if (user.role !== "ADMIN") return false;
   const assigned = await db.select().from(t.adminRoleAssignments).where(eq(t.adminRoleAssignments.userId, user.id));
