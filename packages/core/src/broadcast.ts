@@ -1,7 +1,7 @@
 // 관리자 안내 보내기: 알림함 · 이메일 · 문자를 한 번에.
 // 만들면 바로 SENDING 이 되고, 워커가 30초마다 회원 100명씩 이어서 보낸다 (cursor 에 마지막 회원 ID).
 // 광고 · 이벤트(ad)는 광고 받기에 동의한 회원에게만 보내고, 제목 앞에 (광고) 와 수신 거부 방법을 붙인다.
-import { db, t, eq, and, gt, inArray, isNull, sql, desc, count, type SQL } from "@aude/db";
+import { db, t, eq, and, or, gt, lt, inArray, isNull, sql, desc, count, type SQL } from "@aude/db";
 import type { BroadcastAudience, BroadcastChannel } from "@aude/db/schema";
 import { sendMail, escapeHtml as esc } from "./mail";
 import { sendSms, openPhone, smsReady } from "./sms";
@@ -79,23 +79,27 @@ export async function cancelBroadcast(id: string) {
 export const listBroadcasts = () => db.select().from(t.broadcasts).orderBy(desc(t.broadcasts.createdAt)).limit(50);
 
 // ───── 워커 ─────
-let busy = false;
-/** 보내는 중인 안내마다 다음 100명 */
+const LEASE_MS = 3 * 60_000;
+/** 보내는 중인 안내마다 다음 100명. 웹(보내기 직후)과 워커가 함께 불러도 한 곳만 보낸다 */
 export async function runBroadcasts() {
-  if (busy) return; busy = true;
-  try {
-    for (const b of await db.select().from(t.broadcasts).where(eq(t.broadcasts.status, "SENDING"))) {
+  for (const { id } of await db.select({ id: t.broadcasts.id }).from(t.broadcasts).where(eq(t.broadcasts.status, "SENDING"))) {
+    // 이 안내를 잠깐 맡는다 (다른 곳이 맡고 있으면 건너뛴다)
+    const [b] = await db.update(t.broadcasts).set({ leaseUntil: new Date(Date.now() + LEASE_MS) })
+      .where(and(eq(t.broadcasts.id, id), eq(t.broadcasts.status, "SENDING"), or(isNull(t.broadcasts.leaseUntil), lt(t.broadcasts.leaseUntil, new Date())))).returning();
+    if (!b) continue;
+    try {
       const people = await db.select({ id: t.users.id, email: t.users.email, phoneEnc: t.users.phoneEnc }).from(t.users)
         .where(and(audienceWhere(b.audience, b.ad), b.cursor ? gt(t.users.id, b.cursor) : undefined)).orderBy(t.users.id).limit(BATCH);
       const tally: Record<string, number> = { ...b.counts };
-      for (const u of people) {
+      for (const [i, u] of people.entries()) {
         // 도중에 취소했으면 멈춘다
-        if (people.indexOf(u) % 20 === 0 && (await db.query.broadcasts.findFirst({ where: eq(t.broadcasts.id, b.id), columns: { status: true } }))?.status !== "SENDING") break;
+        if (i % 20 === 0 && (await db.query.broadcasts.findFirst({ where: eq(t.broadcasts.id, b.id), columns: { status: true } }))?.status !== "SENDING") break;
         await deliver(b, u, tally);
-        await db.update(t.broadcasts).set({ cursor: u.id, done: sql`${t.broadcasts.done} + 1`, counts: tally }).where(and(eq(t.broadcasts.id, b.id), eq(t.broadcasts.status, "SENDING")));
+        await db.update(t.broadcasts).set({ cursor: u.id, done: sql`${t.broadcasts.done} + 1`, counts: tally, leaseUntil: new Date(Date.now() + LEASE_MS) }).where(and(eq(t.broadcasts.id, b.id), eq(t.broadcasts.status, "SENDING")));
       }
       if (people.length < BATCH) await db.update(t.broadcasts).set({ status: "DONE", finishedAt: new Date() }).where(and(eq(t.broadcasts.id, b.id), eq(t.broadcasts.status, "SENDING")));
+    } finally {
+      await db.update(t.broadcasts).set({ leaseUntil: null }).where(eq(t.broadcasts.id, b.id));
     }
-  } finally { busy = false; }
+  }
 }
-

@@ -414,6 +414,13 @@
       "when": 1798170000000,
       "tag": "0058_server_auto_backup",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798256400000,
+      "tag": "0059_broadcast_lease",
+      "breakpoints": true
     }
   ]
 }

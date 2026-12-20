@@ -24,10 +24,12 @@ export async function autoBackupOne(s: ServerRow, now = new Date()) {
     // 아직 만드는 중인 백업이 있으면 다음에 한다
     if (list.some((b) => !b.completed)) return { skipped: "busy" as const };
     const autos = list.filter((b) => isAutoBackup(b.name) && !b.locked).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    let total = list.length, autoCount = autos.length;
-    while ((total >= limit || autoCount >= keep) && autos.length) { await ops.backups.remove(s, autos.shift()!.id); total--; autoCount--; }
+    // 칸이 꽉 찼을 때만 먼저 하나 비운다. 아니면 새 백업을 만든 뒤에 지운다 (만들다 실패해도 예전 백업이 남게)
+    let total = list.length;
+    while (total >= limit && autos.length) { await ops.backups.remove(s, autos.shift()!.id); total--; }
     if (total >= limit) throw new Error("백업 칸이 가득 차서 자동 백업을 못 했어요. 직접 만든 백업이나 잠근 백업을 하나 지워 주세요.");
     await ops.backups.create(s, label(now));
+    for (let extra = autos.length + 1 - keep; extra > 0 && autos.length; extra--) await ops.backups.remove(s, autos.shift()!.id);
     await db.update(t.servers).set({ autoBackupAt: now, autoBackupError: null }).where(eq(t.servers.id, s.id));
     return { ok: true as const };
   } catch (e) {

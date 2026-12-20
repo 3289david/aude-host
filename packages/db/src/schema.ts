@@ -1568,6 +1568,8 @@ export const broadcasts = pgTable("broadcasts", {
   cursor: text("cursor"), total: integer("total").notNull().default(0), done: integer("done").notNull().default(0),
   /** 채널마다 보낸 수 · 건너뛴 수 · 실패 수 */
   counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
+  /** 이 시각까지는 한 곳(웹 또는 워커)만 보낸다. 두 곳이 같은 사람에게 두 번 보내지 않게 */
+  leaseUntil: ts("lease_until"),
   createdAt: createdAt(), finishedAt: ts("finished_at"),
 }, (tb) => [index("broadcasts_status").on(tb.status)]);
 
