@@ -13,7 +13,8 @@ async function handle(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const token = q.get("token") ?? req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   const text = (s: string, status = 200) => new Response(s + "\n", { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
-  try { await rateLimit(`ddns:${token.slice(0, 40)}`, 30, 600); } catch { return text("error 너무 자주 불렀어요. 5분마다 한 번이면 충분해요.", 429); }
+  // 토큰마다, 그리고 부른 곳마다 (토큰을 바꿔 가며 찍어 보지 못하게)
+  try { await rateLimit(`ddns:${token.slice(0, 40)}`, 30, 600); await rateLimit(`ddns-ip:${await clientIp()}`, 120, 600); } catch { return text("error 너무 자주 불렀어요. 5분마다 한 번이면 충분해요.", 429); }
   const ip = (q.get("ip") ?? q.get("myip") ?? (await clientIp())).trim();
   if (!isIP(ip)) return text("error IP 가 맞지 않아요.", 400);
   try {

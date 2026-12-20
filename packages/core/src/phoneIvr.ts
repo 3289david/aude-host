@@ -7,7 +7,7 @@
 //  - 보내는 번호는 속일 수 있으니, 바꾸는 명령은 답장으로 보낸 4자리 확인 코드를 3분 안에 한 번 더 보내야 실행한다.
 //    답장은 진짜 번호로만 가므로 번호를 속인 사람은 코드를 받을 수 없다. 강제 종료는 늘 확인을 받는다.
 import { createHmac, randomInt } from "node:crypto";
-import { db, t, eq, and, ne, inArray, desc, gt, isNull } from "@aude/db";
+import { db, t, eq, and, ne, inArray, desc, gt, isNull, sql } from "@aude/db";
 import type { PhonePerms } from "@aude/db/schema";
 import { sha256, safeEqual } from "./security";
 import { getServerAccess, can, type Permission } from "./permissions";
@@ -397,10 +397,23 @@ arg: cmd 일 때만 콘솔에 보낼 명령 그대로 (예: "say 곧 점검해�
   }
 }
 
+/** 틀린 횟수 (1시간). 코드는 모든 계정의 대기 중인 번호와 맞춰 보므로, 계속 찍어 보는 것을 막는다 */
+const FAIL_WINDOW = 3600, FAILS_PER_PHONE = 5, FAILS_ALL = 200;
+async function fails(key: string, add: boolean): Promise<number> {
+  if (!add) { const r = await db.query.rateLimitBuckets.findFirst({ where: and(eq(t.rateLimitBuckets.key, key), gt(t.rateLimitBuckets.resetAt, new Date())) }); return r?.count ?? 0; }
+  const resetAt = new Date(Date.now() + FAIL_WINDOW * 1000);
+  const [r] = await db.insert(t.rateLimitBuckets).values({ key, count: 1, resetAt }).onConflictDoUpdate({ target: t.rateLimitBuckets.key, set: {
+    count: sql`case when ${t.rateLimitBuckets.resetAt} < now() then 1 else ${t.rateLimitBuckets.count} + 1 end`,
+    resetAt: sql`case when ${t.rateLimitBuckets.resetAt} < now() then ${resetAt.toISOString()}::timestamptz else ${t.rateLimitBuckets.resetAt} end`,
+  } }).returning({ count: t.rateLimitBuckets.count });
+  return r?.count ?? 0;
+}
+
 async function verifyLine(fromHash: string, phone: string, code: string, messageId?: string) {
-  const now = new Date();
+  const now = new Date(), mine = `smsv:${fromHash}`, all = "smsv:*";
+  if ((await fails(mine, false)) >= FAILS_PER_PHONE || (await fails(all, false)) >= FAILS_ALL) return "Audest: 코드를 여러 번 틀렸어요. 1시간 뒤에 다시 해 주세요.";
   const l = await db.query.phoneLines.findFirst({ where: and(eq(t.phoneLines.verifyHash, codeHash("line", code)), gt(t.phoneLines.verifyUntil, now)) });
-  if (!l || l.verifiedAt) return "Audest: 코드가 맞지 않거나 시간이 지났어요. 대시보드에서 번호를 다시 추가해 주세요.";
+  if (!l || l.verifiedAt) { await fails(mine, true); await fails(all, true); return "Audest: 코드가 맞지 않거나 시간이 지났어요. 대시보드에서 번호를 다시 추가해 주세요."; }
   if (!/^01\d{8,9}$/.test(phone)) return "Audest: 휴대폰 번호로만 등록할 수 있어요.";
   const taken = await db.query.phoneLines.findFirst({ where: and(eq(t.phoneLines.phoneHash, fromHash), ne(t.phoneLines.id, l.id)) });
   if (taken && taken.userId !== l.userId) return "Audest: 이 번호는 다른 계정에 등록되어 있어요. 그 계정에서 먼저 지워 주세요.";

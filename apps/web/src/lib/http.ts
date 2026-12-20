@@ -30,7 +30,9 @@ type Ctx<P> = { params: Promise<P> };
  */
 export function friendly(msg: string): string {
   if (/식별자가 없|Pterodactyl|pterodactyl|Wings|PTERO_/.test(msg)) return "아직 서버를 준비하는 중이에요. 잠시 뒤 다시 열어 주세요.";
-  if (/환경변수|env|ECONN|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|fetch failed|socket|timeout|aborted|LXC|lxc|agent/i.test(msg)) return "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  // 운영 설정이 빠진 것 (예: 환경변수 CF_API_TOKEN). 연결 문제로 보이지 않게 따로 알린다
+  if (/환경변수/.test(msg)) return "이 기능은 아직 준비 중이에요. 고객지원에 알려 주세요.";
+  if (/ECONN|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|fetch failed|socket|timeout|aborted|LXC|lxc|agent/i.test(msg)) return "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
   if (/Cannot read|undefined|null|is not a function|SyntaxError|TypeError|ReferenceError|JSON|Unexpected token|violates|duplicate key|relation /.test(msg)) return "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요. 계속되면 고객지원으로 알려 주세요.";
   return msg;
 }
@@ -57,7 +59,7 @@ export function route<P = Record<string, string>>(fn: (req: NextRequest, params:
         return NextResponse.json({ error: msg }, { status: 400 });
       }
       // 게임 패널 · 노드에 닿지 못한 것은 코드 오류가 아니다: 503 으로 짧게 남긴다
-      if (/연결하지 못했어요|준비하는 중이에요/.test(shown)) {
+      if (/연결하지 못했어요|준비하는 중이에요|준비 중이에요/.test(shown)) {
         console.warn("[api] 연결 안 됨", req.method, req.nextUrl.pathname, msg.slice(0, 160));
         return NextResponse.json({ error: shown }, { status: 503 });
       }

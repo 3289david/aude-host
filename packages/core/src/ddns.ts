@@ -3,7 +3,7 @@
 //   curl "https://api.audest.kr/ddns/update?token=토큰"          부른 곳의 IP 로
 //   curl "https://api.audest.kr/ddns/update?token=토큰&ip=1.2.3.4" 정한 IP 로
 import { isIP } from "node:net";
-import { db, t, eq } from "@aude/db";
+import { db, t, eq, and } from "@aude/db";
 import { cf } from "./cloudflare";
 import { sha256, randomToken } from "./security";
 import { zoneAccess } from "./zones";
@@ -46,8 +46,9 @@ export async function createDdns(zoneId: string, user: U, sub: string) {
 export async function rotateDdns(zoneId: string, user: U, id: string) {
   await zoneAccess(zoneId, user, true);
   const token = `ddns_${randomToken(24)}`;
-  const [row] = await db.update(t.ddnsHosts).set({ tokenHash: sha256(token) }).where(eq(t.ddnsHosts.id, id)).returning();
-  if (!row || row.zoneId !== zoneId) throw new Error("찾을 수 없어요.");
+  // 이 도메인의 것만 바꾼다 (다른 도메인의 토큰을 못 바꾸게)
+  const [row] = await db.update(t.ddnsHosts).set({ tokenHash: sha256(token) }).where(and(eq(t.ddnsHosts.id, id), eq(t.ddnsHosts.zoneId, zoneId))).returning();
+  if (!row) throw new Error("찾을 수 없어요.");
   return { token };
 }
 
