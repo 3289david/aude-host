@@ -81,7 +81,7 @@ export function Dashboard({ name }: { name: string }) {
       {fresh && (
         <div className="grid gap-3 md:grid-cols-3">
           {[
-            ["1", "서버 받기", "무료로 시작해요.", "/order", "서버 받기"],
+            ["1", "구매하기", "무료 서버도 있어요.", "/order", "구매하기"],
             ["2", "관리하기", "웹에서 켜고 꺼요.", "/servers", "내 서버 보기"],
             ["3", "접속하기", "주소로 들어가요.", "/order?mode=free", "무료 서버 받기"],
           ].map(([n, t, d, href, cta]) => (
@@ -123,7 +123,7 @@ export function Dashboard({ name }: { name: string }) {
         <div className="mb-3 flex items-end justify-between"><h2 className="text-sm font-semibold tracking-widest text-muted">내 서버</h2>{list.length > 0 && <Link href="/servers" className="text-sm text-accent hover:underline">전체 →</Link>}</div>
         {!servers.data ? <Loading error={servers.error} /> : list.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center text-sm text-muted">
-            아직 없어요. <Link href="/order" className="text-accent hover:underline">서버 받기 →</Link>
+            아직 없어요. <Link href="/order" className="text-accent hover:underline">구매하기 →</Link>
           </div>
         ) : (
           <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">

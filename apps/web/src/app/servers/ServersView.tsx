@@ -109,10 +109,10 @@ export function ServersView() {
 
   return (
     <div className="space-y-8">
-      {/* 맨 위: 작은 제목 + 서버 받기 */}
+      {/* 맨 위: 작은 제목 + 구매하기 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">내 서버</h1>
-        <Link href="/order" className={primary}>+ 서버 받기</Link>
+        <Link href="/order" className={primary}>+ 구매하기</Link>
       </div>
 
       {empty && (
