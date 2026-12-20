@@ -58,7 +58,7 @@ export function PhoneHome({ guide }: { guide: string }) {
         {lines.some((l) => l.verified) ? (
           <Folds>
             {lines.filter((l) => l.verified).map((l) => (
-              <Fold key={l.id} title={`${l.label} · 끝자리 ${l.last4}`} sub={`${permText(l.perms)} · ${scope(l)}${l.confirm ? " · 확인 코드 받기" : ""} · ${l.lastUsedAt ? `${ago(l.lastUsedAt)} 사용` : "아직 쓰지 않았어요"}`}
+              <Fold key={l.id} title={l.last4 ? `${l.label} · 끝자리 ${l.last4}` : `${l.label} · 계정에서 인증한 번호`} sub={`${permText(l.perms)} · ${scope(l)}${l.confirm ? " · 확인 코드 받기" : ""} · ${l.lastUsedAt ? `${ago(l.lastUsedAt)} 사용` : "아직 쓰지 않았어요"}`}
                 actions={<Toggle checked={l.enabled} label="" onChange={(v) => void patch(l, { enabled: v }, v ? "다시 켰어요." : "멈췄어요.")} />}>
                 <LineForm servers={servers} init={{ label: l.label, perms: { power: l.perms.power, console: l.perms.console, backup: l.perms.backup }, all: !l.serverIds, serverIds: l.serverIds ?? [], confirm: l.confirm }}
                   extra={(

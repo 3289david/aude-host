@@ -42,7 +42,26 @@ const pub = (l: Line) => ({
   verifying: !l.verifiedAt && !!l.verifyUntil && l.verifyUntil > new Date(),
 });
 
+/**
+ * 계정에서 본인 인증한 휴대폰을 문자 관리 번호로 바로 넣는다 (070 으로 코드를 보낼 필요 없음).
+ * 한 번만 넣는다: 사용자가 지우면 다시 넣지 않고, 다른 번호로 다시 인증하면 그때 새로 넣는다.
+ * phone 이 있으면 끝 네 자리를 보여 준다 (예전에 인증한 사람은 번호 원문이 없어서 비어 있다).
+ */
+export async function addVerifiedLine(userId: string, phone?: string) {
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { phoneHash: true, phoneVerifiedAt: true, smsLineAt: true } });
+  if (!u?.phoneHash || !u.phoneVerifiedAt || u.smsLineAt) return;
+  const now = new Date(), done = () => db.update(t.users).set({ smsLineAt: now }).where(eq(t.users.id, userId));
+  // 이미 누군가 이 번호를 묶어 두었으면 (내 것이든 아니든) 건드리지 않는다
+  if (await db.query.phoneLines.findFirst({ where: eq(t.phoneLines.phoneHash, u.phoneHash), columns: { id: true } })) return done();
+  const have = await db.select({ id: t.phoneLines.id }).from(t.phoneLines).where(eq(t.phoneLines.userId, userId));
+  if (have.length >= MAX_LINES) return done();
+  const last4 = phone ? digits(phone).slice(-4) : null;
+  await db.insert(t.phoneLines).values({ userId, label: "내 휴대폰", phoneHash: u.phoneHash, phoneLast4: last4 && last4.length === 4 ? last4 : null, verifiedAt: now, perms: FULL, confirm: true }).onConflictDoNothing();
+  await done();
+}
+
 export async function phoneOverview(userId: string) {
+  await addVerifiedLine(userId).catch((e) => console.error("[phone] 자동 등록", e));
   const lines = await db.select().from(t.phoneLines).where(eq(t.phoneLines.userId, userId)).orderBy(t.phoneLines.createdAt);
   const calls = await db.select().from(t.phoneCalls).where(eq(t.phoneCalls.userId, userId)).orderBy(desc(t.phoneCalls.createdAt)).limit(40);
   const servers = await serversOf(userId);

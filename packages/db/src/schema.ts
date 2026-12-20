@@ -40,6 +40,8 @@ export const users = pgTable("users", {
   emailVerifiedAt: ts("email_verified_at"),
   phoneVerifiedAt: ts("phone_verified_at"),
   phoneHash: text("phone_hash").unique(),
+  /** 인증한 휴대폰을 문자 관리 번호로 넣은 때. 한 번만 넣고, 지우면 다시 넣지 않는다 (번호가 바뀌면 비운다) */
+  smsLineAt: ts("sms_line_at"),
   ciHash: text("ci_hash").unique(),
   totpSecret: text("totp_secret"),
   totpEnabled: boolean("totp_enabled").notNull().default(false),

@@ -386,6 +386,13 @@
       "when": 1797824400000,
       "tag": "0054_storage_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797910800000,
+      "tag": "0055_sms_auto_line",
+      "breakpoints": true
     }
   ]
 }

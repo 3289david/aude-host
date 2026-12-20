@@ -25,6 +25,12 @@ export async function fetchCertification(impUid: string): Promise<CertResult> {
   return data.response;
 }
 
+/** 다른 번호로 다시 인증하면 문자 관리에 새 번호를 넣을 수 있게 표시를 비운다 */
+async function changed(userId: string, phoneHash: string) {
+  const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { phoneHash: true } });
+  return u?.phoneHash === phoneHash ? {} : { smsLineAt: null };
+}
+
 /** 인증 결과를 사용자에 연결. 같은 CI 가 다른 계정에 있으면 알트로 간주하고 거부 */
 export async function completePhoneVerification(userId: string, impUid: string, purpose: string) {
   const prior = await db.query.phoneVerifications.findFirst({ where: eq(t.phoneVerifications.impUid, impUid) });
@@ -36,7 +42,8 @@ export async function completePhoneVerification(userId: string, impUid: string, 
   const other = await db.query.users.findFirst({ where: and(eq(t.users.ciHash, ciHash), ne(t.users.id, userId)) });
   await db.insert(t.phoneVerifications).values({ impUid, userId, purpose, ciHash, phoneHash, verifiedAt: new Date() });
   if (other) throw new Error("이미 다른 계정에서 인증된 명의예요. 고객센터에 문의하세요.");
-  await db.update(t.users).set({ ciHash, phoneHash, phoneVerifiedAt: new Date() }).where(eq(t.users.id, userId));
+  await db.update(t.users).set({ ciHash, phoneHash, phoneVerifiedAt: new Date(), ...(await changed(userId, phoneHash)) }).where(eq(t.users.id, userId));
+  await (await import("./phoneIvr")).addVerifiedLine(userId, r.phone).catch((e) => console.error("[phone] 자동 등록", e));
   return { ok: true };
 }
 
@@ -84,6 +91,7 @@ export async function finishPhoneVerification(userId: string, token: string) {
   const other = await db.query.users.findFirst({ where: and(eq(t.users.phoneHash, phoneHash), ne(t.users.id, userId)) });
   if (!prior) await db.insert(t.phoneVerifications).values({ impUid: key, userId, purpose: "octomo", phoneHash, verifiedAt: new Date() });
   if (other) throw new Error("이 번호는 이미 다른 계정에서 인증했어요. 고객센터에 문의해 주세요.");
-  await db.update(t.users).set({ phoneHash, phoneVerifiedAt: new Date() }).where(eq(t.users.id, userId));
+  await db.update(t.users).set({ phoneHash, phoneVerifiedAt: new Date(), ...(await changed(userId, phoneHash)) }).where(eq(t.users.id, userId));
+  await (await import("./phoneIvr")).addVerifiedLine(userId, r.phoneNumber).catch((e) => console.error("[phone] 자동 등록", e));
   return { ok: true };
 }
