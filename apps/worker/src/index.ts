@@ -209,6 +209,8 @@ every("deploy-recovery", 60_000, async () => {
 
 // ── 저장소 요금 ──
 every("storage.bill", 3600_000, async () => { await (await import("@aude/core/s3/billing")).billStorage(); });
+// ── 손님 서버 자동 백업: 5분마다, 정한 시각이 지난 서버를 15개씩 ──
+every("server.autoBackup", 5 * 60_000, async () => { await (await import("@aude/core/autoBackup")).runAutoBackups(); });
 // ── 다른 곳에 백업 (Storage Box): 1분마다 누른 것 · 정한 시각을 본다 ──
 every("offsite.backup", 60_000, async () => { const o = await import("@aude/core/offsite"); await o.sweepStuckBackups(); await o.runDueBackup(); });
 every("broadcast.send", 30_000, async () => { await (await import("@aude/core/broadcast")).runBroadcasts(); });

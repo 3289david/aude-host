@@ -407,6 +407,13 @@
       "when": 1798083600000,
       "tag": "0057_backup_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798170000000,
+      "tag": "0058_server_auto_backup",
+      "breakpoints": true
     }
   ]
 }

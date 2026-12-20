@@ -319,6 +319,13 @@ export const servers = pgTable("servers", {
   bedrock: text("bedrock"),
   /** 마인크래프트 EULA 에 주인이 동의한 때. 동의해야 서버를 켤 수 있다 (eula.txt 를 대신 써 준다) */
   mcEulaAt: timestamp("mc_eula_at", { withTimezone: true }),
+  /** 매일 자동 백업 (기본 켜짐). 시각이 비어 있으면 서버마다 새벽 3~6시 중 하나로 나눈다 (한국 시간) */
+  autoBackup: boolean("auto_backup").notNull().default(true),
+  autoBackupHour: integer("auto_backup_hour"),
+  /** 자동 백업을 몇 개까지 남길지. 오래된 자동 백업부터 지운다 (직접 만든 것 · 잠근 것은 안 지운다) */
+  autoBackupKeep: integer("auto_backup_keep").notNull().default(3),
+  autoBackupAt: timestamp("auto_backup_at", { withTimezone: true }),
+  autoBackupError: text("auto_backup_error"),
   /** 마크 부가 기능 상태: 실시간 지도 · 화이트리스트 신청 링크 */
   features: jsonb("features").$type<ServerFeatures>().notNull().default({}),
   botMode: text("bot_mode"), // 텔레그램: POLLING | WEBHOOK
