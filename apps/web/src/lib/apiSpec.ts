@@ -31,19 +31,19 @@ const server = { id: "b95b9eb7-4fc5-41d6-a88d-434db7d6e326", name: "마크 서�
 
 export const ENDPOINTS: Endpoint[] = [
   {
-    id: "list-servers", group: "서버", method: "GET", path: "/v1/servers", scope: "servers:read", title: "서버 목록",
+    id: "list-servers", group: "서버", method: "GET", path: "/v1/servers", scope: "servers:read", title: "내 서버 목록 보기",
     desc: "내가 가진 서버를 모두 돌려줘요. 서버 하나에만 쓰는 토큰이면 그 서버만 나와요.",
     response: { data: [server] },
   },
   {
-    id: "get-server", group: "서버", method: "GET", path: "/v1/servers/{id}", scope: "servers:read", title: "서버 정보",
+    id: "get-server", group: "서버", method: "GET", path: "/v1/servers/{id}", scope: "servers:read", title: "서버 상태 보기",
     desc: "서버 정보와 지금 쓰고 있는 자원을 돌려줘요. 노드에 닿지 못하면 resources 는 null 이에요.",
     params: [SID],
     response: { data: { ...server, resources: { state: "running", cpuPercent: 12.5, memoryMb: 2148.3, memoryLimitMb: 4096, diskMb: 3120.7, diskLimitMb: 20480, netRxBytes: 182736451, netTxBytes: 92837412, uptimeMs: 7265000 } } },
     errors: [[404, "서버가 없거나 볼 권한이 없어요."]],
   },
   {
-    id: "power", group: "서버", method: "POST", path: "/v1/servers/{id}/power", scope: "servers:power", title: "전원 제어",
+    id: "power", group: "서버", method: "POST", path: "/v1/servers/{id}/power", scope: "servers:power", title: "서버 켜기 · 끄기",
     desc: "서버를 켜고, 끄고, 다시 켜요. kill 은 저장하지 않고 바로 꺼요. 마인크래프트 서버는 EULA에 동의한 뒤에만 켤 수 있어요.",
     params: [SID],
     body: [{ name: "signal", type: '"start" | "stop" | "restart" | "kill"', required: true, desc: "할 일", example: "restart" }],
@@ -51,7 +51,7 @@ export const ENDPOINTS: Endpoint[] = [
     errors: [[400, "signal 값이 틀렸거나, EULA 동의가 필요해요."]],
   },
   {
-    id: "deploy", group: "서버", method: "POST", path: "/v1/servers/{id}/deploy", scope: "servers:deploy", title: "Git 배포",
+    id: "deploy", group: "서버", method: "POST", path: "/v1/servers/{id}/deploy", scope: "servers:deploy", title: "GitHub에서 배포하기",
     desc: "서버 화면의 GitHub 배포에 연결한 저장소를 받아 배포해요. 배포는 뒤에서 이어지고, 결과는 서버 화면의 배포 기록에서 볼 수 있어요.",
     params: [SID],
     body: [{ name: "sha", type: "string", desc: "배포할 커밋. 비우면 연결한 브랜치의 최신 커밋이에요.", example: "3f9c2a1" }],
@@ -59,18 +59,18 @@ export const ENDPOINTS: Endpoint[] = [
     errors: [[400, "Git 배포가 연결되지 않았어요."]],
   },
   {
-    id: "server-usage", group: "사용량", method: "GET", path: "/v1/servers/{id}/usage", scope: "usage:read", title: "서버 사용량",
+    id: "server-usage", group: "사용량", method: "GET", path: "/v1/servers/{id}/usage", scope: "usage:read", title: "서버 사용량 보기",
     desc: "최근 24시간의 CPU · 메모리 · 디스크 기록을 오래된 것부터 돌려줘요.",
     params: [SID],
     response: { data: [{ cpu: 8.2, memoryMb: 2011, diskMb: 3118, at: "2026-12-21T03:00:00.000Z" }, { cpu: 11.7, memoryMb: 2093, diskMb: 3120, at: "2026-12-21T03:05:00.000Z" }] },
   },
   {
-    id: "account-usage", group: "사용량", method: "GET", path: "/v1/usage", scope: "usage:read", title: "계정 사용량",
+    id: "account-usage", group: "사용량", method: "GET", path: "/v1/usage", scope: "usage:read", title: "포인트 · 서버 수 보기",
     desc: "서버 수와 남은 포인트를 돌려줘요.",
     response: { data: { servers: 3, points: 12500 } },
   },
   {
-    id: "send-mail", group: "메일", method: "POST", path: "/v1/mail", scope: "mail:send", title: "메일 보내기",
+    id: "send-mail", group: "메일", method: "POST", path: "/v1/mail", scope: "mail:send", title: "내 도메인으로 메일 보내기",
     desc: "내 도메인 주소로 메일을 보내요. 도메인 화면의 메일 보내기를 켠 도메인만 돼요. 가입 인증 · 알림 메일처럼 받는 사람이 원한 메일에만 써 주세요.",
     body: [
       { name: "from", type: "string", required: true, desc: "보내는 주소. 내 도메인이어야 해요.", example: "noreply@myserver.kr" },
