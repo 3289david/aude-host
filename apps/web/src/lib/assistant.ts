@@ -10,7 +10,7 @@ import { listZones } from "@aude/core/zones";
 type User = typeof t.users.$inferSelect;
 export type ChatMsg = { role: "user" | "assistant"; content: string };
 export type Pending = { tool: string; args: Record<string, unknown>; summary: string };
-export type Turn = { reply: string; pending?: Pending; used?: string[] };
+export type Turn = { reply: string; pending?: Pending; used?: string[]; /** AI 가 고른 다음에 할 말 (사용자가 누르면 그대로 보낸다) */ next?: string[] };
 
 const OR_TOOLS: OrTool[] = TOOLS.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.inputSchema as unknown as Record<string, unknown> } }));
 const LABEL: Record<string, string> = { power_server: "전원", send_command: "콘솔 명령", create_backup: "백업", add_dns_record: "DNS 레코드 더하기", delete_dns_record: "DNS 레코드 지우기" };
@@ -33,8 +33,20 @@ function system(ctx: { servers: { id: string; name: string }[]; domains: { id: s
 - 서버나 도메인 이름이 애매하면 list_servers · list_domains 로 먼저 확인해.
 - 바꾸는 도구(전원 · 콘솔 · 백업 · DNS 바꾸기)는 부르면 사용자에게 확인을 받아. 한 번에 하나씩만 불러.
 - 답은 한국어 해요체로 짧고 쉽게. 기본 용어는 풀어 쓰지 마. 거래 업체 이름은 말하지 마.
-- 도구로 할 수 없는 일(결제 · 구매 · 계정 설정)은 대시보드의 어느 메뉴에서 하는지 한 줄로 알려 줘.
+- 도구로 할 수 없는 일(결제 · 구매 · 계정 설정)은 어느 메뉴에서 하는지 한 줄로 알려 줘.
+- 답의 맨 끝 줄에 사용자가 이어서 말할 만한 것 2~3개를 이렇게 붙여: NEXT: 최근 로그 보여 줘 | 다시 시작해 줘
+  사용자가 그대로 보낼 짧은 말(15자 안팎)로, 지금 상황에 맞는 것만. 할 게 없으면 NEXT 줄을 빼.
 ${ctx.servers.length ? `- 사용자가 붙인 서버: ${ctx.servers.map((x) => `${x.name} (id: ${x.id})`).join(", ")}. 서버를 따로 말하지 않으면 이 서버들 얘기야.\n` : ""}${ctx.domains.length ? `- 사용자가 붙인 도메인: ${ctx.domains.map((x) => `${x.name} (id: ${x.id})`).join(", ")}. 도메인을 따로 말하지 않으면 이 도메인들 얘기야.\n` : ""}${ctx.servers.length && ctx.domains.length ? "- 서버와 도메인을 같이 붙였으면 둘을 잇는 일(도메인에 서버 주소 넣기 등)일 수 있어. server_status 로 서버 주소를 보고 DNS 를 맞춰.\n" : ""}`;
+}
+
+/** 답 끝의 "NEXT: a | b" 줄을 떼어 다음 제안으로 */
+function splitNext(text: string): { reply: string; next?: string[] } {
+  const lines = text.trim().split("\n");
+  const i = lines.findIndex((l) => /^\s*(NEXT|다음)\s*[:：]/i.test(l));
+  if (i < 0) return { reply: text.trim() || "무엇을 도와드릴까요?" };
+  const next = lines[i]!.replace(/^\s*(NEXT|다음)\s*[:：]\s*/i, "").split(/\s*[|｜]\s*/).map((x) => x.replace(/^["'“”‘’\-•\s]+|["'“”‘’\s]+$/g, "").slice(0, 40)).filter(Boolean).slice(0, 3);
+  const reply = lines.filter((_, j) => j !== i).join("\n").trim();
+  return { reply: reply || "무엇을 도와드릴까요?", ...(next.length ? { next } : {}) };
 }
 
 export async function assistantTurn(user: User, actor: Actor, input: { messages: ChatMsg[]; serverIds?: string[]; domainIds?: string[] }): Promise<Turn> {
@@ -52,14 +64,14 @@ export async function assistantTurn(user: User, actor: Actor, input: { messages:
     for (let round = 0; round < 6; round++) {
       const r = await chat({ messages: msgs, tools: OR_TOOLS, maxTokens: 1200, temperature: 0.2 });
       units += Math.max(1, Math.ceil((r.usage.input_tokens + r.usage.output_tokens * 4) / 4000));
-      if (!r.toolCalls.length) return { reply: r.text.trim() || "무엇을 도와드릴까요?", used };
+      if (!r.toolCalls.length) return { ...splitNext(r.text), used };
       msgs.push({ role: "assistant", content: r.text || null, tool_calls: r.toolCalls });
       for (const c of r.toolCalls) {
         let args: Record<string, unknown> = {};
         try { args = JSON.parse(c.function.arguments || "{}"); } catch { /* 빈 값 */ }
         if (CONFIRM_TOOLS.has(c.function.name)) {
           // 바꾸는 일은 여기서 멈추고 사용자에게 묻는다
-          return { reply: r.text.trim() || "이렇게 할까요?", pending: { tool: c.function.name, args, summary: summary(c.function.name, args) }, used };
+          return { reply: splitNext(r.text).reply.replace(/^무엇을 도와드릴까요\?$/, "") || "이렇게 할까요?", pending: { tool: c.function.name, args, summary: summary(c.function.name, args) }, used };
         }
         used.push(c.function.name);
         const out = await callTool(user, actor, c.function.name, args).catch((e) => `오류: ${e instanceof Error ? e.message : "실패했어요."}`);

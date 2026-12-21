@@ -3,16 +3,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApi, cx, toast } from "@/components/ui";
 
-type Msg = { role: "user" | "assistant"; content: string; done?: string[] };
+type Msg = { role: "user" | "assistant"; content: string; done?: string[]; next?: string[] };
 type Pending = { tool: string; args: Record<string, unknown>; summary: string };
-type Turn = { reply: string; pending?: Pending; used?: string[] };
+type Turn = { reply: string; pending?: Pending; used?: string[]; next?: string[] };
 type Item = { kind: "server" | "domain"; id: string; name: string };
 type Chat = { id: string; title: string; msgs: Msg[]; items: Item[]; at: number };
 type Idea = { text: string; attach?: Item[] };
 
 const KEY = "aude_chats", CUR = "aude_chat_cur", MAX = 30;
 const DOING: Record<string, string> = { list_servers: "서버 목록", server_status: "상태", recent_logs: "로그", list_domains: "도메인", dns_records: "DNS", power_server: "전원", send_command: "콘솔", create_backup: "백업", add_dns_record: "DNS 추가", delete_dns_record: "DNS 삭제" };
-/** 답 다음에 이어서 하기 좋은 말 */
+/** AI 가 다음 제안을 주지 않았을 때 쓰는 기본 제안 */
 const NEXT: Record<string, string[]> = {
   server_status: ["최근 로그 보여 줘", "다시 시작해 줘"], recent_logs: ["무엇이 문제인지 알려 줘", "다시 시작해 줘"], power_server: ["상태 확인해 줘"],
   send_command: ["최근 로그 보여 줘"], create_backup: ["상태 확인해 줘"], list_servers: ["상태 알려 줘"], dns_records: ["레코드 하나 더해 줘"], add_dns_record: ["DNS 다시 보여 줘"], list_domains: ["DNS 보여 줘"],
@@ -61,7 +61,7 @@ export function Assistant({ name }: { name?: string } = {}) {
     setBusy(true);
     try {
       const r = await api<Turn>("/api/assistant", { body: { ...body, serverIds: withItems.filter((x) => x.kind === "server").map((x) => x.id), domainIds: withItems.filter((x) => x.kind === "domain").map((x) => x.id) } });
-      save({ msgs: [...next, { role: "assistant", content: r.reply, done: r.used }], items: withItems });
+      save({ msgs: [...next, { role: "assistant", content: r.reply, done: r.used, next: r.next }], items: withItems });
       setPending(r.pending ?? null);
     } catch (e) { toast.err(e); save({ msgs: next }); } finally { setBusy(false); input.current?.focus(); }
   };
@@ -97,8 +97,9 @@ export function Assistant({ name }: { name?: string } = {}) {
       ...(z ? [{ text: `${z.name} 을 '${s.name}' 에 이어 줘`, attach: [si, { kind: "domain" as const, id: z.id, name: z.name }] }] : [{ text: "최근 로그 보여 줘", attach: [si] }]),
     ];
   }, [servers.data, zones.data]);
-  const lastDone = [...msgs].reverse().find((m) => m.role === "assistant")?.done ?? [];
-  const follow = !busy && !pending && msgs.length > 0 ? [...new Set(lastDone.flatMap((d) => NEXT[d] ?? []))].slice(0, 3) : [];
+  // 다음 제안: AI 가 고른 것을 먼저, 없으면 방금 한 일에 맞는 기본 제안
+  const last = msgs[msgs.length - 1];
+  const follow = !busy && !pending && last?.role === "assistant" ? (last.next?.length ? last.next : [...new Set((last.done ?? []).flatMap((d) => NEXT[d] ?? []))]).slice(0, 3) : [];
 
   // @ 를 치면 그 뒤 글자로 서버 · 도메인을 찾는다
   const at = /(^|\s)@([^\s@]*)$/.exec(text);
