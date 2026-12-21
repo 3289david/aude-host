@@ -18,13 +18,13 @@ function state(z: Zone): [string, string] {
   if (down(z)) return ["bg-bad", "사이트 응답 없음"];
   if (z.status === "ACTIVE") return ["bg-ok", z.extras.monitor?.on && z.extras.monitor.lastMs ? `정상 · ${z.extras.monitor.lastMs}ms` : "사용 중"];
   if (z.status === "REGISTERING") return ["bg-accent animate-pulse", "등록하고 있어요"];
-  return z.status === "FAILED" ? ["bg-bad", "문제가 있어요"] : ["bg-warn animate-pulse", z.purchased || z.verifiedAt ? "네임서버를 바꿔 주세요" : "소유 확인이 필요해요"];
+  return z.status === "FAILED" ? ["bg-bad", "문제가 있어요"] : ["bg-muted", z.purchased || z.verifiedAt ? "네임서버를 바꿔 주세요" : "연결 전"];
 }
 
 /** 내 도메인 관리. 사는 곳은 /domains/new */
 export function DomainList() {
   const router = useRouter(), zones = useApi<Zone[]>("/api/zones?ws=1"), claims = useApi<{ id: string; name: string }[]>("/api/domain-claims"), { busy, run } = useAction();
-  const [q, setQ] = useState(""), [sort, setSort] = useState("name"), [only, setOnly] = useState("all"), [add, setAdd] = useState(false), [f, setF] = useState({ name: "" });
+  const [q, setQ] = useState(""), [sort, setSort] = useState("name"), [only, setOnly] = useState("all"), [add, setAdd] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1"), [f, setF] = useState({ name: "" });
   if (!zones.data) return <Loading error={zones.error} />;
   const all = zones.data, test = FILTERS.find(([k]) => k === only)![2];
   const list = all.filter((z) => test(z) && z.name.includes(q.trim().toLowerCase())).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : (left(a) ?? 1e9) - (left(b) ?? 1e9)));
@@ -38,12 +38,9 @@ export function DomainList() {
     </Modal>
   );
 
-  const waiting = !!claims.data?.length && (
-    <ul className="mb-4 space-y-2">{claims.data.map((c) => <li key={c.id} className="flex flex-wrap items-center gap-4 rounded-3xl border border-warn/30 bg-warn/[0.06] p-5"><Tile name={c.name} /><div className="min-w-0 flex-1"><Name d={c.name} className="block text-xl" /><div className="text-sm text-muted">소유 확인이 필요해요</div></div><Link href={`/domains/connect/${c.id}`} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a]">확인하기</Link></li>)}</ul>);
 
   if (!all.length) return (
     <div className="mx-auto max-w-5xl">
-      {waiting}
       <div className="grid items-center gap-8 overflow-hidden rounded-[2rem] border border-line bg-[radial-gradient(80%_120%_at_100%_0%,rgba(139,107,255,.25),transparent_60%)] p-8 md:grid-cols-2 md:p-12">
         <div><h1 className="text-4xl font-extrabold leading-tight tracking-tight">첫 도메인을<br />만들어 보세요</h1><div className="mt-8 flex flex-wrap gap-3"><Link href="/domains/new" className="rounded-full bg-white px-6 py-3 font-bold text-[#05060a] transition hover:-translate-y-px">도메인 사기</Link><button onClick={() => setAdd(true)} className="rounded-full border border-white/20 px-6 py-3 font-semibold transition hover:bg-white/10">가진 도메인 연결</button></div></div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -56,7 +53,6 @@ export function DomainList() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><h1 className="text-3xl font-extrabold tracking-tight">내 도메인 <span className="text-muted">{all.length}</span></h1><div className="flex gap-2"><Button variant="ghost" onClick={() => setAdd(true)}>가진 도메인 연결</Button><Link href="/domains/new" className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">도메인 사기</Link></div></div>
-      {waiting}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {FILTERS.map(([k, l, t]) => {
           const n = all.filter(t).length;

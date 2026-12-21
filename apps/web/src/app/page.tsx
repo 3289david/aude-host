@@ -59,7 +59,7 @@ export default async function Home() {
           <p className="fade-up mx-auto mt-6 fp-lead text-white/75">무료로 시작할 수 있고, 만든 서버는 24시간 켜져 있어요.</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
-            <Link href={user ? "/dashboard" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "대시보드" : "요금제 보기"}</Link>
+            <Link href={user ? "/dashboard" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "내 홈" : "요금제 보기"}</Link>
           </div>
         </div>
       </section>
@@ -117,7 +117,7 @@ export default async function Home() {
         <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-5 py-3 md:py-10 lg:grid-cols-2 lg:gap-12">
           <div className="reveal">
             <h2 className="fp-h font-extrabold tracking-tight">말로 부탁하면<br /><span className="text-grad-accent">AI가 대신 해 줘요.</span></h2>
-            <p className="mt-6 fp-lead text-white/70">모르는 게 생기면 찾아보고, 명령어를 복사하고, 붙여 넣을 필요가 없어요. 대시보드를 열면 바로 채팅창이 나오고, 하고 싶은 일을 말하면 AI가 해요.</p>
+            <p className="mt-6 fp-lead text-white/70">모르는 게 생기면 찾아보고, 명령어를 복사하고, 붙여 넣을 필요가 없어요. 로그인하면 홈이 바로 채팅창이고, 서버와 도메인을 붙여서 하고 싶은 일을 말하면 AI가 해요.</p>
             <div className="mt-6 grid max-w-lg gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
                 <div className="text-xs font-semibold text-muted">예전에는</div>
@@ -125,7 +125,7 @@ export default async function Home() {
               </div>
               <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4">
                 <div className="text-xs font-semibold text-[#c4b5fd]">Audest 에서는</div>
-                <p className="mt-2 text-sm">“마크 서버 켜 줘” 한 마디면 끝나요. 바꾸는 일은 AI가 먼저 물어보고 해요.</p>
+                <p className="mt-2 text-sm">“마크 서버 켜 줘” 한 마디면 끝나요. 서버와 도메인을 같이 붙이면 “이 도메인을 서버에 이어 줘”도 돼요. 바꾸는 일은 먼저 물어보고 해요.</p>
               </div>
             </div>
           </div>

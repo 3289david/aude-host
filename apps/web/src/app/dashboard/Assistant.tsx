@@ -7,67 +7,104 @@ type Msg = { role: "user" | "assistant"; content: string; done?: string[] };
 type Pending = { tool: string; args: Record<string, unknown>; summary: string };
 type Turn = { reply: string; pending?: Pending; used?: string[] };
 type Item = { kind: "server" | "domain"; id: string; name: string };
+type Chat = { id: string; title: string; msgs: Msg[]; items: Item[]; at: number };
+type Idea = { text: string; attach?: Item[] };
 
-export const CHAT_KEY = "aude_chat";
-const IDEAS = ["서버 상태 어때?", "서버 켜 줘", "도메인을 서버에 이어 줘"];
+const KEY = "aude_chats", CUR = "aude_chat_cur", MAX = 30;
 const DOING: Record<string, string> = { list_servers: "서버 목록", server_status: "상태", recent_logs: "로그", list_domains: "도메인", dns_records: "DNS", power_server: "전원", send_command: "콘솔", create_backup: "백업", add_dns_record: "DNS 추가", delete_dns_record: "DNS 삭제" };
+/** 답 다음에 이어서 하기 좋은 말 */
+const NEXT: Record<string, string[]> = {
+  server_status: ["최근 로그 보여 줘", "다시 시작해 줘"], recent_logs: ["무엇이 문제인지 알려 줘", "다시 시작해 줘"], power_server: ["상태 확인해 줘"],
+  send_command: ["최근 로그 보여 줘"], create_backup: ["상태 확인해 줘"], list_servers: ["상태 알려 줘"], dns_records: ["레코드 하나 더해 줘"], add_dns_record: ["DNS 다시 보여 줘"], list_domains: ["DNS 보여 줘"],
+};
+const newId = () => Math.random().toString(36).slice(2, 10);
+const when = (t: number) => { const d = (Date.now() - t) / 60_000; return d < 1 ? "방금" : d < 60 ? `${Math.floor(d)}분 전` : d < 1440 ? `${Math.floor(d / 60)}시간 전` : `${Math.floor(d / 1440)}일 전`; };
 
-/**
- * AI 채팅. 서버와 도메인을 여러 개 붙여서 같이 말할 수 있다 (+ 버튼 또는 @ 입력).
- * page: 워크스페이스 홈 전체 화면 · panel: 어느 화면에서나 여는 옆 창. 대화는 둘이 같다.
- */
-export function Assistant({ name, variant = "page", attach }: { name?: string; variant?: "page" | "panel"; /** 열 때 붙일 것 (지금 보는 서버 · 도메인) */ attach?: { kind: "server" | "domain"; id: string } | null }) {
-  const servers = useApi<{ id: string; name: string }[]>("/api/servers?ws=1");
+function load(): { chats: Chat[]; cur: string | null } {
+  try {
+    const chats = (JSON.parse(localStorage.getItem(KEY) ?? "[]") as Chat[]).filter((c) => c?.msgs?.length);
+    // 예전 한 개짜리 대화를 옮긴다
+    const old = JSON.parse(localStorage.getItem("aude_chat") ?? "null") as { msgs?: Msg[]; items?: Item[] } | null;
+    if (old?.msgs?.length) { chats.unshift({ id: newId(), title: old.msgs.find((m) => m.role === "user")?.content.slice(0, 40) ?? "대화", msgs: old.msgs, items: old.items ?? [], at: Date.now() }); localStorage.removeItem("aude_chat"); }
+    return { chats, cur: localStorage.getItem(CUR) };
+  } catch { return { chats: [], cur: null }; }
+}
+
+/** AI 채팅. 서버와 도메인을 여러 개 붙여서 같이 말할 수 있다 (+ 버튼 또는 @). 대화는 이 기기에 30개까지 남는다 */
+export function Assistant({ name }: { name?: string } = {}) {
+  const servers = useApi<{ id: string; name: string; status?: string }[]>("/api/servers?ws=1");
   const zones = useApi<{ id: string; name: string }[]>("/api/zones?ws=1");
   const all = useMemo<Item[]>(() => [...(servers.data ?? []).map((s) => ({ kind: "server" as const, id: s.id, name: s.name })), ...(zones.data ?? []).map((z) => ({ kind: "domain" as const, id: z.id, name: z.name }))], [servers.data, zones.data]);
-  const [msgs, setMsgs] = useState<Msg[]>([]), [pending, setPending] = useState<Pending | null>(null);
-  const [text, setText] = useState(""), [busy, setBusy] = useState(false);
-  const [items, setItems] = useState<Item[]>([]), [pick, setPick] = useState<string | null>(null);
+  const [chats, setChats] = useState<Chat[]>([]), [cur, setCur] = useState<string>(newId());
+  const [pending, setPending] = useState<Pending | null>(null), [text, setText] = useState(""), [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState<string | null>(null), [history, setHistory] = useState(false), [ready, setReady] = useState(false);
   const scroller = useRef<HTMLDivElement>(null), input = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => { try { const s = JSON.parse(localStorage.getItem(CHAT_KEY) ?? "null"); if (s?.msgs) { setMsgs(s.msgs); setItems(s.items ?? []); } } catch { /* 처음 */ } }, []);
-  useEffect(() => { localStorage.setItem(CHAT_KEY, JSON.stringify({ msgs: msgs.slice(-40), items })); }, [msgs, items]);
+  useEffect(() => { const s = load(); setChats(s.chats); if (s.cur && s.chats.some((c) => c.id === s.cur)) setCur(s.cur); setReady(true); }, []);
+  useEffect(() => { if (ready) { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, MAX))); localStorage.setItem(CUR, cur); } }, [chats, cur, ready]);
+  const chat = chats.find((c) => c.id === cur) ?? { id: cur, title: "", msgs: [], items: [], at: Date.now() };
+  const msgs = chat.msgs, items = chat.items;
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs.length, pending, busy]);
-  // 지금 보는 서버 · 도메인은 저절로 붙인다
-  useEffect(() => {
-    if (!attach) return;
-    const hit = all.find((x) => x.kind === attach.kind && x.id === attach.id);
-    if (hit) setItems((cur) => (cur.some((x) => x.id === hit.id) ? cur : [...cur, hit].slice(-10)));
-  }, [attach, all]);
 
-  const add = (x: Item) => { setItems((cur) => (cur.some((y) => y.id === x.id) ? cur : [...cur, x].slice(-10))); setPick(null); setText((t) => t.replace(/@[^\s@]*$/, "")); input.current?.focus(); };
-  const remove = (id: string) => setItems((cur) => cur.filter((x) => x.id !== id));
-  const call = async (body: Record<string, unknown>, next: Msg[]) => {
+  /** 지금 대화를 바꾼다 (없으면 만든다). 최근 것이 맨 위 */
+  const save = (patch: Partial<Chat>) => setChats((list) => {
+    const base = list.find((c) => c.id === cur) ?? chat;
+    const next = { ...base, ...patch, at: Date.now() };
+    if (!next.title) next.title = next.msgs.find((m) => m.role === "user")?.content.slice(0, 40) ?? "";
+    return [next, ...list.filter((c) => c.id !== cur)].slice(0, MAX);
+  });
+  const setItems = (f: (x: Item[]) => Item[]) => save({ items: f(items).slice(-10) });
+  const add = (x: Item) => { setItems((c) => (c.some((y) => y.id === x.id) ? c : [...c, x])); setPick(null); setText((t) => t.replace(/@[^\s@]*$/, "")); input.current?.focus(); };
+  const remove = (id: string) => setItems((c) => c.filter((x) => x.id !== id));
+
+  const call = async (body: Record<string, unknown>, next: Msg[], withItems = items) => {
     setBusy(true);
     try {
-      const r = await api<Turn>("/api/assistant", { body: { ...body, serverIds: items.filter((x) => x.kind === "server").map((x) => x.id), domainIds: items.filter((x) => x.kind === "domain").map((x) => x.id) } });
-      setMsgs([...next, { role: "assistant", content: r.reply, done: r.used }]);
+      const r = await api<Turn>("/api/assistant", { body: { ...body, serverIds: withItems.filter((x) => x.kind === "server").map((x) => x.id), domainIds: withItems.filter((x) => x.kind === "domain").map((x) => x.id) } });
+      save({ msgs: [...next, { role: "assistant", content: r.reply, done: r.used }], items: withItems });
       setPending(r.pending ?? null);
-    } catch (e) { toast.err(e); setMsgs(next); } finally { setBusy(false); input.current?.focus(); }
+    } catch (e) { toast.err(e); save({ msgs: next }); } finally { setBusy(false); input.current?.focus(); }
   };
-  const send = (raw?: string) => {
+  const send = (raw?: string, attach?: Item[]) => {
     const m = (raw ?? text).trim();
     if (!m || busy) return;
+    const withItems = attach ? [...items, ...attach.filter((a) => !items.some((x) => x.id === a.id))] : items;
     const next: Msg[] = [...msgs, { role: "user", content: m }];
-    setText(""); setPick(null); setPending(null); setMsgs(next);
-    void call({ messages: next.map(({ role, content }) => ({ role, content })) }, next);
+    setText(""); setPick(null); setPending(null); save({ msgs: next, items: withItems });
+    void call({ messages: next.map(({ role, content }) => ({ role, content })) }, next, withItems);
   };
   const decide = (yes: boolean) => {
     if (!pending) return;
     const p = pending; setPending(null);
     const next: Msg[] = [...msgs, { role: "user", content: yes ? "예" : "아니오" }];
-    if (!yes) { setMsgs([...next, { role: "assistant", content: "알겠어요. 하지 않을게요." }]); return; }
-    setMsgs(next);
+    if (!yes) { save({ msgs: [...next, { role: "assistant", content: "알겠어요. 하지 않을게요." }] }); return; }
+    save({ msgs: next });
     void call({ confirm: p }, next);
   };
-  const reset = () => { setMsgs([]); setPending(null); localStorage.removeItem(CHAT_KEY); };
+  const fresh = () => { setCur(newId()); setPending(null); setHistory(false); setText(""); input.current?.focus(); };
+  const open = (id: string) => { setCur(id); setPending(null); setHistory(false); };
+  const drop = (id: string) => { setChats((l) => l.filter((c) => c.id !== id)); if (id === cur) fresh(); };
+
+  // 처음 화면의 제안: 가진 것에 맞춘다
+  const ideas: Idea[] = useMemo(() => {
+    const s = (servers.data ?? [])[0], z = (zones.data ?? [])[0];
+    if (!servers.data) return [];
+    if (!s) return [{ text: "무료 마크 서버를 만들고 싶어요" }, { text: "서버 요금이 궁금해요" }, { text: "디스코드 봇을 올리고 싶어요" }];
+    const si: Item = { kind: "server", id: s.id, name: s.name };
+    return [
+      { text: `'${s.name}' 상태 어때?`, attach: [si] },
+      { text: `'${s.name}' 켜 줘`, attach: [si] },
+      ...(z ? [{ text: `${z.name} 을 '${s.name}' 에 이어 줘`, attach: [si, { kind: "domain" as const, id: z.id, name: z.name }] }] : [{ text: "최근 로그 보여 줘", attach: [si] }]),
+    ];
+  }, [servers.data, zones.data]);
+  const lastDone = [...msgs].reverse().find((m) => m.role === "assistant")?.done ?? [];
+  const follow = !busy && !pending && msgs.length > 0 ? [...new Set(lastDone.flatMap((d) => NEXT[d] ?? []))].slice(0, 3) : [];
 
   // @ 를 치면 그 뒤 글자로 서버 · 도메인을 찾는다
   const at = /(^|\s)@([^\s@]*)$/.exec(text);
   const query = pick ?? (at ? at[2]! : null);
   const choices = query === null ? [] : all.filter((x) => !items.some((y) => y.id === x.id) && x.name.toLowerCase().includes(query.toLowerCase())).slice(0, 8);
-  const chip = "rounded-full px-2.5 py-1 text-xs text-muted transition hover:bg-white/[0.06] hover:text-white";
-  const panel = variant === "panel";
+  const chip = "rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-white/30 hover:text-white";
 
   const box = (
     <div className="relative">
@@ -92,8 +129,8 @@ export function Assistant({ name, variant = "page", attach }: { name?: string; v
           </div>
         )}
         <div className="flex items-end gap-1.5 px-2 py-1">
-          <button type="button" aria-label="서버 · 도메인 붙이기" onClick={() => setPick(pick === null ? "" : null)} className="mb-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-lg text-muted hover:bg-white/[0.06] hover:text-white">+</button>
-          <textarea ref={input} value={text} onChange={(e) => { setText(e.target.value); setPick(null); }} rows={1} maxLength={2000} autoFocus={!panel}
+          <button type="button" title="서버 · 도메인 붙이기 (@)" aria-label="서버 · 도메인 붙이기" onClick={() => setPick(pick === null ? "" : null)} className="mb-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-lg text-muted hover:bg-white/[0.06] hover:text-white">+</button>
+          <textarea ref={input} value={text} onChange={(e) => { setText(e.target.value); setPick(null); }} rows={1} maxLength={2000} autoFocus
             onKeyDown={(e) => {
               if (e.key === "Escape") setPick(null);
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (query !== null && choices[0]) add(choices[0]); else send(); }
@@ -105,18 +142,40 @@ export function Assistant({ name, variant = "page", attach }: { name?: string; v
     </div>
   );
 
-  // page: 화면 높이에 맞춘다 (위 줄 · 본문 여백 · 휴대폰은 메뉴 줄까지 뺀다). panel: 옆 창 전체
-  const frame = panel ? "flex h-full w-full flex-col" : "mx-auto flex w-full max-w-2xl flex-col h-[calc(100dvh-10rem)] md:h-[calc(100dvh-8.5rem)]";
+  // 위 줄: 대화 기록 · 새 대화. 대화가 하나라도 있을 때만
+  const top = (chats.length > 0 || msgs.length > 0) && (
+    <div className="relative mb-2 flex shrink-0 items-center justify-between">
+      <button type="button" onClick={() => setHistory(!history)} className="rounded-full px-3 py-1.5 text-sm text-muted hover:bg-white/[0.05] hover:text-white">대화 기록 {chats.length > 0 && <span className="text-xs">{chats.length}</span>}</button>
+      {msgs.length > 0 && <button type="button" onClick={fresh} className="rounded-full border border-line px-3 py-1.5 text-sm transition hover:border-white/30">+ 새 대화</button>}
+      {history && (
+        <div className="absolute left-0 top-full z-20 mt-1 max-h-80 w-full max-w-sm overflow-y-auto rounded-2xl border border-line bg-[#0b0c12] py-1 shadow-xl">
+          {chats.length ? chats.map((c) => (
+            <div key={c.id} className={cx("group flex items-center gap-2 px-3 py-2 hover:bg-white/[0.05]", c.id === cur && "bg-white/[0.04]")}>
+              <button type="button" onClick={() => open(c.id)} className="min-w-0 flex-1 text-left"><div className="truncate text-sm">{c.title || "새 대화"}</div><div className="text-[11px] text-muted">{when(c.at)}</div></button>
+              <button type="button" aria-label="지우기" onClick={() => drop(c.id)} className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted opacity-60 hover:bg-white/10 hover:text-white group-hover:opacity-100">×</button>
+            </div>
+          )) : <p className="px-4 py-2 text-sm text-muted">아직 대화가 없어요.</p>}
+        </div>
+      )}
+    </div>
+  );
+
+  // 화면 높이에 맞춘다: 위 줄 · 본문 여백을 빼고, 휴대폰은 메뉴 줄까지 뺀다
+  const frame = "mx-auto flex w-full max-w-2xl flex-col h-[calc(100dvh-10rem)] md:h-[calc(100dvh-8.5rem)]";
   if (!msgs.length) return (
-    <div className={cx(frame, "justify-center")}>
-      <h1 className={cx("text-center font-bold tracking-tight", panel ? "text-lg" : "text-xl md:text-2xl")}>{name ? `${name}님, ` : ""}무엇을 해 드릴까요?</h1>
-      <div className="mt-5">{box}</div>
-      <div className="mt-3 flex flex-wrap justify-center gap-1">{IDEAS.map((q) => <button key={q} onClick={() => send(q)} className={chip}>{q}</button>)}</div>
+    <div className={frame}>
+      {top}
+      <div className="flex min-h-0 flex-1 flex-col justify-center">
+        <h1 className="text-center text-xl font-bold tracking-tight md:text-2xl">{name ? `${name}님, ` : ""}무엇을 해 드릴까요?</h1>
+        <div className="mt-5">{box}</div>
+        <div className="mt-3 flex flex-wrap justify-center gap-1.5">{ideas.map((q) => <button key={q.text} onClick={() => send(q.text, q.attach)} className={chip}>{q.text}</button>)}</div>
+      </div>
     </div>
   );
 
   return (
     <div className={frame}>
+      {top}
       <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pr-1">
         {msgs.map((m, i) => m.role === "user"
           ? <div key={i} className="flex justify-end"><div className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-white/[0.08] px-4 py-2 text-[15px]">{m.content}</div></div>
@@ -131,10 +190,10 @@ export function Assistant({ name, variant = "page", attach }: { name?: string; v
             <button onClick={() => decide(false)} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-white">아니오</button>
           </div>
         )}
+        {follow.length > 0 && <div className="flex flex-wrap gap-1.5">{follow.map((f) => <button key={f} onClick={() => send(f)} className={chip}>{f}</button>)}</div>}
         {busy && <div className="inline-flex gap-1 py-2"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50 [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50 [animation-delay:240ms]" /></div>}
       </div>
       <div className="mt-3 shrink-0">{box}</div>
-      <button onClick={reset} className="mt-1.5 shrink-0 self-center text-xs text-muted hover:text-white">새 대화</button>
     </div>
   );
 }

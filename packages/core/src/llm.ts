@@ -1,7 +1,8 @@
 // 모든 AI 는 OpenRouter (OpenAI 호환 API) 하나로 부른다.
 // 환경변수:
 //   OPENROUTER_API_KEY        OpenRouter 키 (https://openrouter.ai/keys)
-//   OPENROUTER_MODEL          기본 모델 (기본 qwen/qwen3.7-flash: 아주 저렴, 한국어 괜찮음)
+//   OPENROUTER_FREE_MODEL     먼저 써 보는 무료 모델 (비우면 openrouter/free). 무료 한도가 차면 아래 유료 모델로 넘어간다. "off" 면 무료를 쓰지 않는다
+//   OPENROUTER_MODEL          유료 모델 (기본 qwen/qwen3.7-flash: 아주 저렴, 한국어 괜찮음)
 //   OPENROUTER_VISION_MODEL   이미지를 보는 모델 (기본 google/gemini-2.5-flash)
 //   OPENROUTER_STT_MODEL      말을 글자로 (기본 openai/gpt-4o-mini-transcribe)
 //   OPENROUTER_TTS_MODEL      글자를 말로 (기본 google/gemini-2.5-flash-tts), PHONE_AI_VOICE 목소리 (기본 Kore: 안내 멘트와 같은 목소리)
@@ -16,6 +17,33 @@ export const defaultModel = () => process.env.OPENROUTER_MODEL || "qwen/qwen3.7-
 export const visionModel = () => process.env.OPENROUTER_VISION_MODEL || "google/gemini-2.5-flash";
 
 export const llmReady = () => !!key();
+
+// ───────── 무료 먼저, 다 차면 저렴한 유료 ─────────
+const freeModel = () => { const m = process.env.OPENROUTER_FREE_MODEL ?? "openrouter/free"; return m === "off" ? null : m; };
+/** 무료 모델을 다시 써 볼 때 (이 프로세스 안에서만 기억) */
+let freeAgainAt = 0;
+function coolFree(status: number, body: string) {
+  const now = Date.now();
+  if (status === 429 && /per-day|daily|free-models-per-day/i.test(body)) { const d = new Date(); d.setUTCHours(24, 0, 0, 0); freeAgainAt = d.getTime(); } // 하루 한도: 내일 (UTC 0시)
+  else if (status === 429) freeAgainAt = now + 60_000; // 1분 한도
+  else if (status === 402) freeAgainAt = now + 3600_000;
+  else if (status === 400 || status === 404) freeAgainAt = now + 6 * 3600_000; // 도구 · 기능을 못 쓰는 모델
+  else freeAgainAt = now + 120_000; // 서버 오류
+  console.warn(`[llm] 무료 모델을 잠시 쉬고 유료로 (${status}) · ${new Date(freeAgainAt).toISOString()} 까지`);
+}
+/** 고른 모델이 없으면 무료 → 유료 순서 */
+const modelsFor = (explicit?: string) => { if (explicit) return [explicit]; const f = freeModel(); return f && Date.now() >= freeAgainAt ? [f, defaultModel()] : [defaultModel()]; };
+/** 순서대로 보내 보고, 무료 모델이 막히면 다음 모델로 */
+async function send(models: string[], body: Record<string, unknown>, signal: AbortSignal): Promise<Response> {
+  let last: Response | null = null;
+  for (const [i, model] of models.entries()) {
+    const res = await fetch(`${base()}/chat/completions`, { method: "POST", signal, headers: headers(), body: JSON.stringify({ ...body, model }) });
+    if (res.ok || i === models.length - 1 || model !== freeModel()) return res;
+    coolFree(res.status, await res.text().catch(() => ""));
+    last = res;
+  }
+  return last!;
+}
 
 const headers = () => {
   if (!key()) throw new Error("AI 키(OPENROUTER_API_KEY)가 설정되지 않았어요.");
@@ -39,19 +67,13 @@ export type OrMessage =
 export type OrUsage = { input_tokens: number; output_tokens: number };
 
 export async function chat(opts: { messages: OrMessage[]; model?: string; tools?: OrTool[]; maxTokens?: number; temperature?: number; json?: boolean; signal?: AbortSignal }) {
-  const res = await fetch(`${base()}/chat/completions`, {
-    method: "POST",
-    signal: opts.signal ?? AbortSignal.timeout(120_000),
-    headers: headers(),
-    body: JSON.stringify({
-      model: opts.model ?? defaultModel(),
-      messages: opts.messages,
-      max_tokens: opts.maxTokens ?? 2048,
-      temperature: opts.temperature ?? 0.3,
-      ...(opts.tools?.length ? { tools: opts.tools, tool_choice: "auto" } : {}),
-      ...(opts.json ? { response_format: { type: "json_object" } } : {}),
-    }),
-  });
+  const res = await send(modelsFor(opts.model), {
+    messages: opts.messages,
+    max_tokens: opts.maxTokens ?? 2048,
+    temperature: opts.temperature ?? 0.3,
+    ...(opts.tools?.length ? { tools: opts.tools, tool_choice: "auto" } : {}),
+    ...(opts.json ? { response_format: { type: "json_object" } } : {}),
+  }, opts.signal ?? AbortSignal.timeout(120_000));
   if (!res.ok) throw new Error(`AI 호출 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
   const j = (await res.json()) as {
     choices?: { message: { content: string | null; tool_calls?: OrToolCall[] }; finish_reason: string }[];
@@ -116,12 +138,7 @@ export async function generateImage(prompt: string): Promise<Buffer> {
 type StreamOpts = { messages: LlmMessage[]; model?: string; maxTokens?: number; temperature?: number; signal?: AbortSignal; onDelta?: (text: string) => void };
 
 export async function streamChat(opts: StreamOpts): Promise<string> {
-  const res = await fetch(`${base()}/chat/completions`, {
-    method: "POST",
-    signal: opts.signal ?? AbortSignal.timeout(60_000),
-    headers: headers(),
-    body: JSON.stringify({ model: opts.model ?? defaultModel(), messages: opts.messages, stream: true, max_tokens: opts.maxTokens ?? 800, temperature: opts.temperature ?? 0.4 }),
-  });
+  const res = await send(modelsFor(opts.model), { messages: opts.messages, stream: true, max_tokens: opts.maxTokens ?? 800, temperature: opts.temperature ?? 0.4 }, opts.signal ?? AbortSignal.timeout(60_000));
   if (!res.ok || !res.body) throw new Error(`AI 호출 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
 
   const reader = res.body.getReader();

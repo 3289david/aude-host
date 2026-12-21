@@ -7,7 +7,6 @@ import { getLocale } from "@/lib/locale";
 import { tr } from "@/lib/i18n";
 import { HeaderActions } from "./HeaderActions";
 import { SideAccount } from "./SideAccount";
-import { AiPanel } from "./AiPanel";
 import { Avatar } from "./Avatar";
 import { Logo } from "./Logo";
 import { Stars } from "./Stars";
@@ -80,7 +79,14 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
     const items: SideItem[] = id === "account" ? [
       { href: SITES[from].url(SITES[from].home), label: `${SITES[from].tag}${from === "domains" ? "으로" : from === "business" ? " 화면으로" : "로"} 돌아가기`, icon: "back" },
       { href: "/account", label: L("nav.account"), icon: "user" }, help,
-    ] : id === "domains" ? [{ href: "/domains", label: "내 도메인", icon: "dns", not: ["/domains/mail", "/domains/new"] }, { href: "/domains/new", label: "도메인 사기", icon: "cart" }, { href: "/domains/mail", label: "메일", icon: "mail" }, points, help]
+    ] : id === "domains" ? [
+      { href: appUrl("/dashboard"), label: "홈", icon: "home" },
+      { href: "/domains", label: "내 도메인", icon: "dns", not: ["/domains/mail", "/domains/new"] },
+      { href: "/domains/new", label: "도메인 사기", icon: "cart" },
+      { href: "/domains?add=1", label: "가진 도메인 연결", icon: "globe" },
+      { href: "/domains/mail", label: "메일", icon: "mail" },
+      { href: "/tools/dns", label: "DNS 확인 도구", icon: "tools" },
+      points, help]
       : id === "business" ? [{ href: "/workspaces", label: "우리 회사", icon: "team" }, points, help] : [
       { href: "/dashboard", label: "홈", icon: "home" },
       { href: "/servers", label: "내 서버", icon: "servers" },
@@ -104,7 +110,6 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
           <div className="flex h-14 items-center gap-2 px-4 sm:gap-4 sm:px-5">
             <SiteSwitcher items={sites} here={id} tag={here.tag} home={here.home} top={appUrl("/workspaces")} space={space} {...(ws && !root ? { ws: ws.now, list: ws.list } : {})} />
             <div className="ml-auto flex items-center gap-3">
-              <AiPanel />
               <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
               {/* 휴대폰: 사이드바 아래 계정 칸이 안 보여서 여기서 계정으로 */}
               <a href={where.split ? accountsUrl("/account") : "/account"} aria-label="내 계정" className="md:hidden"><Avatar name={user.name} src={user.avatar} size={28} /></a>
@@ -143,7 +148,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
               <div className="ml-auto flex items-center gap-2 text-sm">
                 <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
                 {id === "business" ? <a href="#contact" className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">도입 문의</a> : user ? (
-                  <a href={id === "docs" ? SITES[from].url(SITES[from].home) : own ? here.url(here.home) : `${where.app}/workspaces`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">{id === "docs" ? `${SITES[from].tag} 화면으로` : id === "domains" ? "내 도메인" : "대시보드"}</a>
+                  <a href={id === "docs" ? SITES[from].url(SITES[from].home) : own ? here.url(here.home) : `${where.app}/dashboard`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">{id === "docs" ? `${SITES[from].tag} 화면으로` : id === "domains" ? "내 도메인" : "내 홈"}</a>
                 ) : (<>
                   <a href={login("login")} className="whitespace-nowrap rounded-full px-3 py-2 font-semibold text-muted hover:text-white sm:px-4">{L("nav.login")}</a>
                   <a href={login("register")} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">무료로 시작</a>
