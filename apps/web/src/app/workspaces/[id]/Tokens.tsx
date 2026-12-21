@@ -4,7 +4,7 @@ import { api, dt } from "@/lib/api";
 import { Button, Input, Field, Loading, Select, Copy, useApi, useAction, Badge, ask, cx } from "@/components/ui";
 
 type T = { id: string; name: string; prefix: string; scopes: string[]; lastUsedAt: string | null; expiresAt: string | null; createdAt: string; createdBy: string | null };
-const SCOPE: Record<string, string> = { "servers:read": "서버 보기", "servers:power": "전원 켜기 · 끄기", "servers:console": "콘솔 · 로그", "servers:backup": "백업", "servers:deploy": "배포", "usage:read": "사용량 보기" };
+const SCOPE: Record<string, string> = { "servers:read": "서버 보기", "servers:power": "전원 켜기 · 끄기", "servers:console": "콘솔 · 로그", "servers:backup": "백업", "domains:read": "도메인 보기", "domains:write": "DNS 바꾸기", "servers:deploy": "배포", "usage:read": "사용량 보기" };
 const DAYS: [string, string][] = [["30", "30일"], ["90", "90일"], ["180", "180일"], ["365", "1년"]];
 
 /** 회사 API 토큰: 사람이 아니라 회사로 움직인다. 만든 직원이 나가도 그대로 */

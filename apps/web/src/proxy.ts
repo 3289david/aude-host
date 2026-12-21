@@ -118,8 +118,8 @@ export function proxy(req: NextRequest) {
     if (isPublic) return pass();
     return go(to(new URL(path + req.nextUrl.search, appUrl)), 307);
   }
-  // dash: 첫 화면은 워크스페이스 고르기, 소개 페이지(Audefend 포함)는 audest.kr 로
-  if (path === "/") return go(to(new URL("/workspaces", appUrl)), 307);
+  // dash: 첫 화면은 대시보드(AI 채팅), 소개 페이지(Audefend 포함)는 audest.kr 로
+  if (path === "/") return go(to(new URL("/dashboard", appUrl)), 307);
   if (isPublic && !COMMON.test(path)) return go(to(new URL(path + req.nextUrl.search, mkUrl)), 307);
   return pass(lan ? undefined : "servers");
 }

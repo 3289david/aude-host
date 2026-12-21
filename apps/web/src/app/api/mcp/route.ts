@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
       case "tools/list": return ok(m.id, { tools: TOOLS.map(({ scope: _s, ...x }) => x) });
       case "tools/call": {
         const name = String(m.params?.name ?? ""), args = (m.params?.arguments ?? {}) as Record<string, unknown>;
-        try { return ok(m.id, { content: [{ type: "text", text: await callTool(auth.user, auth.token, name, args) }] }); }
+        try { return ok(m.id, { content: [{ type: "text", text: await callTool(auth.user, { scopes: auth.token.scopes, workspaceId: auth.token.workspaceId, serverId: auth.token.serverId, name: auth.token.name, via: "mcp" }, name, args) }] }); }
         catch (e) { return ok(m.id, { content: [{ type: "text", text: e instanceof Error ? e.message : "실패했어요." }], isError: true }); }
       }
       default: return err(m.id, -32601, `지원하지 않는 메서드예요: ${m.method}`);
