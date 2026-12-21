@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { cx } from "@/components/ui";
 import { Assistant } from "./Assistant";
 import { Dashboard } from "./Dashboard";
 
@@ -12,13 +11,9 @@ export function Home({ name }: { name: string }) {
   useEffect(() => { if (localStorage.getItem(KEY) === "manual") setMode("manual"); }, []);
   const pick = (m: "ai" | "manual") => { setMode(m); localStorage.setItem(KEY, m); };
   return (
-    <div className="space-y-6">
-      <div className="flex justify-center">
-        <div className="flex rounded-full border border-line bg-white/[0.03] p-1 text-sm">
-          {([["ai", "AI에게 맡기기"], ["manual", "직접 관리"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => pick(k)} className={cx("rounded-full px-4 py-1.5 font-semibold transition", mode === k ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{l}</button>
-          ))}
-        </div>
+    <div>
+      <div className="mb-2 flex justify-end">
+        <button onClick={() => pick(mode === "ai" ? "manual" : "ai")} className="text-sm text-muted hover:text-white">{mode === "ai" ? "직접 관리 →" : "← AI 채팅"}</button>
       </div>
       {mode === "ai" ? <Assistant name={name} /> : <Dashboard name={name} />}
     </div>

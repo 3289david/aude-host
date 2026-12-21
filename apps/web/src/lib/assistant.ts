@@ -73,3 +73,11 @@ export async function runPending(user: User, actor: Actor, p: Pending): Promise<
   try { return { reply: await callTool(user, actor, p.tool, p.args), used: [p.tool] }; }
   catch (e) { return { reply: e instanceof Error ? e.message : "실패했어요." }; }
 }
+
+/** 슬래시 명령 · 빠른 버튼: AI 없이 도구를 바로 부른다. 강제 종료만 한 번 묻는다 */
+export async function runDirect(user: User, actor: Actor, tool: string, args: Record<string, unknown>): Promise<Turn> {
+  if (!TOOLS.some((x) => x.name === tool)) return { reply: "없는 명령이에요." };
+  if (tool === "power_server" && args.action === "kill") return { reply: "강제 종료는 저장하지 않은 내용이 사라질 수 있어요.", pending: { tool, args, summary: summary(tool, args) } };
+  try { return { reply: await callTool(user, actor, tool, args), used: [tool] }; }
+  catch (e) { return { reply: e instanceof Error ? e.message : "실패했어요." }; }
+}
