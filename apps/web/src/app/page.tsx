@@ -59,7 +59,7 @@ export default async function Home() {
           <p className="fade-up mx-auto mt-6 fp-lead text-white/75">무료로 시작할 수 있고, 만든 서버는 24시간 켜져 있어요.</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
-            <Link href={user ? "/dashboard" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "내 홈" : "요금제 보기"}</Link>
+            <Link href={user ? "/dashboard" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "대시보드" : "요금제 보기"}</Link>
           </div>
         </div>
       </section>
