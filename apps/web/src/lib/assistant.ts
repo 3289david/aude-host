@@ -3,7 +3,9 @@
 import { chat, llmReady, type OrMessage, type OrTool } from "@aude/core/llm";
 import { assertAiQuota, recordAiUse } from "@aude/core/ai";
 import { TOOLS, CONFIRM_TOOLS, callTool, type Actor } from "@/lib/mcp";
-import { db, t, eq } from "@aude/db";
+import type { t } from "@aude/db";
+import { serversOf } from "@aude/core/phoneIvr";
+import { listZones } from "@aude/core/zones";
 
 type User = typeof t.users.$inferSelect;
 export type ChatMsg = { role: "user" | "assistant"; content: string };
@@ -25,22 +27,25 @@ function summary(tool: string, a: Record<string, unknown>) {
   return LABEL[tool] ?? tool;
 }
 
-function system(ctx: { server?: { id: string; name: string } | null; domain?: { id: string; name: string } | null }) {
+function system(ctx: { servers: { id: string; name: string }[]; domains: { id: string; name: string }[] }) {
   return `너는 Audest 호스팅의 서버 관리 도우미야. 사용자는 대부분 청소년이고, 마인크래프트 · 디스코드 봇 · 웹사이트 서버를 써.
 - 사용자가 원하는 일을 도구로 직접 해. 명령어를 알려 주고 따라 하게 하지 말고, 할 수 있는 일은 네가 해.
 - 서버나 도메인 이름이 애매하면 list_servers · list_domains 로 먼저 확인해.
 - 바꾸는 도구(전원 · 콘솔 · 백업 · DNS 바꾸기)는 부르면 사용자에게 확인을 받아. 한 번에 하나씩만 불러.
 - 답은 한국어 해요체로 짧고 쉽게. 기본 용어는 풀어 쓰지 마. 거래 업체 이름은 말하지 마.
 - 도구로 할 수 없는 일(결제 · 구매 · 계정 설정)은 대시보드의 어느 메뉴에서 하는지 한 줄로 알려 줘.
-${ctx.server ? `- 지금 고른 서버: ${ctx.server.name} (id: ${ctx.server.id}). 서버를 말하지 않으면 이 서버야.\n` : ""}${ctx.domain ? `- 지금 고른 도메인: ${ctx.domain.name} (id: ${ctx.domain.id}). 도메인을 말하지 않으면 이 도메인이야.\n` : ""}`;
+${ctx.servers.length ? `- 사용자가 붙인 서버: ${ctx.servers.map((x) => `${x.name} (id: ${x.id})`).join(", ")}. 서버를 따로 말하지 않으면 이 서버들 얘기야.\n` : ""}${ctx.domains.length ? `- 사용자가 붙인 도메인: ${ctx.domains.map((x) => `${x.name} (id: ${x.id})`).join(", ")}. 도메인을 따로 말하지 않으면 이 도메인들 얘기야.\n` : ""}${ctx.servers.length && ctx.domains.length ? "- 서버와 도메인을 같이 붙였으면 둘을 잇는 일(도메인에 서버 주소 넣기 등)일 수 있어. server_status 로 서버 주소를 보고 DNS 를 맞춰.\n" : ""}`;
 }
 
-export async function assistantTurn(user: User, actor: Actor, input: { messages: ChatMsg[]; serverId?: string | null; domainId?: string | null }): Promise<Turn> {
-  if (!llmReady()) return { reply: "지금은 AI 도우미를 쓸 수 없어요. '직접 관리' 에서 할 수 있어요." };
+export async function assistantTurn(user: User, actor: Actor, input: { messages: ChatMsg[]; serverIds?: string[]; domainIds?: string[] }): Promise<Turn> {
+  if (!llmReady()) return { reply: "지금은 AI 도우미를 쓸 수 없어요. 내 서버 · 내 도메인 화면에서 직접 할 수 있어요." };
   await assertAiQuota(user.id);
-  const server = input.serverId ? await db.query.servers.findFirst({ where: eq(t.servers.id, input.serverId), columns: { id: true, name: true } }) : null;
-  const domain = input.domainId ? await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, input.domainId), columns: { id: true, name: true } }) : null;
-  const msgs: OrMessage[] = [{ role: "system", content: system({ server, domain }) }, ...input.messages.slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }) as OrMessage)];
+  // 붙인 것 중 이 사람이 볼 수 있는 것만 (이름만 알려 주고, 실제 일은 도구가 권한을 다시 본다)
+  const sIds = new Set(input.serverIds?.slice(0, 10) ?? []), dIds = new Set(input.domainIds?.slice(0, 10) ?? []);
+  const servers = sIds.size ? (await serversOf(user.id)).filter((x) => sIds.has(x.id)) : [];
+  const domains = dIds.size ? (await listZones(user)).filter((z) => dIds.has(z.id)).map((z) => ({ id: z.id, name: z.name })) : [];
+  const server = servers[0] ?? null;
+  const msgs: OrMessage[] = [{ role: "system", content: system({ servers, domains }) }, ...input.messages.slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }) as OrMessage)];
   const used: string[] = [];
   let units = 0;
   try {
@@ -74,10 +79,3 @@ export async function runPending(user: User, actor: Actor, p: Pending): Promise<
   catch (e) { return { reply: e instanceof Error ? e.message : "실패했어요." }; }
 }
 
-/** 슬래시 명령 · 빠른 버튼: AI 없이 도구를 바로 부른다. 강제 종료만 한 번 묻는다 */
-export async function runDirect(user: User, actor: Actor, tool: string, args: Record<string, unknown>): Promise<Turn> {
-  if (!TOOLS.some((x) => x.name === tool)) return { reply: "없는 명령이에요." };
-  if (tool === "power_server" && args.action === "kill") return { reply: "강제 종료는 저장하지 않은 내용이 사라질 수 있어요.", pending: { tool, args, summary: summary(tool, args) } };
-  try { return { reply: await callTool(user, actor, tool, args), used: [tool] }; }
-  catch (e) { return { reply: e instanceof Error ? e.message : "실패했어요." }; }
-}

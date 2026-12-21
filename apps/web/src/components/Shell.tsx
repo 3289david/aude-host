@@ -7,6 +7,7 @@ import { getLocale } from "@/lib/locale";
 import { tr } from "@/lib/i18n";
 import { HeaderActions } from "./HeaderActions";
 import { SideAccount } from "./SideAccount";
+import { AiPanel } from "./AiPanel";
 import { Avatar } from "./Avatar";
 import { Logo } from "./Logo";
 import { Stars } from "./Stars";
@@ -81,7 +82,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       { href: "/account", label: L("nav.account"), icon: "user" }, help,
     ] : id === "domains" ? [{ href: "/domains", label: "내 도메인", icon: "dns", not: ["/domains/mail", "/domains/new"] }, { href: "/domains/new", label: "도메인 사기", icon: "cart" }, { href: "/domains/mail", label: "메일", icon: "mail" }, points, help]
       : id === "business" ? [{ href: "/workspaces", label: "우리 회사", icon: "team" }, points, help] : [
-      { href: "/dashboard", label: L("nav.dashboard"), icon: "home" },
+      { href: "/dashboard", label: "홈", icon: "home" },
       { href: "/servers", label: "내 서버", icon: "servers" },
       { href: "/order", label: L("nav.order"), icon: "cart" },
       { href: "/storage", label: "S3 Storage", icon: "box" },
@@ -94,7 +95,6 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
     ];
     // 워크스페이스가 맨 위에 있고, 서버와 도메인은 그 안에 있다. 고르지 않았으면 개인용으로 연다
     const inside = id === "servers" || id === "domains", ws = inside ? await workspaces(user.id).catch(() => null) : null, at = (await headers()).get("x-aude-at") ?? "";
-    if (ws && !space && inside) items.unshift({ href: appUrl(`/workspaces/${ws.now.id}`), label: ws.now.name, icon: "back" });
     const menu: SideItem[] = space && ws ? [{ href: `/workspaces/${ws.now.id}`, label: "홈", icon: "home" }, { href: "/servers", label: "서버", icon: "servers" }, { href: domainUrl("/domains"), label: "도메인", icon: "dns" }, points, help] : items;
     const sites = ([...(["servers", "domains"] as const), ...(id === "business" || corp ? (["business"] as const) : [])]).map((k) => ({ id: k, name: SITES[k].name, href: SITES[k].url(SITES[k].home) }));
     return (
@@ -104,6 +104,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
           <div className="flex h-14 items-center gap-2 px-4 sm:gap-4 sm:px-5">
             <SiteSwitcher items={sites} here={id} tag={here.tag} home={here.home} top={appUrl("/workspaces")} space={space} {...(ws && !root ? { ws: ws.now, list: ws.list } : {})} />
             <div className="ml-auto flex items-center gap-3">
+              <AiPanel />
               <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
               {/* 휴대폰: 사이드바 아래 계정 칸이 안 보여서 여기서 계정으로 */}
               <a href={where.split ? accountsUrl("/account") : "/account"} aria-label="내 계정" className="md:hidden"><Avatar name={user.name} src={user.avatar} size={28} /></a>

@@ -1,15 +1,11 @@
 import { redirect } from "next/navigation";
-import { Shell } from "@/components/Shell";
 import { getUser } from "@/lib/session";
-import { Home } from "./Home";
+import { workspaces } from "@/lib/ws";
 
-export const metadata = { title: "대시보드" };
+/** 예전 대시보드 주소: 지금 워크스페이스의 홈(AI 채팅)으로 */
 export default async function Page() {
   const u = await getUser();
   if (!u) redirect("/login?next=/dashboard");
-  return (
-    <Shell wide>
-      <Home name={u.name} />
-    </Shell>
-  );
+  const { now } = await workspaces(u.id);
+  redirect(`/workspaces/${now.id}`);
 }
