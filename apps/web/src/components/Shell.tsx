@@ -143,7 +143,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
             // audest.kr: 소개 메뉴만. 관리는 dash 로
             <>
               <nav className="hidden min-w-0 flex-1 items-center gap-6 whitespace-nowrap text-sm text-muted md:flex">
-                {pubNav.map((i) => <Link key={i.href} href={i.href} className="hover:text-white">{i.label}</Link>)}
+                {pubNav.map((i, n) => <Link key={i.href} href={i.href} className={`hover:text-white ${n >= 5 ? "hidden xl:inline" : ""}`}>{i.label}</Link>)}
               </nav>
               <div className="ml-auto flex items-center gap-2 text-sm">
                 <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-3 py-2 font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
