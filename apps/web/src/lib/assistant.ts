@@ -3,7 +3,7 @@
 import { chat, llmReady, type OrMessage, type OrTool } from "@aude/core/llm";
 import { assertAiQuota, recordAiUse } from "@aude/core/ai";
 import { TOOLS, CONFIRM_TOOLS, callTool, type Actor } from "@/lib/mcp";
-import type { t } from "@aude/db";
+import { db, t, inArray } from "@aude/db";
 import { serversOf } from "@aude/core/phoneIvr";
 import { listZones } from "@aude/core/zones";
 
@@ -91,3 +91,44 @@ export async function runPending(user: User, actor: Actor, p: Pending): Promise<
   catch (e) { return { reply: e instanceof Error ? e.message : "실패했어요." }; }
 }
 
+
+// ───── 처음 화면 제안: 가진 서버 · 도메인 상태를 보고 AI 가 고른다 (15분 기억) ─────
+export type Idea = { text: string; servers: string[]; domains: string[] };
+const ideaCache = new Map<string, { at: number; ideas: Idea[] }>();
+export async function startIdeas(user: User, space: string | null): Promise<Idea[]> {
+  const key = `${user.id}:${space ?? "me"}`, hit = ideaCache.get(key);
+  if (hit && Date.now() - hit.at < 15 * 60_000) return hit.ideas;
+  if (!llmReady()) return [];
+  const all = await serversOf(user.id);
+  const servers = (await db.select({ id: t.servers.id, name: t.servers.name, category: t.servers.category, status: t.servers.status, expiresAt: t.servers.expiresAt, workspaceId: t.servers.workspaceId }).from(t.servers).where(inArray(t.servers.id, all.map((x) => x.id).slice(0, 30).concat(["-"]))))
+    .filter((s) => (space ? s.workspaceId === space : true)).slice(0, 10);
+  const domains = (await listZones(user)).filter((z) => (space ? z.workspaceId === space : !z.workspaceId)).slice(0, 10);
+  const days = (d: Date) => Math.ceil((d.getTime() - Date.now()) / 86400_000);
+  const facts = [
+    servers.length ? `서버: ${servers.map((s) => `${s.name}(id ${s.id}, ${s.category}, ${s.status}, ${days(s.expiresAt)}일 남음)`).join("; ")}` : "서버: 없음",
+    domains.length ? `도메인: ${domains.map((z) => `${z.name}(id ${z.id}, ${z.verifiedAt || z.purchased ? "연결됨" : "연결 전"})`).join("; ")}` : "도메인: 없음",
+  ].join("\n");
+  const r = await chat({
+    messages: [
+      { role: "system", content: `Audest 호스팅 사용자의 홈 채팅창에 띄울 첫 제안 3개를 골라. 사용자가 누르면 그대로 AI 에게 보내는 짧은 말(18자 안팎, 해요체 말고 "~해 줘" · "~어때?")이야.
+지금 상황에서 가장 쓸모 있는 것부터: 곧 끝나는 서버 연장, 꺼진 서버 켜기, 연결 전 도메인 마무리, 도메인을 서버에 잇기, 서버가 없으면 무료 서버 만들기 같은 것.
+JSON 하나만: {"ideas":[{"text":"...","servers":["서버 id"],"domains":["도메인 id"]}]}. 관련 서버 · 도메인 id 만 넣고, 없으면 빈 배열.` },
+      { role: "user", content: facts },
+    ], json: true, maxTokens: 300, temperature: 0.4,
+  }).catch(() => null);
+  if (!r) return [];
+  let ideas: Idea[] = [];
+  try {
+    const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, "").trim()) as { ideas?: { text?: unknown; servers?: unknown; domains?: unknown }[] };
+    const sIds = new Set(servers.map((s) => s.id)), dIds = new Set(domains.map((z) => z.id));
+    ideas = (j.ideas ?? []).map((x) => ({
+      text: String(x.text ?? "").trim().slice(0, 40),
+      servers: (Array.isArray(x.servers) ? x.servers : []).map(String).filter((id) => sIds.has(id)),
+      domains: (Array.isArray(x.domains) ? x.domains : []).map(String).filter((id) => dIds.has(id)),
+    })).filter((x) => x.text).slice(0, 3);
+  } catch { /* 형식이 틀리면 기본 제안을 쓴다 */ }
+  await recordAiUse(user.id, null, 1).catch(() => undefined);
+  ideaCache.set(key, { at: Date.now(), ideas });
+  if (ideaCache.size > 5000) ideaCache.clear();
+  return ideas;
+}

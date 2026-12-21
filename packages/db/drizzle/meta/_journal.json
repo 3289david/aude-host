@@ -442,6 +442,13 @@
       "when": 1798256403000,
       "tag": "0062_remote_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798256404000,
+      "tag": "0063_free_plans",
+      "breakpoints": true
     }
   ]
 }

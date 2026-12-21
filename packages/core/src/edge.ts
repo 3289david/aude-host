@@ -48,7 +48,7 @@ async function myBucketSite(sp: Space, id: string) {
 }
 export async function updateBucketSite(sp: Space, id: string, p: { spa?: boolean; prefix?: string }) { await myBucketSite(sp, id); await db.update(t.bucketSites).set({ ...(p.spa !== undefined ? { spa: p.spa } : {}), ...(p.prefix !== undefined ? { prefix: cleanPrefix(p.prefix) } : {}) }).where(eq(t.bucketSites.id, id)); }
 export async function disconnectBucket(sp: Space, id: string) {
-  const s = await myBucketSite(sp, id), z = await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, s.zoneId) });
+  const s = await myBucketSite(sp, id), z = s.zoneId ? await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, s.zoneId) }) : null;
   if (z?.cfZoneId && s.recordId) await cf("DELETE", `/zones/${z.cfZoneId}/dns_records/${s.recordId}`).catch(() => undefined);
   await db.delete(t.bucketSites).where(eq(t.bucketSites.id, id));
 }

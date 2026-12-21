@@ -59,7 +59,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
   const pubNav = id === "domains" ? [{ href: "/#features", label: "기능" }, { href: "/#connect", label: "연결 방법" }, { href: "/#faq", label: "자주 묻는 질문" }, { href: docsUrl("/domains"), label: "가이드" }]
     : id === "business" ? [{ href: "/#features", label: "기능" }, { href: "/#identity", label: "서비스 로그인" }, { href: "/#contact", label: "도입 문의" }, { href: docsUrl("/workspaces"), label: "가이드" }]
     : id === "docs" ? [{ href: "/", label: "사용 가이드" }, { href: "/faq", label: "자주 묻는 질문" }, { href: docsUrl("/api"), label: "API" }]
-    : [{ href: "/shield", label: "Audefend" }, { href: "/about/storage", label: "S3 Storage" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }];
+    : [{ href: "/ai", label: "Audest AI" }, { href: "/shield", label: "Audefend" }, { href: "/about/storage", label: "S3 Storage" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }];
   const actions = <HeaderActions accountHref={where.split ? accountsUrl("/account") : "/account"} logoutHref={id === "servers" ? where.home : here.landing()} loginNext={where.split ? here.url(here.home) : here.home} user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
   const login = (p: "login" | "register") => accountsUrl(`/${p}${id === "domains" || id === "business" ? `?next=${encodeURIComponent(here.url(here.home))}` : ""}`);
@@ -85,7 +85,6 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       { href: "/domains/new", label: "도메인 사기", icon: "cart" },
       { href: "/domains?add=1", label: "가진 도메인 연결", icon: "globe" },
       { href: "/domains/mail", label: "메일", icon: "mail" },
-      { href: "/tools/dns", label: "DNS 확인 도구", icon: "tools" },
       points, help]
       : id === "business" ? [{ href: "/workspaces", label: "우리 회사", icon: "team" }, points, help] : [
       { href: "/dashboard", label: "홈", icon: "home" },
@@ -93,6 +92,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       { href: "/order", label: L("nav.order"), icon: "cart" },
       { href: "/storage", label: "S3 Storage", icon: "box" },
       { href: "/sites", label: L("nav.sites"), icon: "globe" },
+      { href: "/web", label: "무료 웹사이트", icon: "link" },
       { href: "/phone", label: "원격 관리", icon: "phone" },
       points,
       { href: "/event", label: "이벤트", icon: "gift" },

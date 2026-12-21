@@ -265,7 +265,7 @@ export function OrderFlow() {
         {cur === "mode" && (
           <div className="grid gap-4 md:grid-cols-2">
             {([
-              ["free", "무료 서버", "0원", "마크 4GB · 봇 · 웹 · DB 1GB · 7일마다 무료 연장", "/img/order/free.webp"],
+              ["free", "무료 서버", "0원", "마크 1개 또는 작은 서버 2개 · 7일마다 무료 연장", "/img/order/free.webp"],
               ["pool", "유료 서버", `${krw(cheapest)}~`, "종류마다 알맞은 크기 · 여러 개 구매 가능", "/img/order/paid.webp"],
             ] as const).map(([m, t, p, d, img]) => (
               <button key={m} type="button" onClick={() => goTo("kind", { mode: m, ram: null, upgrade: null })} className={cx("group relative flex items-center gap-5 overflow-hidden p-6", card(mode === m))}>

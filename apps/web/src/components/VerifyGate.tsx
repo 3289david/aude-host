@@ -87,33 +87,50 @@ export function PhoneVerify({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** 이메일 · 휴대폰 인증 상태. 둘 다 끝나면 onReady(true) */
+/** 이메일 · 휴대폰 인증이 남았으면 짧은 안내와 인증 화면으로 가는 버튼만. 둘 다 끝나면 onReady(true) */
 export function VerifyGate({ onReady, title = "무료 서버를 받으려면 인증이 필요해요" }: { onReady?: (ok: boolean) => void; title?: string }) {
   const me = useApi<Me>("/api/me");
-  const { busy, run } = useAction();
   const ok = !!me.data?.emailVerified && !!me.data?.phoneVerified;
   useEffect(() => { if (me.data) onReady?.(ok); }, [me.data, ok]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!me.data || ok) return null;
-  const row = "flex flex-wrap items-center gap-3 py-3";
-  const done = <span className="rounded-full bg-ok/15 px-3 py-1 text-xs font-bold text-ok">완료</span>;
+  const next = typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
   return (
-    <div className="rounded-3xl border border-warn/40 bg-warn/[0.06] p-5">
-      <h3 className="font-bold">{title}</h3>
-      <div className="mt-2 divide-y divide-line">
-        <div className={row}>
-          <span className="min-w-0 flex-1 text-sm"><b>1. 이메일 인증</b><span className="ml-2 text-muted">{me.data.email}</span></span>
-          {me.data.emailVerified ? done : (
-            <span className="flex gap-2">
-              <button disabled={busy === "rs"} onClick={() => run("rs", () => api("/api/auth/resend", { method: "POST" }), "인증 메일을 보냈어요. 메일의 링크를 눌러 주세요.")} className="rounded-full border border-line px-4 py-2 text-xs font-semibold hover:border-white/40">인증 메일 보내기</button>
-              <button onClick={() => void me.reload()} className="rounded-full px-3 py-2 text-xs text-muted hover:text-white">인증했어요</button>
-            </span>
-          )}
-        </div>
-        <div className={cx("py-3", !me.data.emailVerified && "opacity-50")}>
-          <div className="flex items-center gap-3"><b className="min-w-0 flex-1 text-sm">2. 휴대폰 인증</b>{me.data.phoneVerified && done}</div>
-          {!me.data.phoneVerified && me.data.emailVerified && <div className="mt-3"><PhoneVerify onDone={() => void me.reload()} /></div>}
-          {!me.data.phoneVerified && !me.data.emailVerified && <p className="mt-1 text-xs text-muted">이메일 인증 다음에 할 수 있어요.</p>}
-        </div>
+    <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-warn/40 bg-warn/[0.06] p-5">
+      <div className="min-w-0 flex-1"><div className="font-bold">{title}</div><div className="text-sm text-muted">{me.data.emailVerified ? "휴대폰 인증만 남았어요." : "이메일과 휴대폰 인증이 남았어요."}</div></div>
+      <a href={`/verify?next=${encodeURIComponent(next)}`} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">인증하기 →</a>
+    </div>
+  );
+}
+
+/** 인증 화면: 한 번에 한 단계만 (이메일 → 휴대폰) */
+export function VerifySteps({ next }: { next: string }) {
+  const me = useApi<Me>("/api/me");
+  const { busy, run } = useAction();
+  if (!me.data) return null;
+  const step = !me.data.emailVerified ? 1 : !me.data.phoneVerified ? 2 : 3;
+  const dot = (n: number, label: string) => <span className={cx("flex items-center gap-2 text-sm", step === n ? "text-white" : "text-muted")}><span className={cx("grid h-6 w-6 place-items-center rounded-full text-xs font-bold", step > n ? "bg-ok/20 text-ok" : step === n ? "bg-white text-[#05060a]" : "bg-white/10")}>{step > n ? "✓" : n}</span>{label}</span>;
+  return (
+    <div className="mx-auto max-w-md">
+      <div className="flex items-center justify-center gap-4">{dot(1, "이메일")}<span className="h-px w-8 bg-line" />{dot(2, "휴대폰")}</div>
+      <div className="mt-8 rounded-3xl border border-line bg-white/[0.02] p-6">
+        {step === 1 && <>
+          <h1 className="text-xl font-bold">이메일을 확인해 주세요</h1>
+          <p className="mt-1 text-sm text-muted">{me.data.email} 로 온 메일의 링크를 눌러 주세요.</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button disabled={busy === "rs"} onClick={() => run("rs", () => api("/api/auth/resend", { method: "POST" }), "인증 메일을 보냈어요.")} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a]">인증 메일 보내기</button>
+            <button onClick={() => void me.reload()} className="rounded-full border border-line px-5 py-2.5 text-sm hover:border-white/40">눌렀어요</button>
+          </div>
+        </>}
+        {step === 2 && <>
+          <h1 className="text-xl font-bold">휴대폰을 인증해 주세요</h1>
+          <p className="mt-1 mb-5 text-sm text-muted">한 사람이 무료 서버를 여러 번 받지 못하게 확인해요.</p>
+          <PhoneVerify onDone={() => void me.reload()} />
+        </>}
+        {step === 3 && <div className="text-center">
+          <div className="text-4xl">✅</div>
+          <h1 className="mt-3 text-xl font-bold">인증을 마쳤어요</h1>
+          <a href={next} className="mt-5 inline-block rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a]">계속하기</a>
+        </div>}
       </div>
     </div>
   );

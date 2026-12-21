@@ -28,7 +28,7 @@ export function ServerPlans() {
           <div className="mt-1 text-base text-muted">7일마다 연장</div>
         </div>
         <ul className="grid flex-1 grid-cols-2 gap-x-6 gap-y-2 text-base text-white/85 sm:grid-cols-3 sm:text-lg">
-          <Check>마크 4GB · 4코어</Check><Check>봇 · 웹 · DB 1GB · 1코어</Check><Check>서버 2개</Check>
+          <Check>마크 2GB · 2코어 1개</Check><Check>또는 봇 · 웹 · DB 512MB 2개</Check><Check>무료 웹호스팅</Check>
           {INCLUDED.map((x) => <Check key={x}>{x}</Check>)}
         </ul>
         <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-[#a9d4ff] px-8 py-4 text-center text-lg font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료로 시작</Link>

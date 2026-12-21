@@ -31,8 +31,8 @@ export const GET = route(async (req) => {
   }));
 });
 
-/** 무료 서버는 마크 1개 + 봇 · 앱 · 웹사이트 · DB 중 1개, 최대 2개 */
-const freeSlot = (category: string) => (category === "MINECRAFT" ? "MINECRAFT" : "APP");
+/** 무료 서버는 마크 1개, 또는 봇 · 앱 · 웹사이트 · DB 같은 작은 서버 2개 중 하나 */
+const SMALL_FREE = 2;
 
 /** 무료 서버 생성 (유료는 /api/orders) */
 export const POST = route(async (req) => {
@@ -45,8 +45,11 @@ export const POST = route(async (req) => {
   if (!u.phoneVerifiedAt && process.env.DEMO_MODE !== "true") throw forbidden("무료 서버는 휴대폰 인증 후 만들 수 있어요.");
   const mine = await db.select({ category: t.servers.category }).from(t.servers).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
     .where(and(eq(t.servers.ownerId, u.id), eq(t.plans.isFree, true), ne(t.servers.status, "DELETED")));
-  if (mine.some((x) => freeSlot(x.category) === freeSlot(plan.category)))
-    throw bad(plan.category === "MINECRAFT" ? "무료 마크 서버는 1개까지 만들 수 있어요." : "무료 봇 · 앱 · 웹사이트 · DB 서버는 합쳐서 1개까지 만들 수 있어요.");
+  const mc = mine.filter((x) => x.category === "MINECRAFT").length, small = mine.length - mc;
+  if (plan.category === "MINECRAFT" ? mc > 0 || small > 0 : mc > 0 || small >= SMALL_FREE)
+    throw bad(mc > 0 ? "무료로는 마크 서버 1개, 또는 작은 서버 2개 중 하나만 쓸 수 있어요. 지금은 마크 서버를 쓰고 있어요."
+      : plan.category === "MINECRAFT" ? "무료로는 마크 서버 1개, 또는 작은 서버 2개 중 하나만 쓸 수 있어요. 지금은 작은 서버를 쓰고 있어요."
+      : `무료 작은 서버는 ${SMALL_FREE}개까지 만들 수 있어요.`);
   if (b.eggId) {
     const egg = await db.query.eggs.findFirst({ where: eq(t.eggs.id, b.eggId) });
     if (!egg || !egg.enabled || egg.category !== plan.category) throw bad("이 플랜에서 쓸 수 없는 템플릿이에요.");

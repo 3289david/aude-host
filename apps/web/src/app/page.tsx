@@ -118,16 +118,7 @@ export default async function Home() {
           <div className="reveal">
             <h2 className="fp-h font-extrabold tracking-tight">말로 부탁하면<br /><span className="text-grad-accent">AI가 대신 해 줘요.</span></h2>
             <p className="mt-6 fp-lead text-white/70">모르는 게 생기면 찾아보고, 명령어를 복사하고, 붙여 넣을 필요가 없어요. 로그인하면 홈이 바로 채팅창이고, 서버와 도메인을 붙여서 하고 싶은 일을 말하면 AI가 해요.</p>
-            <div className="mt-6 grid max-w-lg gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-                <div className="text-xs font-semibold text-muted">예전에는</div>
-                <ol className="mt-2 space-y-1 text-sm text-white/45 line-through decoration-white/30">{["방법을 검색하고", "명령어를 복사하고", "콘솔에 붙여 넣고", "안 되면 다시 물어봤어요"].map((x) => <li key={x}>{x}</li>)}</ol>
-              </div>
-              <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4">
-                <div className="text-xs font-semibold text-[#c4b5fd]">Audest 에서는</div>
-                <p className="mt-2 text-sm">“마크 서버 켜 줘” 한 마디면 끝나요. 서버와 도메인을 같이 붙이면 “이 도메인을 서버에 이어 줘”도 돼요. 바꾸는 일은 먼저 물어보고 해요.</p>
-              </div>
-            </div>
+            <a href="/ai" className="mt-6 inline-block text-sm font-semibold text-[#c4b5fd] hover:text-white">Audest AI 자세히 보기 →</a>
           </div>
           <div className="reveal rounded-3xl border border-white/10 bg-white/[0.03] shadow-[0_30px_80px_-30px_rgba(111,180,255,.3)]">
             <AiChatDemo />
@@ -175,15 +166,6 @@ export default async function Home() {
       <section className="relative overflow-hidden border-t border-white/5">
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(139,92,246,.16),transparent)]" />
         <div className="relative mx-auto max-w-4xl px-5 py-3 text-center md:py-10">
-          <div className="reveal text-2xl text-[#ffd166] md:text-3xl">★★★★★</div>
-          <blockquote className="reveal mt-6 text-[clamp(1.15rem,2.4vw,1.9rem)] font-bold leading-relaxed text-white/90">
-            &ldquo;무료임에도 RAM 4GB와 넉넉한 저장 공간을 제공한다는 점이 정말 좋습니다. 아마 사양으로는 우리나라에서 가장 많이 주는것 같네요. 마크서버는 물론이고 디스코드봇도 같이 돌릴 수 있는 기능이 정말 편합니다. 관리패널도 다른곳들과는 다르게 쉽고 편해서 초보인 저도 쉽게 시작할 수 있었습니다&rdquo;
-          </blockquote>
-          <div className="reveal mt-6 flex items-center justify-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img loading="lazy" decoding="async" src="/img/review-user.png" alt="" className="h-11 w-11 rounded-full" />
-            <span className="text-base text-muted">무료 서버 이용자</span>
-          </div>
           {cases.length > 0 && (
             <div className="reveal mx-auto mt-10 grid max-w-4xl gap-4 text-left md:grid-cols-3">
               {cases.map((r, i) => (

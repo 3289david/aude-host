@@ -1,5 +1,4 @@
 "use client";
-import { PhoneVerify } from "@/components/VerifyGate";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, dt } from "@/lib/api";
@@ -104,7 +103,7 @@ function Profile({ u, reload, portoneCode }: { u: Me; reload: () => Promise<unkn
         <Row label={<div><div className="font-semibold">이메일</div><div className="text-sm text-muted">{u.email}</div></div>}>
           {u.emailVerified ? <Ok>인증됨</Ok> : <button className={ghost} onClick={() => run("rs", () => api("/api/auth/resend", { method: "POST" }), "인증 메일을 다시 보냈어요.")}>인증 메일 보내기</button>}
         </Row>
-        <Row label={<div><div className="font-semibold">휴대폰 인증</div><div className="text-sm text-muted">무료 서버 · 결제할 때 필요해요</div>{!u.phoneVerified && <div className="mt-3 max-w-md"><PhoneVerify onDone={() => void reload()} /></div>}</div>}>
+        <Row label={<div><div className="font-semibold">휴대폰 인증</div><div className="text-sm text-muted">무료 서버 · 결제할 때 필요해요</div>{!u.phoneVerified && <a href="/verify?next=/account" className="mt-3 inline-block rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a]">인증하기 →</a>}</div>}>
           {u.phoneVerified ? <Ok>완료</Ok> : null}
         </Row>
       </div>

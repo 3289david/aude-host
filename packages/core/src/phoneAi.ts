@@ -36,7 +36,7 @@ const low = (c: string) => { const x = tiersFor(c).reduce((a, b) => (b.priceKrw 
 const price = (c: string, gb: number) => `${tiersFor(c).find((x) => x.memoryMb === gb * 1024)?.priceKrw.toLocaleString("ko-KR")}원`;
 function facts() {
   return `- Audest: 마인크래프트 서버, 디스코드 봇, 웹사이트, 데이터베이스를 24시간 켜 두는 서버 호스팅. 홈페이지 audest.kr
-- 무료: 마인크래프트 서버 하나(램 4GB, 친구 10명 정도), 봇 · 웹 · DB 중 하나(램 1GB). 7일마다 연장 버튼. 이메일 · 휴대폰 인증 필요
+- 무료: 마인크래프트 서버 1개(램 2GB, 친구 5명 정도) 또는 봇 · 웹 · DB 같은 작은 서버 2개(램 512MB) 중 하나. 정적 웹사이트는 따로 무료. 7일마다 연장 버튼. 이메일 · 휴대폰 인증 필요
 - 유료(30일): 마인크래프트는 가장 작은 것이 ${low("MINECRAFT")}, 램 4GB 는 ${price("MINECRAFT", 4)}. 봇 · 웹사이트는 가장 작은 것이 ${low("DISCORD_BOT")}, 램 1GB 는 ${price("DISCORD_BOT", 1)}. 데이터베이스는 가장 작은 것이 ${low("DATABASE")}, 램 1GB 는 ${price("DATABASE", 1)}. 크기와 가격을 섞어 말하지 말 것
 - 결제: 카드, 무통장 입금, 포인트, 가상화폐. 자동 결제는 없고 원하면 포인트 자동 연장을 켤 수 있음
 - 서버가 안 켜지거나 멈추면: 서버 화면의 콘솔에서 마지막 오류를 보고, 메모리가 모자라면 업그레이드

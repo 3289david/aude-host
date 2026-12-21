@@ -63,7 +63,7 @@ export function Calculator() {
         <div className="mt-1 text-5xl font-extrabold">약 {gb(Math.ceil(need * 4) / 4)}</div>
         <div className="mt-6 rounded-2xl bg-black/30 p-5">
           {free ? (
-            <><div className="text-2xl font-extrabold text-[#a3e68c]">무료 서버로 충분해요</div><p className="mt-1 text-sm text-white/75">{kind === "mc" ? "무료 마크 서버는 램 4GB 예요. 7일마다 버튼 한 번으로 계속 무료." : "무료 서버(램 1GB) 하나로 돌릴 수 있어요."}</p></>
+            <><div className="text-2xl font-extrabold text-[#a3e68c]">무료 서버로 충분해요</div><p className="mt-1 text-sm text-white/75">{kind === "mc" ? "무료 마크 서버는 램 2GB 예요. 7일마다 버튼 한 번으로 계속 무료." : "무료 작은 서버(램 512MB)로 돌릴 수 있어요. 두 개까지 돼요."}</p></>
           ) : (
             <><div className="text-sm text-muted">추천 요금제</div><div className="mt-1 text-2xl font-extrabold">{pick.name} · {gb(pick.memoryMb / 1024)}</div><div className="mt-1 text-white/75">30일 <b className="text-white">{won(pick.priceKrw)}</b> · {pick.fit}</div></>
           )}

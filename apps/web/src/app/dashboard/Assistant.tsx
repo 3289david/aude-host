@@ -85,8 +85,9 @@ export function Assistant({ name }: { name?: string } = {}) {
   const open = (id: string) => { setCur(id); setPending(null); setHistory(false); };
   const drop = (id: string) => { setChats((l) => l.filter((c) => c.id !== id)); if (id === cur) fresh(); };
 
-  // 처음 화면의 제안: 가진 것에 맞춘다
-  const ideas: Idea[] = useMemo(() => {
+  // 처음 화면의 제안: AI 가 고른 것이 오면 그것을, 그 전에는 가진 것에 맞춘 기본 제안
+  const aiIdeas = useApi<{ ideas: { text: string; servers: string[]; domains: string[] }[] }>("/api/assistant/ideas");
+  const base: Idea[] = useMemo(() => {
     const s = (servers.data ?? [])[0], z = (zones.data ?? [])[0];
     if (!servers.data) return [];
     if (!s) return [{ text: "무료 마크 서버를 만들고 싶어요" }, { text: "서버 요금이 궁금해요" }, { text: "디스코드 봇을 올리고 싶어요" }];
@@ -97,6 +98,9 @@ export function Assistant({ name }: { name?: string } = {}) {
       ...(z ? [{ text: `${z.name} 을 '${s.name}' 에 이어 줘`, attach: [si, { kind: "domain" as const, id: z.id, name: z.name }] }] : [{ text: "최근 로그 보여 줘", attach: [si] }]),
     ];
   }, [servers.data, zones.data]);
+  const ideas: Idea[] = aiIdeas.data?.ideas.length
+    ? aiIdeas.data.ideas.map((x) => ({ text: x.text, attach: all.filter((i) => x.servers.includes(i.id) || x.domains.includes(i.id)) }))
+    : base;
   // 다음 제안: AI 가 고른 것을 먼저, 없으면 방금 한 일에 맞는 기본 제안
   const last = msgs[msgs.length - 1];
   const follow = !busy && !pending && last?.role === "assistant" ? (last.next?.length ? last.next : [...new Set((last.done ?? []).flatMap((d) => NEXT[d] ?? []))]).slice(0, 3) : [];
