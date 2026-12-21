@@ -72,12 +72,13 @@ export default async function Home() {
           <h2 className="reveal fp-h font-extrabold tracking-tight">무료 서버 사양</h2>
           <ModelSpin src="/models/island.glb?v=1" poster="/img/minecraft.webp" className="reveal mx-auto h-[24svh] w-full max-w-xl md:h-[30vh]" />
           <div className="reveal mx-auto grid max-w-3xl grid-cols-3 gap-3 md:gap-4 md:divide-x md:divide-white/10">
-            {([["램 (RAM)", 4096, "MB"], ["CPU", 4, "코어"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
+            {([["램 (RAM)", 2048, "MB"], ["CPU", 2, "코어"], ["저장공간", 20480, "MB"]] as const).map(([a, b, unit]) => (
               <div key={a}><div className="text-sm tracking-widest text-white/50">{a}</div>
                 <div className="mt-2 whitespace-nowrap text-[clamp(1.3rem,5vw,3.4rem)] font-extrabold leading-none"><CountUp to={b} /><span className="ml-1 text-[0.45em] font-bold text-white/60">{unit}</span></div>
               </div>
             ))}
           </div>
+          <p className="reveal mt-4 text-sm text-white/55">마크 서버 1개, 또는 봇 · 웹 같은 작은 서버 2개(512MB). 정적 웹사이트는 따로 무료예요.</p>
           <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
             <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">유료 서버 보기 →</Link>
@@ -166,6 +167,15 @@ export default async function Home() {
       <section className="relative overflow-hidden border-t border-white/5">
         <div className="absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(139,92,246,.16),transparent)]" />
         <div className="relative mx-auto max-w-4xl px-5 py-3 text-center md:py-10">
+          <div className="reveal text-2xl text-[#ffd166] md:text-3xl">★★★★★</div>
+          <blockquote className="reveal mt-6 text-[clamp(1.15rem,2.4vw,1.9rem)] font-bold leading-relaxed text-white/90">
+            &ldquo;무료임에도 RAM 2GB와 넉넉한 저장 공간을 제공한다는 점이 정말 좋습니다. 아마 사양으로는 우리나라에서 가장 많이 주는것 같네요. 마크서버는 물론이고 디스코드봇도 돌릴 수 있어서 정말 편합니다. 관리패널도 다른곳들과는 다르게 쉽고 편해서 초보인 저도 쉽게 시작할 수 있었습니다&rdquo;
+          </blockquote>
+          <div className="reveal mt-6 flex items-center justify-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img loading="lazy" decoding="async" src="/img/review-user.png" alt="" className="h-11 w-11 rounded-full" />
+            <span className="text-base text-muted">무료 서버 이용자</span>
+          </div>
           {cases.length > 0 && (
             <div className="reveal mx-auto mt-10 grid max-w-4xl gap-4 text-left md:grid-cols-3">
               {cases.map((r, i) => (

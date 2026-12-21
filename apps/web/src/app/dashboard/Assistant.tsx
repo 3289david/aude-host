@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApi, cx, toast } from "@/components/ui";
+import { Md } from "./Md";
 
 type Msg = { role: "user" | "assistant"; content: string; done?: string[]; next?: string[] };
 type Pending = { tool: string; args: Record<string, unknown>; summary: string };
@@ -45,6 +46,17 @@ export function Assistant({ name }: { name?: string } = {}) {
   const chat = chats.find((c) => c.id === cur) ?? { id: cur, title: "", msgs: [], items: [], at: Date.now() };
   const msgs = chat.msgs, items = chat.items;
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs.length, pending, busy]);
+  // 입력창은 쓰는 만큼 늘어난다 (최대 160px)
+  useEffect(() => { const el = input.current; if (!el) return; el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; }, [text]);
+  const histRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!history) return;
+    const close = (e: MouseEvent) => { if (!histRef.current?.contains(e.target as Node)) setHistory(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [history]);
+  const [copied, setCopied] = useState<number | null>(null);
+  const copy = (i: number, t: string) => { void navigator.clipboard.writeText(t).then(() => { setCopied(i); setTimeout(() => setCopied(null), 1200); }); };
 
   /** 지금 대화를 바꾼다 (없으면 만든다). 최근 것이 맨 위 */
   const save = (patch: Partial<Chat>) => setChats((list) => {
@@ -122,7 +134,7 @@ export function Assistant({ name }: { name?: string } = {}) {
           )) : <p className="px-4 py-2 text-sm text-muted">{all.length ? "찾는 것이 없어요." : "아직 서버나 도메인이 없어요."}</p>}
         </div>
       )}
-      <div className="rounded-2xl border border-line bg-white/[0.03] focus-within:border-white/30">
+      <div className="rounded-3xl border border-white/10 bg-[#101119] shadow-[0_10px_40px_-20px_rgba(0,0,0,.8)] transition focus-within:border-white/25">
         {items.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">
             {items.map((x) => (
@@ -140,16 +152,17 @@ export function Assistant({ name }: { name?: string } = {}) {
               if (e.key === "Escape") setPick(null);
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (query !== null && choices[0]) add(choices[0]); else send(); }
             }}
-            placeholder="무엇이든 말해 주세요" className="max-h-40 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base outline-none placeholder:text-white/30 md:text-[15px]" />
-          <button onClick={() => send()} disabled={!text.trim() || busy} aria-label="보내기" className="mb-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-base font-bold text-[#05060a] disabled:opacity-20">↑</button>
+            placeholder="무엇이든 말해 주세요" className="max-h-40 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base leading-6 outline-none placeholder:text-white/30 md:text-[15px]" />
+          <button onClick={() => send()} disabled={!text.trim() || busy} aria-label="보내기" className="mb-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-base font-bold text-[#05060a] transition hover:scale-105 disabled:opacity-20 disabled:hover:scale-100">↑</button>
         </div>
       </div>
+      <p className="mt-1.5 hidden text-center text-[11px] text-white/30 md:block">Enter 보내기 · Shift+Enter 줄 바꾸기 · @ 로 서버 · 도메인 붙이기</p>
     </div>
   );
 
   // 위 줄: 대화 기록 · 새 대화. 대화가 하나라도 있을 때만
   const top = (chats.length > 0 || msgs.length > 0) && (
-    <div className="relative mb-2 flex shrink-0 items-center justify-between">
+    <div ref={histRef} className="relative mb-3 flex shrink-0 items-center justify-between">
       <button type="button" onClick={() => setHistory(!history)} className="rounded-full px-3 py-1.5 text-sm text-muted hover:bg-white/[0.05] hover:text-white">대화 기록 {chats.length > 0 && <span className="text-xs">{chats.length}</span>}</button>
       {msgs.length > 0 && <button type="button" onClick={fresh} className="rounded-full border border-line px-3 py-1.5 text-sm transition hover:border-white/30">+ 새 대화</button>}
       {history && (
@@ -166,11 +179,12 @@ export function Assistant({ name }: { name?: string } = {}) {
   );
 
   // 화면 높이에 맞춘다: 위 줄 · 본문 여백을 빼고, 휴대폰은 메뉴 줄까지 뺀다
-  const frame = "mx-auto flex w-full max-w-2xl flex-col h-[calc(100dvh-10rem)] md:h-[calc(100dvh-8.5rem)]";
+  const frame = "mx-auto flex w-full max-w-3xl flex-col h-[calc(100dvh-12rem)] md:h-[calc(100dvh-9rem)]";
   if (!msgs.length) return (
     <div className={frame}>
       {top}
       <div className="flex min-h-0 flex-1 flex-col justify-center">
+        <div className="mx-auto mb-4"><Mark big /></div>
         <h1 className="text-center text-xl font-bold tracking-tight md:text-2xl">{name ? `${name}님, ` : ""}무엇을 해 드릴까요?</h1>
         <div className="mt-5">{box}</div>
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">{ideas.map((q) => <button key={q.text} onClick={() => send(q.text, q.attach)} className={chip}>{q.text}</button>)}</div>
@@ -181,24 +195,36 @@ export function Assistant({ name }: { name?: string } = {}) {
   return (
     <div className={frame}>
       {top}
-      <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pr-1">
+      <div ref={scroller} className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain pr-1">
         {msgs.map((m, i) => m.role === "user"
-          ? <div key={i} className="flex justify-end"><div className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-white/[0.08] px-4 py-2 text-[15px]">{m.content}</div></div>
-          : <div key={i} className="max-w-full">
-              {m.done?.length ? <div className="mb-1 text-[11px] text-muted">{[...new Set(m.done)].map((d) => DOING[d] ?? d).join(" · ")} 확인함</div> : null}
-              <div className="whitespace-pre-wrap break-words text-[15px] leading-7">{m.content}</div>
+          ? <div key={i} className="flex justify-end"><div className="max-w-[85%] whitespace-pre-wrap break-words rounded-3xl rounded-br-lg bg-accent/25 px-4 py-2.5 text-[15px] leading-6">{m.content}</div></div>
+          : <div key={i} className="group flex gap-3">
+              <Mark />
+              <div className="min-w-0 flex-1 pt-0.5">
+                {m.done?.length ? <div className="mb-1.5 flex flex-wrap gap-1">{[...new Set(m.done)].map((d) => <span key={d} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-muted">✓ {DOING[d] ?? d}</span>)}</div> : null}
+                <div className="text-[15px] leading-7 text-white/90"><Md text={m.content} /></div>
+                <button type="button" onClick={() => copy(i, m.content)} className="mt-1 text-[11px] text-muted opacity-0 transition hover:text-white group-hover:opacity-100">{copied === i ? "복사했어요" : "복사"}</button>
+              </div>
             </div>)}
         {pending && (
-          <div className="pop-in flex flex-wrap items-center gap-3 rounded-2xl border border-line px-4 py-3">
-            <span className="min-w-0 flex-1 break-words text-sm">{pending.summary}</span>
-            <button onClick={() => decide(true)} className="rounded-full bg-white px-4 py-1.5 text-sm font-bold text-[#05060a]">예</button>
-            <button onClick={() => decide(false)} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-white">아니오</button>
+          <div className="pop-in ml-10 rounded-2xl border border-accent/40 bg-accent/10 p-4">
+            <div className="text-xs font-semibold text-[#c4b5fd]">이렇게 할까요?</div>
+            <div className="mt-1 break-words text-[15px] font-semibold">{pending.summary}</div>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => decide(true)} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">예, 할게요</button>
+              <button onClick={() => decide(false)} className="rounded-full border border-line px-4 py-2 text-sm text-muted hover:border-white/30 hover:text-white">아니오</button>
+            </div>
           </div>
         )}
-        {follow.length > 0 && <div className="flex flex-wrap gap-1.5">{follow.map((f) => <button key={f} onClick={() => send(f)} className={chip}>{f}</button>)}</div>}
-        {busy && <div className="inline-flex gap-1 py-2"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50 [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50 [animation-delay:240ms]" /></div>}
+        {follow.length > 0 && <div className="ml-10 flex flex-wrap gap-1.5">{follow.map((f) => <button key={f} onClick={() => send(f)} className={chip}>{f}</button>)}</div>}
+        {busy && <div className="flex items-center gap-3"><Mark pulse /><span className="text-sm text-muted">생각하는 중…</span></div>}
       </div>
       <div className="mt-3 shrink-0">{box}</div>
     </div>
   );
+}
+
+/** AI 표시 */
+function Mark({ big, pulse }: { big?: boolean; pulse?: boolean }) {
+  return <span className={cx("grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#8b6cff] to-[#5b8cff] font-bold text-white", big ? "h-11 w-11 text-lg" : "h-7 w-7 text-xs", pulse && "animate-pulse")}>✦</span>;
 }

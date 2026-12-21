@@ -129,7 +129,7 @@ export function OrderFlow() {
   const canFree = verified && !!name.trim() && !!freePlan && !!eggId;
   // 가장 싼 유료 서버 (모든 종류 중)
   const cheapest = Math.min(...[...paidLines.map((l) => l.category), "MINECRAFT", "DISCORD_BOT", "DATABASE"].map((c) => tiersFor(c)[0]?.priceKrw ?? Infinity)); // 가장 싼 요금제 (봇 · DB 500원부터)
-  const freeMem = freePlan?.memoryMb ?? 4096, freeDisk = freePlan?.diskMb ?? 20480;
+  const freeMem = freePlan?.memoryMb ?? 2048, freeDisk = freePlan?.diskMb ?? 20480;
 
   // ───── 단계: 한 페이지에 하나씩 고른다 ─────
   type Step = "mode" | "kind" | "verify" | "size" | "loader" | "name" | "pay";
