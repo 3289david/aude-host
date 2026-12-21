@@ -12,7 +12,7 @@ export function Home({ name }: { name: string }) {
   const pick = (m: "ai" | "manual") => { setMode(m); localStorage.setItem(KEY, m); };
   return (
     <div>
-      <div className="mb-2 flex justify-end">
+      <div className="-mt-4 mb-1 flex justify-end md:-mt-6">
         <button onClick={() => pick(mode === "ai" ? "manual" : "ai")} className="text-sm text-muted hover:text-white">{mode === "ai" ? "직접 관리 →" : "← AI 채팅"}</button>
       </div>
       {mode === "ai" ? <Assistant name={name} /> : <Dashboard name={name} />}

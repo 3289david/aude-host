@@ -6,7 +6,8 @@ import { getUser } from "@/lib/session";
 import { getLocale } from "@/lib/locale";
 import { tr } from "@/lib/i18n";
 import { HeaderActions } from "./HeaderActions";
-import { QuickSearch } from "./QuickSearch";
+import { SideAccount } from "./SideAccount";
+import { Avatar } from "./Avatar";
 import { Logo } from "./Logo";
 import { Stars } from "./Stars";
 import { SideNav, type SideItem } from "./SideNav";
@@ -94,7 +95,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
     // 워크스페이스가 맨 위에 있고, 서버와 도메인은 그 안에 있다. 고르지 않았으면 개인용으로 연다
     const inside = id === "servers" || id === "domains", ws = inside ? await workspaces(user.id).catch(() => null) : null, at = (await headers()).get("x-aude-at") ?? "";
     if (ws && !space && inside) items.unshift({ href: appUrl(`/workspaces/${ws.now.id}`), label: ws.now.name, icon: "back" });
-    const menu: SideItem[] = space && ws ? [{ href: `/workspaces/${ws.now.id}`, label: "홈", icon: "home" }, { href: "/dashboard", label: "서버", icon: "servers" }, { href: domainUrl("/domains"), label: "도메인", icon: "dns" }, points, help] : items;
+    const menu: SideItem[] = space && ws ? [{ href: `/workspaces/${ws.now.id}`, label: "홈", icon: "home" }, { href: "/servers", label: "서버", icon: "servers" }, { href: domainUrl("/domains"), label: "도메인", icon: "dns" }, points, help] : items;
     const sites = ([...(["servers", "domains"] as const), ...(id === "business" || corp ? (["business"] as const) : [])]).map((k) => ({ id: k, name: SITES[k].name, href: SITES[k].url(SITES[k].home) }));
     return (
       <div className={`relative flex min-h-screen flex-col ${dark ? "theme-dark" : ""}`}>
@@ -103,9 +104,9 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
           <div className="flex h-14 items-center gap-2 px-4 sm:gap-4 sm:px-5">
             <SiteSwitcher items={sites} here={id} tag={here.tag} home={here.home} top={appUrl("/workspaces")} space={space} {...(ws && !root ? { ws: ws.now, list: ws.list } : {})} />
             <div className="ml-auto flex items-center gap-3">
-              {id === "servers" && <QuickSearch />}
               <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" aria-label="디스코드" className="hidden items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold text-muted transition hover:text-[#8d97ff] sm:flex"><DiscordIcon className="h-5 w-5" /><span className="hidden lg:inline">디스코드</span></a>
-              {actions}
+              {/* 휴대폰: 사이드바 아래 계정 칸이 안 보여서 여기서 계정으로 */}
+              <a href={where.split ? accountsUrl("/account") : "/account"} aria-label="내 계정" className="md:hidden"><Avatar name={user.name} src={user.avatar} size={28} /></a>
             </div>
           </div>
         </header>
@@ -113,6 +114,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
         <div className="flex flex-1 flex-col md:flex-row">
           {!root && <aside className="sticky top-14 z-30 border-b border-line bg-bg/90 px-3 py-2 backdrop-blur md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r md:bg-transparent md:px-3 md:py-5 lg:w-64 lg:px-4">
             <SideNav items={nav ?? menu} discord={id === "servers" ? DISCORD_URL : undefined} />
+            <SideAccount name={user.name} avatar={user.avatar} accountHref={where.split ? accountsUrl("/account") : "/account"} logoutHref={id === "servers" ? where.home : here.landing()} />
           </aside>}
           <div className="min-w-0 flex-1">
             {hero && <div className="relative"><PageHero {...hero} /></div>}

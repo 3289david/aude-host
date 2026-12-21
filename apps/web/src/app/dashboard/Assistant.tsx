@@ -31,7 +31,7 @@ const SLASH: Slash[] = [
 ];
 
 /** 대시보드 첫 화면: 말하면 AI 가 하고, / 로 시작하면 바로 실행한다 */
-export function Assistant({ name }: { name: string }) {
+export function Assistant({ name }: { name?: string } = {}) {
   const servers = useApi<Srv[]>("/api/servers?ws=1");
   const zones = useApi<Zone[]>("/api/zones?ws=1");
   const [msgs, setMsgs] = useState<Msg[]>([]), [pending, setPending] = useState<Pending | null>(null);
@@ -85,7 +85,7 @@ export function Assistant({ name }: { name: string }) {
   const box = (
     <div className="relative">
       {menu.length > 0 && (
-        <div className="absolute bottom-full left-0 mb-2 w-72 overflow-hidden rounded-2xl border border-line bg-[#0b0c12] py-1 shadow-xl">
+        <div className="absolute bottom-full left-0 mb-2 max-h-72 w-full max-w-xs overflow-y-auto rounded-2xl border border-line bg-[#0b0c12] py-1 shadow-xl">
           {menu.map((x) => <button key={x.cmd} type="button" onClick={() => { setText(`${x.cmd} `); input.current?.focus(); }} className="flex w-full items-baseline gap-3 px-4 py-2 text-left text-sm hover:bg-white/[0.06]"><code className="text-white">{x.cmd}</code><span className="text-xs text-muted">{x.hint}</span></button>)}
         </div>
       )}
@@ -93,7 +93,7 @@ export function Assistant({ name }: { name: string }) {
         <div className="flex items-end gap-2 pl-4 pr-2 pt-1">
           <textarea ref={input} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={2000} autoFocus
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (menu.length === 1 && text !== menu[0]!.cmd) setText(`${menu[0]!.cmd} `); else send(); } }}
-            placeholder="무엇이든 말하거나, / 로 명령" className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-[15px] outline-none placeholder:text-white/30" />
+            placeholder="무엇이든 말하거나, / 로 명령" className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-base outline-none placeholder:text-white/30 md:text-[15px]" />
           <button onClick={() => send()} disabled={!text.trim() || busy} aria-label="보내기" className="mb-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-base font-bold text-[#05060a] disabled:opacity-20">↑</button>
         </div>
         <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
@@ -114,22 +114,24 @@ export function Assistant({ name }: { name: string }) {
     </div>
   );
 
+  // 화면 높이에 맞춘다: 위 줄(3.5rem) · 본문 여백을 빼고, 휴대폰은 위쪽 메뉴 줄만큼 더 뺀다
+  const frame = "mx-auto flex w-full max-w-2xl flex-col h-[calc(100dvh-10rem)] md:h-[calc(100dvh-8.5rem)]";
   if (!msgs.length) return (
-    <div className="mx-auto flex min-h-[60vh] max-w-2xl flex-col justify-center">
-      <h1 className="text-center text-2xl font-bold tracking-tight">{name}님, 무엇을 해 드릴까요?</h1>
+    <div className={cx(frame, "justify-center")}>
+      <h1 className="text-center text-xl font-bold tracking-tight md:text-2xl">{name ? `${name}님, ` : ""}무엇을 해 드릴까요?</h1>
       <div className="mt-6">{box}</div>
       <div className="mt-3 flex flex-wrap justify-center gap-1">{IDEAS.map((q) => <button key={q} onClick={() => send(q)} className={chip}>{q}</button>)}</div>
     </div>
   );
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col">
-      <div ref={scroller} className="h-[min(64vh,680px)] space-y-5 overflow-y-auto pr-1">
+    <div className={frame}>
+      <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
         {msgs.map((m, i) => m.role === "user"
-          ? <div key={i} className="flex justify-end"><div className="max-w-[80%] whitespace-pre-wrap rounded-2xl bg-white/[0.08] px-4 py-2 text-[15px]">{m.content}</div></div>
-          : <div key={i} className="max-w-[90%]">
+          ? <div key={i} className="flex justify-end"><div className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-white/[0.08] px-4 py-2 text-[15px] md:max-w-[80%]">{m.content}</div></div>
+          : <div key={i} className="max-w-full md:max-w-[90%]">
               {m.done?.length ? <div className="mb-1 text-[11px] text-muted">{[...new Set(m.done)].map((d) => DOING[d] ?? d).join(" · ")} 확인함</div> : null}
-              <div className="whitespace-pre-wrap text-[15px] leading-7">{m.content}</div>
+              <div className="whitespace-pre-wrap break-words text-[15px] leading-7">{m.content}</div>
             </div>)}
         {pending && (
           <div className="pop-in flex flex-wrap items-center gap-3 rounded-2xl border border-line px-4 py-3">
@@ -140,8 +142,8 @@ export function Assistant({ name }: { name: string }) {
         )}
         {busy && <div className="inline-flex gap-1 py-2"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50 [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50 [animation-delay:240ms]" /></div>}
       </div>
-      <div className={cx("mt-4")}>{box}</div>
-      <button onClick={reset} className="mt-2 self-center text-xs text-muted hover:text-white">새 대화</button>
+      <div className="mt-3 shrink-0">{box}</div>
+      <button onClick={reset} className="mt-1.5 shrink-0 self-center text-xs text-muted hover:text-white">새 대화</button>
     </div>
   );
 }

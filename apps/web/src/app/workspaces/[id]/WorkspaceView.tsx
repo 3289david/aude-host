@@ -9,6 +9,7 @@ import { Apps } from "./Apps";
 import { Hooks } from "./Hooks";
 import { Upgrade } from "./Upgrade";
 import { Scim } from "./Scim";
+import { Assistant } from "@/app/dashboard/Assistant";
 import { ACTION } from "./labels";
 import { AuditLog } from "./AuditLog";
 import { Tokens } from "./Tokens";
@@ -43,6 +44,8 @@ export function WorkspaceView({ id }: { id: string }) {
   const shown = w.personal ? "servers" : tab;
   const trialLeft = biz && w.trial.endsAt ? Math.max(0, Math.ceil((new Date(w.trial.endsAt).getTime() - Date.now()) / 86400_000)) : null;
   const tabs: [Tab, string][] = [["servers", "홈"], ...(w.personal ? [] : [["members", "멤버"]] as [Tab, string][]), ...(admin && !w.personal ? [...(biz ? [["apps", "서비스 로그인"], ["api", "API"]] as [Tab, string][] : []), ["security", "보안"], ["audit", "감사 기록"]] as [Tab, string][] : [])];
+  // 개인용은 AI 채팅만 보인다
+  if (w.personal) return <Assistant />;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4">
@@ -59,7 +62,7 @@ export function WorkspaceView({ id }: { id: string }) {
       <div key={shown} className="tab-in-r space-y-5">
         {shown === "members" && <>{biz && admin && <AccessReport workspaceId={w.id} />}<Members w={w} reload={d.reload} /></>}
         {tab === "api" && biz && <Tokens workspaceId={w.id} />}
-        {shown === "servers" && <Servers w={w} reload={d.reload} />}
+        {shown === "servers" && <Assistant />}
         {tab === "security" && <><Policy w={w} reload={d.reload} />{biz && <><SsoSettings workspaceId={w.id} canEdit={admin} /><Scim workspaceId={w.id} /></>}</>}
         {tab === "apps" && biz && <Apps workspaceId={w.id} />}
         {tab === "audit" && <><AuditLog workspaceId={w.id} biz={biz} members={w.members} />{biz && <Hooks workspaceId={w.id} />}</>}
