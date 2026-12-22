@@ -59,7 +59,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
   const pubNav = id === "domains" ? [{ href: "/#features", label: "기능" }, { href: "/#connect", label: "연결 방법" }, { href: "/#faq", label: "자주 묻는 질문" }, { href: docsUrl("/domains"), label: "가이드" }]
     : id === "business" ? [{ href: "/#features", label: "기능" }, { href: "/#identity", label: "서비스 로그인" }, { href: "/#contact", label: "도입 문의" }, { href: docsUrl("/workspaces"), label: "가이드" }]
     : id === "docs" ? [{ href: "/", label: "사용 가이드" }, { href: "/faq", label: "자주 묻는 질문" }, { href: docsUrl("/api"), label: "API" }]
-    : [{ href: "/ai", label: "Audest AI" }, { href: "/shield", label: "Audefend" }, { href: "/about/storage", label: "S3 Storage" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }, { href: "/blog", label: "블로그" }];
+    : [{ href: "/ai", label: "Audest AI" }, { href: "/shield", label: "Audefend" }, { href: "/about/storage", label: "S3 Storage" }, { href: "/pricing", label: "요금제" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }, { href: "/blog", label: "블로그" }];
   const actions = <HeaderActions accountHref={where.split ? accountsUrl("/account") : "/account"} logoutHref={id === "servers" ? where.home : here.landing()} loginNext={where.split ? here.url(here.home) : here.home} user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
   const login = (p: "login" | "register") => accountsUrl(`/${p}${id === "domains" || id === "business" ? `?next=${encodeURIComponent(here.url(here.home))}` : ""}`);
@@ -68,7 +68,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       <header className="mx-auto flex h-16 w-full max-w-6xl items-center px-5"><a href={where.home} className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo size={26} />Audest</a></header>
       {hero && <div className="relative"><PageHero {...hero} /></div>}
       <main className="page-in relative mx-auto w-full max-w-6xl flex-1 px-5 py-10">{children}</main>
-      <footer className="mx-auto flex w-full max-w-6xl flex-wrap gap-5 px-5 py-6 text-xs text-muted"><span>© {new Date().getFullYear()} Lab Audest</span>{LEGAL_DOCS.map((d) => <a key={d.slug} href={`/legal/${d.slug}`}>{d.title}</a>)}</footer>
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap gap-5 px-5 py-6 text-xs text-muted"><span>© {new Date().getFullYear()} 버내호스팅</span>{LEGAL_DOCS.map((d) => <a key={d.slug} href={`/legal/${d.slug}`}>{d.title}</a>)}</footer>
     </div>
   );
 
@@ -177,7 +177,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       <main className={`page-in relative ${bare ? "flex-1" : `mx-auto w-full max-w-6xl flex-1 px-5 ${hero ? "py-12" : "py-10"}`}`}>{children}</main>
       <footer className="relative border-t border-line py-8 text-sm text-muted">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
-          <span>© {new Date().getFullYear()} Lab Audest</span>
+          <span>© {new Date().getFullYear()} 버내호스팅</span>
           <div className="flex flex-wrap gap-5">
             {own || id === "account" ? <a href={where.home}>Audest 홈</a> : <><Link href="/support">고객지원</Link><a href="/shield">Audefend</a><a href="/showcase">서버 둘러보기</a><a href="/tools">무료 도구</a><a href="/ai">Audest AI</a><a href="/blog">블로그</a><a href={statusUrl("/")}>서비스 상태</a><a href="/reviews">이용 후기</a><a href="/about">Audest 소개</a><a href={businessUrl("/")}>Audest Business</a><a href="/about/storage">S3 Storage</a><a href={domainUrl("/")}>Audest Domains</a><a href="/about/cloudflare">Cloudflare vs Audest</a><a href="/advisor">AI 서버 상담</a><a href={docsUrl("/faq")}>자주 묻는 질문</a><a href={docsUrl("/")}>사용 가이드</a></>}{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`} className={d.slug === "privacy" ? "font-semibold text-white/80" : ""}>{d.title}</Link>)}
           </div>
