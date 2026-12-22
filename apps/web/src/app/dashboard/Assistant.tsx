@@ -157,7 +157,6 @@ export function Assistant({ name }: { name?: string } = {}) {
           <button onClick={() => send()} disabled={!text.trim() || busy} aria-label="보내기" className="mb-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-base font-bold text-[#05060a] transition hover:scale-105 disabled:opacity-20 disabled:hover:scale-100">↑</button>
         </div>
       </div>
-      <p className="mt-1.5 hidden text-center text-[11px] text-white/30 md:block">Enter 보내기 · Shift+Enter 줄 바꾸기 · @ 로 서버 · 도메인 붙이기</p>
     </div>
   );
 
@@ -185,7 +184,6 @@ export function Assistant({ name }: { name?: string } = {}) {
     <div className={frame}>
       {top}
       <div className="flex min-h-0 flex-1 flex-col justify-center">
-        <div className="mx-auto mb-4"><Mark big /></div>
         <h1 className="text-center text-xl font-bold tracking-tight md:text-2xl">{name ? `${name}님, ` : ""}무엇을 해 드릴까요?</h1>
         <div className="mt-5">{box}</div>
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">{ideas.map((q) => <button key={q.text} onClick={() => send(q.text, q.attach)} className={chip}>{q.text}</button>)}</div>
@@ -199,16 +197,15 @@ export function Assistant({ name }: { name?: string } = {}) {
       <div ref={scroller} className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain pr-1">
         {msgs.map((m, i) => m.role === "user"
           ? <div key={i} className="flex justify-end"><div className="max-w-[85%] whitespace-pre-wrap break-words rounded-3xl rounded-br-lg bg-accent/25 px-4 py-2.5 text-[15px] leading-6">{m.content}</div></div>
-          : <div key={i} className="group flex gap-3">
-              <Mark />
-              <div className="min-w-0 flex-1 pt-0.5">
+          : <div key={i} className="group">
+              <div className="min-w-0">
                 {m.done?.length ? <div className="mb-1.5 flex flex-wrap gap-1">{[...new Set(m.done)].map((d) => <span key={d} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-muted">✓ {DOING[d] ?? d}</span>)}</div> : null}
                 <div className="text-[15px] leading-7 text-white/90"><Md text={m.content} /></div>
                 <button type="button" onClick={() => copy(i, m.content)} className="mt-1 text-[11px] text-muted opacity-0 transition hover:text-white group-hover:opacity-100">{copied === i ? "복사했어요" : "복사"}</button>
               </div>
             </div>)}
         {pending && (
-          <div className="pop-in ml-10 rounded-2xl border border-accent/40 bg-accent/10 p-4">
+          <div className="pop-in rounded-2xl border border-accent/40 bg-accent/10 p-4">
             <div className="text-xs font-semibold text-[#c4b5fd]">이렇게 할까요?</div>
             <div className="mt-1 break-words text-[15px] font-semibold">{pending.summary}</div>
             <div className="mt-3 flex gap-2">
@@ -217,8 +214,8 @@ export function Assistant({ name }: { name?: string } = {}) {
             </div>
           </div>
         )}
-        {follow.length > 0 && <div className="ml-10 flex flex-wrap gap-1.5">{follow.map((f) => <button key={f} onClick={() => send(f)} className={chip}>{f}</button>)}</div>}
-        {busy && <div className="flex items-center gap-3"><Mark pulse /><span className="text-sm text-muted">생각하는 중…</span></div>}
+        {follow.length > 0 && <div className="flex flex-wrap gap-1.5">{follow.map((f) => <button key={f} onClick={() => send(f)} className={chip}>{f}</button>)}</div>}
+        {busy && <div className="animate-pulse text-sm text-muted">생각하는 중…</div>}
       </div>
       <div className="mt-3 shrink-0">{box}</div>
     </div>
@@ -226,6 +223,3 @@ export function Assistant({ name }: { name?: string } = {}) {
 }
 
 /** AI 표시 */
-function Mark({ big, pulse }: { big?: boolean; pulse?: boolean }) {
-  return <span className={cx("grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#8b6cff] to-[#5b8cff] font-bold text-white", big ? "h-11 w-11 text-lg" : "h-7 w-7 text-xs", pulse && "animate-pulse")}>✦</span>;
-}
