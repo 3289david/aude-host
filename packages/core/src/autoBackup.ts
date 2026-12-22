@@ -31,11 +31,14 @@ export async function autoBackupOne(s: ServerRow, now = new Date()) {
     await ops.backups.create(s, label(now));
     for (let extra = autos.length + 1 - keep; extra > 0 && autos.length; extra--) await ops.backups.remove(s, autos.shift()!.id);
     await db.update(t.servers).set({ autoBackupAt: now, autoBackupError: null }).where(eq(t.servers.id, s.id));
+    // 실패했다가 다시 된 때만 알린다 (매일 성공 알림은 시끄러워서)
+    if (s.autoBackupError) void import("./discord").then((m) => m.dmUser(s.ownerId, { title: `${s.name} 자동 백업이 다시 됐어요`, body: "오늘 자동 백업을 잘 만들었어요.", link: `/servers/${s.id}?tab=backups`, linkLabel: "백업 보기", tone: "ok" })).catch(() => undefined);
     return { ok: true as const };
   } catch (e) {
     const msg = e instanceof Error ? e.message.slice(0, 300) : String(e);
     // 실패해도 오늘은 다시 두드리지 않는다
     await db.update(t.servers).set({ autoBackupAt: now, autoBackupError: msg }).where(eq(t.servers.id, s.id));
+    void import("./discord").then((m) => m.dmUser(s.ownerId, { title: `${s.name} 자동 백업을 못 했어요`, body: msg, link: `/servers/${s.id}?tab=backups`, linkLabel: "백업 보기", tone: "bad" })).catch(() => undefined);
     return { error: msg };
   }
 }

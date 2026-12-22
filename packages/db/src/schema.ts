@@ -695,7 +695,26 @@ export const supportTickets = pgTable("support_tickets", {
   claimedBy: text("claimed_by"),
   /** 고객지원 채팅: AI 가 답하는 중(AI) / 상담원 연결됨(HUMAN). 일반 티켓은 null */
   chatMode: text("chat_mode"),
+  /** 분류: tech | billing | refund | outage | transfer | upgrade | delete | other */
+  category: text("category"),
+  /** 우선순위: urgent | high | normal | low */
+  priority: text("priority"),
   createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** 디스코드 활동 점수 (결제 포인트와 따로). 채팅 · 출석 · 초대로 쌓고 할인 쿠폰으로 바꾼다 */
+export const discordActivity = pgTable("discord_activity", {
+  discordId: text("discord_id").primaryKey(),
+  score: integer("score").notNull().default(0),
+  total: integer("total").notNull().default(0),
+  invites: integer("invites").notNull().default(0),
+  streak: integer("streak").notNull().default(0),
+  lastAttend: text("last_attend"),
+  lastChatAt: ts("last_chat_at"),
+  day: text("day"),
+  dayChat: integer("day_chat").notNull().default(0),
+  invitedBy: text("invited_by"),
   updatedAt: updatedAt(),
 });
 
@@ -1635,6 +1654,8 @@ export const broadcasts = pgTable("broadcasts", {
   counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
   /** 이 시각까지는 한 곳(웹 또는 워커)만 보낸다. 두 곳이 같은 사람에게 두 번 보내지 않게 */
   leaseUntil: ts("lease_until"),
+  /** 예약 발송: 이 시각이 지나야 보낸다 */
+  sendAt: ts("send_at"),
   createdAt: createdAt(), finishedAt: ts("finished_at"),
 }, (tb) => [index("broadcasts_status").on(tb.status)]);
 

@@ -1,5 +1,5 @@
 // Discord REST (봇 토큰) 헬퍼: 웹/워커에서 알림 전송, 역할 부여, 멤버 확인
-import { env, envOpt } from "./env";
+import { env, envOpt, appUrl } from "./env";
 import { db, t, eq } from "@aude/db";
 
 const API = "https://discord.com/api/v10";
@@ -57,4 +57,20 @@ export async function notify(kind: NotifyKind, title: string, description: strin
   } catch (e) {
     console.error("[notify] 디스코드 알림 실패", e);
   }
+}
+
+/** 회원에게 디스코드 DM 알림 (연동했고 DM 알림을 켜 둔 사람만). 실패해도 하던 일은 그대로 */
+export async function dmUser(userId: string, msg: { title: string; body: string; link?: string; linkLabel?: string; tone?: "ok" | "warn" | "bad" | "info" }) {
+  try {
+    if (!process.env.DISCORD_BOT_TOKEN) return;
+    const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { discordId: true, discordNotify: true, deletedAt: true } });
+    if (!u?.discordId || !u.discordNotify || u.deletedAt) return;
+    const color = { ok: 0x22c55e, warn: 0xf59e0b, bad: 0xef4444, info: 0x8b6bff }[msg.tone ?? "info"];
+    const url = msg.link ? (/^https?:\/\//.test(msg.link) ? msg.link : appUrl(msg.link)) : null;
+    const ch = await dc<{ id: string }>("POST", "/users/@me/channels", { recipient_id: u.discordId });
+    await dc("POST", `/channels/${ch.id}/messages`, {
+      embeds: [{ title: msg.title.slice(0, 250), description: msg.body.slice(0, 3500), color, footer: { text: "알림은 /알림설정 으로 끌 수 있어요" } }],
+      ...(url ? { components: [{ type: 1, components: [{ type: 2, style: 5, label: msg.linkLabel ?? "열기", url }] }] } : {}),
+    });
+  } catch (e) { console.error("[dm]", e instanceof Error ? e.message : e); }
 }

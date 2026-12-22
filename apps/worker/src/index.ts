@@ -6,7 +6,7 @@ import { syncWebDns, syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCa
 import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
-  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash, wantsMail, runZoneMonitors,
+  processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash, wantsMail, runZoneMonitors, dmUser,
 } from "@aude/core";
 
 const DAY = 86_400_000;
@@ -72,6 +72,7 @@ every("expiry", 10 * 60_000, async () => {
     const owner = await db.query.users.findFirst({ where: eq(t.users.id, s.ownerId) });
     if (owner) {
       await db.insert(t.userMessages).values({ userId: owner.id, title: "서버 만료", body: `"${s.name}" 서버가 만료되어 정지되었습니다. 데이터는 ${EXPIRED_RETENTION_DAYS}일 동안 보관되며, ${deletionDate(s.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 전에 갱신하면 그대로 복구됩니다.` });
+      void dmUser(owner.id, { title: "서버가 만료돼 멈췄어요", body: `"${s.name}" 서버의 기간이 끝났어요. ${EXPIRED_RETENTION_DAYS}일 안에 연장하면 그대로 돌아와요.`, link: `/servers/${s.id}`, linkLabel: "연장하기", tone: "bad" });
       await sendMail(owner.email, "서버가 만료되었습니다", `"${s.name}" 서버가 만료되어 정지되었습니다. 데이터는 ${EXPIRED_RETENTION_DAYS}일 동안 보관되며, 그 안에 갱신하면 그대로 복구됩니다. 보관 기간이 지나면 삭제됩니다.${button(appUrl(`/servers/${s.id}`), "갱신하기")}`).catch(() => undefined);
     }
   }
@@ -87,6 +88,7 @@ every("expiry", 10 * 60_000, async () => {
     const owner = await db.query.users.findFirst({ where: eq(t.users.id, s.ownerId) });
     if (!owner) continue;
     await db.insert(t.userMessages).values({ userId: owner.id, title: "서버 삭제 예정", body: `"${s.name}" 서버가 ${deletionDate(s.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 에 삭제됩니다. 지금 갱신하면 복구됩니다.` });
+    void dmUser(owner.id, { title: "만료된 서버가 곧 지워져요", body: `"${s.name}" 서버가 3일 뒤 지워져요. 지금 연장하면 그대로 돌아와요.`, link: `/servers/${s.id}`, linkLabel: "연장하기", tone: "bad" });
     await sendMail(owner.email, "만료된 서버가 곧 삭제됩니다", `"${s.name}" 서버의 보관 기간이 3일 남았습니다. 갱신하면 데이터 그대로 복구됩니다.${button(appUrl(`/servers/${s.id}`), "갱신하고 복구하기")}`).catch(() => undefined);
   }
   // 만료 2일 전 알림 (하루 한 번)
@@ -101,6 +103,7 @@ every("expiry", 10 * 60_000, async () => {
     const pool = s.poolId ? await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, s.poolId) }) : null;
     const auto = pool?.autoRenew ? " 자동 연장을 켜 두셔서, 포인트가 충분하면 만료 하루 전에 알아서 연장돼요." : "";
     await db.insert(t.userMessages).values({ userId: owner.id, title: "만료 예정", body: `"${s.name}" 서버가 곧 만료됩니다.${auto}` });
+    void dmUser(owner.id, { title: "서버 기간이 곧 끝나요", body: `"${s.name}" 서버가 <t:${Math.floor(s.expiresAt.getTime() / 1000)}:R> 끝나요.${auto}`, link: s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`, linkLabel: "연장하기", tone: "warn" });
     // 만료 예정 메일은 끌 수 있다 (만료 · 삭제 직전 메일은 데이터가 걸려 있어서 늘 보낸다)
     if (wantsMail(owner, "expiry")) await sendMail(owner.email, "서버 만료 예정", `"${s.name}" 서버가 ${s.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 에 만료됩니다.${auto}${button(appUrl(s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`), auto ? "서버 보기" : "갱신하기")}`).catch(() => undefined);
   }
@@ -120,6 +123,7 @@ every("metrics", 60_000, async () => {
         const r = await ops.resources(s);
         await db.insert(t.resourceSamples).values({ serverId: s.id, cpu: r.cpuPercent, memoryMb: r.memoryMb, diskMb: r.diskMb, netRxKb: r.netRxBytes / 1024, netTxKb: r.netTxBytes / 1024 });
         await checkServer(s, r.state).catch(() => undefined);
+        if (r.state === "running") void resourceAlert(s, r).catch(() => undefined);
         const prev = lastState.get(s.id);
         lastState.set(s.id, r.state);
         if (prev === "running" && r.state === "offline" && !s.maintenance) {
@@ -141,6 +145,29 @@ every("metrics", 60_000, async () => {
   });
   await Promise.all(workers);
 });
+
+// ── 리소스 알림: CPU · RAM · 디스크가 10분 넘게 거의 다 차면 주인에게 (종류마다 6시간에 한 번) ──
+const hot = new Map<string, number>();
+async function resourceAlert(s: typeof t.servers.$inferSelect, r: { cpuPercent: number; memoryMb: number; memoryLimitMb: number; diskMb: number; diskLimitMb: number }) {
+  const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, s.planId), columns: { cpuPercent: true } });
+  const cpuMax = (s.poolId ? 0 : plan?.cpuPercent ?? 0) + s.extraCpuPercent;
+  const checks: [string, boolean, string][] = [
+    ["cpu", cpuMax > 0 && r.cpuPercent >= cpuMax * 0.95, `CPU 를 거의 다 쓰고 있어요 (${Math.round(r.cpuPercent)}%). 렉이 생길 수 있어요.`],
+    ["ram", r.memoryLimitMb > 0 && r.memoryMb >= r.memoryLimitMb * 0.95, `RAM 이 거의 찼어요 (${Math.round(r.memoryMb)} / ${r.memoryLimitMb}MB). 서버가 꺼질 수 있어요.`],
+    ["disk", r.diskLimitMb > 0 && r.diskMb >= r.diskLimitMb * 0.9, `저장공간이 거의 찼어요 (${(r.diskMb / 1024).toFixed(1)} / ${(r.diskLimitMb / 1024).toFixed(0)}GB). 내 서버 화면에서 무료로 늘릴 수 있어요.`],
+  ];
+  for (const [kind, over, text] of checks) {
+    const k = `${s.id}:${kind}`;
+    if (!over) { hot.delete(k); continue; }
+    const n = (hot.get(k) ?? 0) + 1; hot.set(k, n);
+    // 디스크는 바로, CPU · RAM 은 10분 이어질 때
+    if (kind !== "disk" && n < 10) continue;
+    const slot = Math.floor(Date.now() / (6 * 3600_000));
+    if (!(await db.insert(t.discordRewardKeys).values({ key: `res-alert:${k}:${slot}` }).onConflictDoNothing().returning()).length) continue;
+    await logActivity({ serverId: s.id, action: `resource.${kind}_high` });
+    void dmUser(s.ownerId, { title: `${s.name} · ${kind === "cpu" ? "CPU" : kind === "ram" ? "RAM" : "저장공간"} 부족`, body: `${text}\n자주 그러면 더 큰 요금제로 올려 보세요.`, link: `/servers/${s.id}`, linkLabel: "서버 열기", tone: "warn" });
+  }
+}
 
 // ── Bedrock 접속(Geyser) 준비: 설치 끝 → 플러그인 받기 → 첫 실행 뒤 설정 고치기 ──
 every("bedrock", 60_000, async () => {

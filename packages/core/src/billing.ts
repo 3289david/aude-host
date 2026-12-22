@@ -243,8 +243,17 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
     throw e;
   }
   const [done] = await db.update(t.orders).set({ status: "FULFILLED", fulfilledAt: new Date() }).where(eq(t.orders.id, order.id)).returning();
+  // 디스코드 DM: 결제 완료 · 서비스 생성 완료
+  const sid = done?.payload.serverId;
+  void import("./discord").then((m) => m.dmUser(order.userId, {
+    title: sid ? "서버를 만들었어요" : "결제를 확인했어요",
+    body: `${ORDER_LABEL[order.type] ?? order.type} · ${order.amountKrw.toLocaleString()}원${sid ? "\n설치가 끝나면 바로 켤 수 있어요." : ""}`,
+    link: sid ? `/servers/${sid}` : `/orders/${order.id}`, linkLabel: sid ? "서버 열기" : "주문 보기", tone: "ok",
+  })).catch(() => undefined);
   return done!;
 }
+
+const ORDER_LABEL: Partial<Record<OrderType, string>> = { NEW_SERVER: "새 서버", RENEWAL: "서버 연장", UPGRADE: "업그레이드", POOL: "새 서버", POOL_RENEWAL: "서버 연장", POOL_UPGRADE: "업그레이드", POINT_CHARGE: "포인트 충전", DOMAIN: "도메인" };
 
 export async function cancelOrder(orderId: string, userId: string) {
   const [o] = await db

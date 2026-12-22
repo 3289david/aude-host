@@ -3,6 +3,7 @@
 import { db, t, eq } from "@aude/db";
 import { sendMail, button, escapeHtml as esc } from "./mail";
 import { appUrl, accountsUrl, domainUrl } from "./env";
+import { dmUser } from "./discord";
 
 type User = { id: string; email: string; name: string; deletedAt?: Date | null; mailPrefs?: Partial<Record<MailKind, boolean>> | null };
 /** 사용자가 끌 수 있는 메일 종류. 결제 · 보안 · 비밀번호 · 탈퇴 메일은 끌 수 없다 */
@@ -16,10 +17,12 @@ export async function once(key: string): Promise<boolean> {
   return !!row;
 }
 
-async function send(u: User, subject: string, html: string, inbox?: { title: string; body: string }, kind?: MailKind) {
+async function send(u: User, subject: string, html: string, inbox?: { title: string; body: string }, kind?: MailKind, dm = true) {
   if (u.deletedAt || u.email.endsWith("@deleted.invalid")) return;
   // 받은 알림함에는 늘 남기고, 메일은 끈 종류면 보내지 않는다
   if (inbox) await db.insert(t.userMessages).values({ userId: u.id, title: inbox.title, body: inbox.body }).catch(() => undefined);
+  // 디스코드를 연동했으면 DM 으로도 (메일의 첫 버튼을 그대로)
+  if (dm) void dmUser(u.id, { title: inbox?.title ?? subject, body: inbox?.body ?? subject, link: /href="([^"]+)"/.exec(html)?.[1]?.replace(/&amp;/g, "&") });
   if (kind && !wantsMail(u, kind)) return;
   await sendMail(u.email, subject, html).catch((e) => console.error("[mail]", subject, e instanceof Error ? e.message : e));
 }
@@ -73,7 +76,7 @@ export const notices = {
     (info.fix ? p(`<b>이렇게 해 보세요</b><br>${esc(info.fix).replace(/\n/g, "<br>")}`) : "") +
     p('<span style="color:#77756d;font-size:12px">AI 설명은 틀릴 수 있어요. 서버 화면의 콘솔에서 로그를 직접 확인할 수 있어요. 이 메일은 서버 설정에서 끌 수 있어요.</span>') +
     button(appUrl(`/servers/${info.serverId}`), "서버 열기"),
-    { title: "서버 멈춤", body: `"${info.name}" 서버가 멈췄어요. ${info.summary}` }),
+    { title: "서버 멈춤", body: `"${info.name}" 서버가 멈췄어요. ${info.summary}` }, undefined, false),
 
   rewardCoupon: (u: User, info: { title: string; percent: number; code: string; days: number }) => send(u, `${info.title} 쿠폰을 드렸어요`,
     p(`${esc(info.title)} 이벤트에 참여해 주셔서 고마워요. 유료 서버 ${info.percent}% 할인 쿠폰을 드렸어요.`) +

@@ -14,7 +14,7 @@ export const CHANNELS: BroadcastChannel[] = ["inbox", "email", "sms", "discord",
 const ONCE = new Set<BroadcastChannel>(["discord", "banner"]);
 const perUser = (chs: BroadcastChannel[]) => chs.filter((c) => !ONCE.has(c));
 const BATCH = 100;
-type Draft = { title: string; body: string; channels: BroadcastChannel[]; audience: BroadcastAudience; ad: boolean };
+type Draft = { title: string; body: string; channels: BroadcastChannel[]; audience: BroadcastAudience; ad: boolean; /** 예약: 이 시각에 보낸다 */ sendAt?: Date | null };
 type Who = { id: string; email: string; phoneEnc: string | null };
 
 /** 받을 회원 조건 */
@@ -90,10 +90,13 @@ export async function createBroadcast(adminId: string, d: Draft) {
   const [r] = people ? await db.select({ n: count() }).from(t.users).where(audienceWhere(audience, d.ad)) : [{ n: 0 }];
   if (people && !r?.n) throw new Error("받을 회원이 없어요.");
   const draft = { ...d, title: d.title.trim().slice(0, 120), body: d.body.trim().slice(0, 5000) };
+  const later = d.sendAt && d.sendAt.getTime() > Date.now() + 30_000 ? d.sendAt : null;
+  if (later && later.getTime() > Date.now() + 60 * 86400_000) throw new Error("예약은 60일 안으로 해 주세요.");
   const counts: Record<string, number> = {};
-  await postOnce(draft, counts);
-  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: draft.title, body: draft.body, channels: d.channels, audience, ad: d.ad, total: r?.n ?? 0, counts,
-    ...(people ? {} : { status: "DONE" as const, finishedAt: new Date() }) }).returning();
+  // 예약이면 그 시각에 워커가 올린다
+  if (!later) await postOnce(draft, counts);
+  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: draft.title, body: draft.body, channels: d.channels, audience, ad: d.ad, total: r?.n ?? 0, counts, sendAt: later,
+    ...(people || later ? {} : { status: "DONE" as const, finishedAt: new Date() }) }).returning();
   return row!;
 }
 /** 보내기 전에 나에게만 (디스코드 공지 · 배너는 테스트에서 빼요) */
@@ -111,12 +114,19 @@ export const listBroadcasts = () => db.select().from(t.broadcasts).orderBy(desc(
 const LEASE_MS = 3 * 60_000;
 /** 보내는 중인 안내마다 다음 100명. 웹(보내기 직후)과 워커가 함께 불러도 한 곳만 보낸다 */
 export async function runBroadcasts() {
-  for (const { id } of await db.select({ id: t.broadcasts.id }).from(t.broadcasts).where(eq(t.broadcasts.status, "SENDING"))) {
+  for (const { id } of await db.select({ id: t.broadcasts.id }).from(t.broadcasts).where(and(eq(t.broadcasts.status, "SENDING"), or(isNull(t.broadcasts.sendAt), lt(t.broadcasts.sendAt, new Date()))))) {
     // 이 안내를 잠깐 맡는다 (다른 곳이 맡고 있으면 건너뛴다)
     const [b] = await db.update(t.broadcasts).set({ leaseUntil: new Date(Date.now() + LEASE_MS) })
       .where(and(eq(t.broadcasts.id, id), eq(t.broadcasts.status, "SENDING"), or(isNull(t.broadcasts.leaseUntil), lt(t.broadcasts.leaseUntil, new Date())))).returning();
     if (!b) continue;
     try {
+      // 예약한 디스코드 공지 · 배너는 처음 맡았을 때 한 번 올린다
+      const once = b.channels.filter((c) => ONCE.has(c));
+      if (once.length && !once.some((c) => b.counts[`${c}.sent`] || b.counts[`${c}.fail`])) {
+        const tally = { ...b.counts }; await postOnce(b, tally); b.counts = tally;
+        await db.update(t.broadcasts).set({ counts: tally }).where(eq(t.broadcasts.id, b.id));
+      }
+      if (!perUser(b.channels).length) { await db.update(t.broadcasts).set({ status: "DONE", finishedAt: new Date() }).where(eq(t.broadcasts.id, b.id)); continue; }
       const people = await db.select({ id: t.users.id, email: t.users.email, phoneEnc: t.users.phoneEnc }).from(t.users)
         .where(and(audienceWhere(b.audience, b.ad), b.cursor ? gt(t.users.id, b.cursor) : undefined)).orderBy(t.users.id).limit(BATCH);
       const tally: Record<string, number> = { ...b.counts };

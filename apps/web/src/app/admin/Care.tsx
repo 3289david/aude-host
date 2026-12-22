@@ -6,14 +6,14 @@ import { Button, Card, Input, Select, Textarea, Field, Table, Loading, useApi, u
 
 type Channel = "inbox" | "email" | "sms" | "discord" | "banner";
 type Kind = "all" | "servers" | "paid" | "emails";
-type Bc = { id: string; title: string; body: string; channels: Channel[]; audience: { kind: Kind; emails?: string[] }; ad: boolean; status: "SENDING" | "DONE" | "CANCELED"; total: number; done: number; counts: Record<string, number>; createdAt: string; finishedAt: string | null };
+type Bc = { id: string; sendAt: string | null; title: string; body: string; channels: Channel[]; audience: { kind: Kind; emails?: string[] }; ad: boolean; status: "SENDING" | "DONE" | "CANCELED"; total: number; done: number; counts: Record<string, number>; createdAt: string; finishedAt: string | null };
 type Preview = { members: number; withPhone: number; smsReady: boolean };
 
 const CH: Record<Channel, string> = { inbox: "알림함", email: "이메일", sms: "문자", discord: "디스코드 공지", banner: "사이트 배너" };
 /** 사람마다가 아니라 한 번만 올리는 곳 */
 const ONCE: Channel[] = ["discord", "banner"];
 const KIND: Record<Kind, string> = { all: "모든 회원", servers: "서버를 쓰는 회원", paid: "결제한 적 있는 회원", emails: "이메일로 직접 고르기" };
-const STATUS: Record<Bc["status"], [string, "ok" | "warn" | "muted"]> = { SENDING: ["보내는 중", "warn"], DONE: ["다 보냄", "ok"], CANCELED: ["취소함", "muted"] };
+const STATUS: Record<Bc["status"] | "LATER", [string, "ok" | "warn" | "muted"]> = { LATER: ["예약", "muted"], SENDING: ["보내는 중", "warn"], DONE: ["다 보냄", "ok"], CANCELED: ["취소함", "muted"] };
 
 function result(b: Bc) {
   return b.channels.map((c) => {
@@ -37,9 +37,9 @@ export function Broadcasts() {
         KIND[b.audience.kind],
         `${b.done.toLocaleString()} / ${b.total.toLocaleString()}`,
         <span key="r" className="text-xs text-muted">{result(b)}</span>,
-        <Badge key="s" tone={STATUS[b.status][1]}>{STATUS[b.status][0]}</Badge>,
-        dt(b.createdAt),
-        b.status === "SENDING" ? <button key="c" className="text-xs text-bad" onClick={async () => { if (await ask.confirm("남은 사람에게 보내지 않을까요?")) void run("cancel", async () => { await api("/api/admin/broadcasts", { body: { do: "cancel", id: b.id } }); await list.reload(); }, "멈췄어요."); }}>멈추기</button> : null,
+        (() => { const k = b.status === "SENDING" && b.sendAt && new Date(b.sendAt) > new Date() ? "LATER" : b.status; return <Badge key="s" tone={STATUS[k][1]}>{STATUS[k][0]}</Badge>; })(),
+        b.sendAt && new Date(b.sendAt) > new Date() ? `${dt(b.sendAt)} 예약` : dt(b.createdAt),
+        b.status === "SENDING" ? <button key="c" className="text-xs text-bad" onClick={async () => { if (await ask.confirm(b.sendAt && new Date(b.sendAt) > new Date() ? "예약을 취소할까요?" : "남은 사람에게 보내지 않을까요?")) void run("cancel", async () => { await api("/api/admin/broadcasts", { body: { do: "cancel", id: b.id } }); await list.reload(); }, "멈췄어요."); }}>멈추기</button> : null,
       ])} />}
       <Compose open={open} onClose={() => setOpen(false)} onSent={() => { setOpen(false); void list.reload(); }} />
       <Modal open={!!view} onClose={() => setView(null)} title={view?.title ?? ""}>
@@ -54,7 +54,7 @@ export function Broadcasts() {
 }
 
 function Compose({ open, onClose, onSent }: { open: boolean; onClose: () => void; onSent: () => void }) {
-  const [f, setF] = useState({ title: "", body: "", ad: false, kind: "all" as Kind, emails: "" });
+  const [f, setF] = useState({ title: "", body: "", ad: false, kind: "all" as Kind, emails: "", at: "" });
   const [ch, setCh] = useState<Channel[]>(["inbox", "email"]);
   const [pv, setPv] = useState<Preview | null>(null);
   const { busy, run } = useAction();
@@ -67,14 +67,16 @@ function Compose({ open, onClose, onSent }: { open: boolean; onClose: () => void
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, open]);
-  const draft = { title: f.title, body: f.body, channels: ch, audience, ad: f.ad };
+  const sendAt = f.at ? new Date(f.at).toISOString() : null;
+  const draft = { title: f.title, body: f.body, channels: ch, audience, ad: f.ad, sendAt };
   const flip = (c: Channel) => setCh((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]));
   const people = ch.some((c) => !ONCE.includes(c));
   const send = async () => {
     const where = ch.map((c) => CH[c]).join(" · ");
-    if (!(await ask.confirm(people ? `${(pv?.members ?? 0).toLocaleString()}명에게 ${where}로 보낼까요? 보내기 시작하면 되돌릴 수 없어요.` : `${where}에 올릴까요?`))) return;
-    const r = await run("send", () => api("/api/admin/broadcasts", { body: { do: "send", ...draft } }), "보내기 시작했어요.");
-    if (r) { setF({ title: "", body: "", ad: false, kind: "all", emails: "" }); onSent(); }
+    const when = f.at ? `${new Date(f.at).toLocaleString("ko-KR")}에 ` : "";
+    if (!(await ask.confirm(people ? `${when}${(pv?.members ?? 0).toLocaleString()}명에게 ${where}로 보낼까요?${f.at ? " 예약은 보내기 전에 멈출 수 있어요." : " 보내기 시작하면 되돌릴 수 없어요."}` : `${when}${where}에 올릴까요?`))) return;
+    const r = await run("send", () => api("/api/admin/broadcasts", { body: { do: "send", ...draft } }), f.at ? "예약했어요." : "보내기 시작했어요.");
+    if (r) { setF({ title: "", body: "", ad: false, kind: "all", emails: "", at: "" }); onSent(); }
   };
   return (
     <Modal open={open} onClose={onClose} title="새 안내">
@@ -88,13 +90,14 @@ function Compose({ open, onClose, onSent }: { open: boolean; onClose: () => void
         </Field>
         {people && <Field label="받는 사람"><Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Kind })}>{(Object.keys(KIND) as Kind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</Select></Field>}
         {people && f.kind === "emails" && <Field label="이메일 (줄마다 또는 쉼표로)"><Textarea rows={4} value={f.emails} onChange={(e) => setF({ ...f, emails: e.target.value })} /></Field>}
+        <Field label="예약 (비우면 바로)"><Input type="datetime-local" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} /></Field>
         <Toggle checked={f.ad} onChange={(v) => setF({ ...f, ad: v })} label="광고 · 이벤트 소식 (광고 받기에 동의한 회원에게만, 제목에 (광고)를 붙여요)" />
         <div className="rounded-xl bg-white/[0.04] px-4 py-3 text-sm">
           {!people ? "디스코드 공지 채널과 사이트 위쪽 배너(7일)에 한 번만 올라가요." : !pv ? "받는 사람을 세는 중이에요." : <>회원 <b>{pv.members.toLocaleString()}명</b>{ch.includes("sms") && <> · 문자는 번호가 있는 {pv.withPhone.toLocaleString()}명에게만 가요{!pv.smsReady && <span className="text-bad"> (문자 발송 설정이 아직 없어요)</span>}</>}</>}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="subtle" loading={busy === "test"} onClick={() => run("test", () => api("/api/admin/broadcasts", { body: { do: "test", ...draft } }), "나에게 보냈어요.")}>나에게 테스트</Button>
-          <Button loading={busy === "send"} disabled={!ch.length || (people && !pv?.members)} onClick={() => void send()}>보내기</Button>
+          <Button loading={busy === "send"} disabled={!ch.length || (people && !pv?.members)} onClick={() => void send()}>{f.at ? "예약하기" : "보내기"}</Button>
         </div>
       </div>
     </Modal>

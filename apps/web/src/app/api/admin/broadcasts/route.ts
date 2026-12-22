@@ -4,7 +4,7 @@ import { logActivity } from "@aude/core/activity";
 import { route, requireAdminArea, body, bad, rateLimit } from "@/lib/http";
 
 const Audience = z.object({ kind: z.enum(["all", "servers", "paid", "emails"]), emails: z.array(z.string().max(320)).max(5000).optional() });
-const Draft = z.object({ title: z.string().max(120), body: z.string().max(5000), channels: z.array(z.enum(["inbox", "email", "sms", "discord", "banner"])).min(1).max(5), audience: Audience, ad: z.boolean() });
+const Draft = z.object({ title: z.string().max(120), body: z.string().max(5000), channels: z.array(z.enum(["inbox", "email", "sms", "discord", "banner"])).min(1).max(5), audience: Audience, ad: z.boolean(), sendAt: z.string().datetime({ offset: true }).nullable().optional() });
 const wrap = async <T,>(fn: () => Promise<T>) => { try { return await fn(); } catch (e) { throw bad(e instanceof Error ? e.message : "실패했어요."); } };
 
 /** 보낸 안내 목록 */
@@ -20,9 +20,9 @@ export const POST = route(async (req) => {
   ]));
   if (b.do === "preview") return previewAudience(b.audience, b.ad);
   if (b.do === "cancel") { await cancelBroadcast(b.id); await logActivity({ userId: admin.id, action: "admin.broadcast.cancel", meta: { id: b.id } }); return { ok: true }; }
-  if (b.do === "test") { await rateLimit(`bc-test:${admin.id}`, 20, 3600); return wrap(() => testBroadcast(admin, b)); }
+  if (b.do === "test") { await rateLimit(`bc-test:${admin.id}`, 20, 3600); return wrap(() => testBroadcast(admin, { ...b, sendAt: null })); }
   await rateLimit(`bc-send:${admin.id}`, 10, 3600);
-  const row = await wrap(() => createBroadcast(admin.id, b));
+  const row = await wrap(() => createBroadcast(admin.id, { ...b, sendAt: b.sendAt ? new Date(b.sendAt) : null }));
   await logActivity({ userId: admin.id, action: "admin.broadcast.send", meta: { id: row.id, title: row.title, channels: row.channels, audience: row.audience.kind, total: row.total, ad: row.ad } });
   // 워커를 기다리지 않고 첫 묶음을 바로 보낸다
   void runBroadcasts().catch((e) => console.error("[broadcast]", e));

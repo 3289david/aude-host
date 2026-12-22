@@ -247,7 +247,11 @@ async function autoAttack(evs: NonNullable<AgentReport["events"]>, bans: NonNull
     if (!p) continue;
     const was = autoAttackActive(p.settings);
     await db.update(t.shieldPolicies).set({ settings: { ...p.settings, autoAttackUntil: new Date(Date.now() + ATTACK_MS).toISOString() } }).where(eq(t.shieldPolicies.serverId, serverId));
-    if (!was) await db.insert(t.shieldEvents).values({ serverId, kind: "attack_start", count: x.hits, detail: { auto: true, bans: x.bans } as never });
+    if (!was) {
+      await db.insert(t.shieldEvents).values({ serverId, kind: "attack_start", count: x.hits, detail: { auto: true, bans: x.bans } as never });
+      const sv = await db.query.servers.findFirst({ where: eq(t.servers.id, serverId), columns: { name: true, ownerId: true } });
+      if (sv) void import("./discord").then((m) => m.dmUser(sv.ownerId, { title: `${sv.name} 에 공격이 들어오고 있어요`, body: "자동으로 막고 있어요. 따로 할 일은 없어요.", link: `/servers/${serverId}?tab=shield`, linkLabel: "보호 보기", tone: "warn" })).catch(() => undefined);
+    }
   }
 }
 
