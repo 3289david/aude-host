@@ -56,10 +56,10 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
   const here = SITES[id], own = id === "domains" || id === "business" || id === "docs";
   const L = (k: Parameters<typeof tr>[1]) => tr(locale, k);
   // 위 메뉴는 5개까지 보이고, 나머지는 넓은 화면과 ☰ 메뉴에
-  const pubNav = id === "domains" ? [{ href: "/#features", label: "기능" }, { href: "/#connect", label: "연결 방법" }, { href: "/#faq", label: "자주 묻는 질문" }, { href: docsUrl("/domains"), label: "가이드" }, { href: appUrl("/support"), label: "고객지원" }]
+  const pubNav = id === "domains" ? [{ href: "/#features", label: "기능" }, { href: "/#connect", label: "연결 방법" }, { href: "/#faq", label: "자주 묻는 질문" }, { href: docsUrl("/domains"), label: "가이드" }]
     : id === "business" ? [{ href: "/#features", label: "기능" }, { href: "/#identity", label: "서비스 로그인" }, { href: "/#contact", label: "도입 문의" }, { href: docsUrl("/workspaces"), label: "가이드" }]
     : id === "docs" ? [{ href: "/", label: "사용 가이드" }, { href: "/faq", label: "자주 묻는 질문" }, { href: docsUrl("/api"), label: "API" }]
-    : [{ href: "/ai", label: "Audest AI" }, { href: "/shield", label: "Audefend" }, { href: "/about/storage", label: "S3 Storage" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }, { href: "/blog", label: "블로그" }, { href: "/support", label: "고객지원" }];
+    : [{ href: "/ai", label: "Audest AI" }, { href: "/shield", label: "Audefend" }, { href: "/about/storage", label: "S3 Storage" }, { href: "/pricing", label: "요금제" }, { href: "/showcase", label: "서버 둘러보기" }, { href: "/tools", label: "무료 도구" }, { href: docsUrl("/"), label: "가이드" }, { href: "/reviews", label: "후기" }, { href: "/blog", label: "블로그" }];
   const actions = <HeaderActions accountHref={where.split ? accountsUrl("/account") : "/account"} logoutHref={id === "servers" ? where.home : here.landing()} loginNext={where.split ? here.url(here.home) : here.home} user={user ? { name: user.name, points: user.points, verified: !!user.emailVerifiedAt, avatar: user.avatar } : null} locale={locale} labels={{ login: L("nav.login"), register: L("nav.register"), logout: L("nav.logout"), account: L("nav.account") }} />;
 
   const login = (p: "login" | "register") => accountsUrl(`/${p}${id === "domains" || id === "business" ? `?next=${encodeURIComponent(here.url(here.home))}` : ""}`);
