@@ -78,7 +78,6 @@ export default async function Home() {
               </div>
             ))}
           </div>
-          <p className="reveal mt-4 text-sm text-white/55">마크 서버 1개, 또는 봇 · 웹 같은 작은 서버 2개(512MB). 정적 웹사이트는 따로 무료예요.</p>
           <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
             <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">유료 서버 보기 →</Link>

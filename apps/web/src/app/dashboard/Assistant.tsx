@@ -17,7 +17,7 @@ const DOING: Record<string, string> = { list_servers: "서버 목록", server_st
 const NEXT: Record<string, string[]> = {
   server_status: ["최근 로그 보여 줘", "다시 시작해 줘"], recent_logs: ["무엇이 문제인지 알려 줘", "다시 시작해 줘"], power_server: ["상태 확인해 줘"],
   send_command: ["최근 로그 보여 줘"], create_backup: ["상태 확인해 줘"], list_servers: ["상태 알려 줘"], dns_records: ["레코드 하나 더해 줘"], add_dns_record: ["DNS 다시 보여 줘"], list_domains: ["DNS 보여 줘"],
-  list_plans: ["무료로 만들어 줘", "제일 싼 걸로 해 줘"], search_domain: ["이걸로 사 줘"], account_summary: ["포인트 충전할래"], create_free_server: ["상태 확인해 줘"], order_server: ["상태 확인해 줘"], buy_domain: ["서버에 이어 줘"],
+  list_plans: ["무료로 만들어 줘", "제일 싼 걸로 해 줘"], search_domain: ["이걸로 사 줘"], account_summary: ["포인트 충전할래", "디스코드 연동할래"], list_orders: ["결제 안 한 주문 취소해 줘"], list_backups: ["제일 최근 걸로 되돌려 줘"], create_free_website: ["파일 올리는 법 알려 줘"], add_domain: ["서버에 이어 줘"], upgrade_server: ["상태 확인해 줘"], renew_server: ["자동 연장 켜 줘"], create_free_server: ["상태 확인해 줘"], order_server: ["상태 확인해 줘"], buy_domain: ["서버에 이어 줘"],
 };
 const newId = () => Math.random().toString(36).slice(2, 10);
 const when = (t: number) => { const d = (Date.now() - t) / 60_000; return d < 1 ? "방금" : d < 60 ? `${Math.floor(d)}분 전` : d < 1440 ? `${Math.floor(d / 60)}시간 전` : `${Math.floor(d / 1440)}일 전`; };
@@ -103,7 +103,7 @@ export function Assistant({ name }: { name?: string } = {}) {
   const base: Idea[] = useMemo(() => {
     const s = (servers.data ?? [])[0], z = (zones.data ?? [])[0];
     if (!servers.data) return [];
-    if (!s) return [{ text: "무료 마크 서버를 만들고 싶어요" }, { text: "서버 요금이 궁금해요" }, { text: "디스코드 봇을 올리고 싶어요" }];
+    if (!s) return [{ text: "무료 마크 서버 만들어 줘" }, { text: "디스코드 봇 서버 만들어 줘" }, { text: "내 계정 상태 알려 줘" }];
     const si: Item = { kind: "server", id: s.id, name: s.name };
     return [
       { text: `'${s.name}' 상태 어때?`, attach: [si] },

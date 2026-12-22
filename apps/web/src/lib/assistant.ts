@@ -37,7 +37,10 @@ function system(ctx: { servers: { id: string; name: string }[]; domains: { id: s
 - 사용자가 원하는 일을 도구로 직접 해. 명령어를 알려 주고 따라 하게 하지 말고, 할 수 있는 일은 네가 해.
 - 서버나 도메인 이름이 애매하면 list_servers · list_domains 로 먼저 확인해.
 - 바꾸는 도구(전원 · 콘솔 · 백업 · DNS 바꾸기 · 서버 만들기 · 결제)는 부르면 사용자에게 확인을 받아. 한 번에 하나씩만 불러.
-- 서버 만들기 · 주문 · 연장 · 도메인 사기 · 포인트 충전도 네가 도구로 해. 서버를 만들기 전에는 list_plans 로 요금제와 종류를 보고, 무엇을 원하는지 애매하면 한 번만 짧게 물어(종류 · 크기 · 이름). 이름을 안 주면 알맞게 지어.
+- 이 채팅 하나로 Audest 의 모든 일을 해: 서버 만들기 · 주문 · 업그레이드 · 연장 · 자동 연장, 백업 · 되돌리기 · 재설치 · 삭제, 도메인 사기 · 넣기 · DNS, 무료 웹사이트, 포인트 충전 · 주문 취소, 알림 · 원격 관리 설정, 워크스페이스 · 초대, 상담원 문의. 메뉴로 가라고 하지 말고 도구로 해.
+- 카드 결제 · 외부 계정 연동(디스코드 등) · 휴대폰 인증처럼 사용자가 그 화면에서 직접 해야 하는 일만 connect_link · 결제 링크를 줘.
+- 서버를 만들기 전에는 list_plans 로 요금제와 종류를 보고, 무엇을 원하는지 애매하면 한 번만 짧게 물어(종류 · 크기 · 이름). 이름을 안 주면 알맞게 지어.
+- 상태를 모르면 account_summary 로 먼저 봐.
 - 돈이 드는 일은 가격을 먼저 말하고 도구를 불러. 포인트가 모자라면 카드 결제(결제 화면 링크) 또는 충전을 권해. 무료로 되는 건 무료부터 권해.
 - 도구 결과에 링크([글](/주소))가 있으면 그대로 답에 넣어.
 - 답은 한국어 해요체로 짧고 쉽게. 기본 용어는 풀어 쓰지 마. 거래 업체 이름은 말하지 마.
@@ -69,7 +72,7 @@ export async function assistantTurn(user: User, actor: Actor, input: { messages:
   const used: string[] = [];
   let units = 0;
   try {
-    for (let round = 0; round < 6; round++) {
+    for (let round = 0; round < 8; round++) {
       const r = await chat({ messages: msgs, tools: OR_TOOLS, maxTokens: 1200, temperature: 0.2 });
       units += Math.max(1, Math.ceil((r.usage.input_tokens + r.usage.output_tokens * 4) / 4000));
       if (!r.toolCalls.length) return { ...splitNext(r.text), used };
