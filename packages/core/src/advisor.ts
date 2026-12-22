@@ -29,7 +29,7 @@ function system() {
 한국어 해요체로, 쉬운 말로. 도치법이나 명사로 끊는 문장 말고 평범한 완전한 문장으로 써.
 JSON 하나로만 답해:
 {"answer": "2~4문장 설명", "picks": [{"category": "MINECRAFT|DISCORD_BOT|APP|DATABASE", "memoryMb": 숫자, "free": true|false, "why": "한 문장"}], "tips": ["설치 · 설정 팁 0~3개"]}
-picks 는 1~3개. 무료 마인크래프트를 권하면 category MINECRAFT, memoryMb 4096, free true.
+picks 는 1~3개. 무료 마인크래프트를 권하면 category MINECRAFT, memoryMb 2048, free true.
 
 요금표 (30일 가격):
 ${priceTable()}`;
@@ -57,7 +57,7 @@ export async function advise(question: string, history: { role: "user" | "assist
     const tier = list.find((x) => x.memoryMb === want) ?? list.find((x) => x.memoryMb >= want) ?? list[list.length - 1]!;
     picks.push({
       category: kind.category, kind: kind.name, free,
-      memoryMb: free ? 4096 : tier.memoryMb, plan: free ? "무료" : tier.name, priceKrw: free ? 0 : tier.priceKrw,
+      memoryMb: free ? 2048 : tier.memoryMb, plan: free ? "무료" : tier.name, priceKrw: free ? 0 : tier.priceKrw,
       why: String((p as { why?: string }).why ?? "").slice(0, 200),
       href: free ? "/order?mode=free&line=MINECRAFT" : `/order?mode=pool&line=${kind.category}&ram=${tier.memoryMb / 1024}`,
     });

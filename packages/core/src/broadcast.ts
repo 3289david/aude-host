@@ -1,4 +1,5 @@
-// 관리자 안내 보내기: 알림함 · 이메일 · 문자를 한 번에.
+// 관리자 안내 보내기: 알림함 · 이메일 · 문자 · 디스코드 공지 · 사이트 배너를 한 번에.
+// 디스코드 공지와 사이트 배너는 사람마다가 아니라 한 번만 올린다 (만들 때 바로).
 // 만들면 바로 SENDING 이 되고, 워커가 30초마다 회원 100명씩 이어서 보낸다 (cursor 에 마지막 회원 ID).
 // 광고 · 이벤트(ad)는 광고 받기에 동의한 회원에게만 보내고, 제목 앞에 (광고) 와 수신 거부 방법을 붙인다.
 import { db, t, eq, and, or, gt, lt, inArray, isNull, sql, desc, count, type SQL } from "@aude/db";
@@ -6,8 +7,12 @@ import type { BroadcastAudience, BroadcastChannel } from "@aude/db/schema";
 import { sendMail, escapeHtml as esc } from "./mail";
 import { sendSms, openPhone, smsReady } from "./sms";
 import { accountsUrl, APP_NAME } from "./env";
+import { discord, getDiscordConfig } from "./discord";
 
-export const CHANNELS: BroadcastChannel[] = ["inbox", "email", "sms"];
+export const CHANNELS: BroadcastChannel[] = ["inbox", "email", "sms", "discord", "banner"];
+/** 한 번만 올리는 곳 */
+const ONCE = new Set<BroadcastChannel>(["discord", "banner"]);
+const perUser = (chs: BroadcastChannel[]) => chs.filter((c) => !ONCE.has(c));
 const BATCH = 100;
 type Draft = { title: string; body: string; channels: BroadcastChannel[]; audience: BroadcastAudience; ad: boolean };
 type Who = { id: string; email: string; phoneEnc: string | null };
@@ -30,6 +35,24 @@ function check(d: Draft) {
   if (d.channels.includes("sms") && !smsReady()) throw new Error("문자 발송 설정이 아직 없어요. 문자는 빼고 보내 주세요.");
 }
 
+/** 디스코드 공지 채널 (봇 설정의 announceChannelId) */
+async function announceChannel() {
+  const ch = process.env.DISCORD_BOT_TOKEN ? await getDiscordConfig("announceChannelId") : undefined;
+  if (!ch) throw new Error("디스코드 공지 채널이 정해지지 않았어요. 디스코드에서 /설정 단순화 를 하거나 디스코드 설정에 announceChannelId 를 넣어 주세요.");
+  return ch;
+}
+
+/** 디스코드 공지 · 사이트 배너: 한 번만 */
+async function postOnce(d: Draft, tally: Record<string, number>) {
+  for (const ch of d.channels.filter((c) => ONCE.has(c))) {
+    try {
+      if (ch === "discord") await discord.sendMessage(await announceChannel(), { embeds: [{ title: `📢 ${subjectOf(d)}`, description: d.body.slice(0, 4000), color: 0x8b6bff, timestamp: new Date().toISOString() }] });
+      else await db.insert(t.announcements).values({ message: `${d.title} · ${d.body.replace(/\s+/g, " ")}`.slice(0, 300), level: "info", active: true, endsAt: new Date(Date.now() + 7 * 86400_000) });
+      tally[`${ch}.sent`] = 1;
+    } catch (e) { tally[`${ch}.fail`] = 1; console.error("[broadcast]", ch, e instanceof Error ? e.message : e); }
+  }
+}
+
 /** 몇 명에게 가는지 (채널마다) */
 export async function previewAudience(audience: BroadcastAudience, ad: boolean) {
   const w = audienceWhere(audience, ad);
@@ -48,7 +71,7 @@ const smsText = (d: Pick<Draft, "title" | "body" | "ad">) => `${d.ad ? "(광고)
 /** 한 사람에게 채널마다 보낸다. 결과: 채널.sent / 채널.skip / 채널.fail */
 async function deliver(d: Draft, u: Who, tally: Record<string, number>) {
   const add = (k: string) => { tally[k] = (tally[k] ?? 0) + 1; };
-  for (const ch of d.channels) {
+  for (const ch of perUser(d.channels)) {
     try {
       if (ch === "inbox") await db.insert(t.userMessages).values({ userId: u.id, title: subjectOf(d), body: d.body });
       else if (ch === "email") await sendMail(u.email, subjectOf(d), mailHtml(d));
@@ -61,13 +84,19 @@ async function deliver(d: Draft, u: Who, tally: Record<string, number>) {
 // ───── 관리자 ─────
 export async function createBroadcast(adminId: string, d: Draft) {
   check(d);
+  if (d.channels.includes("discord")) await announceChannel();
   const audience: BroadcastAudience = d.audience.kind === "emails" ? { kind: "emails", emails: cleanEmails(d.audience.emails ?? []) } : { kind: d.audience.kind };
-  const [r] = await db.select({ n: count() }).from(t.users).where(audienceWhere(audience, d.ad));
-  if (!r?.n) throw new Error("받을 회원이 없어요.");
-  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: d.title.trim().slice(0, 120), body: d.body.trim().slice(0, 5000), channels: d.channels, audience, ad: d.ad, total: r.n }).returning();
+  const people = perUser(d.channels).length > 0;
+  const [r] = people ? await db.select({ n: count() }).from(t.users).where(audienceWhere(audience, d.ad)) : [{ n: 0 }];
+  if (people && !r?.n) throw new Error("받을 회원이 없어요.");
+  const draft = { ...d, title: d.title.trim().slice(0, 120), body: d.body.trim().slice(0, 5000) };
+  const counts: Record<string, number> = {};
+  await postOnce(draft, counts);
+  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: draft.title, body: draft.body, channels: d.channels, audience, ad: d.ad, total: r?.n ?? 0, counts,
+    ...(people ? {} : { status: "DONE" as const, finishedAt: new Date() }) }).returning();
   return row!;
 }
-/** 보내기 전에 나에게만 */
+/** 보내기 전에 나에게만 (디스코드 공지 · 배너는 테스트에서 빼요) */
 export async function testBroadcast(admin: { id: string; email: string }, d: Draft) {
   check(d);
   const u = await db.query.users.findFirst({ where: eq(t.users.id, admin.id), columns: { id: true, email: true, phoneEnc: true } });

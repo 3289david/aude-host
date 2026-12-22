@@ -1618,9 +1618,9 @@ export const ddnsHosts = pgTable("ddns_hosts", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (tb) => [index("ddns_hosts_zone").on(tb.zoneId)]);
 
-/** 관리자가 보내는 안내 (알림함 · 이메일 · 문자). 워커가 조금씩 나눠 보낸다 */
+/** 관리자가 보내는 안내 (알림함 · 이메일 · 문자 · 디스코드 공지 · 사이트 배너). 사람마다 가는 것은 워커가 조금씩 나눠 보낸다 */
 export type BroadcastAudience = { kind: "all" | "servers" | "paid" | "emails"; emails?: string[] };
-export type BroadcastChannel = "inbox" | "email" | "sms";
+export type BroadcastChannel = "inbox" | "email" | "sms" | "discord" | "banner";
 export const broadcasts = pgTable("broadcasts", {
   id: id(), createdBy: text("created_by"), title: text("title").notNull(), body: text("body").notNull(),
   channels: text("channels").array().$type<BroadcastChannel[]>().notNull().default([]),

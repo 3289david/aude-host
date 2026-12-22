@@ -1,6 +1,6 @@
 import {
   SlashCommandBuilder, ButtonStyle, StringSelectMenuBuilder, ActionRowBuilder, PermissionFlagsBits, ChannelType,
-  type ChatInputCommandInteraction, type AutocompleteInteraction, type ButtonInteraction, type TextChannel, type Guild, type MessageActionRowComponentBuilder,
+  type ChatInputCommandInteraction, type AutocompleteInteraction, type ButtonInteraction, type TextChannel, type MessageActionRowComponentBuilder,
 } from "discord.js";
 import { db, t, eq, and, ne, inArray, gt, lte, or, isNull, asc } from "@aude/db";
 import { ops, extendServer, getServerAccess, can, appUrl, logActivity, FREE_PERIOD_DAYS, onlinePlayers, serversFor } from "@aude/core";
@@ -11,12 +11,16 @@ import { summarize } from "./moderation";
 import { nodePanel, statsPanel, linktreePanel, rulesPanel } from "./panels";
 import { handleGuildCommand, serverFor } from "./guilds";
 import { gate, runCommand, showLogs, makeBackup, findProblem } from "./manage";
+import { handleHelpdesk, guideAutocomplete, guidePanel, simplifyChannels } from "./helpdesk";
 
 /** 서버 고르기. 이 디스코드에 서버가 하나만 이어져 있으면 생략해도 돼요 */
 const serverOpt = (b: SlashCommandBuilder) => b.addStringOption((o) => o.setName("서버").setDescription("서버 (이 디스코드에 하나만 이어져 있으면 생략)").setRequired(false).setAutocomplete(true));
 
 export const GLOBAL_COMMANDS = [
   new SlashCommandBuilder().setName("도움말").setDescription("명령어 안내"),
+  new SlashCommandBuilder().setName("물어보기").setDescription("궁금한 것을 물어보면 AI 가 바로 답해요").addStringOption((o) => o.setName("질문").setDescription("예: 무료 서버는 어떻게 만들어요?").setRequired(true).setMaxLength(1500)),
+  new SlashCommandBuilder().setName("상담").setDescription("어떤 서버가 맞는지 AI 가 골라 줘요").addStringOption((o) => o.setName("내용").setDescription("예: 친구 10명이랑 모드 마크 하고 싶어요").setRequired(true).setMaxLength(1000)),
+  new SlashCommandBuilder().setName("가이드").setDescription("사용 가이드 찾기").addStringOption((o) => o.setName("주제").setDescription("찾을 내용").setAutocomplete(true)),
   new SlashCommandBuilder().setName("요금제").setDescription("가격 보기"),
   new SlashCommandBuilder().setName("이벤트").setDescription("진행 중인 이벤트"),
   new SlashCommandBuilder().setName("문의").setDescription("문의하는 방법"),
@@ -61,10 +65,12 @@ export const HOME_COMMANDS = [
   new SlashCommandBuilder().setName("패널").setDescription("관리자: 패널 게시").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption((o) => o.setName("종류").setDescription("패널 종류").setRequired(true).addChoices(
       { name: "문의", value: "ticket" }, { name: "노드 상태", value: "node" }, { name: "통계", value: "stats" }, { name: "링크트리", value: "linktree" },
-      { name: "규칙", value: "rules" }, { name: "요금제", value: "plans" }, { name: "연동", value: "link" }, { name: "환영", value: "welcome" },
+      { name: "규칙", value: "rules" }, { name: "요금제", value: "plans" }, { name: "연동", value: "link" }, { name: "환영", value: "welcome" }, { name: "안내", value: "guide" },
     )),
+  new SlashCommandBuilder().setName("공지").setDescription("운영진: 공지 채널에 공지 올리기").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((o) => o.setName("알림").setDescription("멤버에게 알림 보내기").addChoices({ name: "알림 없음", value: "none" }, { name: "@here (접속한 사람)", value: "here" }, { name: "@everyone (모두)", value: "everyone" })),
   new SlashCommandBuilder().setName("설정").setDescription("관리자: 봇 채널 자동 생성").setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addSubcommand((s) => s.setName("채널생성").setDescription("로그 · 문의 · 패널 채널을 만들고 설정에 저장"))
+    .addSubcommand((s) => s.setName("단순화").setDescription("공지 · 안내 · 질문 · 상태 채널만 남기고, 로그는 하나로").addBooleanOption((o) => o.setName("예전채널지우기").setDescription("봇이 예전에 만든 채널을 지워요")))
     .addSubcommand((s) => s.setName("설문게시").setDescription("진행 중인 설문을 이 채널에 게시")),
 ];
 
@@ -76,6 +82,7 @@ async function myServers(discordId: string) {
 }
 
 export async function autocomplete(i: AutocompleteInteraction) {
+  if (i.commandName === "가이드") return guideAutocomplete(i);
   const q = i.options.getFocused().toLowerCase();
   const { servers } = await myServers(i.user.id);
   const linked = i.guildId ? new Set((await db.select({ id: t.discordGuildLinks.serverId }).from(t.discordGuildLinks).where(eq(t.discordGuildLinks.guildId, i.guildId))).map((x) => x.id)) : new Set<string>();
@@ -121,6 +128,7 @@ export const welcomeCard = () => card({
 
 export async function handleCommand(i: ChatInputCommandInteraction) {
   if (await handleGuildCommand(i)) return;
+  if (await handleHelpdesk(i)) return;
   const name = i.commandName;
   switch (name) {
     case "도움말":
@@ -128,6 +136,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
         title: "명령어",
         thumb: voxel("sites"),
         items: [
+          { text: "### 궁금하면\n`/물어보기` `/상담` `/가이드`" },
           { text: "### 서버\n`/서버목록` `/서버상태` `/접속자` `/서버시작` `/서버정지` `/서버재시작` `/서버갱신` `/서버관리`" },
           { text: "### 관리\n`/콘솔` `/로그` `/백업` `/문제찾기`\n-# 결과는 나에게만 보여요." },
           { text: "### 내 디스코드에서\n`/초대` `/연결` `/채팅연동` `/op역할` `/닉네임` `/화이트리스트링크` `/지도`" },
@@ -258,6 +267,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
       else if (kind === "link") await ch.send(linkCard());
       else if (kind === "plans") await ch.send(await plansCard());
       else if (kind === "welcome") { await setCfg("welcomeChannelId", ch.id); await ch.send(welcomeCard()); }
+      else if (kind === "guide") { await setCfg("guideChannelId", ch.id); await db.delete(t.discordConfig).where(eq(t.discordConfig.key, "guideMessageId")); await guidePanel(i.client); }
       else {
         const keyMap: Record<string, [string, string, (c: typeof i.client) => Promise<void>]> = { node: ["nodePanelChannelId", "nodePanelMessageId", nodePanel], stats: ["statsChannelId", "statsMessageId", statsPanel], linktree: ["linktreeChannelId", "linktreeMessageId", linktreePanel], rules: ["rulesChannelId", "rulesMessageId", rulesPanel] };
         const [chKey, msgKey, fn] = keyMap[kind]!;
@@ -277,7 +287,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
         return i.reply(eph(note(`✅ 설문 ${sv.length}개를 게시했어요.`, "ok")));
       }
       await i.deferReply(eph({ flags: 0 }));
-      return i.editReply(await provisionChannels(i.guild!));
+      return i.editReply(await simplifyChannels(i.guild!, i.options.getBoolean("예전채널지우기") ?? false));
     }
   }
 }
@@ -341,35 +351,4 @@ export async function refreshStatus(i: ButtonInteraction, serverId: string) {
   if (!access) return i.reply(eph(note("서버를 찾을 수 없어요.", "bad")));
   await i.deferUpdate();
   await i.editReply(await statusCard(access.server));
-}
-
-/** 채널 자동 프로비저닝 */
-async function provisionChannels(guild: Guild): Promise<V2> {
-  const cat = await guild.channels.create({ name: "Audest", type: ChannelType.GuildCategory });
-  const staffOnly = [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }];
-  const make = (n: string, priv = false) => guild.channels.create({ name: n, type: ChannelType.GuildText, parent: cat.id, permissionOverwrites: priv ? staffOnly : undefined });
-  const ticketCat = await guild.channels.create({ name: "문의", type: ChannelType.GuildCategory });
-  const created: Record<string, string> = {
-    ticketCategoryId: ticketCat.id,
-    welcomeChannelId: (await make("환영")).id,
-    nodePanelChannelId: (await make("노드-상태")).id,
-    statsChannelId: (await make("통계")).id,
-    linktreeChannelId: (await make("링크")).id,
-    rulesChannelId: (await make("규칙")).id,
-    serverLogChannelId: (await make("서버-로그", true)).id,
-    paymentLogChannelId: (await make("결제-로그", true)).id,
-    errorLogChannelId: (await make("오류-로그", true)).id,
-    adminLogChannelId: (await make("관리-로그", true)).id,
-    modLogChannelId: (await make("모더레이션-로그", true)).id,
-    crashWatchChannelId: (await make("크래시-감시", true)).id,
-  };
-  const lobby = await guild.channels.create({ name: "➕ 음성방 만들기", type: ChannelType.GuildVoice, parent: cat.id });
-  created.tempVoiceLobbyId = lobby.id;
-  for (const [k, v] of Object.entries(created)) await setCfg(k, v);
-  return card({
-    title: `채널 ${Object.keys(created).length}개를 만들었어요`,
-    body: "노드 상태 · 통계 · 링크 · 규칙 패널은 몇 분 안에 자동으로 올라가요.\n문의 패널은 원하는 채널에서 `/패널 문의` 로 올려 주세요.",
-    tone: "ok",
-    buttons: [linkBtn("디스코드 설정", appUrl("/admin#discordConfig"))],
-  });
 }

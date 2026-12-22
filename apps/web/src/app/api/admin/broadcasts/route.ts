@@ -4,7 +4,7 @@ import { logActivity } from "@aude/core/activity";
 import { route, requireAdminArea, body, bad, rateLimit } from "@/lib/http";
 
 const Audience = z.object({ kind: z.enum(["all", "servers", "paid", "emails"]), emails: z.array(z.string().max(320)).max(5000).optional() });
-const Draft = z.object({ title: z.string().max(120), body: z.string().max(5000), channels: z.array(z.enum(["inbox", "email", "sms"])).min(1).max(3), audience: Audience, ad: z.boolean() });
+const Draft = z.object({ title: z.string().max(120), body: z.string().max(5000), channels: z.array(z.enum(["inbox", "email", "sms", "discord", "banner"])).min(1).max(5), audience: Audience, ad: z.boolean() });
 const wrap = async <T,>(fn: () => Promise<T>) => { try { return await fn(); } catch (e) { throw bad(e instanceof Error ? e.message : "실패했어요."); } };
 
 /** 보낸 안내 목록 */

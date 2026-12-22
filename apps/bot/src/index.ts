@@ -10,6 +10,7 @@ import { openTicket, ticketAction } from "./tickets";
 import { onTempVoice, smartRename } from "./voice";
 import { nodePanel, statsPanel, linktreePanel, rulesPanel, crashWatch } from "./panels";
 import { linkedUser, cfg, card, note, eph, linkBtn, voxel } from "./util";
+import { onAskChannel, onAnnounceModal, guidePanel } from "./helpdesk";
 
 const client = new Client({
   intents: [
@@ -34,6 +35,7 @@ client.once(Events.ClientReady, async (c) => {
   loop("statsPanel", 5 * 60_000, () => statsPanel(c));
   loop("linktree", 10 * 60_000, () => linktreePanel(c));
   loop("rules", 10 * 60_000, () => rulesPanel(c));
+  loop("guide", 10 * 60_000, () => guidePanel(c));
   loop("crashWatch", 30_000, () => crashWatch(c));
   loop("smartRename", 5 * 60_000, () => smartRename(c));
   // 초대한 디스코드들: 상태 패널 · 채팅 연동 · OP 역할
@@ -66,6 +68,8 @@ client.on(Events.GuildMemberAdd, (m) => void safe("welcome", async () => {
 client.on(Events.MessageCreate, (m) => void safe("message", async () => {
   // 검수는 Audest 디스코드에서만. 초대한 디스코드는 채팅 연동만
   if (isHome(m.guild) && (await moderate(m))) return;
+  // 질문 채널에 쓴 글은 AI 가 바로 답한다
+  if (isHome(m.guild) && (await onAskChannel(m))) return;
   await chatToGame(m);
 }));
 // 역할이 바뀌면 그 디스코드에 이어진 서버의 OP 를 다시 맞춘다
@@ -78,6 +82,7 @@ client.on(Events.GuildAuditLogEntryCreate, (e, g) => { if (isHome(g)) void safe(
 client.on(Events.InteractionCreate, (i) => void safe("interaction", async () => {
   if (i.isAutocomplete()) return autocomplete(i);
   if (i.isChatInputCommand()) return handleCommand(i);
+  if (i.isModalSubmit() && i.customId.startsWith("announce:")) return onAnnounceModal(i);
   if (i.isModalSubmit() && i.customId.startsWith("srvcmd:")) return runCommand(i, i.customId.slice(7), i.fields.getTextInputValue("cmd"));
   if (i.isButton()) {
     const [kind, a, b] = i.customId.split(":");

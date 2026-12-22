@@ -1,8 +1,9 @@
 // 대시보드 AI 채팅: "마크 서버 켜 줘", "play.내도메인 을 서버에 이어 줘" 처럼 말하면 AI 가 도구로 바로 해 준다.
-// 보는 일(목록 · 상태 · 로그 · DNS 보기)은 바로 하고, 바꾸는 일(전원 · 콘솔 · 백업 · DNS 바꾸기)은 사용자에게 예 · 아니오를 받고 한다.
+// 보는 일(목록 · 상태 · 로그 · DNS · 요금제 보기)은 바로 하고, 바꾸는 일(전원 · 콘솔 · 백업 · DNS · 서버 만들기 · 결제)은 사용자에게 예 · 아니오를 받고 한다.
 import { chat, llmReady, type OrMessage, type OrTool } from "@aude/core/llm";
 import { assertAiQuota, recordAiUse } from "@aude/core/ai";
-import { TOOLS, CONFIRM_TOOLS, callTool, type Actor } from "@/lib/mcp";
+import { TOOLS, CONFIRM_TOOLS as SERVER_CONFIRM, callTool as callServerTool, type Actor } from "@/lib/mcp";
+import { SHOP_TOOLS, SHOP_CONFIRM, isShopTool, callShopTool, shopSummary } from "@/lib/commerce";
 import { db, t, inArray } from "@aude/db";
 import { serversOf } from "@aude/core/phoneIvr";
 import { listZones } from "@aude/core/zones";
@@ -12,12 +13,16 @@ export type ChatMsg = { role: "user" | "assistant"; content: string };
 export type Pending = { tool: string; args: Record<string, unknown>; summary: string };
 export type Turn = { reply: string; pending?: Pending; used?: string[]; /** AI 가 고른 다음에 할 말 (사용자가 누르면 그대로 보낸다) */ next?: string[] };
 
-const OR_TOOLS: OrTool[] = TOOLS.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.inputSchema as unknown as Record<string, unknown> } }));
+const OR_TOOLS: OrTool[] = [...TOOLS, ...SHOP_TOOLS].map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.inputSchema as unknown as Record<string, unknown> } }));
 const LABEL: Record<string, string> = { power_server: "전원", send_command: "콘솔 명령", create_backup: "백업", add_dns_record: "DNS 레코드 더하기", delete_dns_record: "DNS 레코드 지우기" };
 const POWER: Record<string, string> = { start: "켜기", stop: "끄기", restart: "다시 시작", kill: "강제 종료" };
 
+const CONFIRM_TOOLS = new Set([...SERVER_CONFIRM, ...SHOP_CONFIRM]);
+const callTool = (user: User, actor: Actor, name: string, args: Record<string, unknown>) => (isShopTool(name) ? callShopTool(user, actor, name, args) : callServerTool(user, actor, name, args));
+
 /** 확인 카드에 보일 한 줄 */
-function summary(tool: string, a: Record<string, unknown>) {
+async function summary(user: User, tool: string, a: Record<string, unknown>) {
+  if (isShopTool(tool)) return shopSummary(user, tool, a);
   const sv = String(a.server ?? ""), dm = String(a.domain ?? "");
   if (tool === "power_server") return `'${sv}' 서버 ${POWER[String(a.action)] ?? a.action}`;
   if (tool === "send_command") return `'${sv}' 콘솔에 \`${String(a.command ?? "").slice(0, 80)}\` 보내기`;
@@ -31,9 +36,12 @@ function system(ctx: { servers: { id: string; name: string }[]; domains: { id: s
   return `너는 Audest 호스팅의 서버 관리 도우미야. 사용자는 대부분 청소년이고, 마인크래프트 · 디스코드 봇 · 웹사이트 서버를 써.
 - 사용자가 원하는 일을 도구로 직접 해. 명령어를 알려 주고 따라 하게 하지 말고, 할 수 있는 일은 네가 해.
 - 서버나 도메인 이름이 애매하면 list_servers · list_domains 로 먼저 확인해.
-- 바꾸는 도구(전원 · 콘솔 · 백업 · DNS 바꾸기)는 부르면 사용자에게 확인을 받아. 한 번에 하나씩만 불러.
+- 바꾸는 도구(전원 · 콘솔 · 백업 · DNS 바꾸기 · 서버 만들기 · 결제)는 부르면 사용자에게 확인을 받아. 한 번에 하나씩만 불러.
+- 서버 만들기 · 주문 · 연장 · 도메인 사기 · 포인트 충전도 네가 도구로 해. 서버를 만들기 전에는 list_plans 로 요금제와 종류를 보고, 무엇을 원하는지 애매하면 한 번만 짧게 물어(종류 · 크기 · 이름). 이름을 안 주면 알맞게 지어.
+- 돈이 드는 일은 가격을 먼저 말하고 도구를 불러. 포인트가 모자라면 카드 결제(결제 화면 링크) 또는 충전을 권해. 무료로 되는 건 무료부터 권해.
+- 도구 결과에 링크([글](/주소))가 있으면 그대로 답에 넣어.
 - 답은 한국어 해요체로 짧고 쉽게. 기본 용어는 풀어 쓰지 마. 거래 업체 이름은 말하지 마.
-- 도구로 할 수 없는 일(결제 · 구매 · 계정 설정)은 어느 메뉴에서 하는지 한 줄로 알려 줘.
+- 도구로 할 수 없는 일(비밀번호 · 계정 설정 · 환불)은 어느 메뉴에서 하는지 한 줄로 알려 줘. 카드 번호 같은 결제 정보는 채팅으로 받지 마.
 - 답의 맨 끝 줄에 사용자가 이어서 말할 만한 것 2~3개를 이렇게 붙여: NEXT: 최근 로그 보여 줘 | 다시 시작해 줘
   사용자가 그대로 보낼 짧은 말(15자 안팎)로, 지금 상황에 맞는 것만. 할 게 없으면 NEXT 줄을 빼.
 ${ctx.servers.length ? `- 사용자가 붙인 서버: ${ctx.servers.map((x) => `${x.name} (id: ${x.id})`).join(", ")}. 서버를 따로 말하지 않으면 이 서버들 얘기야.\n` : ""}${ctx.domains.length ? `- 사용자가 붙인 도메인: ${ctx.domains.map((x) => `${x.name} (id: ${x.id})`).join(", ")}. 도메인을 따로 말하지 않으면 이 도메인들 얘기야.\n` : ""}${ctx.servers.length && ctx.domains.length ? "- 서버와 도메인을 같이 붙였으면 둘을 잇는 일(도메인에 서버 주소 넣기 등)일 수 있어. server_status 로 서버 주소를 보고 DNS 를 맞춰.\n" : ""}`;
@@ -71,7 +79,7 @@ export async function assistantTurn(user: User, actor: Actor, input: { messages:
         try { args = JSON.parse(c.function.arguments || "{}"); } catch { /* 빈 값 */ }
         if (CONFIRM_TOOLS.has(c.function.name)) {
           // 바꾸는 일은 여기서 멈추고 사용자에게 묻는다
-          return { reply: splitNext(r.text).reply.replace(/^무엇을 도와드릴까요\?$/, "") || "이렇게 할까요?", pending: { tool: c.function.name, args, summary: summary(c.function.name, args) }, used };
+          return { reply: splitNext(r.text).reply.replace(/^무엇을 도와드릴까요\?$/, "") || "이렇게 할까요?", pending: { tool: c.function.name, args, summary: await summary(user, c.function.name, args) }, used };
         }
         used.push(c.function.name);
         const out = await callTool(user, actor, c.function.name, args).catch((e) => `오류: ${e instanceof Error ? e.message : "실패했어요."}`);
