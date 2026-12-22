@@ -111,12 +111,14 @@ export async function guideAutocomplete(i: AutocompleteInteraction) {
 }
 
 // ───── 공지 ─────
-export async function postAnnouncement(client: Client, a: { title: string; body: string; link?: string | null; ping?: "everyone" | "here" | "none" }, fallback?: TextChannel | null) {
+export async function postAnnouncement(client: Client, a: { title: string; body: string; link?: string | null; ping?: "everyone" | "here" | "role" | "none" }, fallback?: TextChannel | null) {
   const id = await cfg("announceChannelId");
   const ch = (id ? await client.channels.fetch(id).catch(() => null) : null) as TextChannel | null ?? fallback ?? null;
   if (!ch?.isTextBased()) throw new Error("공지 채널이 없어요. `/설정 단순화` 로 채널을 만들어 주세요.");
   const msg = card({ title: `📢 ${a.title}`, body: a.body, tone: "brand", buttons: a.link && /^https?:\/\//.test(a.link) ? [linkBtn("자세히 보기", a.link)] : undefined });
-  if (a.ping && a.ping !== "none") await ch.send({ content: `@${a.ping}`, allowedMentions: { parse: ["everyone"] } });
+  const role = a.ping === "role" ? await cfg("announceRoleId") : null;
+  if (role) await ch.send({ content: `<@&${role}>`, allowedMentions: { roles: [role] } });
+  else if (a.ping === "everyone" || a.ping === "here") await ch.send({ content: `@${a.ping}`, allowedMentions: { parse: ["everyone"] } });
   const m = await ch.send(msg);
   // 공지 채널(뉴스 채널)이면 팔로우한 서버에도 퍼진다
   if ((ch.type as ChannelType) === ChannelType.GuildAnnouncement) await m.crosspost().catch(() => undefined);
@@ -125,7 +127,7 @@ export async function postAnnouncement(client: Client, a: { title: string; body:
 
 export async function onAnnounceModal(i: ModalSubmitInteraction) {
   if (!(await isStaff(i.guild?.members.cache.get(i.user.id)))) return i.reply(eph(note("운영진만 쓸 수 있어요.", "bad")));
-  const ping = i.customId.split(":")[1] as "everyone" | "here" | "none";
+  const ping = i.customId.split(":")[1] as "everyone" | "here" | "role" | "none";
   try {
     const ch = await postAnnouncement(i.client, { title: i.fields.getTextInputValue("title"), body: i.fields.getTextInputValue("body"), link: i.fields.getTextInputValue("link") || null, ping }, i.channel as TextChannel);
     return i.reply(eph(note(`✅ <#${ch.id}> 에 공지를 올렸어요.`, "ok")));
@@ -166,7 +168,7 @@ export async function guidePanel(client: Client) {
 
 // ───── 채널 단순화: 공지 · 안내 · 질문 · 상태 + 문의, 운영진 로그 하나 ─────
 /** 예전에 봇이 만든 채널 (설정에 저장된 것) */
-const OLD_KEYS = ["guideChannelId", "askChannelId", "welcomeChannelId", "nodePanelChannelId", "statsChannelId", "linktreeChannelId", "rulesChannelId", "serverLogChannelId", "paymentLogChannelId", "errorLogChannelId", "adminLogChannelId", "modLogChannelId", "crashWatchChannelId"];
+const OLD_KEYS = ["guideChannelId", "askChannelId", "showcaseChannelId", "loungeChannelId", "welcomeChannelId", "nodePanelChannelId", "statsChannelId", "linktreeChannelId", "rulesChannelId", "serverLogChannelId", "paymentLogChannelId", "errorLogChannelId", "adminLogChannelId", "modLogChannelId", "crashWatchChannelId"];
 const LOG_KEYS = ["serverLogChannelId", "paymentLogChannelId", "errorLogChannelId", "adminLogChannelId", "modLogChannelId", "crashWatchChannelId"];
 
 export async function simplifyChannels(guild: Guild, removeOld: boolean): Promise<V2> {
@@ -183,13 +185,18 @@ export async function simplifyChannels(guild: Guild, removeOld: boolean): Promis
   const guide = await text("📖안내", readOnly);
   const ask = await text("💬질문");
   const status = await text("🟢상태", readOnly);
+  const show = await text("🎨자랑");
+  // 고객 전용: 서버를 쓰는 사람에게 자동으로 "고객" 역할을 준다
+  let customerRole = await cfg("customerRoleId");
+  if (!customerRole || !guild.roles.cache.has(customerRole)) customerRole = (await guild.roles.create({ name: "고객", reason: "고객 전용 채널" })).id;
+  const lounge = await text("💎고객-라운지", [{ id: everyone, deny: [PermissionFlagsBits.ViewChannel] }, { id: customerRole, allow: [PermissionFlagsBits.ViewChannel] }, { id: guild.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }] as never);
   const ticketCat = await guild.channels.create({ name: "문의", type: ChannelType.GuildCategory });
   const staffCat = await guild.channels.create({ name: "운영진", type: ChannelType.GuildCategory, permissionOverwrites: staffOnly });
   const logs = await guild.channels.create({ name: "운영-로그", type: ChannelType.GuildText, parent: staffCat.id, permissionOverwrites: staffOnly });
 
   const set: Record<string, string> = {
     announceChannelId: announce.id, guideChannelId: guide.id, askChannelId: ask.id, welcomeChannelId: ask.id,
-    nodePanelChannelId: status.id, statsChannelId: status.id, ticketCategoryId: ticketCat.id,
+    nodePanelChannelId: status.id, statsChannelId: status.id, ticketCategoryId: ticketCat.id, showcaseChannelId: show.id, customerRoleId: customerRole, loungeChannelId: lounge.id,
     ...Object.fromEntries(LOG_KEYS.map((k) => [k, logs.id])),
   };
   for (const [k, v] of Object.entries(set)) await setCfg(k, v);
@@ -220,6 +227,8 @@ export async function simplifyChannels(guild: Guild, removeOld: boolean): Promis
       `<#${guide.id}> 시작하기 · 규칙 · 링크 · 문의 버튼이 한 곳에`,
       `<#${ask.id}> 글을 쓰면 AI 가 바로 답해요`,
       `<#${status.id}> 노드 상태와 통계`,
+      `<#${show.id}> \`/자랑\` 으로 내 서버 · 프로젝트 공유`,
+      `<#${lounge.id}> 서버를 쓰는 고객만 보여요`,
       `<#${logs.id}> 운영진만 보는 로그 하나`,
       removeOld ? `예전 채널 ${removed}개를 지웠어요.` : old.size ? `예전 채널 ${old.size}개는 그대로 뒀어요. 지우려면 \`/설정 단순화 예전채널지우기:True\`` : "",
     ].filter(Boolean).join("\n"),

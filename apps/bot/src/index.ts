@@ -11,6 +11,8 @@ import { onTempVoice, smartRename } from "./voice";
 import { nodePanel, statsPanel, linktreePanel, rulesPanel, crashWatch } from "./panels";
 import { linkedUser, cfg, card, note, eph, linkBtn, voxel } from "./util";
 import { onAskChannel, onAnnounceModal, guidePanel } from "./helpdesk";
+import { onCustomerButton, onCustomerModal, triageTicketChannel } from "./customer";
+import { onChatScore, cacheInvites, onJoinInvite, onCommunityButton, onShowcaseModal, syncCustomerRoles, endGiveaways } from "./community";
 
 const client = new Client({
   intents: [
@@ -36,6 +38,9 @@ client.once(Events.ClientReady, async (c) => {
   loop("linktree", 10 * 60_000, () => linktreePanel(c));
   loop("rules", 10 * 60_000, () => rulesPanel(c));
   loop("guide", 10 * 60_000, () => guidePanel(c));
+  loop("customerRoles", 10 * 60_000, () => syncCustomerRoles(c));
+  loop("giveaways", 60_000, () => endGiveaways(c));
+  for (const g of c.guilds.cache.values()) if (isHome(g)) await cacheInvites(g);
   loop("crashWatch", 30_000, () => crashWatch(c));
   loop("smartRename", 5 * 60_000, () => smartRename(c));
   // 초대한 디스코드들: 상태 패널 · 채팅 연동 · OP 역할
@@ -45,8 +50,11 @@ client.once(Events.ClientReady, async (c) => {
 });
 
 // 새로 들어온 사람 환영 (welcomeChannelId 가 정해져 있을 때)
+client.on(Events.InviteCreate, (x) => { if (x.guild && isHome(x.guild as never)) void safe("invites", () => cacheInvites(x.guild as never)); });
+client.on(Events.InviteDelete, (x) => { if (x.guild && isHome(x.guild as never)) void safe("invites", () => cacheInvites(x.guild as never)); });
 client.on(Events.GuildMemberAdd, (m) => void safe("welcome", async () => {
   if (!isHome(m.guild)) return;
+  void safe("inviteReward", () => onJoinInvite(m));
   const chId = await cfg("welcomeChannelId");
   if (!chId || m.user.bot) return;
   const ch = (await m.guild.channels.fetch(chId).catch(() => null)) as TextChannel | null;
@@ -70,6 +78,14 @@ client.on(Events.MessageCreate, (m) => void safe("message", async () => {
   if (isHome(m.guild) && (await moderate(m))) return;
   // 질문 채널에 쓴 글은 AI 가 바로 답한다
   if (isHome(m.guild) && (await onAskChannel(m))) return;
+  if (isHome(m.guild) && !m.author.bot) {
+    void safe("chatScore", () => onChatScore(m));
+    // 문의 채널의 첫 고객 글로 분류 · 담당자 정하기
+    if ((m.channel as TextChannel).name?.startsWith("문의-")) {
+      const tk = await db.query.supportTickets.findFirst({ where: eq(t.supportTickets.discordChannelId, m.channelId) });
+      if (tk && !tk.category && (await linkedUser(m.author.id))?.id === tk.userId) void safe("triage", () => triageTicketChannel(m.channel as TextChannel, tk.id, m.content, m.guild!));
+    }
+  }
   await chatToGame(m);
 }));
 // 역할이 바뀌면 그 디스코드에 이어진 서버의 OP 를 다시 맞춘다
@@ -83,9 +99,13 @@ client.on(Events.InteractionCreate, (i) => void safe("interaction", async () => 
   if (i.isAutocomplete()) return autocomplete(i);
   if (i.isChatInputCommand()) return handleCommand(i);
   if (i.isModalSubmit() && i.customId.startsWith("announce:")) return onAnnounceModal(i);
+  if (i.isModalSubmit() && i.customId === "show") return onShowcaseModal(i);
+  if (i.isModalSubmit() && (await onCustomerModal(i))) return;
   if (i.isModalSubmit() && i.customId.startsWith("srvcmd:")) return runCommand(i, i.customId.slice(7), i.fields.getTextInputValue("cmd"));
   if (i.isButton()) {
-    const [kind, a, b] = i.customId.split(":");
+    const [kind, a, b, c4] = i.customId.split(":");
+    if (kind && a && b && (await onCustomerButton(i, kind, a, b, c4))) return;
+    if (kind === "cm" && a && b && (await onCommunityButton(i, a, b))) return;
     if (kind === "ticket" && a === "open") return openTicket(i);
     if (kind === "ticket" && a && b) return ticketAction(i, a, b);
     if (kind === "srv" && a === "refresh" && b) return refreshStatus(i, b);

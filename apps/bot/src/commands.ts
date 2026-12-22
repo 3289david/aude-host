@@ -12,15 +12,43 @@ import { nodePanel, statsPanel, linktreePanel, rulesPanel } from "./panels";
 import { handleGuildCommand, serverFor } from "./guilds";
 import { gate, runCommand, showLogs, makeBackup, findProblem } from "./manage";
 import { handleHelpdesk, guideAutocomplete, guidePanel, simplifyChannels } from "./helpdesk";
+import { handleCustomer, renewCard, REQUEST_KINDS } from "./customer";
+import { handleCommunity, startGiveaway } from "./community";
+import { handleAdmin } from "./admin";
 
 /** 서버 고르기. 이 디스코드에 서버가 하나만 이어져 있으면 생략해도 돼요 */
 const serverOpt = (b: SlashCommandBuilder) => b.addStringOption((o) => o.setName("서버").setDescription("서버 (이 디스코드에 하나만 이어져 있으면 생략)").setRequired(false).setAutocomplete(true));
+
+const req = (b: SlashCommandBuilder) => b.addStringOption((o) => o.setName("서버").setDescription("서버").setRequired(true).setAutocomplete(true));
+const KINDS = [{ name: "마인크래프트", value: "MINECRAFT" }, { name: "디스코드 봇", value: "DISCORD_BOT" }, { name: "앱 · 웹사이트", value: "APP" }, { name: "데이터베이스", value: "DATABASE" }];
 
 export const GLOBAL_COMMANDS = [
   new SlashCommandBuilder().setName("도움말").setDescription("명령어 안내"),
   new SlashCommandBuilder().setName("물어보기").setDescription("궁금한 것을 물어보면 AI 가 바로 답해요").addStringOption((o) => o.setName("질문").setDescription("예: 무료 서버는 어떻게 만들어요?").setRequired(true).setMaxLength(1500)),
   new SlashCommandBuilder().setName("상담").setDescription("어떤 서버가 맞는지 AI 가 골라 줘요").addStringOption((o) => o.setName("내용").setDescription("예: 친구 10명이랑 모드 마크 하고 싶어요").setRequired(true).setMaxLength(1000)),
   new SlashCommandBuilder().setName("가이드").setDescription("사용 가이드 찾기").addStringOption((o) => o.setName("주제").setDescription("찾을 내용").setAutocomplete(true)),
+  new SlashCommandBuilder().setName("ai").setDescription("하고 싶은 걸 말하면 AI 가 서버를 관리해요").addStringOption((o) => o.setName("할말").setDescription("예: 마크 서버 다시 켜 줘").setRequired(true).setMaxLength(500)),
+  new SlashCommandBuilder().setName("서버만들기").setDescription("무료 서버 만들기").addStringOption((o) => o.setName("종류").setDescription("서버 종류").setRequired(true).addChoices(...KINDS)).addStringOption((o) => o.setName("이름").setDescription("서버 이름").setMaxLength(60)),
+  req(new SlashCommandBuilder().setName("서버삭제").setDescription("서버 지우기 (되돌릴 수 없어요)")),
+  req(new SlashCommandBuilder().setName("주소").setDescription("접속 주소 · IP 보기")),
+  req(new SlashCommandBuilder().setName("비밀번호").setDescription("SFTP · SSH 비밀번호 새로 만들기")),
+  req(new SlashCommandBuilder().setName("재설치").setDescription("서버 다시 설치")),
+  req(new SlashCommandBuilder().setName("백업관리").setDescription("백업 되돌리기 · 받기")),
+  req(new SlashCommandBuilder().setName("사용량").setDescription("오늘 CPU · RAM · 저장공간 사용량")),
+  req(new SlashCommandBuilder().setName("리포트").setDescription("최근 30일 성능 리포트 · 업그레이드 추천")),
+  req(new SlashCommandBuilder().setName("장애이력").setDescription("최근 30일 장애 기록")),
+  req(new SlashCommandBuilder().setName("자동복구").setDescription("갑자기 꺼지면 자동으로 다시 켜기")).addBooleanOption((o) => o.setName("켜기").setDescription("켜기 / 끄기").setRequired(true)),
+  req(new SlashCommandBuilder().setName("자동백업").setDescription("하루 한 번 자동 백업")).addBooleanOption((o) => o.setName("켜기").setDescription("켜기 / 끄기").setRequired(true)),
+  new SlashCommandBuilder().setName("결제내역").setDescription("최근 결제 내역"),
+  new SlashCommandBuilder().setName("문의내역").setDescription("내 문의 진행 상황"),
+  new SlashCommandBuilder().setName("신청").setDescription("이전 · 업그레이드 · 환불 · 삭제 · 장애 신고 · 기술 지원")
+    .addStringOption((o) => o.setName("종류").setDescription("무엇을 신청할까요").setRequired(true).addChoices(...Object.entries(REQUEST_KINDS).map(([value, name]) => ({ name, value }))))
+    .addStringOption((o) => o.setName("서버").setDescription("관련 서버 (있으면)").setAutocomplete(true)),
+  new SlashCommandBuilder().setName("출석").setDescription("하루 한 번 출석하고 활동 점수 받기"),
+  new SlashCommandBuilder().setName("활동").setDescription("내 활동 점수 · 할인 쿠폰으로 바꾸기"),
+  new SlashCommandBuilder().setName("공지구독").setDescription("공지 알림 받기 / 끄기"),
+  new SlashCommandBuilder().setName("자랑").setDescription("내 서버 · 프로젝트 자랑하기"),
+  new SlashCommandBuilder().setName("추천").setDescription("친구 추천 링크"),
   new SlashCommandBuilder().setName("요금제").setDescription("가격 보기"),
   new SlashCommandBuilder().setName("이벤트").setDescription("진행 중인 이벤트"),
   new SlashCommandBuilder().setName("문의").setDescription("문의하는 방법"),
@@ -31,7 +59,7 @@ export const GLOBAL_COMMANDS = [
   serverOpt(new SlashCommandBuilder().setName("서버시작").setDescription("서버 켜기")),
   serverOpt(new SlashCommandBuilder().setName("서버정지").setDescription("서버 끄기")),
   serverOpt(new SlashCommandBuilder().setName("서버재시작").setDescription("서버 재시작")),
-  serverOpt(new SlashCommandBuilder().setName("서버갱신").setDescription("무료 서버 연장 / 유료 연장 안내")),
+  serverOpt(new SlashCommandBuilder().setName("서버갱신").setDescription("서버 기간 늘리기 (무료 · 포인트)")),
   serverOpt(new SlashCommandBuilder().setName("서버관리").setDescription("웹 관리 페이지 열기")),
   serverOpt(new SlashCommandBuilder().setName("콘솔").setDescription("콘솔에 명령 보내기").addStringOption((o) => o.setName("명령").setDescription("보낼 명령 (예: say 안녕하세요)").setRequired(true).setMaxLength(500)) as SlashCommandBuilder),
   serverOpt(new SlashCommandBuilder().setName("로그").setDescription("최근 콘솔 로그 보기")),
@@ -68,7 +96,21 @@ export const HOME_COMMANDS = [
       { name: "규칙", value: "rules" }, { name: "요금제", value: "plans" }, { name: "연동", value: "link" }, { name: "환영", value: "welcome" }, { name: "안내", value: "guide" },
     )),
   new SlashCommandBuilder().setName("공지").setDescription("운영진: 공지 채널에 공지 올리기").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addStringOption((o) => o.setName("알림").setDescription("멤버에게 알림 보내기").addChoices({ name: "알림 없음", value: "none" }, { name: "@here (접속한 사람)", value: "here" }, { name: "@everyone (모두)", value: "everyone" })),
+    .addStringOption((o) => o.setName("알림").setDescription("멤버에게 알림 보내기").addChoices({ name: "알림 없음", value: "none" }, { name: "공지 구독한 사람", value: "role" }, { name: "@here (접속한 사람)", value: "here" }, { name: "@everyone (모두)", value: "everyone" })),
+  new SlashCommandBuilder().setName("경품").setDescription("운영진: 경품 추첨 올리기").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((o) => o.setName("상품").setDescription("예: 마크 서버 30일").setRequired(true)).addIntegerOption((o) => o.setName("시간").setDescription("몇 시간 뒤 추첨").setMinValue(1).setMaxValue(336)).addIntegerOption((o) => o.setName("인원").setDescription("당첨 인원").setMinValue(1).setMaxValue(20)),
+  new SlashCommandBuilder().setName("고객").setDescription("운영진: 회원 조회").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).addStringOption((o) => o.setName("누구").setDescription("이메일 · 디스코드 멘션 · 회원 ID").setRequired(true)),
+  new SlashCommandBuilder().setName("관리").setDescription("운영진: 서버 원격 제어 · 정지 · 해제").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((o) => o.setName("서버").setDescription("서버 ID (앞 8자리도 돼요)").setRequired(true))
+    .addStringOption((o) => o.setName("동작").setDescription("할 일").setRequired(true).addChoices({ name: "상태", value: "status" }, { name: "켜기", value: "start" }, { name: "끄기", value: "stop" }, { name: "재시작", value: "restart" }, { name: "강제 종료", value: "kill" }, { name: "정지", value: "suspend" }, { name: "정지 해제", value: "unsuspend" }))
+    .addStringOption((o) => o.setName("이유").setDescription("정지 이유 (고객에게 DM 으로 가요)")),
+  new SlashCommandBuilder().setName("전체상태").setDescription("운영진: 전체 서버 · 노드 · 결제 · 이상 사용").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+  new SlashCommandBuilder().setName("쿠폰발급").setDescription("운영진: 할인 쿠폰 만들기").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addIntegerOption((o) => o.setName("할인").setDescription("할인율 (%)").setRequired(true).setMinValue(1).setMaxValue(100)).addIntegerOption((o) => o.setName("일수").setDescription("쓸 수 있는 날 (기본 30)").setMinValue(1).setMaxValue(365))
+    .addStringOption((o) => o.setName("누구").setDescription("한 사람에게만 (이메일 · 멘션)")).addIntegerOption((o) => o.setName("횟수").setDescription("여러 명이 쓸 수 있는 횟수").setMinValue(1).setMaxValue(10000)),
+  new SlashCommandBuilder().setName("장애알림").setDescription("운영진: 장애 공지 + 영향받는 고객에게 DM").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((o) => o.setName("내용").setDescription("무슨 일인지").setRequired(true).setMaxLength(1500)).addStringOption((o) => o.setName("노드").setDescription("영향받는 노드 이름")).addBooleanOption((o) => o.setName("복구").setDescription("해결됐다는 알림")),
+  new SlashCommandBuilder().setName("감사로그").setDescription("운영진: 최근 관리자 작업").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   new SlashCommandBuilder().setName("설정").setDescription("관리자: 봇 채널 자동 생성").setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addSubcommand((s) => s.setName("단순화").setDescription("공지 · 안내 · 질문 · 상태 채널만 남기고, 로그는 하나로").addBooleanOption((o) => o.setName("예전채널지우기").setDescription("봇이 예전에 만든 채널을 지워요")))
     .addSubcommand((s) => s.setName("설문게시").setDescription("진행 중인 설문을 이 채널에 게시")),
@@ -129,6 +171,10 @@ export const welcomeCard = () => card({
 export async function handleCommand(i: ChatInputCommandInteraction) {
   if (await handleGuildCommand(i)) return;
   if (await handleHelpdesk(i)) return;
+  if (await handleCustomer(i)) return;
+  if (await handleCommunity(i)) return;
+  if (await handleAdmin(i)) return;
+  if (i.commandName === "경품") return startGiveaway(i);
   const name = i.commandName;
   switch (name) {
     case "도움말":
@@ -136,7 +182,10 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
         title: "명령어",
         thumb: voxel("sites"),
         items: [
-          { text: "### 궁금하면\n`/물어보기` `/상담` `/가이드`" },
+          { text: "### 궁금하면\n`/물어보기` `/상담` `/가이드` `/ai`" },
+          { text: "### 서버 더\n`/서버만들기` `/주소` `/비밀번호` `/백업관리` `/사용량` `/리포트` `/장애이력` `/자동복구` `/자동백업` `/재설치` `/서버삭제`" },
+          { text: "### 결제 · 문의\n`/결제내역` `/신청` `/문의내역`" },
+          { text: "### 커뮤니티\n`/출석` `/활동` `/공지구독` `/자랑` `/추천`" },
           { text: "### 서버\n`/서버목록` `/서버상태` `/접속자` `/서버시작` `/서버정지` `/서버재시작` `/서버갱신` `/서버관리`" },
           { text: "### 관리\n`/콘솔` `/로그` `/백업` `/문제찾기`\n-# 결과는 나에게만 보여요." },
           { text: "### 내 디스코드에서\n`/초대` `/연결` `/채팅연동` `/op역할` `/닉네임` `/화이트리스트링크` `/지도`" },
@@ -234,11 +283,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
       }
       if (name === "서버갱신") {
         if (!can(access.role, "billing")) return i.reply(eph(note("연장할 권한이 없어요.", "bad")));
-        const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, s.planId) });
-        if (!plan?.isFree) return i.reply(eph(card({ title: "유료 서버 연장", body: "웹에서 결제하면 바로 연장돼요.", thumb: kindImg(s.category), buttons: [linkBtn("연장하기", `/servers/${s.id}`)] })));
-        if (s.expiresAt.getTime() - Date.now() > 2 * 86400_000) return i.reply(eph(note(`무료 연장은 만료 2일 전부터 할 수 있어요. (${ago(s.expiresAt)} 만료)`, "warn")));
-        await extendServer(s.id, FREE_PERIOD_DAYS, u.id, "discord-free-renew");
-        return i.reply(eph(note(`✅ **${s.name}** 을(를) ${FREE_PERIOD_DAYS}일 연장했어요.`, "ok")));
+        return renewCard(i, s, u.id);
       }
       return power(i, s.id, ({ 서버시작: "start", 서버정지: "stop", 서버재시작: "restart" } as const)[name]);
     }

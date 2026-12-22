@@ -2,7 +2,7 @@ import { workspaceServerIds, workspaceTarget } from "@aude/core/workspaces";
 import { workspaces, wsForNew } from "@/lib/ws";
 import { z } from "zod";
 import { db, t, eq, and, ne, inArray, desc } from "@aude/db";
-import { createFreeServer } from "@/lib/freeServer";
+import { createFreeServer } from "@aude/core/freeServer";
 import { route, requireVerifiedUser, requireUser, body } from "@/lib/http";
 
 /** ?ws=1 이면 지금 워크스페이스의 것만. 개인용에는 나에게 따로 공유된 서버도 보인다 */

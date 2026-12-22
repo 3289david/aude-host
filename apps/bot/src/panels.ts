@@ -2,6 +2,7 @@
 import { type Client, type TextChannel, ButtonStyle } from "discord.js";
 import { db, t, eq, and, ne, gt, count, inArray, asc } from "@aude/db";
 import { ptero } from "@aude/core";
+import { statusUrl } from "@aude/core/env";
 import { cfg, setCfg, card, linkBtn, btn, voxel, kindImg, ago, type V2, type Tone } from "./util";
 
 async function upsertPanel(client: Client, channelKey: string, msgKey: string, payload: V2) {
@@ -44,6 +45,7 @@ export async function nodePanel(client: Client) {
     thumb: voxel("vps"),
     items,
     tone,
+    buttons: [linkBtn("서비스 상태 페이지", statusUrl("/"))],
     footer: `${now()} 갱신 · 1분마다`,
   }));
 }

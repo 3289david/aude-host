@@ -8,7 +8,7 @@ import { extendServer, FREE_PERIOD_DAYS } from "@aude/core/provisioning";
 import { searchDomains, quoteDomains } from "@aude/core/registrar";
 import { workspaceTarget } from "@aude/core/workspaces";
 import { serversOf } from "@aude/core/phoneIvr";
-import { createFreeServer, freeUsage, SMALL_FREE } from "@/lib/freeServer";
+import { createFreeServer, freeUsage, SMALL_FREE } from "@aude/core/freeServer";
 import type { Actor } from "@/lib/mcp";
 
 type User = typeof t.users.$inferSelect;
