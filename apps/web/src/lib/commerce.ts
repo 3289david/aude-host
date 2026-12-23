@@ -13,6 +13,7 @@ import { createFreeSite, listFreeSites } from "@aude/core/freeSites";
 import { setAutoRenew } from "@aude/core/autoRenew";
 import { tiersFor } from "@aude/core/tiers";
 import { logActivity } from "@aude/core/activity";
+import { domainUrl } from "@aude/core/env";
 import { ops } from "@aude/core/serverOps";
 import { deleteServer } from "@aude/core/provisioning";
 import { createWorkspace, inviteMember, workspaceTarget } from "@aude/core/workspaces";
@@ -45,7 +46,7 @@ export const SHOP_TOOLS = [
   { name: "server_option", description: "서버 설정: auto_restart(갑자기 꺼지면 다시 켜기), auto_backup(하루 한 번 백업), rename(이름 바꾸기).", inputSchema: { type: "object", properties: { server, option: { type: "string", enum: ["auto_restart", "auto_backup", "rename"] }, on: { type: "boolean" }, name: { type: "string", maxLength: 60 } }, required: ["server", "option"] } },
   { name: "buy_domain", description: "도메인을 사요. search_domain 으로 먼저 확인해.", inputSchema: { type: "object", properties: { domain: { type: "string" }, years: { type: "integer", minimum: 1, maximum: 10 }, pay }, required: ["domain"] } },
   { name: "add_domain", description: "이미 가진 도메인(다른 곳에서 산 것)을 Audest 에 넣어요. 넣은 뒤 네임서버를 바꾸라고 안내해.", inputSchema: { type: "object", properties: { domain: { type: "string" } }, required: ["domain"] } },
-  { name: "create_free_website", description: "무료 정적 웹사이트(HTML 파일 올리는 곳)를 만들어요. 1명당 1개.", inputSchema: { type: "object", properties: { name: { type: "string", description: "주소에 쓸 이름 (영문 · 숫자 · -)" } }, required: ["name"] } },
+  { name: "create_free_website", description: "웹호스팅(무료, HTML 파일 올리는 정적 사이트)을 만들어요. 1명당 1개.", inputSchema: { type: "object", properties: { name: { type: "string", description: "주소에 쓸 이름 (영문 · 숫자 · -)" } }, required: ["name"] } },
   { name: "notification_settings", description: "알림 켜고 끄기: discord_dm(디스코드 DM 알림), expiry · support · events · marketing(메일).", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["discord_dm", "expiry", "support", "events", "marketing"] }, on: { type: "boolean" } }, required: ["kind", "on"] } },
   { name: "remote_channel", description: "다른 곳에서 서버 관리 켜고 끄기: sms(문자), telegram, discord, mcp(Claude · Cursor 같은 AI 도구).", inputSchema: { type: "object", properties: { channel: { type: "string", enum: ["sms", "telegram", "discord", "mcp"] }, on: { type: "boolean" } }, required: ["channel", "on"] } },
   { name: "cancel_order", description: "결제 기다리는 주문을 취소해요. order 는 list_orders 의 id.", inputSchema: { type: "object", properties: { order: { type: "string" } }, required: ["order"] } },
@@ -107,7 +108,7 @@ export async function shopSummary(user: User, tool: string, a: Record<string, un
       return `도메인 ${a.domain} ${years}년${total ? ` · ${won(total)}` : ""} · ${by}`;
     }
     case "add_domain": return `가진 도메인 ${a.domain} 을 Audest 에 넣기`;
-    case "create_free_website": return `무료 웹사이트 '${a.name}' 만들기`;
+    case "create_free_website": return `웹호스팅 사이트 '${a.name}' 만들기`;
     case "notification_settings": return `${a.kind === "discord_dm" ? "디스코드 DM 알림" : MAIL[a.kind as keyof typeof MAIL] ?? a.kind} ${a.on ? "켜기" : "끄기"}`;
     case "remote_channel": return `${({ sms: "문자", telegram: "텔레그램", discord: "디스코드", mcp: "AI 도구(MCP)" } as Record<string, string>)[String(a.channel)]}로 서버 관리 ${a.on ? "켜기" : "끄기"}`;
     case "cancel_order": return "결제 기다리는 주문 취소";
@@ -261,7 +262,7 @@ export async function callShopTool(user: User, actor: Actor, name: string, a: Re
     }
     case "create_free_website": {
       const s = await createFreeSite(me.id, { name: String(a.name ?? "") });
-      return `무료 웹사이트를 만들었어요: ${(s as { hostname?: string }).hostname ?? ""} 파일은 여기서 올려요: [웹사이트 열기](/web)`;
+      return `웹호스팅 사이트를 만들었어요: ${(s as { hostname?: string }).hostname ?? ""} 파일은 여기서 올려요: [웹호스팅 열기](${domainUrl("/domains/web")})`;
     }
     case "notification_settings": {
       const on = !!a.on, kind = String(a.kind);

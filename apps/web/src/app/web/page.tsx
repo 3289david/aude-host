@@ -1,11 +1,5 @@
 import { redirect } from "next/navigation";
-import { Shell } from "@/components/Shell";
-import { getUser } from "@/lib/session";
-import { backTo } from "@/lib/backTo";
-import { WebSites } from "./WebSites";
+import { domainUrl } from "@aude/core/env";
 
-export const metadata = { title: "무료 웹사이트" };
-export default async function Page() {
-  if (!(await getUser())) redirect(await backTo("/web"));
-  return <Shell><WebSites /></Shell>;
-}
+/** 예전 주소: 웹호스팅은 도메인 화면으로 옮겼다 */
+export default function Page() { redirect(domainUrl("/domains/web")); }

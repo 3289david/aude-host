@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { Button, Input, Loading, Toggle, Copy, useApi, useAction, ask } from "@/components/ui";
@@ -17,7 +16,7 @@ export function WebSites() {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <header>
-        <h1 className="text-3xl font-extrabold tracking-tight">무료 웹사이트</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">웹호스팅</h1>
         <p className="mt-2 text-muted">HTML · CSS · JS 로 만든 사이트를 무료로 올려요.</p>
       </header>
 
@@ -38,7 +37,7 @@ export function WebSites() {
           <div className="flex flex-wrap items-center gap-2"><a href={`https://${s.hostname}`} target="_blank" rel="noopener" className="min-w-0 truncate text-lg font-bold hover:text-accent">{s.hostname}</a><Copy text={`https://${s.hostname}`} /></div>
           <p className="mt-1 text-sm text-muted">index.html 을 맨 위에 두면 첫 화면이 돼요.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={`/storage/b/${s.bucket}`} className="rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a]">파일 올리기</Link>
+            <a href={`/storage/b/${s.bucket}`} className="rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a]">파일 올리기</a>
             <a href={`https://${s.hostname}`} target="_blank" rel="noopener" className="rounded-full border border-line px-5 py-2 text-sm font-semibold hover:bg-white/5">사이트 열기</a>
             <button className="ml-auto text-xs text-muted hover:text-bad" onClick={() => void (async () => { if (!(await ask.confirm(`${s.hostname} 를 닫을까요? 올린 파일은 저장소에 남아요.`))) return; await run(s.id, async () => { await api("/api/web-sites", { method: "DELETE", body: { id: s.id } }); await d.reload(); }, "사이트를 닫았어요."); })()}>사이트 닫기</button>
           </div>

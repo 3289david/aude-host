@@ -81,10 +81,11 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       { href: "/account", label: L("nav.account"), icon: "user" }, help,
     ] : id === "domains" ? [
       { href: appUrl("/dashboard"), label: "홈", icon: "home" },
-      { href: "/domains", label: "내 도메인", icon: "dns", not: ["/domains/mail", "/domains/new"] },
+      { href: "/domains", label: "내 도메인", icon: "dns", not: ["/domains/mail", "/domains/new", "/domains/web"] },
       { href: "/domains/new", label: "도메인 사기", icon: "cart" },
       { href: "/domains?add=1", label: "가진 도메인 연결", icon: "globe" },
       { href: "/domains/mail", label: "메일", icon: "mail" },
+      { href: "/domains/web", label: "웹호스팅", icon: "link" },
       points, help]
       : id === "business" ? [{ href: "/workspaces", label: "우리 회사", icon: "team" }, points, help] : [
       { href: "/dashboard", label: "홈", icon: "home" },
@@ -92,7 +93,6 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
       { href: "/order", label: L("nav.order"), icon: "cart" },
       { href: "/storage", label: "S3 Storage", icon: "box" },
       { href: "/sites", label: L("nav.sites"), icon: "globe" },
-      { href: "/web", label: "무료 웹사이트", icon: "link" },
       { href: "/phone", label: "원격 관리", icon: "phone" },
       points,
       { href: "/event", label: "이벤트", icon: "gift" },
