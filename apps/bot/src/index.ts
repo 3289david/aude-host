@@ -11,6 +11,7 @@ import { onTempVoice, smartRename } from "./voice";
 import { nodePanel, statsPanel, linktreePanel, rulesPanel, crashWatch } from "./panels";
 import { linkedUser, cfg, card, note, eph, linkBtn, voxel } from "./util";
 import { onAskChannel, onAnnounceModal, guidePanel } from "./helpdesk";
+import { onAiMessage, onAiButton } from "./assist";
 import { onCustomerButton, onCustomerModal, triageTicketChannel } from "./customer";
 import { onChatScore, cacheInvites, onJoinInvite, onCommunityButton, onShowcaseModal, syncCustomerRoles, endGiveaways } from "./community";
 
@@ -74,6 +75,8 @@ client.on(Events.GuildMemberAdd, (m) => void safe("welcome", async () => {
 }));
 
 client.on(Events.MessageCreate, (m) => void safe("message", async () => {
+  // 봇에게 DM 하거나 멘션하면 AI 가 다 해 준다 (결제 · 서버 · 도메인 · 설정)
+  if (await onAiMessage(m)) return;
   // 검수는 Audest 디스코드에서만. 초대한 디스코드는 채팅 연동만
   if (isHome(m.guild) && (await moderate(m))) return;
   // 질문 채널에 쓴 글은 AI 가 바로 답한다
@@ -104,6 +107,7 @@ client.on(Events.InteractionCreate, (i) => void safe("interaction", async () => 
   if (i.isModalSubmit() && i.customId.startsWith("srvcmd:")) return runCommand(i, i.customId.slice(7), i.fields.getTextInputValue("cmd"));
   if (i.isButton()) {
     const [kind, a, b, c4] = i.customId.split(":");
+    if (kind === "as" && a && b) return onAiButton(i, a, b);
     if (kind && a && b && (await onCustomerButton(i, kind, a, b, c4))) return;
     if (kind === "cm" && a && b && (await onCommunityButton(i, a, b))) return;
     if (kind === "ticket" && a === "open") return openTicket(i);

@@ -1,4 +1,5 @@
 // Discord REST (봇 토큰) 헬퍼: 웹/워커에서 알림 전송, 역할 부여, 멤버 확인
+import { createHash } from "node:crypto";
 import { env, envOpt, appUrl } from "./env";
 import { db, t, eq } from "@aude/db";
 
@@ -73,4 +74,10 @@ export async function dmUser(userId: string, msg: { title: string; body: string;
       ...(url ? { components: [{ type: 1, components: [{ type: 2, style: 5, label: msg.linkLabel ?? "열기", url }] }] } : {}),
     });
   } catch (e) { console.error("[dm]", e instanceof Error ? e.message : e); }
+}
+
+/** 디스코드 봇 → 웹 AI 호출용 비밀 값. 봇 토큰에서 만들어서 따로 설정할 것이 없다 (토큰을 아는 쪽만 만들 수 있다) */
+export function botSecret(): string | null {
+  const tok = process.env.BOT_INTERNAL_SECRET || process.env.DISCORD_BOT_TOKEN;
+  return tok ? createHash("sha256").update(`aude-bot-ai:${tok}`).digest("hex") : null;
 }

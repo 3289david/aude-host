@@ -13,6 +13,7 @@ import { chat, llmReady } from "@aude/core/llm";
 import { randomToken } from "@aude/core/security";
 import { card, note, eph, btn, linkBtn, linkedUser, kindImg, cfg, isStaff, KIND_NAME, STATE_KO, date, ago, type V2 } from "./util";
 import { gate } from "./manage";
+import { aiCommand } from "./assist";
 
 type I = ChatInputCommandInteraction;
 const won = (n: number) => `${n.toLocaleString()}원`;
@@ -143,7 +144,7 @@ export async function handleCustomer(i: I): Promise<boolean> {
       return true;
     }
     case "ai": {
-      await aiControl(i);
+      await aiCommand(i);
       return true;
     }
   }
@@ -216,7 +217,6 @@ export async function onCustomerButton(i: ButtonInteraction, kind: string, a: st
       return true;
     }
   }
-  if (kind === "ai" && a === "run") return runAiAction(i, b), true;
   return false;
 }
 
@@ -315,42 +315,4 @@ export async function triageTicketChannel(ch: TextChannel, ticketId: string, tex
   const staff = tk.claimedBy ? null : await pickStaff(guild);
   await db.update(t.supportTickets).set({ category: c.category, priority: c.priority, subject: text.slice(0, 80) || tk.subject, ...(staff ? { claimedBy: staff.id } : {}) }).where(eq(t.supportTickets.id, ticketId));
   await ch.send(note(`분류 **${c.category}** · 우선순위 **${PRI_KO[c.priority]}**${staff ? ` · 담당 <@${staff.id}>` : ""}`)).catch(() => undefined);
-}
-
-// ───── AI 로 말해서 관리: 하고 싶은 걸 말하면 무엇을 할지 보여 주고, 버튼을 누르면 한다 ─────
-const ACTIONS = ["status", "start", "stop", "restart", "logs", "backup", "why", "address", "usage", "renew", "answer"] as const;
-const ACT_KO: Record<string, string> = { status: "상태 보기", start: "켜기", stop: "끄기", restart: "다시 시작", logs: "로그 보기", backup: "백업 만들기", why: "문제 찾기", address: "주소 보기", usage: "사용량 보기", renew: "연장" };
-async function aiControl(i: ChatInputCommandInteraction) {
-  const u = await linkedUser(i.user.id);
-  if (!u) return i.reply(eph(note("먼저 `/연동` 으로 웹 계정과 연결해 주세요.", "warn")));
-  if (!llmReady()) return i.reply(eph(note("지금은 AI 를 쓸 수 없어요.", "warn")));
-  await i.deferReply(eph({ flags: 0 }));
-  const servers = await db.select({ id: t.servers.id, name: t.servers.name, category: t.servers.category }).from(t.servers).where(and(eq(t.servers.ownerId, u.id), inArray(t.servers.status, ["ACTIVE", "EXPIRED"]))).limit(20);
-  const text = i.options.getString("할말", true).slice(0, 500);
-  const r = await chat({ messages: [
-    { role: "system", content: `사용자의 말을 서버 관리 동작 하나로 바꿔. JSON 하나만: {"action": "${ACTIONS.join("|")}", "server": "서버 id 또는 null", "reply": "사용자에게 할 한 문장 (해요체)"}.
-동작으로 할 수 없는 질문이면 action 은 answer 로 하고 reply 에 짧게 답해. 서버가 하나면 그 서버. 사용자의 서버: ${servers.map((s) => `${s.name}(id ${s.id}, ${s.category})`).join(", ") || "없음"}` },
-    { role: "user", content: text },
-  ], json: true, maxTokens: 200, temperature: 0 }).catch(() => null);
-  let j: { action?: string; server?: string | null; reply?: string } = {};
-  try { j = JSON.parse(r?.text.replace(/^```(json)?|```$/g, "").trim() ?? "{}"); } catch { /* 아래에서 */ }
-  const act = ACTIONS.includes(j.action as never) ? j.action! : "answer";
-  const sv = servers.find((s) => s.id === j.server) ?? (servers.length === 1 ? servers[0] : undefined);
-  if (act === "answer" || !sv) return i.editReply(note(j.reply?.slice(0, 1000) || (servers.length ? "어떤 서버인지 이름을 같이 말해 주세요." : "아직 서버가 없어요. `/서버만들기` 로 무료 서버를 만들 수 있어요.")));
-  return i.editReply(card({ title: `${sv.name} · ${ACT_KO[act]}`, body: j.reply?.slice(0, 500) || "이렇게 할까요?", thumb: kindImg(sv.category), rows: [row(btn(`ai:run:${act}|${sv.id}`, "예, 할게요", ["stop", "restart"].includes(act) ? ButtonStyle.Danger : ButtonStyle.Primary))] }));
-}
-
-async function runAiAction(i: ButtonInteraction, payload: string) {
-  const [act, id] = payload.split("|") as [string, string];
-  const { power, statusCard } = await import("./commands");
-  const { showLogs, makeBackup, findProblem } = await import("./manage");
-  if (act === "start" || act === "stop" || act === "restart") return power(i, id, act);
-  if (act === "logs") return showLogs(i, id);
-  if (act === "backup") return makeBackup(i, id);
-  if (act === "why") return findProblem(i, id);
-  const g = await gate(i, id, "view"); if (!g) return;
-  if (act === "status") return i.reply(eph(await statusCard(g.server)));
-  if (act === "address") { const addr = await defaultAddress(g.server).catch(() => null); return i.reply(eph(note(addr ? `접속 주소: \`${addr}\`` : "아직 주소가 없어요."))); }
-  if (act === "usage") { await i.deferReply(eph({ flags: 0 })); return i.editReply(await usageCard(g.server, 1)); }
-  if (act === "renew") return i.reply(eph(card({ title: "연장", body: "`/서버갱신` 으로 바로 늘릴 수 있어요.", buttons: [linkBtn("웹에서 연장", `/servers/${id}`)] })));
 }

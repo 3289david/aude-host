@@ -27,7 +27,7 @@ export const GLOBAL_COMMANDS = [
   new SlashCommandBuilder().setName("물어보기").setDescription("궁금한 것을 물어보면 AI 가 바로 답해요").addStringOption((o) => o.setName("질문").setDescription("예: 무료 서버는 어떻게 만들어요?").setRequired(true).setMaxLength(1500)),
   new SlashCommandBuilder().setName("상담").setDescription("어떤 서버가 맞는지 AI 가 골라 줘요").addStringOption((o) => o.setName("내용").setDescription("예: 친구 10명이랑 모드 마크 하고 싶어요").setRequired(true).setMaxLength(1000)),
   new SlashCommandBuilder().setName("가이드").setDescription("사용 가이드 찾기").addStringOption((o) => o.setName("주제").setDescription("찾을 내용").setAutocomplete(true)),
-  new SlashCommandBuilder().setName("ai").setDescription("하고 싶은 걸 말하면 AI 가 서버를 관리해요").addStringOption((o) => o.setName("할말").setDescription("예: 마크 서버 다시 켜 줘").setRequired(true).setMaxLength(500)),
+  new SlashCommandBuilder().setName("ai").setDescription("결제 · 서버 · 도메인 · 설정, 말만 하면 AI 가 다 해요").addStringOption((o) => o.setName("할말").setDescription("예: 4GB 마크 서버 하나 사 줘").setRequired(true).setMaxLength(500)),
   new SlashCommandBuilder().setName("서버만들기").setDescription("무료 서버 만들기").addStringOption((o) => o.setName("종류").setDescription("서버 종류").setRequired(true).addChoices(...KINDS)).addStringOption((o) => o.setName("이름").setDescription("서버 이름").setMaxLength(60)),
   req(new SlashCommandBuilder().setName("서버삭제").setDescription("서버 지우기 (되돌릴 수 없어요)")),
   req(new SlashCommandBuilder().setName("주소").setDescription("접속 주소 · IP 보기")),
