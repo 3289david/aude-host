@@ -7,7 +7,7 @@ services:
     volumes: [pgdata:/var/lib/postgresql/data]
   web:
     build: { context: .., dockerfile: deploy/Dockerfile }
-    command: sh -c "npm run db:migrate && npm -w @aude/web run start"
+    command: sh -c "npm run db:migrate && (npx tsx packages/core/seed-blog.mts || true) && npm -w @aude/web run start"
     restart: unless-stopped
     env_file: ../.env
     # 이 컴퓨터 안(cloudflared · Caddy)에서만 연결: 바깥에서 3000 으로 바로 들어와 Cloudflare 를 건너뛰지 못하게

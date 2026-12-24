@@ -1,4 +1,6 @@
-// 블로그 글을 올린다 (같은 slug 가 있으면 내용을 새로 씀).  DATABASE_URL=... npx tsx scripts/seed-blog.mts
+// 기본 블로그 글을 넣는다. 웹이 켜질 때마다 불려서(docker-compose) 새 DB 에도 글이 생긴다.
+// 기본은 없는 글만 넣는다 (관리자가 고친 글은 그대로). --update 를 붙이면 같은 slug 글의 내용을 이 파일대로 새로 쓴다.
+//   npx tsx packages/core/seed-blog.mts [--update]
 import { db, t, eq } from "@aude/db";
 
 const day = (n: number) => new Date(Date.now() - n * 86_400_000);
@@ -438,12 +440,17 @@ S3와 호환돼서 rclone, 백업 프로그램, 코드에서 그대로 쓸 수 �
   },
 ];
 
+const update = process.argv.includes("--update");
 // 예전 방식(사양 나눠 쓰기) 글은 지운다
 await db.delete(t.blogPosts).where(eq(t.blogPosts.slug, "pool-guide"));
 
+let added = 0;
 for (const p of POSTS) {
-  await db.insert(t.blogPosts).values({ ...p, published: true })
-    .onConflictDoUpdate({ target: t.blogPosts.slug, set: { title: p.title, excerpt: p.excerpt, content: p.content } });
-  console.log(`올림: ${p.title}`);
+  const q = db.insert(t.blogPosts).values({ ...p, published: true });
+  const r = update
+    ? await q.onConflictDoUpdate({ target: t.blogPosts.slug, set: { title: p.title, excerpt: p.excerpt, content: p.content } }).returning({ id: t.blogPosts.id })
+    : await q.onConflictDoNothing().returning({ id: t.blogPosts.id });
+  if (r.length) added++;
 }
+console.log(`[blog] ${update ? "새로 쓴" : "새로 넣은"} 글 ${added}개 (전체 ${POSTS.length}개)`);
 process.exit(0);
