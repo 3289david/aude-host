@@ -4,7 +4,7 @@ import { api, bytes, dt } from "@/lib/api";
 import { Button, Card, Modal, Textarea, Loading, useApi, useAction, toast, ask, cx } from "@/components/ui";
 import { EntryIcon, FolderIcon, RowButton, ActIcon } from "@/components/FileIcon";
 import type { TabProps } from "../types";
-import { displayName, hasFriendly, FriendlyEditor, SYSTEM } from "./FileEditors";
+import { displayName, hasFriendly, FriendlyEditor } from "./FileEditors";
 
 type F = { name: string; is_file: boolean; size: number; modified_at: string; mimetype: string };
 const join = (dir: string, name: string) => (dir === "/" ? `/${name}` : `${dir}/${name}`);
@@ -24,8 +24,6 @@ export function Files({ s }: TabProps) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [edit, setEdit] = useState<{ path: string; content: string; raw?: boolean } | null>(null);
   const [drag, setDrag] = useState(false);
-  const [q, setQ] = useState("");
-  const [showSys, setShowSys] = useState(false);
   const { busy, run } = useAction();
   const upRef = useRef<HTMLInputElement>(null);
   const w = s.permissions["files.write"];
@@ -62,19 +60,10 @@ export function Files({ s }: TabProps) {
   };
   const crumbs = dir.split("/").filter(Boolean);
   const selArr = [...sel];
-  const sorted = [...(list.data ?? [])].sort((a, b) => Number(a.is_file) - Number(b.is_file) || a.name.localeCompare(b.name));
-  const term = q.trim().toLowerCase();
-  const hit = (f: F) => !term || f.name.toLowerCase().includes(term) || displayName(f.name, !f.is_file).title.toLowerCase().includes(term);
-  // 맨 위 폴더의 서버가 쓰는 파일은 접어 둔다 (찾을 때는 다 보여 준다)
-  const sys = dir === "/" && !term ? sorted.filter((f) => SYSTEM.test(f.name)) : [];
-  const rows = sorted.filter((f) => hit(f) && !sys.includes(f)).concat(showSys ? sys : []);
+  const rows = [...(list.data ?? [])].sort((a, b) => Number(a.is_file) - Number(b.is_file) || a.name.localeCompare(b.name));
 
   return (
     <div className="space-y-4">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <span />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색" className="w-full rounded-xl border border-line bg-black/20 px-3.5 py-2 text-sm outline-none focus:border-accent sm:w-56" />
-    </div>
     <SftpStrip s={s} />
     <Card title={
       <div className="flex flex-wrap items-center gap-1 text-sm">
@@ -131,14 +120,7 @@ export function Files({ s }: TabProps) {
                 </span>
               </div>
             ))}
-            {sys.length > 0 && (
-              <button onClick={() => setShowSys((v) => !v)} className="flex w-full items-center gap-3 px-2 py-3 text-left text-sm text-muted hover:bg-white/[0.03]">
-                <span className="grid h-7 w-7 place-items-center rounded-lg bg-white/[0.06]"><ActIcon name={showSys ? "up" : "plus"} /></span>
-                <span>자동으로 생긴 파일 {sys.length}개</span>
-                <span className="ml-auto text-xs">{showSys ? "접기" : "보기"}</span>
-              </button>
-            )}
-            {rows.length === 0 && sys.length === 0 && <div className="p-10 text-center text-muted">{term ? "찾는 파일이 없어요." : `빈 폴더예요.${w ? " 파일을 끌어다 놓으면 올라가요." : ""}`}</div>}
+            {rows.length === 0 && <div className="p-10 text-center text-muted">빈 폴더예요.{w ? " 파일을 끌어다 놓으면 올라가요." : ""}</div>}
           </div>
         )}
       </div>

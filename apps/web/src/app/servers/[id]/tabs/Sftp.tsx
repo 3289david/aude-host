@@ -41,13 +41,12 @@ export function Sftp({ s }: TabProps) {
   return (
     <div className="space-y-5">
       <section className="rounded-3xl border border-line bg-[radial-gradient(70%_140%_at_0%_0%,rgba(139,107,255,.16),transparent)] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-5">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
             <h2 className="text-xl font-extrabold">{ssh ? "SSH · SFTP 로 접속하기" : "SFTP 로 파일 옮기기"}</h2>
             <p className="mt-1 text-sm text-muted">큰 파일이나 월드를 통째로 옮길 때 편해요. 아래 4가지를 프로그램에 넣으면 돼요.</p>
-            {link && <a href={link} className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px"><ActIcon name="link" />프로그램으로 열기</a>}
-            {link && <p className="mt-2 text-xs text-muted">FileZilla 같은 프로그램이 깔려 있어야 열려요.</p>}
           </div>
+          {link && <a href={link} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px"><ActIcon name="link" />프로그램으로 열기</a>}
         </div>
         <div className="mt-5 grid gap-2">
           <Row label="주소" value={d.host} />

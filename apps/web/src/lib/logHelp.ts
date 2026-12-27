@@ -90,19 +90,7 @@ const ISSUES: Rule[] = [
   })],
 ];
 
-let seq = 0;
-const uniq = (k: string) => `${k}-${++seq}`;
 const EVENTS: [RegExp, (m: RegExpMatchArray) => Event][] = [
-  [/\]:\s*(?:\[Not Secure\]\s*)?<([A-Za-z0-9_.]{2,17})>\s(.+)$/, (m) => ({ id: uniq("chat"), text: `${m[1]}: ${m[2]}`, tone: "info" })],
-  [/There are (\d+) of a max(?: of)? (\d+) players online:?\s*(.*)$/i, (m) => ({ id: uniq("list"), text: Number(m[1]) ? `지금 ${m[1]}명이 들어와 있어요: ${m[3]}` : "지금 들어와 있는 사람이 없어요", tone: "info" })],
-  [/Made ([A-Za-z0-9_.]{2,17}) a server operator/i, (m) => ({ id: uniq("op"), text: `${m[1]} 님을 관리자로 만들었어요`, tone: "ok" })],
-  [/Made ([A-Za-z0-9_.]{2,17}) no longer a server operator/i, (m) => ({ id: uniq("deop"), text: `${m[1]} 님의 관리자 권한을 뺐어요`, tone: "info" })],
-  [/Set ([A-Za-z0-9_.]{2,17})'s game mode to (\w+)/i, (m) => ({ id: uniq("gm"), text: `${m[1]} 님을 ${({ Creative: "크리에이티브", Survival: "서바이벌", Adventure: "모험", Spectator: "관전" } as Record<string, string>)[m[2]!] ?? m[2]} 모드로 바꿨어요`, tone: "ok" })],
-  [/Kicked ([A-Za-z0-9_.]{2,17})/i, (m) => ({ id: uniq("kick"), text: `${m[1]} 님을 내보냈어요`, tone: "warn" })],
-  [/Set the time to (\d+)/i, () => ({ id: uniq("time"), text: "시간을 바꿨어요", tone: "ok" })],
-  [/(?:Changing to|Set the weather to) clear/i, () => ({ id: uniq("weather"), text: "날씨를 맑게 바꿨어요", tone: "ok" })],
-  [/\[Server\] (.+)$/, (m) => ({ id: uniq("say"), text: `모두에게 알렸어요: ${m[1]}`, tone: "ok" })],
-  [/Added ([A-Za-z0-9_.]{2,17}) to the whitelist/i, (m) => ({ id: uniq("wl"), text: `${m[1]} 님을 화이트리스트에 넣었어요`, tone: "ok" })],
   [/Server process detected as entering a crashed state; rebooting/i, () => ({ id: "auto-restart", text: "서버가 멈춰서 자동으로 다시 켰어요", tone: "warn" })],
   [/Server marked as running|Done \([\d.]+s\)! For help/i, () => ({ id: "up", text: "서버가 켜졌어요", tone: "ok" })],
   [/Server marked as offline/i, () => ({ id: "down", text: "서버가 꺼졌어요", tone: "info" })],
