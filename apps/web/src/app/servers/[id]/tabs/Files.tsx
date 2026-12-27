@@ -4,6 +4,7 @@ import { api, bytes, dt } from "@/lib/api";
 import { Button, Card, Modal, Textarea, Loading, useApi, useAction, toast, ask, cx } from "@/components/ui";
 import { EntryIcon, FolderIcon, RowButton, ActIcon } from "@/components/FileIcon";
 import type { TabProps } from "../types";
+import { displayName, hasFriendly, FriendlyEditor } from "./FileEditors";
 
 type F = { name: string; is_file: boolean; size: number; modified_at: string; mimetype: string };
 const join = (dir: string, name: string) => (dir === "/" ? `/${name}` : `${dir}/${name}`);
@@ -21,7 +22,7 @@ export function Files({ s }: TabProps) {
   const [dir, setDir] = useState("/");
   const list = useApi<F[]>(`/api/servers/${s.id}/files?dir=${encodeURIComponent(dir)}`, [dir]);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [edit, setEdit] = useState<{ path: string; content: string } | null>(null);
+  const [edit, setEdit] = useState<{ path: string; content: string; raw?: boolean } | null>(null);
   const [drag, setDrag] = useState(false);
   const { busy, run } = useAction();
   const upRef = useRef<HTMLInputElement>(null);
@@ -62,6 +63,8 @@ export function Files({ s }: TabProps) {
   const rows = [...(list.data ?? [])].sort((a, b) => Number(a.is_file) - Number(b.is_file) || a.name.localeCompare(b.name));
 
   return (
+    <div className="space-y-4">
+    <SftpStrip s={s} />
     <Card title={
       <div className="flex flex-wrap items-center gap-1 text-sm">
         <button onClick={() => go("/")} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold hover:bg-white/[0.06]"><FolderIcon size={18} />내 서버</button>
@@ -101,8 +104,10 @@ export function Files({ s }: TabProps) {
                 {w && <input type="checkbox" className="accent-[#8b6bff]" checked={sel.has(f.name)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(f.name); else n.delete(f.name); setSel(n); }} aria-label={`${f.name} 고르기`} />}
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => void open(f)}>
                   <EntryIcon name={f.name} folder={!f.is_file} />
-                  <span className="min-w-0"><span className="block truncate font-medium">{f.name}</span>
-                    <span className="block text-xs text-muted md:hidden">{f.is_file ? bytes(f.size) : "폴더"}</span></span>
+                  {(() => { const n = displayName(f.name, !f.is_file); return (
+                    <span className="min-w-0"><span className="flex items-center gap-2"><span className="truncate font-semibold">{n.title}</span>{n.ext && <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-muted">{n.ext}</span>}</span>
+                      <span className="block truncate text-xs text-muted">{n.hint || (f.is_file ? <span className="md:hidden">{bytes(f.size)}</span> : "폴더")}</span></span>
+                  ); })()}
                 </button>
                 <span className="hidden w-20 text-right text-xs text-muted md:inline">{f.is_file ? bytes(f.size) : ""}</span>
                 <span className="hidden w-36 text-right text-xs text-muted lg:inline">{dt(f.modified_at)}</span>
@@ -119,12 +124,36 @@ export function Files({ s }: TabProps) {
           </div>
         )}
       </div>
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.path ?? ""}>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit ? displayName(edit.path.split("/").pop()!, false).title : ""}>
         {edit && <div className="space-y-3">
-          <Textarea rows={22} value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} readOnly={!w} spellCheck={false} />
-          {w && <Button loading={busy === "save"} onClick={() => run("save", async () => { await api(`/api/servers/${s.id}/files/content`, { method: "PUT", body: { file: edit.path, content: edit.content } }); await list.reload(); setEdit(null); }, "저장했어요.")}>저장</Button>}
+          {hasFriendly(edit.path) && (
+            <div className="flex justify-end"><button onClick={() => setEdit({ ...edit, raw: !edit.raw })} className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:text-white">{edit.raw ? "쉬운 화면으로" : "파일 원문 보기"}</button></div>
+          )}
+          {hasFriendly(edit.path) && !edit.raw
+            ? <FriendlyEditor serverId={s.id} path={edit.path} content={edit.content} canWrite={w}
+                save={async (content, msg) => { await api(`/api/servers/${s.id}/files/content`, { method: "PUT", body: { file: edit.path, content } }); setEdit({ ...edit, content }); await list.reload(); toast.ok(msg ?? "저장했어요."); }} />
+            : <>
+              <Textarea rows={22} value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} readOnly={!w} spellCheck={false} />
+              {w && <Button loading={busy === "save"} onClick={() => run("save", async () => { await api(`/api/servers/${s.id}/files/content`, { method: "PUT", body: { file: edit.path, content: edit.content } }); await list.reload(); setEdit(null); }, "저장했어요.")}>저장</Button>}
+            </>}
         </div>}
       </Modal>
     </Card>
+    </div>
+  );
+}
+
+/** 파일 위: 내 컴퓨터 프로그램(SFTP)으로 연결하는 정보 한 줄 */
+function SftpStrip({ s }: { s: TabProps["s"] }) {
+  const d = useApi<{ host: string | null; port: number | null; username: string | null }>(`/api/servers/${s.id}/sftp`);
+  if (!d.data?.host) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-white/[0.02] px-4 py-3 text-sm">
+      <span className="font-semibold">SFTP</span>
+      <span className="text-muted">주소 <b className="font-mono text-white">{d.data.host}</b></span>
+      <span className="text-muted">포트 <b className="font-mono text-white">{d.data.port}</b></span>
+      {d.data.username && <span className="min-w-0 truncate text-muted">아이디 <b className="font-mono text-white">{d.data.username}</b></span>}
+      <button onClick={() => window.dispatchEvent(new CustomEvent("aude:goto", { detail: { main: "settings", sub: "sftp" } }))} className="ml-auto rounded-full border border-white/20 px-4 py-1.5 text-xs font-bold hover:border-white/50">비밀번호 · 연결 방법</button>
+    </div>
   );
 }

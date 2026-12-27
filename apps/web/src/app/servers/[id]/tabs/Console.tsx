@@ -82,7 +82,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
               else if (m.event === "console output" || m.event === "install output") { const l = m.args?.[0] ?? ""; term.writeln(tr(l)); inspect(l); }
               else if (m.event === "daemon message") { const l = m.args?.[0] ?? ""; term.writeln(`\x1b[33m[Audest] ${tr(l)}\x1b[0m`); inspect(l); }
               else if (m.event === "status") {
-                const st = m.args?.[0] ?? ""; setStatus(st); onStats?.({ state: st });
+                const st = m.args?.[0] ?? ""; setStatus(st); onStats?.({ state: st }); window.dispatchEvent(new CustomEvent("aude:state", { detail: st }));
                 note(st === "running" ? { id: "up", text: "서버가 켜졌어요", tone: "ok" } : st === "offline" ? { id: "down", text: "서버가 꺼졌어요", tone: "info" } : st === "starting" ? { id: "starting", text: "서버를 켜는 중이에요", tone: "info" } : null);
               }
               else if (m.event === "stats") {

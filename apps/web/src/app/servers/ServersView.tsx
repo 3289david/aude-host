@@ -19,7 +19,7 @@ const kindOf = (c: string) => KINDS.find((k) => k.id === c);
 const daysLeft = (d: string) => Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000);
 const day = (d: string) => new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 const STATUS: Record<string, [string, string]> = {
-  ACTIVE: ["실행 중", "bg-ok"], PROVISIONING: ["만드는 중", "bg-warn"], SUSPENDED: ["정지됨", "bg-bad"],
+  ACTIVE: ["준비됨", "bg-ok"], PROVISIONING: ["만드는 중", "bg-warn"], SUSPENDED: ["정지됨", "bg-bad"],
   EXPIRED: ["만료됨", "bg-bad"], INSTALL_FAILED: ["설치 실패", "bg-bad"],
 };
 
@@ -28,6 +28,9 @@ function ServerCard({ href, img, contain, badge, title, sub, warn, quick, main, 
   href?: string; img: string; contain?: boolean; badge?: [string, string]; title: string; sub: string; warn?: boolean;
   quick?: { id: string; status: string; address?: string | null }; main?: React.ReactNode; extra?: React.ReactNode; foot?: React.ReactNode;
 }) {
+  // 설치가 끝난 서버는 "실행 중" 대신 지금 실제 상태를 보여 준다
+  const live = useLive(quick?.id, quick?.status === "ACTIVE");
+  if (quick?.status === "ACTIVE") badge = LIVE[live ?? ""] ?? (live ? ["상태 확인 안 됨", "bg-white/30"] : ["확인 중", "bg-white/30"]);
   const pic = (
     <div className="relative overflow-hidden bg-[#0b0d14]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -46,7 +49,7 @@ function ServerCard({ href, img, contain, badge, title, sub, warn, quick, main, 
       {href ? <Link href={href} className="block">{pic}{head}</Link> : <>{pic}{head}</>}
       <div className="mt-auto space-y-3 px-5 pb-5 pt-4">
         <div className="flex flex-wrap items-center gap-2">
-          {quick && <Quick id={quick.id} status={quick.status} address={quick.address} />}
+          {quick && <Quick address={quick.address} />}
           <span className="ml-auto flex gap-2">{main}</span>
         </div>
         {extra && <div className="flex flex-wrap gap-2 text-xs">{extra}</div>}
@@ -56,27 +59,31 @@ function ServerCard({ href, img, contain, badge, title, sub, warn, quick, main, 
   );
 }
 
-/** 목록에서 바로: 켜기 · 끄기 · 주소 복사 */
-export function Quick({ id, status, address }: { id: string; status: string; address?: string | null }) {
-  const { busy, run } = useAction();
-  const off = status !== "ACTIVE";
-  const power = (action: "start" | "stop") => run(action, () => api(`/api/servers/${id}/power`, { body: { action } }), action === "start" ? "켜는 중이에요." : "끄는 중이에요.");
-  const btn = "grid h-9 w-9 place-items-center rounded-full border border-line text-muted transition hover:border-white/40 hover:text-white disabled:opacity-30";
+/** 목록에서 바로: 주소 복사만 (켜기 · 끄기는 관리 화면에서) */
+export function Quick({ address }: { id?: string; status?: string; address?: string | null }) {
+  if (!address) return null;
   return (
-    <>
-      <button title="켜기" aria-label="켜기" disabled={off || !!busy} onClick={() => void power("start")} className={cx(btn, "hover:border-ok/60 hover:text-ok")}>
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-      </button>
-      <button title="끄기" aria-label="끄기" disabled={off || !!busy} onClick={() => void power("stop")} className={btn}>
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
-      </button>
-      {address && (
-        <button title={`주소 복사 · ${address}`} aria-label="주소 복사" onClick={() => { void copyText(address).then((ok) => (ok ? toast.ok(`${address} 복사했어요.`) : toast.err("복사하지 못했어요."))); }} className={btn}>
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
-        </button>
-      )}
-    </>
+    <button title={`주소 복사 · ${address}`} onClick={() => { void copyText(address).then((ok) => (ok ? toast.ok(`${address} 복사했어요.`) : toast.err("복사하지 못했어요."))); }}
+      className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-white/40 hover:text-white">
+      <span className="truncate font-mono">{address}</span>
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+    </button>
   );
+}
+
+/** 실제로 켜져 있는지: 설치가 끝난 서버만 물어본다 */
+const LIVE: Record<string, [string, string]> = { running: ["켜져 있음", "bg-ok animate-pulse"], starting: ["켜는 중", "bg-warn animate-pulse"], stopping: ["끄는 중", "bg-warn"], offline: ["꺼져 있음", "bg-white/40"] };
+function useLive(id: string | undefined, active: boolean) {
+  const [st, setSt] = useState<string | null>(null);
+  useEffect(() => {
+    if (!id || !active) return;
+    let stop = false;
+    const tick = () => api<{ state: string }>(`/api/servers/${id}/resources`).then((r) => { if (!stop) setSt(r.state); }).catch(() => { if (!stop) setSt("unknown"); });
+    void tick();
+    const t = setInterval(tick, 30_000);
+    return () => { stop = true; clearInterval(t); };
+  }, [id, active]);
+  return st;
 }
 
 export function ServersView() {

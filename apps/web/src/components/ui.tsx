@@ -205,7 +205,7 @@ export function StatusBadge({ s }: { s: string }) {
 /** 상태 코드 → 한국어 */
 export const STATUS_KO: Record<string, string> = {
   running: "실행 중", starting: "켜는 중", stopping: "끄는 중", offline: "꺼짐", online: "온라인",
-  ACTIVE: "실행 중", PROVISIONING: "만드는 중", SUSPENDED: "정지됨", EXPIRED: "만료됨", INSTALL_FAILED: "설치 실패", DELETED: "삭제됨",
+  ACTIVE: "준비됨", PROVISIONING: "만드는 중", SUSPENDED: "정지됨", EXPIRED: "만료됨", INSTALL_FAILED: "설치 실패", DELETED: "삭제됨",
   PENDING: "결제 대기", PAID: "결제 완료", FULFILLED: "완료", CANCELLED: "취소됨", FAILED: "실패",
   APPROVED: "승인", REJECTED: "거절", REVIEW: "검토 중", DETECTED: "입금 감지", AWAITING: "입금 대기", CONFIRMED: "확인됨",
   QUEUED: "대기 중", RUNNING: "진행 중", SUCCESS: "성공", ROLLED_BACK: "되돌림", READY: "준비됨", APPLIED: "적용됨",
