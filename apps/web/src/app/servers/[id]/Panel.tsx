@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Loading, useApi, useAction, Copy, cx, toast, ask, Modal } from "@/components/ui";
 import { api, mb } from "@/lib/api";
 import type { ServerInfo } from "./types";
@@ -79,17 +79,18 @@ function useLiveState(id: string, on: boolean) {
 export function Panel({ id, back }: { id: string; back: { href: string; label: string } }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
-  const [main, setMain] = useState("home");
+  const [main, setMain] = useState("console");
   const [sub, setSub] = useState<Record<string, string>>({});
   const [startAi] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1");
 
   // 메뉴 이동: ?tab=… 주소와 "aude:goto" 이벤트. 예전 이름도 받는다
   const go = useCallback((m: string, x?: string) => {
     const MAP: Record<string, [string, string?]> = {
-      console: ["home"], overview: ["home"], game: ["settings", x ?? "rules"], world: ["settings", x ?? "rules"], shield: ["settings", "shield"],
+      home: ["console"], overview: ["console"], world: ["game", x ?? "rules"], shield: ["settings", "shield"],
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
+    if (m === "settings" && x && ["rules", "motd", "map", "join"].includes(x)) { setMain("game"); setSub((v) => ({ ...v, game: x })); return; }
     const [mm, xx] = MAP[m] ?? [m, x ? SUB[x] ?? x : undefined];
     setMain(mm);
     if (xx) setSub((v) => ({ ...v, [mm]: xx }));
@@ -111,16 +112,22 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
 
   // 메뉴: 자주 쓰는 것만 위에, 나머지는 설정 안에
   const items: Item[] = ([
-    { id: "home", label: "홈", icon: "home", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
-    { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
-    { id: "plugins", label: modded ? "모드" : "플러그인", icon: "plugins", show: mc && p.plugins, el: (x) => <Plugins {...x} /> },
+    { id: "console", label: "콘솔", icon: "home", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, el: (x) => <DiscordBot {...x} /> },
+    { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
+    { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
+    { id: "plugins", label: modded ? "모드" : "플러그인", icon: "plugins", show: mc && p.plugins, el: (x) => <Plugins {...x} /> },
     { id: "deploy", label: "배포", icon: "deploy", show: !mc && (p.deploy || (s.category === "TELEGRAM_BOT" && p.settings)), subs: [
       { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
       { id: "telegram", label: "텔레그램", show: s.category === "TELEGRAM_BOT" && p.settings, el: (x) => <Telegram {...x} /> },
     ] },
     { id: "players", label: "플레이어", icon: "players", show: mc && p.players, el: (x) => <Players {...x} /> },
-    { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
+    { id: "game", label: "게임", icon: "settings", show: mc, subs: [
+      { id: "rules", label: "게임 규칙", show: mc && p.settings, el: (x) => <GameRules {...x} /> },
+      { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
+      { id: "map", label: "실시간 지도", show: mc && p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
+      { id: "join", label: "화이트리스트 링크", show: mc && p.players, el: (x) => <JoinLink {...x} /> },
+    ] },
     { id: "discord", label: "디스코드", icon: "discord", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
     { id: "settings", label: "설정", icon: "settings", show: true, subs: [
       { id: "general", label: "기본", show: p.settings, el: (x) => (
@@ -132,10 +139,6 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       ) },
       { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
       { id: "sftp", label: "SFTP · 접속", show: p["files.read"], el: (x) => <Sftp {...x} /> },
-      { id: "rules", label: "게임 규칙", show: mc && p.settings, el: (x) => <GameRules {...x} /> },
-      { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
-      { id: "map", label: "실시간 지도", show: mc && p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
-      { id: "join", label: "화이트리스트 링크", show: mc && p.players, el: (x) => <JoinLink {...x} /> },
       { id: "startup", label: mc ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
@@ -210,44 +213,35 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       {s.status === "SUSPENDED" && <Notice>운영 정책으로 정지됐어요. 고객지원에 문의해 주세요.</Notice>}
       {s.status === "INSTALL_FAILED" && <Notice>설치에 실패했어요. 고객지원에 문의해 주세요.</Notice>}
 
-      {/* 왼쪽 메뉴 + 내용 */}
-      <div className="grid gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">
-        <nav className="lg:sticky lg:top-20 lg:self-start">
-          <div className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white/[0.02] p-1.5 lg:flex-col lg:overflow-visible">
-            {items.map((m) => (
-              <div key={m.id} className="contents lg:block">
-                <button onClick={() => pick(m.id)}
-                  className={cx("flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-semibold transition lg:w-full",
-                    cur.id === m.id ? "bg-white text-[#05060a]" : "text-white/70 hover:bg-white/[0.06] hover:text-white")}>
-                  <Icon name={m.icon} />{m.label}
-                </button>
-                {/* 설정 · 배포의 작은 메뉴: 큰 화면에선 아래로 펼친다 */}
-                {cur.id === m.id && m.subs && m.subs.length > 1 && (
-                  <div className="hidden space-y-0.5 py-1 pl-4 lg:block">
-                    {m.subs.map((x) => (
-                      <button key={x.id} onClick={() => pick(m.id, x.id)}
-                        className={cx("block w-full rounded-lg px-3 py-1.5 text-left text-sm transition", curSub?.id === x.id ? "bg-accent/20 font-semibold text-white" : "text-muted hover:text-white", x.id === "danger" && curSub?.id !== x.id && "text-bad/80")}>{x.label}</button>
-                    ))}
-                  </div>
-                )}
-              </div>
+      {/* 큰 메뉴: 흰 알약이 고른 메뉴로 미끄러져 간다. 배포처럼 작은 메뉴가 있으면 오른쪽에 */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1"><MainNav items={items.map((m) => ({ id: m.id, label: m.label }))} value={cur.id} onChange={(id) => pick(id)} /></div>
+        {cur.subs && cur.subs.length > 1 && cur.id !== "settings" && cur.id !== "game" && (
+          <div key={cur.id} className="sub-in flex shrink-0 gap-1 rounded-full border border-line bg-white/[0.03] p-1">
+            {cur.subs.map((x) => (
+              <button key={x.id} onClick={() => pick(cur.id, x.id)}
+                className={cx("whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition", curSub?.id === x.id ? "bg-accent text-white" : "text-white/70 hover:text-white")}>{x.label}</button>
             ))}
           </div>
-          {/* 작은 화면: 작은 메뉴는 가로로 */}
-          {cur.subs && cur.subs.length > 1 && (
-            <div className="mt-2 flex gap-1 overflow-x-auto lg:hidden">
+        )}
+      </div>
+
+      {/* 설정 · 게임의 작은 메뉴는 왼쪽 목록으로 */}
+      <Slide k={cur.id} index={items.findIndex((m) => m.id === cur.id)}>
+        {(cur.id === "settings" || cur.id === "game") && cur.subs && cur.subs.length > 1 ? (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
+            <div className="flex gap-1 overflow-x-auto md:flex-col">
               {cur.subs.map((x) => (
                 <button key={x.id} onClick={() => pick(cur.id, x.id)}
-                  className={cx("shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-sm transition", curSub?.id === x.id ? "bg-accent/25 font-semibold text-white" : "text-muted hover:text-white")}>{x.label}</button>
+                  className={cx("whitespace-nowrap rounded-full px-4 py-2.5 text-left text-sm font-semibold transition md:rounded-xl",
+                    curSub?.id === x.id ? "bg-accent/25 text-white" : "text-white/70 hover:bg-white/[0.05] hover:text-white",
+                    x.id === "danger" && curSub?.id !== x.id && "text-bad")}>{x.label}</button>
               ))}
             </div>
-          )}
-        </nav>
-        <main key={`${cur.id}-${curSub?.id ?? ""}`} className="sub-in min-w-0">
-          {curSub && <h2 className="mb-4 text-xl font-extrabold">{curSub.label}</h2>}
-          {curSub ? curSub.el(props) : cur.el?.(props)}
-        </main>
-      </div>
+            <div key={curSub?.id} className="sub-in min-w-0">{curSub?.el(props)}</div>
+          </div>
+        ) : <div key={curSub?.id ?? cur.id} className="sub-in">{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
+      </Slide>
     </div>
   );
 }
@@ -348,4 +342,37 @@ function EulaModal({ s, reload, onStarted }: { s: ServerInfo; reload: () => Prom
       </div>
     </Modal>
   );
+}
+
+/** 큰 메뉴. 고른 메뉴 아래로 흰 알약이 미끄러져 움직인다 */
+function MainNav({ items, value, onChange }: { items: { id: string; label: string }[]; value: string; onChange: (id: string) => void }) {
+  const nav = useRef<HTMLElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = nav.current?.querySelector<HTMLButtonElement>(`[data-id="${value}"]`);
+      if (el) setPill({ x: el.offsetLeft, w: el.offsetWidth });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    if (nav.current) ro.observe(nav.current);
+    return () => ro.disconnect();
+  }, [value, items.length]);
+  return (
+    <nav ref={nav} className="relative flex gap-1 overflow-x-auto rounded-full border border-white/15 bg-white/[0.04] p-1">
+      {pill && <span aria-hidden className="absolute bottom-1 top-1 rounded-full bg-white shadow-[0_6px_24px_-6px_rgba(255,255,255,.35)] transition-[transform,width] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]" style={{ width: pill.w, transform: `translateX(${pill.x - 4}px)`, left: 4 }} />}
+      {items.map((m) => (
+        <button key={m.id} data-id={m.id} onClick={() => onChange(m.id)} aria-current={value === m.id ? "page" : undefined}
+          className={cx("relative z-10 flex-1 whitespace-nowrap rounded-full px-5 py-3 text-[15px] font-bold transition-colors duration-300", value === m.id ? "text-[#05060a]" : "text-white/75 hover:text-white")}>{m.label}</button>
+      ))}
+    </nav>
+  );
+}
+
+/** 메뉴를 옮기면 내용이 옮긴 방향(오른쪽/왼쪽)에서 미끄러져 들어온다 */
+function Slide({ k, index, children }: { k: string; index: number; children: React.ReactNode }) {
+  const prev = useRef(index);
+  const dir = useRef<"r" | "l">("r");
+  if (prev.current !== index) { dir.current = index > prev.current ? "r" : "l"; prev.current = index; }
+  return <div key={k} className={dir.current === "r" ? "tab-in-r" : "tab-in-l"}>{children}</div>;
 }
