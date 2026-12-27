@@ -64,7 +64,6 @@ export function Files({ s }: TabProps) {
 
   return (
     <div className="space-y-4">
-    <SftpStrip s={s} />
     <Card title={
       <div className="flex flex-wrap items-center gap-1 text-sm">
         <button onClick={() => go("/")} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold hover:bg-white/[0.06]"><FolderIcon size={18} />내 서버</button>
@@ -139,21 +138,6 @@ export function Files({ s }: TabProps) {
         </div>}
       </Modal>
     </Card>
-    </div>
-  );
-}
-
-/** 파일 위: 내 컴퓨터 프로그램(SFTP)으로 연결하는 정보 한 줄 */
-function SftpStrip({ s }: { s: TabProps["s"] }) {
-  const d = useApi<{ host: string | null; port: number | null; username: string | null }>(`/api/servers/${s.id}/sftp`);
-  if (!d.data?.host) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-white/[0.02] px-4 py-3 text-sm">
-      <span className="font-semibold">SFTP</span>
-      <span className="text-muted">주소 <b className="font-mono text-white">{d.data.host}</b></span>
-      <span className="text-muted">포트 <b className="font-mono text-white">{d.data.port}</b></span>
-      {d.data.username && <span className="min-w-0 truncate text-muted">아이디 <b className="font-mono text-white">{d.data.username}</b></span>}
-      <button onClick={() => window.dispatchEvent(new CustomEvent("aude:goto", { detail: { main: "settings", sub: "sftp" } }))} className="ml-auto rounded-full border border-white/20 px-4 py-1.5 text-xs font-bold hover:border-white/50">비밀번호 · 연결 방법</button>
     </div>
   );
 }

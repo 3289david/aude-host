@@ -36,7 +36,8 @@ export function Sftp({ s }: TabProps) {
     const r = await api<{ password: string; user?: string }>(`/api/servers/${s.id}/sftp`, { body: ssh ? {} : { generate: true } });
     setPw(r.password); if (r.user) setUser(r.user);
   }, "새 비밀번호를 받았어요. 지금만 보여요.");
-  const link = d.host && username ? `sftp://${encodeURIComponent(username)}@${d.host}:${d.port ?? 22}` : null;
+  // 비밀번호를 받았으면 주소에 같이 넣어서 프로그램이 바로 연결되게
+  const link = d.host && username ? `sftp://${encodeURIComponent(username)}${pw ? `:${encodeURIComponent(pw)}` : ""}@${d.host}:${d.port ?? 22}` : null;
 
   return (
     <div className="space-y-5">
@@ -46,7 +47,7 @@ export function Sftp({ s }: TabProps) {
             <h2 className="text-xl font-extrabold">{ssh ? "SSH · SFTP 로 접속하기" : "SFTP 로 파일 옮기기"}</h2>
             <p className="mt-1 text-sm text-muted">큰 파일이나 월드를 통째로 옮길 때 편해요. 아래 4가지를 프로그램에 넣으면 돼요.</p>
           </div>
-          {link && <a href={link} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px"><ActIcon name="link" />프로그램으로 열기</a>}
+          {link && <a href={link} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px"><ActIcon name="link" />{pw ? "바로 열기" : "프로그램으로 열기"}</a>}
         </div>
         <div className="mt-5 grid gap-2">
           <Row label="주소" value={d.host} />

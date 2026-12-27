@@ -32,6 +32,7 @@ type Net = { allocations: { port: number; is_default: boolean }[]; domains: { ho
 
 /** 메뉴 아이콘 (24 칸 선) */
 const ICONS = {
+  sftp: "M4 6h16v5H4zM4 13h16v5H4zM7.5 8.5h.01M7.5 15.5h.01M11 8.5h5M11 15.5h5",
   console: "M4 5h16v14H4zM8 10l2.5 2L8 14M12.5 14H16",
   game: "M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L14.5 13h-5l-1.1 1.8A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 11v3M6.5 12.5h3M15.5 11.5h.01M17.5 13h.01",
   home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z",
@@ -92,6 +93,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
+    if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
     if (m === "settings" && x && ["rules", "motd", "map", "join"].includes(x)) { setMain("game"); setSub((v) => ({ ...v, game: x })); return; }
     const [mm, xx] = MAP[m] ?? [m, x ? SUB[x] ?? x : undefined];
     setMain(mm);
@@ -117,6 +119,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, el: (x) => <DiscordBot {...x} /> },
     { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
+    { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"], el: (x) => <Sftp {...x} /> },
     { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
     { id: "plugins", label: modded ? "모드" : "플러그인", icon: "plugins", show: mc && p.plugins, el: (x) => <Plugins {...x} /> },
     { id: "deploy", label: "배포", icon: "deploy", show: !mc && (p.deploy || (s.category === "TELEGRAM_BOT" && p.settings)), subs: [
@@ -140,7 +143,6 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         </div>
       ) },
       { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
-      { id: "sftp", label: "SFTP · 접속", show: p["files.read"], el: (x) => <Sftp {...x} /> },
       { id: "startup", label: mc ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
