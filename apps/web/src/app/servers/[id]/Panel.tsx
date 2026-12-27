@@ -172,41 +172,41 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const address = host ? (port ? `${host}:${port}` : host) : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 md:space-y-4">
       <SetupRedirect s={s} />
       <EulaModal s={s} reload={reload} onStarted={live.soon} />
 
-      {/* 머리: 그림 · 이름 · 상태 · 주소 · 전원 */}
-      <header className="rounded-3xl border border-line bg-[radial-gradient(70%_160%_at_0%_0%,rgba(139,107,255,.16),transparent)] p-5 md:p-6">
-        <Link href={back.href} className="text-sm text-muted transition hover:text-white">← {back.label}</Link>
-        <div className="mt-4 flex flex-wrap items-center gap-4">
+      {/* 머리: 그림 · 이름 · 상태 · 주소 · 전원. 휴대폰에선 전원이 아래 줄로 */}
+      <header className="rounded-3xl border border-line bg-[radial-gradient(70%_160%_at_0%_0%,rgba(139,107,255,.16),transparent)] p-4 md:p-5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <Link href={back.href} aria-label={back.label} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-white">←</Link>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/img/thumb/${THUMB[s.category] ?? "vps"}.webp`} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover md:h-16 md:w-16" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="truncate text-2xl font-extrabold tracking-tight md:text-3xl">{s.name}</h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold"><i className={cx("h-2 w-2 rounded-full", dot, running && "animate-pulse")} />{label}</span>
-              {s.maintenance && <span className="rounded-full bg-warn/15 px-3 py-1 text-xs font-semibold text-warn">일시정지됨</span>}
-              {s.isStaff && <span className="rounded-full bg-warn/15 px-3 py-1 text-xs font-semibold text-warn">관리자 보기</span>}
+          <img src={`/img/thumb/${THUMB[s.category] ?? "vps"}.webp`} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover md:h-14 md:w-14 md:rounded-2xl" />
+          <div className="min-w-0 flex-1 basis-40">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-xl font-extrabold tracking-tight md:text-2xl">{s.name}</h1>
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold"><i className={cx("h-2 w-2 rounded-full", dot, running && "animate-pulse")} />{label}</span>
+              {s.maintenance && <span className="shrink-0 whitespace-nowrap rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn">일시정지됨</span>}
+              {s.isStaff && <span className="hidden shrink-0 rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn sm:inline">관리자 보기</span>}
             </div>
-            <div className="mt-1 text-sm text-muted">
+            <div className="mt-0.5 truncate text-xs text-muted md:text-sm">
               {s.egg?.name ?? KIND[s.category] ?? s.line} · {mb(s.limits.memoryMb)} · <button onClick={() => pick("settings", "billing")} className="underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
             </div>
           </div>
-          {p.power && <Power s={s} state={live.state} onDone={live.soon} />}
+          {p.power && <div className="w-full sm:w-auto"><Power s={s} state={live.state} onDone={live.soon} /></div>}
         </div>
         {s.permissions.network && s.category !== "DISCORD_BOT" && s.category !== "TELEGRAM_BOT" && (
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/15 bg-black/30 py-2 pl-4 pr-2">
-              <span className="shrink-0 text-xs text-muted">서버 주소</span>
-              {address ? <><span className="truncate font-mono text-base font-bold md:text-lg">{address}</span><Copy text={address} /></> : <span className="text-sm text-muted">주소를 만드는 중이에요</span>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 max-w-full flex-1 items-center gap-3 rounded-2xl border border-white/15 bg-black/30 py-1.5 pl-4 pr-1.5 sm:flex-none">
+              <span className="shrink-0 text-xs text-muted">주소</span>
+              {address ? <><span className="min-w-0 flex-1 truncate font-mono text-sm font-bold md:text-base">{address}</span><Copy text={address} /></> : <span className="text-sm text-muted">만드는 중이에요</span>}
             </div>
             {s.bedrock && host && def && (
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 py-2 pl-4 pr-2 text-sm">
-                <span className="text-xs text-muted">휴대폰 · 콘솔</span><span className="font-mono font-bold">{host}</span><span className="text-xs text-muted">포트</span><span className="font-mono font-bold">{def.port}</span><Copy text={String(def.port)} />
+              <div className="flex min-w-0 max-w-full items-center gap-2 rounded-2xl border border-white/10 bg-black/20 py-1.5 pl-4 pr-1.5 text-sm">
+                <span className="shrink-0 text-xs text-muted">휴대폰 포트</span><span className="font-mono font-bold">{def.port}</span><Copy text={String(def.port)} />
               </div>
             )}
-            {address && <button onClick={() => pick("settings", "network")} className="rounded-full px-3 py-2 text-xs text-muted hover:text-white">주소 바꾸기</button>}
+            {address && <button onClick={() => pick("settings", "network")} className="hidden rounded-full px-3 py-2 text-xs text-muted hover:text-white sm:block">주소 바꾸기</button>}
           </div>
         )}
       </header>
@@ -217,7 +217,16 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
 
       {/* 큰 메뉴: 흰 알약이 고른 메뉴로 미끄러져 간다. 배포처럼 작은 메뉴가 있으면 오른쪽에 */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1"><MainNav items={items.map((m) => ({ id: m.id, label: m.label, icon: m.icon }))} value={cur.id} onChange={(id) => pick(id)} /></div>
+        <div className="hidden min-w-0 flex-1 sm:block"><MainNav items={items.map((m) => ({ id: m.id, label: m.label, icon: m.icon }))} value={cur.id} onChange={(id) => pick(id)} /></div>
+        {/* 휴대폰: 아이콘 메뉴를 4칸씩 한눈에 */}
+        <nav className="grid w-full grid-cols-4 gap-1 rounded-2xl border border-white/15 bg-white/[0.04] p-1 sm:hidden">
+          {items.map((m) => (
+            <button key={m.id} onClick={() => pick(m.id)} aria-current={cur.id === m.id ? "page" : undefined}
+              className={cx("flex flex-col items-center gap-1 rounded-xl py-2 text-[12px] font-bold transition", cur.id === m.id ? "bg-white text-[#05060a]" : "text-white/75")}>
+              <Icon name={m.icon} className="h-5 w-5" />{m.label}
+            </button>
+          ))}
+        </nav>
         {cur.subs && cur.subs.length > 1 && cur.id !== "settings" && cur.id !== "game" && (
           <div key={cur.id} className="sub-in flex shrink-0 gap-1 rounded-full border border-line bg-white/[0.03] p-1">
             {cur.subs.map((x) => (
@@ -232,7 +241,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       <Slide k={cur.id} index={items.findIndex((m) => m.id === cur.id)}>
         {(cur.id === "settings" || cur.id === "game") && cur.subs && cur.subs.length > 1 ? (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
-            <div className="flex gap-1 overflow-x-auto md:flex-col">
+            <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-col">
               {cur.subs.map((x) => (
                 <button key={x.id} onClick={() => pick(cur.id, x.id)}
                   className={cx("whitespace-nowrap rounded-full px-4 py-2.5 text-left text-sm font-semibold transition md:rounded-xl",
@@ -277,9 +286,9 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   const later = (a: "restart" | "stop") => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a, warn: { ingame: mc && o.ingame, discord: o.discord, kick: mc && o.kick } } }); setAsk1(null); onDone(); }, `1분 뒤 ${a === "restart" ? "다시 켜요" : "꺼요"}. 알림을 보냈어요.`);
   // 켜기: 마크 약관 동의가 아직이면 동의 창부터
   const start = () => (s.needsEula ? window.dispatchEvent(new Event("aude:eula")) : void power("start", "켜는 중이에요."));
-  const btn = "inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition disabled:opacity-40";
+  const btn = "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition disabled:opacity-40";
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
       {!on ? (
         <button disabled={off || !!busy} onClick={start} className={cx(btn, "bg-ok px-7 text-[#05060a] hover:-translate-y-px")}>
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>{busy === "start" ? "켜는 중…" : "켜기"}
@@ -311,7 +320,7 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
         )}
       </Modal>
       <div ref={box} className="relative">
-        <button onClick={() => setMore((v) => !v)} aria-label="더 보기" className="grid h-11 w-11 place-items-center rounded-full border border-white/20 text-lg hover:border-white/50">⋯</button>
+        <button onClick={() => setMore((v) => !v)} aria-label="더 보기" className="grid h-10 w-10 place-items-center rounded-full border border-white/20 text-lg hover:border-white/50">⋯</button>
         {more && (
           <div className="absolute right-0 top-12 z-20 w-44 overflow-hidden rounded-2xl border border-line bg-panel py-1 shadow-2xl">
             <button disabled={off} onClick={async () => { setMore(false); if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className="block w-full px-4 py-2.5 text-left text-sm text-bad hover:bg-white/[0.05] disabled:opacity-40">강제 종료</button>
@@ -365,7 +374,7 @@ function MainNav({ items, value, onChange }: { items: { id: string; label: strin
       {pill && <span aria-hidden className="absolute bottom-1 top-1 rounded-full bg-white shadow-[0_6px_24px_-6px_rgba(255,255,255,.35)] transition-[transform,width] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]" style={{ width: pill.w, transform: `translateX(${pill.x - 4}px)`, left: 4 }} />}
       {items.map((m) => (
         <button key={m.id} data-id={m.id} onClick={() => onChange(m.id)} aria-current={value === m.id ? "page" : undefined}
-          className={cx("relative z-10 flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-3 text-[15px] font-bold transition-colors duration-300", value === m.id ? "text-[#05060a]" : "text-white/75 hover:text-white")}><Icon name={m.icon} />{m.label}</button>
+          className={cx("relative z-10 flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-[15px] font-bold transition-colors duration-300", value === m.id ? "text-[#05060a]" : "text-white/75 hover:text-white")}><Icon name={m.icon} />{m.label}</button>
       ))}
     </nav>
   );

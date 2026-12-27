@@ -51,7 +51,7 @@ async function freePlan(slug: string, category: Cat, memoryMb: number, cpuPercen
   }
   // 템플릿이 없는 종류는 만들 수 없으니 넣지 않는다
   if (!eggs[category]) return;
-  await db.insert(t.plans).values({ slug, name: "무료", category, backend, memoryMb, diskMb: 20480, cpuPercent, priceKrw: 0, isFree: true, active: true, sortOrder: 0, eggId: eggs[category], backups: 3 });
+  await db.insert(t.plans).values({ slug, name: "무료", category, backend, memoryMb, diskMb: 20480, cpuPercent, priceKrw: 0, isFree: true, active: true, sortOrder: 0, eggId: eggs[category], backups: 3, allocations: category === "MINECRAFT" ? 2 : 1 });
   added++;
 }
 await freePlan("free-minecraft", "MINECRAFT", 2048, 200);

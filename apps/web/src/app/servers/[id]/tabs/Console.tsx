@@ -12,7 +12,7 @@ export type LiveStats = { state: string; cpu: number; memoryMb: number; diskMb: 
 
 /** Pterodactyl Wings 웹소켓 / LXC 에이전트 pty 웹소켓에 직접 연결하는 터미널 */
 /** hideInput: 입력창을 밖(작업창)에서 그릴 때. onSender 로 "명령 보내기" 함수를 넘겨준다 */
-export function Console({ serverId, canWrite, onStats, hideInput, onSender, height = 420 }: { serverId: string; canWrite?: boolean; onStats?: (s: Partial<LiveStats>) => void; hideInput?: boolean; onSender?: (send: (cmd: string) => void) => void; height?: number }) {
+export function Console({ serverId, canWrite, onStats, hideInput, onSender, height = 420 }: { serverId: string; canWrite?: boolean; onStats?: (s: Partial<LiveStats>) => void; hideInput?: boolean; onSender?: (send: (cmd: string) => void) => void; height?: number | string }) {
   const el = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -33,7 +33,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     const key = e.id;
     if (lastEvent.current === key) return;
     lastEvent.current = key;
-    setEvents((v) => [{ ...e, at: Date.now() }, ...v].slice(0, 6));
+    setEvents((v) => [{ ...e, at: Date.now() }, ...v].slice(0, 100));
 
   };
   const inspect = (line: string) => {
@@ -44,6 +44,9 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     note(e);
   };
   const lxcBuf = useRef("");
+  // 쉽게 보기(기본): 쉬운 말 알림만 / 원본 로그: 서버가 낸 글 그대로
+  const [easy, setEasy] = useState(true);
+  useEffect(() => { if (!easy) setTimeout(() => window.dispatchEvent(new Event("resize")), 30); }, [easy]);
 
   useEffect(() => {
     let disposed = false;
@@ -103,7 +106,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
               // 줄 단위로 모아서 오류 · 알림 찾기
               const lines = (lxcBuf.current + text).split("\n");
               lxcBuf.current = (lines.pop() ?? "").slice(-2000);
-              for (const l of lines) { const p = plain(l); if (p.trim()) { const i = findIssue(p); if (i) setIssues((v) => (v.some((x) => x.id === i.id) ? v : [i, ...v].slice(0, 3))); } }
+              for (const l of lines) { const p = plain(l); if (p.trim()) inspect(p); }
             };
             ws.onclose = () => { if (!disposed) { setStatus("연결 끊김, 재연결 중"); retry = setTimeout(connect, 4000); } };
             term.onData((d) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "input", data: d })); });
@@ -112,6 +115,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
         } catch (e) {
           term.writeln(`\x1b[31m콘솔에 연결하지 못했어요. ${e instanceof Error ? e.message : String(e)}\x1b[0m`);
           setStatus("실패");
+          note({ id: "conn-fail", text: "콘솔에 아직 연결하지 못했어요. 잠시 뒤 다시 연결해요.", tone: "warn" });
           if (!disposed) retry = setTimeout(connect, 10000);
         }
       };
@@ -130,6 +134,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     history.current.unshift(c);
     hIdx.current = -1;
     if (raw === undefined) setCmd("");
+    setEvents((v) => [{ id: `cmd-${Date.now()}`, text: `보낸 명령: ${c}`, tone: "info" as const, at: Date.now() }, ...v].slice(0, 100));
     if (conn?.kind === "ptero" && ws?.readyState === 1) { ws.send(JSON.stringify({ event: "send command", args: [c] })); return; }
     if (conn?.kind === "lxc" && ws?.readyState === 1) { ws.send(JSON.stringify({ type: "input", data: c + "\r" })); return; }
     termRef.current?.writeln(`\x1b[36m> ${c}\x1b[0m`);
@@ -181,19 +186,26 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
         </div>
       </div>
     ))}
-    {events.length > 0 && (
-      <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-        {events.map((e, n) => (
-          <span key={e.at + e.id} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${e.tone === "ok" ? "bg-ok/15 text-ok" : e.tone === "warn" ? "bg-warn/15 text-warn" : "bg-white/[0.06] text-white/75"} ${n > 0 ? "opacity-70" : ""}`}>
-            <i className={`h-1.5 w-1.5 rounded-full ${e.tone === "ok" ? "bg-ok" : e.tone === "warn" ? "bg-warn" : "bg-white/50"}`} />{e.text}
-            <span className="font-normal opacity-60">{new Date(e.at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}</span>
-          </span>
-        ))}
-      </div>
-    )}
     <div className="overflow-hidden rounded-xl border border-line bg-bg">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span className="flex items-center gap-3"><span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span></span></div>
-      <div ref={el} className="px-2 py-1" style={{ height }} />
+      <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span className="flex items-center gap-3"><span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span><span className="flex rounded-full bg-white/[0.06] p-0.5 font-semibold">
+          {([[true, "쉽게 보기"], [false, "원본 로그"]] as const).map(([v, l]) => <button key={l} type="button" aria-pressed={easy === v} onClick={() => setEasy(v)} className={easy === v ? "rounded-full bg-white px-3 py-1 text-[#05060a]" : "rounded-full px-3 py-1 text-white/75 hover:text-white"}>{l}</button>)}
+        </span></span></div>
+      {easy && (
+        <div className="overflow-y-auto px-3 py-2" style={{ height }}>
+          {events.length === 0 ? <div className="grid h-full place-items-center text-sm text-muted">아직 알림이 없어요.</div> : (
+            <ol className="space-y-1">
+              {events.map((e) => (
+                <li key={e.at + e.id} className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-sm">
+                  <i className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${e.tone === "ok" ? "bg-ok" : e.tone === "warn" ? "bg-warn" : "bg-white/40"}`} />
+                  <span className={`min-w-0 flex-1 break-words ${e.tone === "warn" ? "text-warn" : "text-white/90"}`}>{e.text}</span>
+                  <span className="shrink-0 text-xs text-muted">{new Date(e.at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+      <div ref={el} className={easy ? "hidden" : "px-2 py-1"} style={{ height }} />
       {!hideInput && (conn ? conn.canWrite : canWrite) && (
         <form className="flex items-center gap-2 border-t border-line bg-black/30 px-3 py-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <span className="font-mono text-sm font-bold text-accent">&gt;</span>

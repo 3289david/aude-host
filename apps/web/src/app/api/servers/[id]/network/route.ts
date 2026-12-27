@@ -1,10 +1,12 @@
 import { db, t, eq } from "@aude/db";
 import { pteroClient } from "@aude/core/pterodactyl";
+import { applyLimits } from "@aude/core/provisioning";
+import { effectiveLimits } from "@aude/core/serverOps";
 import { logActivity } from "@aude/core/activity";
 import { defaultHost, autoSubdomain, connectKind } from "@aude/core/domains";
 import { gatewaysActive } from "@aude/core/shield";
 import { purposeHost } from "@aude/core/shieldEdge";
-import { route, requireServer } from "@/lib/http";
+import { route, requireServer, bad } from "@/lib/http";
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "network");
@@ -22,6 +24,11 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 
 export const POST = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "network");
+  // 포트 개수: 요금제 기준(마크 무료 2개 · 유료 100개). 게임 패널 쪽 한도가 예전 값이면 먼저 맞춘다
+  const max = (await effectiveLimits(a.server)).plan.allocations;
+  const have = (await pteroClient.allocations(a.server.pteroIdentifier!)).length;
+  if (have >= max) throw bad(`포트는 ${max}개까지 쓸 수 있어요.`);
+  await applyLimits(a.server).catch(() => undefined);
   const r = await pteroClient.assignAllocation(a.server.pteroIdentifier!);
   await logActivity({ serverId: id, userId: a.user.id, action: "network.allocation_add", meta: { port: r.port } });
   return r;

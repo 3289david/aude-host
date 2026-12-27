@@ -111,7 +111,7 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const resetAt = u?.resetAt ? new Date(u.resetAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) : "";
 
   return (
-    <div className={cx("overflow-hidden rounded-3xl border border-line", ai ? "bg-[#07080c]" : "bg-white/[0.02]")}>
+    <div className={cx("overflow-hidden rounded-3xl border border-line [--con-h:clamp(120px,calc(100dvh-700px),640px)] md:[--con-h:clamp(160px,calc(100dvh-650px),640px)]", ai ? "bg-[#07080c]" : "bg-white/[0.02]")}>
       {/* 위: 명령어 / AI 고르기 (AI 모드에선 CLI 화면 안에 들어간다) */}
       {canCmd && canAi && (
         <div className={cx("flex items-center justify-between gap-3 px-3 py-2", !ai && "border-b border-line")}>
@@ -139,13 +139,13 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
       {/* 콘솔은 AI 모드에서도 연결을 유지하려고 숨기기만 한다 */}
       <div className={cx(mode === "ai" && "hidden")}>
         {s.permissions["console.read"]
-          ? <Console serverId={s.id} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height={400} />
+          ? <Console serverId={s.id} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height="var(--con-h)" />
           : <div className="grid h-40 place-items-center text-sm text-muted">콘솔을 볼 권한이 없어요.</div>}
       </div>
 
       {/* AI 대화 (AI 모드) */}
       {mode === "ai" && canAi && (
-        <div ref={scroller} className="h-[460px] space-y-2.5 overflow-y-auto px-5 py-4 font-mono text-[13px] leading-6">
+        <div ref={scroller} style={{ height: "calc(var(--con-h) + 40px)" }} className="space-y-2.5 overflow-y-auto px-5 py-4 font-mono text-[13px] leading-6">
           {/* 첫 화면: 가운데에 사용량. 채팅을 시작하면 사라진다 */}
           {msgs.length === 0 && !sending && (
             <div className="space-y-4 text-[13px]">
