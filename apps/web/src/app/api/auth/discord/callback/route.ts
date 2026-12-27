@@ -11,6 +11,7 @@ import { SSO_ONLY } from "@/lib/session";
 import { ssoRequiredFor } from "@aude/core/sso";
 import { recordLogin } from "@/lib/auth";
 import { rememberAvatar } from "@/lib/oauth";
+import { guildCallback } from "@/lib/discordGuild";
 
 type DUser = { id: string; username: string; global_name: string | null; email: string | null; verified: boolean; avatar: string | null };
 
@@ -18,6 +19,8 @@ export const GET = route(async (req) => {
   const jar = await cookies();
   const state = req.nextUrl.searchParams.get("state") ?? "";
   const code = req.nextUrl.searchParams.get("code") ?? "";
+  // 봇 초대(내 디스코드 서버에 넣기)에서 돌아온 경우
+  if (state && jar.get("aude_guild_state")?.value.startsWith(`${state}|`)) return guildCallback(jar, state, code);
   const expected = jar.get("aude_oauth_state")?.value ?? "";
   const next = nextUrl(jar.get("aude_oauth_next")?.value);
   jar.delete("aude_oauth_state");

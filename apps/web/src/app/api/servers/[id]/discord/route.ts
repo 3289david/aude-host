@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db, t, eq, and } from "@aude/db";
 import { logActivity } from "@aude/core/activity";
+import { accountsUrl } from "@aude/core/env";
 import { route, requireServer, body } from "@/lib/http";
 
 /** 봇 초대 링크 (관리 · 채팅 · 웹훅 권한) */
@@ -16,7 +17,9 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
   await requireServer(id, "view");
   const links = await db.select({ id: t.discordGuildLinks.id, guildName: t.discordGuildLinks.guildName, chat: t.discordGuildLinks.chatChannelId, opRole: t.discordGuildLinks.opRoleId, createdAt: t.discordGuildLinks.createdAt })
     .from(t.discordGuildLinks).where(eq(t.discordGuildLinks.serverId, id));
-  return { invite: invite(), links: links.map((l) => ({ ...l, chat: !!l.chat, opRole: !!l.opRole })) };
+  // 한 번에 초대 + 연결 (디스코드에서 서버만 고르면 끝)
+  const connect = process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET ? accountsUrl(`/api/auth/discord/guild?server=${id}`) : null;
+  return { invite: invite(), connect, links: links.map((l) => ({ ...l, chat: !!l.chat, opRole: !!l.opRole })) };
 });
 
 /** 연결 끊기 */

@@ -20,10 +20,10 @@ import { General, Automation, ScheduleTab, StatusPage, Access } from "./tabs/Set
 import { Env } from "./tabs/Env";
 import { Discord } from "./tabs/Discord";
 import { Shield } from "./tabs/Shield";
-import { GameRules, MotdIcon, LiveMap, JoinLink, AutoSetup as McAutoSetup } from "./tabs/World";
+import { GameRules, MotdIcon, LiveMap, JoinLink } from "./tabs/World";
 import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
-import { AutoSetup } from "./AutoSetup";
+import { SetupRedirect } from "./AutoSetup";
 
 type Props = { s: ServerInfo; reload: () => Promise<void> };
 type Sub = { id: string; label: string; show: boolean; el: (p: Props) => React.ReactNode };
@@ -62,7 +62,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
   const [main, setMain] = useState("console");
   // ?tab=shield 처럼 바로 열 탭
-  const [startAi, setStartAi] = useState(false);
+  const [startAi] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1");
   const [sub, setSub] = useState<Record<string, string>>({});
   useEffect(() => {
     const q = new URLSearchParams(location.search), t = q.get("tab"), sb = q.get("sub");
@@ -112,13 +112,15 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "map", label: "실시간 지도", show: p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
       { id: "join", label: "화이트리스트 링크", show: p.players, el: (x) => <JoinLink {...x} /> },
     ] : [] },
+    // 내 디스코드 서버에 봇을 초대해서 이 서버를 관리
+    { id: "discord", label: "디스코드", subs: [{ id: "discord", label: "디스코드", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> }] },
     { id: "settings", label: "설정", subs: [
       // 일반 안에: 이름 · 유지보수 + 상태 페이지 + 디스코드 연동
       { id: "general", label: "일반", show: p.settings, el: (x) => (
         <div className="space-y-8">
           {p.settings && <General {...x} />}
           {p.settings && <Section title="홍보 · 상태 페이지"><StatusPage {...x} /></Section>}
-          {ptero && <Section title="디스코드 연동"><Discord {...x} /></Section>}
+          <Section title="처음 설치"><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4"><span className="text-sm text-muted">주소 · 플러그인 · 자동 세팅을 단계별로 다시 맞춰요.</span><Link href={`/servers/${s.id}/setup`} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50">설치 화면 열기</Link></div></Section>
         </div>
       ) },
       { id: "startup", label: s.category === "MINECRAFT" ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
@@ -160,9 +162,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
 
   return (
     <div className="space-y-6">
-      {s.category === "MINECRAFT" && s.backend === "PTERODACTYL"
-        ? <McSetupPopup s={s} reload={reload} />
-        : <AutoSetup s={s} onStarted={() => { setStartAi(true); setMain("console"); }} />}
+      <SetupRedirect s={s} />
       {/* 머리: 이름 · 상태 · 주소 · 전원 */}
       <header className="rounded-[2rem] border border-line bg-[radial-gradient(60%_140%_at_0%_0%,rgba(139,107,255,.2),transparent)] p-6 md:p-8">
         <Link href={back.href} className="text-sm text-muted transition hover:text-white">← {back.label}</Link>
@@ -385,24 +385,4 @@ function EulaCard({ s, reload }: Props) {
 /** 설정 › 일반 안의 작은 묶음 제목 */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return <section><h3 className="mb-3 text-sm font-semibold tracking-widest text-muted">{title}</h3>{children}</section>;
-}
-
-/** 마크 자동 세팅: 서버를 처음 만들었을 때(하루 안) 한 번 팝업으로. "aude:autosetup" 으로 다시 열 수 있다 */
-function McSetupPopup({ s, reload }: { s: ServerInfo; reload: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
-  const key = `aude-mc-setup-seen-${s.id}`;
-  useEffect(() => {
-    const fresh = Date.now() - new Date(s.createdAt).getTime() < 86_400_000;
-    try { if (s.status === "ACTIVE" && s.permissions.plugins && fresh && !localStorage.getItem(key)) setOpen(true); } catch { /* 저장소를 못 쓰면 띄우지 않는다 */ }
-    const on = () => setOpen(true);
-    window.addEventListener("aude:autosetup", on);
-    return () => window.removeEventListener("aude:autosetup", on);
-  }, [s.id, s.status]); // eslint-disable-line react-hooks/exhaustive-deps
-  const close = () => { try { localStorage.setItem(key, "1"); } catch { /* 무시 */ } setOpen(false); };
-  return (
-    <Modal open={open} onClose={close} title="처음 설치했어요 · 자동 세팅">
-      <p className="mb-4 text-sm text-muted">버튼 한 번으로 모바일 접속 · 필수 플러그인 · 한국어를 맞춰 드려요.</p>
-      <McAutoSetup s={s} reload={reload} />
-    </Modal>
-  );
 }

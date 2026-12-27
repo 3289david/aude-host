@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, bytes } from "@/lib/api";
 import { Button, Card, Input, Select, Loading, useApi, useAction, Modal, Empty, Tabs, ask, toast } from "@/components/ui";
 import type { TabProps } from "../types";
+import { FileIcon, RowButton } from "@/components/FileIcon";
 
 type Hit = { project_id: string; title: string; description: string; downloads: number; icon_url: string | null; versions: string[] };
 type Ver = { id: string; name: string; version: string; gameVersions: string[]; loaders: string[]; date: string };
@@ -31,6 +32,7 @@ export function Plugins({ s }: TabProps) {
         <Tabs value={sub} onChange={setSub} tabs={tabs} />
         {LOADER_NAME[loader] && <span className="ml-auto rounded-full bg-white/[0.06] px-3 py-1 text-xs text-muted">이 서버: {LOADER_NAME[loader]}</span>}
       </div>
+      {s.permissions["files.write"] && <JarUpload s={s} mod={mod} word={word} onDone={() => setSub("installed")} />}
       {sub === "search" && <Search s={s} word={word} />}
       {sub === "installed" && <Installed s={s} mod={mod} word={word} />}
       {sub === "modpack" && mod && <Search s={s} word="모드팩" modpack />}
@@ -121,10 +123,39 @@ function Installed({ s, mod, word }: { s: TabProps["s"]; mod: boolean; word: str
     <Card title={`설치된 ${word}`}>
       {d.data.installed.length === 0 ? <Empty>아직 설치한 {word === "모드" ? "모드가" : "플러그인이"} 없어요.</Empty> : d.data.installed.map((p) => (
         <div key={p.name} className="flex items-center justify-between gap-3 border-b border-line py-2.5 text-sm last:border-0">
-          <span className="min-w-0 truncate">{p.name.replace(/\.jar$/i, "")} <span className="text-xs text-muted">{bytes(p.size)}</span></span>
-          <button className="shrink-0 text-xs text-muted hover:text-bad" onClick={async () => { if (await ask.confirm(`${p.name} 을(를) 지울까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/files/action`, { body: { action: "delete", root: dir, files: [p.name] } }); await d.reload(); }); }}>지우기</button>
+          <span className="flex min-w-0 items-center gap-3"><FileIcon name={p.name} size={26} /><span className="min-w-0 truncate">{p.name.replace(/\.jar$/i, "")} <span className="text-xs text-muted">{bytes(p.size)}</span></span></span>
+          <RowButton icon="trash" tone="bad" onClick={async () => { if (await ask.confirm(`${p.name} 을(를) 지울까요?`)) void run("rm", async () => { await api(`/api/servers/${s.id}/files/action`, { body: { action: "delete", root: dir, files: [p.name] } }); await d.reload(); }, "지웠어요. 서버를 다시 켜면 빠져요."); }}>삭제</RowButton>
         </div>
       ))}
     </Card>
+  );
+}
+
+/** 내 컴퓨터의 .jar 를 올리면 plugins (모드 서버면 mods) 폴더로 바로 들어간다 */
+function JarUpload({ s, mod, word, onDone }: { s: TabProps["s"]; mod: boolean; word: string; onDone: () => void }) {
+  const pick = useRef<HTMLInputElement>(null);
+  const [drag, setDrag] = useState(false);
+  const { busy, run } = useAction();
+  const dir = mod ? "/mods" : "/plugins";
+  const up = (list: FileList | null) => {
+    const files = Array.from(list ?? []).filter((f) => /\.(jar|zip)$/i.test(f.name));
+    if (!files.length) return toast.err(new Error(".jar 파일만 올릴 수 있어요."));
+    void run("up", async () => {
+      const u = await api<{ url: string }>(`/api/servers/${s.id}/files/upload?dir=${encodeURIComponent(dir)}`);
+      const form = new FormData();
+      for (const f of files) form.append("files", f);
+      const res = await fetch(u.url, { method: "POST", body: form });
+      if (!res.ok) throw new Error(`올리지 못했어요 (${res.status})`);
+      onDone();
+    }, `${files.length}개를 ${dir.slice(1)} 폴더에 넣었어요. 서버를 다시 켜면 적용돼요.`);
+  };
+  return (
+    <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); up(e.dataTransfer.files); }}
+      className={`flex flex-wrap items-center gap-3 rounded-2xl border-2 border-dashed px-5 py-4 transition ${drag ? "border-accent bg-accent/10" : "border-white/15"}`}>
+      <FileIcon name="a.jar" size={30} />
+      <div className="min-w-0 flex-1"><div className="font-semibold">갖고 있는 {word} 파일 올리기</div><div className="text-sm text-muted">.jar 를 끌어다 놓으면 {dir.slice(1)} 폴더에 바로 들어가요.</div></div>
+      <RowButton icon="upload" tone="accent" disabled={busy === "up"} onClick={() => pick.current?.click()}>{busy === "up" ? "올리는 중…" : "파일 고르기"}</RowButton>
+      <input ref={pick} type="file" accept=".jar,.zip" multiple hidden onChange={(e) => { up(e.target.files); e.target.value = ""; }} />
+    </div>
   );
 }

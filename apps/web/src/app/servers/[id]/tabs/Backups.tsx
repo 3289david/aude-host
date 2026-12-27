@@ -3,6 +3,7 @@ import { api, bytes, dt } from "@/lib/api";
 import { useState } from "react";
 import { Button, Card, Table, Loading, useApi, useAction, Badge, StatusBadge, ask, Toggle, Select, Field } from "@/components/ui";
 import { Folds, Fold } from "@/components/Fold";
+import { RowButton } from "@/components/FileIcon";
 import type { TabProps } from "../types";
 
 type B = { id: string; name: string; bytes: number; createdAt: string; completed: boolean; successful: boolean; locked: boolean };
@@ -41,11 +42,11 @@ export function Backups({ s }: TabProps) {
         <Table head={["이름", "크기", "만든 시각", "상태", ""]} rows={list.data.map((b) => [
           <span key="n">{b.name} {b.locked && <Badge tone="warn">잠김</Badge>}</span>, bytes(b.bytes), dt(b.createdAt),
           <StatusBadge key="s" s={!b.completed ? "RUNNING" : b.successful ? "SUCCESS" : "FAILED"} />,
-          <div key="a" className="flex justify-end gap-2 text-xs">
-            <button className="text-brand2" onClick={() => run("dl", async () => { const r = await api<{ url: string }>(`/api/servers/${s.id}/backups/${b.id}`); window.open(r.url, "_blank"); })}>받기</button>
-            <button className="text-brand2" onClick={() => run("lock", async () => { await api(`/api/servers/${s.id}/backups/${b.id}`, { body: { action: "lock" } }); await list.reload(); })}>{b.locked ? "잠금 해제" : "잠금"}</button>
-            <button className="text-warn" onClick={async () => { if (await ask.confirm("현재 데이터가 이 백업으로 덮어써져요. 복원할까요?")) void run("restore", () => api(`/api/servers/${s.id}/backups/${b.id}`, { body: { action: "restore" } }), "복원을 시작했어요."); }}>복원</button>
-            {!b.locked && <button className="text-bad" onClick={async () => { if (await ask.confirm("백업을 삭제할까요?")) void run("del", async () => { await api(`/api/servers/${s.id}/backups/${b.id}`, { method: "DELETE" }); await list.reload(); }); }}>삭제</button>}
+          <div key="a" className="flex flex-wrap justify-end gap-1.5">
+            <RowButton icon="download" disabled={!b.completed} onClick={() => run("dl", async () => { const r = await api<{ url: string }>(`/api/servers/${s.id}/backups/${b.id}`); window.open(r.url, "_blank"); })}>받기</RowButton>
+            <RowButton icon={b.locked ? "unlock" : "lock"} onClick={() => run("lock", async () => { await api(`/api/servers/${s.id}/backups/${b.id}`, { body: { action: "lock" } }); await list.reload(); }, b.locked ? "잠금을 풀었어요." : "잠갔어요. 자동으로 지워지지 않아요.")}>{b.locked ? "잠금 풀기" : "잠금"}</RowButton>
+            <RowButton icon="restore" tone="warn" disabled={!b.successful} onClick={async () => { if (await ask.confirm("지금 데이터가 이 백업으로 바뀌어요. 복원할까요?")) void run("restore", () => api(`/api/servers/${s.id}/backups/${b.id}`, { body: { action: "restore" } }), "복원을 시작했어요."); }}>복원</RowButton>
+            <RowButton icon="trash" tone="bad" disabled={b.locked} title={b.locked ? "잠긴 백업은 잠금을 풀어야 지울 수 있어요" : undefined} onClick={async () => { if (await ask.confirm("백업을 지울까요? 되돌릴 수 없어요.")) void run("del", async () => { await api(`/api/servers/${s.id}/backups/${b.id}`, { method: "DELETE" }); await list.reload(); }, "지웠어요."); }}>삭제</RowButton>
           </div>,
         ])} empty="백업이 없어요." />
       )}

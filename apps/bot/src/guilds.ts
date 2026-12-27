@@ -153,7 +153,9 @@ export async function handleGuildCommand(i: ChatInputCommandInteraction): Promis
 export async function refreshGuildPanels(client: Client) {
   const links = await db.select().from(t.discordGuildLinks);
   for (const l of links) {
-    if (!l.channelId || !l.messageId) continue;
+    // 웹에서 "봇 초대"로 이어진 서버: 처음 한 번 알림 채널에 상태 패널을 올린다
+    if (!l.channelId) { await firstPanel(client, l).catch((e) => console.error("[guild-panel]", e)); continue; }
+    if (!l.messageId) continue;
     const s = await db.query.servers.findFirst({ where: eq(t.servers.id, l.serverId) });
     if (!s || s.status === "DELETED") continue;
     const ch = (await client.channels.fetch(l.channelId).catch(() => null)) as TextChannel | null;
@@ -161,6 +163,29 @@ export async function refreshGuildPanels(client: Client) {
     if (!m) { await db.update(t.discordGuildLinks).set({ messageId: null }).where(eq(t.discordGuildLinks.id, l.id)); continue; }
     await m.edit(await statusCard(s) as V2).catch(() => undefined);
   }
+}
+
+/** 상태 패널을 올릴 채널: 시스템 채널 → 이름에 상태/서버가 들어간 채널 → 글을 쓸 수 있는 첫 채널 */
+async function firstPanel(client: Client, l: Link) {
+  const guild = await client.guilds.fetch(l.guildId).catch(() => null);
+  if (!guild) return;
+  const s = await db.query.servers.findFirst({ where: eq(t.servers.id, l.serverId) });
+  if (!s || s.status === "DELETED") return;
+  const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
+  const chans = [...(await guild.channels.fetch()).values()].filter((c): c is TextChannel => !!c && c.isTextBased() && "send" in c && c.type === 0);
+  const ok = (c: TextChannel) => !!me && c.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]);
+  const sys = guild.systemChannel && ok(guild.systemChannel) ? guild.systemChannel : null;
+  const ch = sys ?? chans.find((c) => /상태|서버|status|server|봇|bot/i.test(c.name) && ok(c)) ?? chans.find(ok);
+  if (!ch) return;
+  const m = await ch.send(await statusCard(s) as V2).catch(() => null);
+  if (!m) return;
+  await db.update(t.discordGuildLinks).set({ channelId: ch.id, messageId: m.id }).where(eq(t.discordGuildLinks.id, l.id));
+  await ch.send(card({
+    title: `${s.name} 을(를) 이었어요`,
+    body: "위 상태 패널이 1분마다 바뀌어요.\n- `/서버상태` 로 켜고 끌 수 있어요\n- `/채팅연동` 인게임 채팅을 채널과 이어요\n- 다른 채널로 옮기려면 그 채널에서 `/연결` 을 써 주세요",
+    thumb: kindImg(s.category),
+    tone: "ok",
+  }) as V2).catch(() => undefined);
 }
 
 // ───────── 디스코드 역할 = 마크 OP ─────────

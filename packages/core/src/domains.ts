@@ -332,3 +332,18 @@ export async function removeDomain(domainId: string, actorId: string) {
   await syncAaaa(d.serverId).catch(() => undefined);
   await logActivity({ serverId: d.serverId, userId: actorId, action: "domain.removed", meta: { hostname: d.hostname } });
 }
+
+/**
+ * 서버 주소 이름 바꾸기: name.mine.pub → new.mine.pub.
+ * 새 주소를 먼저 만들고(DNS 포함) 옛 주소를 지운다. 계정 개수 제한에는 넣지 않는다.
+ */
+export async function renameSubdomain(server: ServerRow, domainId: string, input: string, actorId: string) {
+  const old = await db.query.domains.findFirst({ where: and(eq(t.domains.id, domainId), eq(t.domains.serverId, server.id)) });
+  if (!old || old.type !== "SUBDOMAIN") throw new Error("이름을 바꿀 수 있는 주소가 아니에요.");
+  const base = old.hostname.split(".").slice(1).join(".");
+  const sub = input.toLowerCase().trim().replace(new RegExp(`\\.${base.replace(/\./g, "\\.")}$`), "");
+  if (`${sub}.${base}` === old.hostname) return old;
+  const d = await createSubdomain(server, sub, actorId, base, true);
+  await removeDomain(old.id, actorId);
+  return d;
+}

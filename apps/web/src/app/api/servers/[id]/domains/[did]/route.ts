@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { db, t, eq, and } from "@aude/db";
-import { refreshCustomDomain, removeDomain } from "@aude/core/domains";
-import { route, requireServer, notFound } from "@/lib/http";
+import { refreshCustomDomain, removeDomain, renameSubdomain } from "@aude/core/domains";
+import { route, requireServer, notFound, body } from "@/lib/http";
 
 type P = { id: string; did: string };
 
@@ -15,6 +16,14 @@ export const POST = route<P>(async (_req, { id, did }) => {
   await requireServer(id, "network");
   await own(id, did);
   return refreshCustomDomain(did);
+});
+
+/** 주소 이름 바꾸기 (name.mine.pub → new.mine.pub) */
+export const PATCH = route<P>(async (req, { id, did }) => {
+  const a = await requireServer(id, "network");
+  await own(id, did);
+  const b = await body(req, z.object({ name: z.string().min(1).max(63) }));
+  return { domain: await renameSubdomain(a.server, did, b.name, a.user.id) };
 });
 
 export const DELETE = route<P>(async (_req, { id, did }) => {

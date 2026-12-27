@@ -5,6 +5,8 @@ import "@xterm/xterm/css/xterm.css";
 import { api } from "@/lib/api";
 import { toast } from "@/components/ui";
 import { logKo } from "@/lib/logKo";
+import { findIssue, findEvent, plain, type Issue, type Event, type Fix } from "@/lib/logHelp";
+import { ActIcon } from "@/components/FileIcon";
 
 type Conn = { kind: "ptero"; socket: string; token: string; canWrite: boolean } | { kind: "lxc"; url: string; canWrite: boolean };
 export type LiveStats = { state: string; cpu: number; memoryMb: number; diskMb: number; netRx: number; netTx: number; uptimeMs: number };
@@ -25,6 +27,27 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
   const koRef = useRef(true);
   koRef.current = ko;
   const tr = (line: string) => (koRef.current ? logKo(line) : line);
+  // 고쳐야 할 오류(빨간 카드)와 쉬운 말 알림
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [events, setEvents] = useState<(Event & { at: number })[]>([]);
+  const lastEvent = useRef("");
+  const note = (e: Event | null) => {
+    if (!e) return;
+    const key = e.id;
+    if (lastEvent.current === key) return;
+    lastEvent.current = key;
+    setEvents((v) => [{ ...e, at: Date.now() }, ...v].slice(0, 6));
+    const color = e.tone === "ok" ? "32" : e.tone === "warn" ? "33" : "36";
+    termRef.current?.writeln(`\x1b[1;${color}m● ${e.text}\x1b[0m`);
+  };
+  const inspect = (line: string) => {
+    const i = findIssue(line);
+    if (i) setIssues((v) => (v.some((x) => x.id === i.id) ? v : [i, ...v].slice(0, 3)));
+    const e = findEvent(line);
+    if (e?.id === "up") setIssues((v) => v.filter((x) => x.tone !== "warn" && x.id !== "port" && x.id !== "loop"));
+    note(e);
+  };
+  const lxcBuf = useRef("");
 
   useEffect(() => {
     let disposed = false;
@@ -56,9 +79,12 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
             ws.onmessage = async (ev) => {
               const m = JSON.parse(ev.data as string) as { event: string; args?: string[] };
               if (m.event === "auth success") { setStatus("연결됨"); ws.send(JSON.stringify({ event: "send logs", args: [null] })); ws.send(JSON.stringify({ event: "send stats", args: [null] })); }
-              else if (m.event === "console output" || m.event === "install output") term.writeln(tr(m.args?.[0] ?? ""));
-              else if (m.event === "daemon message") term.writeln(`\x1b[33m[Audest] ${tr(m.args?.[0] ?? "")}\x1b[0m`);
-              else if (m.event === "status") { setStatus(m.args?.[0] ?? ""); onStats?.({ state: m.args?.[0] }); }
+              else if (m.event === "console output" || m.event === "install output") { const l = m.args?.[0] ?? ""; term.writeln(tr(l)); inspect(l); }
+              else if (m.event === "daemon message") { const l = m.args?.[0] ?? ""; term.writeln(`\x1b[33m[Audest] ${tr(l)}\x1b[0m`); inspect(l); }
+              else if (m.event === "status") {
+                const st = m.args?.[0] ?? ""; setStatus(st); onStats?.({ state: st });
+                note(st === "running" ? { id: "up", text: "서버가 켜졌어요", tone: "ok" } : st === "offline" ? { id: "down", text: "서버가 꺼졌어요", tone: "info" } : st === "starting" ? { id: "starting", text: "서버를 켜는 중이에요", tone: "info" } : null);
+              }
               else if (m.event === "stats") {
                 const s = JSON.parse(m.args?.[0] ?? "{}") as { state: string; cpu_absolute: number; memory_bytes: number; disk_bytes: number; network: { rx_bytes: number; tx_bytes: number }; uptime: number };
                 onStats?.({ state: s.state, cpu: s.cpu_absolute, memoryMb: s.memory_bytes / 1048576, diskMb: s.disk_bytes / 1048576, netRx: s.network?.rx_bytes, netTx: s.network?.tx_bytes, uptimeMs: s.uptime });
@@ -74,7 +100,15 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
             wsRef.current = ws;
             term.options.disableStdin = !c.canWrite;
             ws.onopen = () => { setStatus("연결됨"); ws.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows })); };
-            ws.onmessage = (ev) => term.write(typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data as ArrayBuffer));
+            const dec = new TextDecoder();
+            ws.onmessage = (ev) => {
+              const text = typeof ev.data === "string" ? ev.data : dec.decode(new Uint8Array(ev.data as ArrayBuffer), { stream: true });
+              term.write(text);
+              // 줄 단위로 모아서 오류 · 알림 찾기
+              const lines = (lxcBuf.current + text).split("\n");
+              lxcBuf.current = (lines.pop() ?? "").slice(-2000);
+              for (const l of lines) { const p = plain(l); if (p.trim()) { const i = findIssue(p); if (i) setIssues((v) => (v.some((x) => x.id === i.id) ? v : [i, ...v].slice(0, 3))); } }
+            };
             ws.onclose = () => { if (!disposed) { setStatus("연결 끊김, 재연결 중"); retry = setTimeout(connect, 4000); } };
             term.onData((d) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "input", data: d })); });
             term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "resize", cols, rows })); });
@@ -117,9 +151,52 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
   sendRef.current = send;
   useEffect(() => { onSender?.((c) => void sendRef.current(c)); }, [onSender]);
 
+  const fix = async (f: Fix) => {
+    if (f.kind === "goto") window.dispatchEvent(new CustomEvent("aude:goto", { detail: { main: f.main, sub: f.sub } }));
+    else if (f.kind === "eula") window.dispatchEvent(new Event("aude:eula"));
+    else if (f.kind === "ai") window.dispatchEvent(new CustomEvent("aude:askai", { detail: f.prompt }));
+    else if (f.kind === "power") {
+      try { await api(`/api/servers/${serverId}/power`, { body: { action: f.action } }); toast.ok(f.action === "restart" ? "다시 켜는 중이에요." : "켜는 중이에요."); setIssues([]); } catch (e) { toast.err(e); }
+    }
+  };
+
   return (
+    <div className="space-y-3">
+    {issues.map((i) => (
+      <div key={i.id} role="alert" className={i.tone === "bad" ? "rounded-2xl border border-bad/50 bg-bad/10 p-4" : "rounded-2xl border border-warn/50 bg-warn/10 p-4"}>
+        <div className="flex items-start gap-3">
+          <span className={i.tone === "bad" ? "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-bad text-white" : "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warn text-[#05060a]"}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 8v5M12 16.5v.5" /><path d="M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className={i.tone === "bad" ? "font-bold text-bad" : "font-bold text-warn"}>{i.title}</div>
+            <div className="mt-0.5 text-sm text-white/80"><b className="text-white/60">원인</b> · {i.cause}</div>
+            <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer select-none hover:text-white">로그 원문 보기</summary><code className="mt-1 block whitespace-pre-wrap break-all rounded-lg bg-black/40 p-2 font-mono">{i.line}</code></details>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {i.fixes.map((f, n) => (
+                <button key={f.label} onClick={() => void fix(f)}
+                  className={n === 0 ? "inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#05060a] transition hover:-translate-y-px" : "inline-flex items-center gap-1.5 rounded-full border border-white/25 px-4 py-2 text-sm font-semibold transition hover:border-white/50"}>
+                  <ActIcon name={f.kind === "ai" ? "wand" : f.kind === "power" ? "refresh" : f.kind === "eula" ? "play" : "up"} size={14} />{n === 0 ? `해결하기 · ${f.label}` : f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button onClick={() => setIssues((v) => v.filter((x) => x.id !== i.id))} aria-label="닫기" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-white"><ActIcon name="x" /></button>
+        </div>
+      </div>
+    ))}
+    {events.length > 0 && (
+      <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+        {events.map((e, n) => (
+          <span key={e.at + e.id} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${e.tone === "ok" ? "bg-ok/15 text-ok" : e.tone === "warn" ? "bg-warn/15 text-warn" : "bg-white/[0.06] text-white/75"} ${n > 0 ? "opacity-70" : ""}`}>
+            <i className={`h-1.5 w-1.5 rounded-full ${e.tone === "ok" ? "bg-ok" : e.tone === "warn" ? "bg-warn" : "bg-white/50"}`} />{e.text}
+            <span className="font-normal opacity-60">{new Date(e.at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}</span>
+          </span>
+        ))}
+      </div>
+    )}
     <div className="overflow-hidden rounded-xl border border-line bg-bg">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span className="flex items-center gap-3"><button type="button" onClick={() => setKo((v) => !v)} className="rounded-full border border-line px-2.5 py-0.5 hover:text-white" title="새로 나오는 줄부터 바뀌어요">{ko ? "원문 보기" : "한국어로 보기"}</button><span>{status}</span></span></div>
+      <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span className="flex items-center gap-3"><button type="button" onClick={() => setKo((v) => !v)} className="rounded-full border border-line px-2.5 py-0.5 hover:text-white" title="새로 나오는 줄부터 바뀌어요">{ko ? "원문 보기" : "한국어로 보기"}</button><span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span></span></div>
       <div ref={el} className="px-2 py-1" style={{ height }} />
       {!hideInput && (conn ? conn.canWrite : canWrite) && (
         <form className="flex items-center gap-2 border-t border-line bg-black/30 px-3 py-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
@@ -134,6 +211,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
           <button disabled={!cmd.trim()} aria-label="보내기" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-lg font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-30">↑</button>
         </form>
       )}
+    </div>
     </div>
   );
 }

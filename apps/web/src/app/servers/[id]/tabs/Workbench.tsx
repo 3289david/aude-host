@@ -88,6 +88,18 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
     } catch (e) { toast.err(e); setMsgs((v) => v.slice(0, -1)); setText(m); }
     finally { setSending(false); void usage.reload(); void actions.reload(); }
   };
+  // 콘솔 오류 카드의 "AI 로 고치기": AI 로 바꾸고 바로 물어본다
+  const askRef = useRef(askAi);
+  askRef.current = askAi;
+  useEffect(() => {
+    const on = (e: Event) => {
+      const m = (e as CustomEvent<string>).detail;
+      if (!canAi) return toast.err(new Error("AI 를 쓸 권한이 없어요."));
+      setMode("ai"); void askRef.current(m);
+    };
+    window.addEventListener("aude:askai", on);
+    return () => window.removeEventListener("aude:askai", on);
+  }, [canAi]);
   const submit = () => {
     const m = text.trim();
     if (!m) return;
