@@ -32,6 +32,8 @@ type Net = { allocations: { port: number; is_default: boolean }[]; domains: { ho
 
 /** 메뉴 아이콘 (24 칸 선) */
 const ICONS = {
+  console: "M4 5h16v14H4zM8 10l2.5 2L8 14M12.5 14H16",
+  game: "M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L14.5 13h-5l-1.1 1.8A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 11v3M6.5 12.5h3M15.5 11.5h.01M17.5 13h.01",
   home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z",
   files: "M3 7h6l2 2h10v10H3z",
   plugins: "M10 4h4v3a2 2 0 1 0 4 0V4h2v6h-3a2 2 0 1 0 0 4h3v6h-6v-3a2 2 0 1 0-4 0v3H4V4z",
@@ -112,7 +114,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
 
   // 메뉴: 자주 쓰는 것만 위에, 나머지는 설정 안에
   const items: Item[] = ([
-    { id: "console", label: "콘솔", icon: "home", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
+    { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, el: (x) => <DiscordBot {...x} /> },
     { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
     { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
@@ -122,7 +124,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "telegram", label: "텔레그램", show: s.category === "TELEGRAM_BOT" && p.settings, el: (x) => <Telegram {...x} /> },
     ] },
     { id: "players", label: "플레이어", icon: "players", show: mc && p.players, el: (x) => <Players {...x} /> },
-    { id: "game", label: "게임", icon: "settings", show: mc, subs: [
+    { id: "game", label: "게임", icon: "game", show: mc, subs: [
       { id: "rules", label: "게임 규칙", show: mc && p.settings, el: (x) => <GameRules {...x} /> },
       { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: mc && p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
@@ -215,7 +217,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
 
       {/* 큰 메뉴: 흰 알약이 고른 메뉴로 미끄러져 간다. 배포처럼 작은 메뉴가 있으면 오른쪽에 */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1"><MainNav items={items.map((m) => ({ id: m.id, label: m.label }))} value={cur.id} onChange={(id) => pick(id)} /></div>
+        <div className="min-w-0 flex-1"><MainNav items={items.map((m) => ({ id: m.id, label: m.label, icon: m.icon }))} value={cur.id} onChange={(id) => pick(id)} /></div>
         {cur.subs && cur.subs.length > 1 && cur.id !== "settings" && cur.id !== "game" && (
           <div key={cur.id} className="sub-in flex shrink-0 gap-1 rounded-full border border-line bg-white/[0.03] p-1">
             {cur.subs.map((x) => (
@@ -345,7 +347,7 @@ function EulaModal({ s, reload, onStarted }: { s: ServerInfo; reload: () => Prom
 }
 
 /** 큰 메뉴. 고른 메뉴 아래로 흰 알약이 미끄러져 움직인다 */
-function MainNav({ items, value, onChange }: { items: { id: string; label: string }[]; value: string; onChange: (id: string) => void }) {
+function MainNav({ items, value, onChange }: { items: { id: string; label: string; icon: keyof typeof ICONS }[]; value: string; onChange: (id: string) => void }) {
   const nav = useRef<HTMLElement>(null);
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
   useLayoutEffect(() => {
@@ -363,7 +365,7 @@ function MainNav({ items, value, onChange }: { items: { id: string; label: strin
       {pill && <span aria-hidden className="absolute bottom-1 top-1 rounded-full bg-white shadow-[0_6px_24px_-6px_rgba(255,255,255,.35)] transition-[transform,width] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]" style={{ width: pill.w, transform: `translateX(${pill.x - 4}px)`, left: 4 }} />}
       {items.map((m) => (
         <button key={m.id} data-id={m.id} onClick={() => onChange(m.id)} aria-current={value === m.id ? "page" : undefined}
-          className={cx("relative z-10 flex-1 whitespace-nowrap rounded-full px-5 py-3 text-[15px] font-bold transition-colors duration-300", value === m.id ? "text-[#05060a]" : "text-white/75 hover:text-white")}>{m.label}</button>
+          className={cx("relative z-10 flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-3 text-[15px] font-bold transition-colors duration-300", value === m.id ? "text-[#05060a]" : "text-white/75 hover:text-white")}><Icon name={m.icon} />{m.label}</button>
       ))}
     </nav>
   );
