@@ -90,7 +90,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
               } else if (m.event === "token expiring" || m.event === "token expired") {
                 const n = await api<Conn>(`/api/servers/${serverId}/console`);
                 if (n.kind === "ptero") ws.send(JSON.stringify({ event: "auth", args: [n.token] }));
-              } else if (m.event === "jwt error") term.writeln(`\x1b[31m인증 오류: ${m.args?.[0] ?? ""}\x1b[0m`);
+              } else if (m.event === "jwt error") term.writeln(`\x1b[31mAuthentication error: ${m.args?.[0] ?? ""}\x1b[0m`);
             };
             ws.onclose = () => { if (!disposed) { setStatus("연결 끊김, 재연결 중"); retry = setTimeout(connect, 4000); } };
           } else {
@@ -113,7 +113,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
             term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "resize", cols, rows })); });
           }
         } catch (e) {
-          term.writeln(`\x1b[31m콘솔에 연결하지 못했어요. ${e instanceof Error ? e.message : String(e)}\x1b[0m`);
+          term.writeln("\x1b[31mCould not connect to the console. Retrying in 10 seconds...\x1b[0m");
           setStatus("실패");
           note({ id: "conn-fail", text: "콘솔에 아직 연결하지 못했어요. 잠시 뒤 다시 연결해요.", tone: "warn" });
           if (!disposed) retry = setTimeout(connect, 10000);
@@ -142,7 +142,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
       const r = await api<{ result: unknown }>(`/api/servers/${serverId}/command`, { body: { command: c } });
       if (r.result) termRef.current?.writeln(typeof r.result === "string" ? tr(r.result) : JSON.stringify(r.result));
     } catch (e) {
-      termRef.current?.writeln(`\x1b[31m보내지 못했어요: ${e instanceof Error ? e.message : String(e)}\x1b[0m`);
+      termRef.current?.writeln("\x1b[31mFailed to send the command.\x1b[0m");
       toast.err(e);
     }
   };
