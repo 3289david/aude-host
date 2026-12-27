@@ -192,9 +192,8 @@ export function connectAddress(kind: ConnectKind, host: string, _port: number): 
   return kind === "web" ? `https://${host}` : host;
 }
 
-async function subdomainCount(ownerId: string) {
-  const [r] = await db.select({ n: count() }).from(t.domains).innerJoin(t.servers, eq(t.servers.id, t.domains.serverId))
-    .where(and(eq(t.servers.ownerId, ownerId), eq(t.domains.type, "SUBDOMAIN")));
+async function serverSubdomainCount(serverId: string) {
+  const [r] = await db.select({ n: count() }).from(t.domains).where(and(eq(t.domains.serverId, serverId), eq(t.domains.type, "SUBDOMAIN")));
   return r?.n ?? 0;
 }
 
@@ -202,7 +201,8 @@ async function subdomainCount(ownerId: string) {
 export async function createSubdomain(server: ServerRow, input: string, actorId: string | null, baseArg?: string, auto = false) {
   const { sub, base } = splitSubdomain(input, baseArg);
   if (!SUB_RE.test(sub) || RESERVED_SUBS.has(sub)) throw new Error("사용할 수 없는 이름이에요. 영문 소문자·숫자·- 로 3자 이상.");
-  if (!auto && (await subdomainCount(server.ownerId)) >= MAX_SUBDOMAINS) throw new Error(`서브도메인은 계정당 ${MAX_SUBDOMAINS}개까지 만들 수 있어요.`);
+  // 서버마다 접속 주소(자동으로 받은 것 포함) 10개까지
+  if (!auto && (await serverSubdomainCount(server.id)) >= MAX_SUBDOMAINS) throw new Error(`접속 주소는 서버마다 ${MAX_SUBDOMAINS}개까지 만들 수 있어요.`);
   const hostname = `${sub}.${base}`;
   if (await hostTaken(hostname)) throw new Error("이미 쓰고 있는 주소예요.");
   const kind = await connectKind(server);
