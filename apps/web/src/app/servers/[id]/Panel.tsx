@@ -83,6 +83,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
   const [main, setMain] = useState("console");
+  const mcRef = useRef(false);
   const [sub, setSub] = useState<Record<string, string>>({});
   const [startAi] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1");
 
@@ -94,6 +95,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
     if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
+    if (m === "settings" && mcRef.current && (x === "startup" || x === "databases")) { setMain("game"); setSub((v) => ({ ...v, game: x === "startup" ? "version" : x })); return; }
     if (m === "settings" && x && ["rules", "motd", "map", "join"].includes(x)) { setMain("game"); setSub((v) => ({ ...v, game: x })); return; }
     const [mm, xx] = MAP[m] ?? [m, x ? SUB[x] ?? x : undefined];
     setMain(mm);
@@ -112,6 +114,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const p = s.permissions;
   const ptero = s.backend === "PTERODACTYL";
   const mc = s.category === "MINECRAFT";
+  mcRef.current = mc;
   const modded = ["fabric", "forge", "neoforge", "quilt"].includes((s.mcLoader ?? s.egg?.variant ?? "").toLowerCase());
 
   // 메뉴: 자주 쓰는 것만 위에, 나머지는 설정 안에
@@ -128,10 +131,12 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     ] },
     { id: "players", label: "플레이어", icon: "players", show: mc && p.players, el: (x) => <Players {...x} /> },
     { id: "game", label: "게임", icon: "game", show: mc, subs: [
+      { id: "version", label: "버전", show: mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "rules", label: "게임 규칙", show: mc && p.settings, el: (x) => <GameRules {...x} /> },
       { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: mc && p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
       { id: "join", label: "화이트리스트 링크", show: mc && p.players, el: (x) => <JoinLink {...x} /> },
+      { id: "databases", label: "플러그인 데이터베이스", show: mc && p.settings && ptero, el: (x) => <Databases {...x} /> },
     ] },
     { id: "discord", label: "디스코드", icon: "discord", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
     { id: "settings", label: "설정", icon: "settings", show: true, subs: [
@@ -143,9 +148,9 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         </div>
       ) },
       { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
-      { id: "startup", label: mc ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
+      { id: "startup", label: "시작 설정", show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"], el: (x) => <Env {...x} /> },
-      { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
+      { id: "databases", label: "데이터베이스", show: !mc && p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => (
         <div className="space-y-8">
           {p.settings && <Automation {...x} />}
