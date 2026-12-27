@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { useApi, useAction, cx, toast, ask } from "@/components/ui";
+import { useApi, useAction, cx, toast } from "@/components/ui";
 import { Console, type LiveStats } from "./Console";
 import type { ServerInfo } from "../types";
 import { McCommandMenu, InlineCommand, type Cmd } from "./McCommands";
@@ -204,9 +204,6 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
         </div>
       )}
 
-      {/* 자주 쓰는 명령: 눌러서 바로 */}
-      {canCmd && mc && mode === "cmd" && <QuickCmds run={runCmd} />}
-
       {/* 입력 */}
       {(canCmd || canAi) && (
         <div className={cx("relative p-2.5", ai ? "mx-3 mb-3 rounded-2xl border border-white/10" : "border-t border-line bg-black/30")}>
@@ -262,33 +259,6 @@ function Line({ m }: { m: Msg }) {
     <div className="space-y-1">
       {m.tool_calls?.map((c) => <div key={c.id} className="pl-4 text-xs text-muted"><span className="text-accent">●</span> {c.function.name}</div>)}
       {m.content?.trim() && <div className="whitespace-pre-wrap text-white/85">{m.content}</div>}
-    </div>
-  );
-}
-
-/** 마크 서버에서 자주 쓰는 명령: 이름이 필요하면 물어보고 보낸다 */
-const QUICK: { label: string; cmd: string; ask?: string }[] = [
-  { label: "모두에게 알리기", cmd: "say {}", ask: "모두에게 보낼 말" },
-  { label: "누가 있는지 보기", cmd: "list" },
-  { label: "관리자 권한 주기", cmd: "op {}", ask: "관리자로 만들 닉네임" },
-  { label: "크리에이티브로", cmd: "gamemode creative {}", ask: "바꿀 닉네임" },
-  { label: "서바이벌로", cmd: "gamemode survival {}", ask: "바꿀 닉네임" },
-  { label: "낮으로", cmd: "time set day" },
-  { label: "밤으로", cmd: "time set night" },
-  { label: "비 그치기", cmd: "weather clear" },
-  { label: "지금 저장", cmd: "save-all" },
-  { label: "내보내기", cmd: "kick {}", ask: "내보낼 닉네임" },
-];
-function QuickCmds({ run }: { run: (c: string) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1.5 border-t border-line px-3 py-2.5">
-      {QUICK.map((q) => (
-        <button key={q.label} type="button" onClick={async () => {
-          if (!q.ask) return run(q.cmd);
-          const v = (await ask.prompt(q.ask))?.trim();
-          if (v) run(q.cmd.replace("{}", v));
-        }} className="rounded-full border border-white/12 bg-white/[0.03] px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:border-white/35 hover:text-white">{q.label}</button>
-      ))}
     </div>
   );
 }

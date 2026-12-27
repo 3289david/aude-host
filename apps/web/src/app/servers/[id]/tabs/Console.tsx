@@ -192,16 +192,16 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     ))}
     <div className="overflow-hidden rounded-xl border border-line bg-bg">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-        <div className="min-w-0"><div className="text-sm font-bold">콘솔</div><div className="text-xs text-muted">서버에서 생긴 일을 보여 줘요</div></div>
+        <div className="text-sm font-bold">콘솔</div>
         <span className="flex items-center gap-3 text-xs text-muted">
           <span className="flex rounded-full bg-white/[0.06] p-0.5 font-semibold">
-            {([[true, "쉽게 보기"], [false, "전체 기록"]] as const).map(([v, l]) => <button key={l} type="button" onClick={() => setEasy(v)} className={easy === v ? "rounded-full bg-white px-3 py-1 text-[#05060a]" : "rounded-full px-3 py-1 hover:text-white"}>{l}</button>)}
+            {([[true, "요약"], [false, "원본 로그"]] as const).map(([v, l]) => <button key={l} type="button" onClick={() => setEasy(v)} className={easy === v ? "rounded-full bg-white px-3 py-1 text-[#05060a]" : "rounded-full px-3 py-1 hover:text-white"}>{l}</button>)}
           </span>
           {!easy && <button type="button" onClick={() => setKo((v) => !v)} className="rounded-full border border-line px-2.5 py-0.5 hover:text-white" title="새로 나오는 줄부터 바뀌어요">{ko ? "원문" : "한국어"}</button>}<span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span></span></div>
       {easy && (
         <div className="overflow-y-auto px-4 py-3" style={{ height }}>
           {events.length === 0 ? (
-            <div className="grid h-full place-items-center text-center text-sm text-muted">서버를 켜면 여기에 소식이 올라와요.</div>
+            <div className="grid h-full place-items-center text-center text-sm text-muted">아직 기록이 없어요.</div>
           ) : (
             <ol className="space-y-1.5">
               {events.map((e) => (
