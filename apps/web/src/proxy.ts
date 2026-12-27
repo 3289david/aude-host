@@ -24,10 +24,16 @@ const DEV = process.env.NODE_ENV !== "production";
 const isIp = (h: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(h);
 const portOf = (u: string | undefined) => { try { return u ? new URL(u).port : ""; } catch { return ""; } };
 
+/** map.audest.kr/이름 → 지도, link.audest.kr/코드 → 화이트리스트 등록 */
+const mapBase = () => process.env.MAP_URL || (process.env.NODE_ENV === "production" ? "https://map.audest.kr" : "");
+const linkBase = () => process.env.LINK_URL || (process.env.NODE_ENV === "production" ? "https://link.audest.kr" : "");
+
+const appUrlOf = () => process.env.APP_URL ?? "https://dash.audest.kr";
+
 function ownHosts(): Set<string> {
   const set = new Set<string>();
   const e = process.env;
-  for (const u of [e.APP_URL ?? "https://dash.audest.kr", e.MARKETING_URL, e.ACCOUNTS_URL, e.DOMAIN_URL, e.BUSINESS_URL, e.BUSINESS_DASH_URL, e.API_URL, e.DOCS_URL, e.STATUS_URL]) { const h = hostOf(u); if (h) set.add(h); }
+  for (const u of [e.APP_URL ?? "https://dash.audest.kr", e.MARKETING_URL, e.ACCOUNTS_URL, e.DOMAIN_URL, e.BUSINESS_URL, e.BUSINESS_DASH_URL, e.API_URL, e.DOCS_URL, e.STATUS_URL, mapBase(), linkBase()]) { const h = hostOf(u); if (h) set.add(h); }
   for (const h of (e.APP_HOSTS ?? "").split(",")) if (h.trim()) set.add(h.trim().toLowerCase());
   return set;
 }
@@ -65,6 +71,15 @@ export function proxy(req: NextRequest) {
   if (!host || (!ownHosts().has(host) && !lan)) return site(req, host);
   const is = (u: string | undefined) => { const h = hostPortOf(u); return !!h && (full === h || host === h); };
   if (!lan && is(process.env.API_URL)) return apiHost(req, path);
+  // 짧은 공유 주소: 화면이 부르는 API · 이미지는 그대로, 나머지 /이름 은 지도 · 등록 화면으로
+  for (const [base, to] of [[mapBase(), "/map"], [linkBase(), "/join"]] as const) {
+    if (!base || !is(base)) continue;
+    if (SHARED.some((r) => r.test(path)) || path.startsWith("/_next/")) return NextResponse.next();
+    const name = path.replace(/^\/+|\/+$/g, "");
+    if (!name || name.includes("/")) return NextResponse.redirect(process.env.MARKETING_URL || appUrlOf());
+    const u = req.nextUrl.clone(); u.pathname = `${to}/${name}`;
+    return NextResponse.rewrite(u);
+  }
   // 손님 웹사이트 파일을 우리 도메인(audest.kr) 이름으로 보여주지 않는다 (/serve 는 손님 도메인에서만)
   if (path.startsWith("/serve/") || path === "/serve") return new NextResponse("Not found", { status: 404 });
 

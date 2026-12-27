@@ -6,6 +6,7 @@ import {
 import WebSocket from "ws";
 import { db, t, eq, and, inArray } from "@aude/db";
 import { getServerAccess, can, appUrl, ops, logActivity } from "@aude/core";
+import { mapUrl, linkUrl } from "@aude/core/env";
 import { syncOps, features, joinLink } from "@aude/core/mcExtras";
 import { card, note, eph, linkBtn, linkedUser, voxel, kindImg, type V2 } from "./util";
 import { statusCard } from "./commands";
@@ -131,7 +132,7 @@ export async function handleGuildCommand(i: ChatInputCommandInteraction): Promis
       if (i.commandName === "지도") {
         const m = f.map;
         if (!m?.public) { await i.reply(eph(note("이 서버는 지도가 꺼져 있거나 비공개예요.", "warn"))); return true; }
-        await i.reply(card({ title: `${s.name} 실시간 지도`, body: m.state === "ON" ? "누구나 볼 수 있어요." : "준비 중이에요. 서버를 켜면 몇 분 뒤 열려요.", gallery: [voxel("sites")], buttons: [linkBtn("지도 열기", appUrl(`/map/${m.slug}`))] }));
+        await i.reply(card({ title: `${s.name} 실시간 지도`, body: m.state === "ON" ? "누구나 볼 수 있어요." : "준비 중이에요. 서버를 켜면 몇 분 뒤 열려요.", gallery: [voxel("sites")], buttons: [linkBtn("지도 열기", mapUrl(m.slug))] }));
         return true;
       }
       // 화이트리스트 링크는 서버 관리자만 만들 수 있고, 이미 켜져 있으면 누구나 볼 수 있다
@@ -142,7 +143,7 @@ export async function handleGuildCommand(i: ChatInputCommandInteraction): Promis
         if (!access || !can(access.role, "players")) { await i.reply(eph(note("화이트리스트 링크가 꺼져 있어요.", "warn"))); return true; }
         j = await joinLink(s, true);
       }
-      await i.reply(card({ title: `${s.name} 들어오기`, body: "닉네임만 넣으면 바로 화이트리스트에 등록돼요.", thumb: kindImg(s.category), buttons: [linkBtn("등록하기", appUrl(`/join/${j.token}`))] }));
+      await i.reply(card({ title: `${s.name} 들어오기`, body: "닉네임만 넣으면 바로 화이트리스트에 등록돼요.", thumb: kindImg(s.category), buttons: [linkBtn("등록하기", linkUrl(j.token))] }));
       return true;
     }
   }

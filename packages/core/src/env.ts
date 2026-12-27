@@ -32,5 +32,9 @@ export const statusUrl = (path = "/") => (process.env.STATUS_URL ? at(process.en
 export const s3Url = () => (process.env.S3_URL || "https://s3.audest.kr").replace(/\/$/, "");
 /** api.audest.kr: 공개 API 와 밖에서 부르는 웹훅 ("/v1/servers", "/phone/voice") */
 export const apiUrl = (path = "") => (process.env.API_URL ? at(process.env.API_URL, path) : appUrl(`/api${path}`));
+/** map.audest.kr: 마크 실시간 지도 공유 주소 (map.audest.kr/이름). 안 정하면 운영에선 map.audest.kr, 로컬에선 /map */
+export const mapUrl = (slug: string) => { const b = process.env.MAP_URL || (process.env.NODE_ENV === "production" ? "https://map.audest.kr" : ""); return b ? `${b.replace(/\/$/, "")}/${slug}` : appUrl(`/map/${slug}`); };
+/** link.audest.kr: 화이트리스트 등록 링크 (link.audest.kr/코드). 안 정하면 운영에선 link.audest.kr, 로컬에선 /join */
+export const linkUrl = (token: string) => { const b = process.env.LINK_URL || (process.env.NODE_ENV === "production" ? "https://link.audest.kr" : ""); return b ? `${b.replace(/\/$/, "")}/${token}` : appUrl(`/join/${token}`); };
 /** business.audest.kr: 기업 소개 · 도입 문의 */
 export const businessUrl = (path = "") => at(process.env.BUSINESS_URL, path);

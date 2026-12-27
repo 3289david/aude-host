@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { features, setFeatures, enableMap, disableMap } from "@aude/core/mcExtras";
 import { logActivity } from "@aude/core/activity";
-import { appUrl } from "@aude/core";
+import { mapUrl } from "@aude/core/env";
 import { route, requireServer, body, bad } from "@/lib/http";
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   await requireServer(id, "view");
   const m = (await features(id)).map ?? null;
-  return { map: m, url: m ? appUrl(`/map/${m.slug}`) : null };
+  return { map: m, url: m ? mapUrl(m.slug) : null };
 });
 
 /** 켜기 */
@@ -16,7 +16,7 @@ export const POST = route<{ id: string }>(async (_req, { id }) => {
   try {
     const m = await enableMap(a.server);
     await logActivity({ serverId: id, userId: a.user.id, action: "mc.map_on" });
-    return { map: m, url: appUrl(`/map/${m.slug}`) };
+    return { map: m, url: mapUrl(m.slug) };
   } catch (e) { throw bad(e instanceof Error ? e.message : String(e)); }
 });
 

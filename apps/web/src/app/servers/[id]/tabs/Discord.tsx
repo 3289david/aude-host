@@ -34,10 +34,10 @@ export function Discord({ s }: TabProps) {
             <h2 className="text-2xl font-extrabold">내 디스코드에서 서버 관리하기</h2>
             <p className="mt-1 text-sm text-muted">켜기 · 끄기 · 상태 확인{mc ? " · 채팅 연동 · OP 역할" : ""}을 내 디스코드 서버에서 해요.</p>
           </div>
-          {href ? <a href={href} className="inline-flex items-center gap-2 rounded-full bg-[#5865F2] px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-px">
+          <a href={href ?? undefined} onClick={(e) => { if (!href) { e.preventDefault(); toast.err(new Error("디스코드 봇 연결 정보가 아직 없어요. 고객지원에 알려 주세요.")); } }}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#5865F2] px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-px">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M19.5 5.4A17 17 0 0 0 15.3 4l-.5 1.1a15.6 15.6 0 0 0-5.6 0L8.7 4a17 17 0 0 0-4.2 1.4C1.8 9.4 1.1 13.3 1.4 17.2a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8c-.6-.2-1.2-.5-1.7-.9l.4-.3a12.2 12.2 0 0 0 11.2 0l.4.3c-.5.4-1.1.7-1.7.9l1.1 1.8a17.1 17.1 0 0 0 5.2-2.6c.4-4.5-.7-8.4-3.1-11.8zM8.5 14.8c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1z" /></svg>
-              {linked ? "다른 디스코드에도 넣기" : "내 디스코드에 봇 넣기"}</a>
-            : <span className="text-sm text-muted">봇을 준비하는 중이에요.</span>}
+              {linked ? "다른 디스코드에도 추가하기" : "봇 추가하기"}</a>
         </div>
         <ol className="mt-6 grid gap-2 sm:grid-cols-3">
           {steps.map(([t, x], i) => (

@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { features, joinLink, resetJoinLink } from "@aude/core/mcExtras";
-import { appUrl } from "@aude/core";
+import { linkUrl } from "@aude/core/env";
 import { route, requireServer, body } from "@/lib/http";
 
-const out = (j: { token: string; on: boolean } | undefined) => ({ join: j ?? null, url: j ? appUrl(`/join/${j.token}`) : null });
+const out = (j: { token: string; on: boolean } | undefined) => ({ join: j ?? null, url: j ? linkUrl(j.token) : null });
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   await requireServer(id, "players");
