@@ -361,7 +361,7 @@ function MainNav({ items, value, onChange }: { items: { id: string; label: strin
     return () => ro.disconnect();
   }, [value, items.length]);
   return (
-    <nav ref={nav} className="relative flex gap-1 overflow-x-auto rounded-full border border-white/15 bg-white/[0.04] p-1">
+    <nav ref={nav} className="relative flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border border-white/15 bg-white/[0.04] p-1">
       {pill && <span aria-hidden className="absolute bottom-1 top-1 rounded-full bg-white shadow-[0_6px_24px_-6px_rgba(255,255,255,.35)] transition-[transform,width] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]" style={{ width: pill.w, transform: `translateX(${pill.x - 4}px)`, left: 4 }} />}
       {items.map((m) => (
         <button key={m.id} data-id={m.id} onClick={() => onChange(m.id)} aria-current={value === m.id ? "page" : undefined}
