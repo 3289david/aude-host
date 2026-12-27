@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { Loading, useApi, useAction, Copy, cx } from "@/components/ui";
+import { Loading, useApi, useAction, Copy, cx, toast } from "@/components/ui";
+import { copyText } from "@/lib/copy";
 import { ActIcon } from "@/components/FileIcon";
 import type { TabProps } from "../types";
 
@@ -41,12 +42,15 @@ export function Sftp({ s }: TabProps) {
   return (
     <div className="space-y-5">
       <section className="rounded-3xl border border-line bg-[radial-gradient(70%_140%_at_0%_0%,rgba(139,107,255,.16),transparent)] p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-extrabold">{ssh ? "SSH · SFTP 로 접속하기" : "SFTP 로 파일 옮기기"}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl font-extrabold">{ssh ? "SSH · SFTP 로 접속하기" : "내 컴퓨터에서 파일 옮기기"}</h2>
             <p className="mt-1 text-sm text-muted">큰 파일이나 월드를 통째로 옮길 때 편해요. 아래 4가지를 프로그램에 넣으면 돼요.</p>
+            {link && <a href={link} className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px"><ActIcon name="link" />프로그램으로 열기</a>}
+            {link && <p className="mt-2 text-xs text-muted">FileZilla 같은 프로그램이 깔려 있어야 열려요.</p>}
           </div>
-          {link && <a href={link} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px"><ActIcon name="link" />프로그램으로 열기</a>}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/img/thumb/c-attach.webp" alt="" className="hidden h-32 w-48 rounded-2xl object-cover sm:block" />
         </div>
         <div className="mt-5 grid gap-2">
           <Row label="주소" value={d.host} />
@@ -55,6 +59,10 @@ export function Sftp({ s }: TabProps) {
           <Row label="비밀번호" value={pw} secret>
             {canSet && <button disabled={busy === "pw"} onClick={() => void newPw()} className="shrink-0 rounded-full border border-white/20 px-4 py-2 text-xs font-bold hover:border-white/50 disabled:opacity-40">{busy === "pw" ? "받는 중…" : pw ? "다시 받기" : "비밀번호 받기"}</button>}
           </Row>
+        </div>
+        <div className="mt-3 flex justify-end">
+          <button onClick={() => void copyText([`호스트: ${d.host ?? ""}`, `포트: ${d.port ?? ""}`, `아이디: ${username ?? ""}`, ...(pw ? [`비밀번호: ${pw}`] : [])].join("\n")).then((ok) => (ok ? toast.ok("모두 복사했어요.") : toast.err("복사하지 못했어요.")))}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-xs font-bold hover:border-white/50"><ActIcon name="copy" size={13} />모두 복사</button>
         </div>
         {pw && <p className="mt-2 text-xs text-warn">비밀번호는 지금만 보여요. 복사해 두세요.{!ssh && " 받을 때마다 바뀌고, 내 다른 서버의 SFTP 비밀번호도 같이 바뀌어요."}</p>}
         {!ssh && canSet && (

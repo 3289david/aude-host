@@ -36,7 +36,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     const key = e.id;
     if (lastEvent.current === key) return;
     lastEvent.current = key;
-    setEvents((v) => [{ ...e, at: Date.now() }, ...v].slice(0, 6));
+    setEvents((v) => [{ ...e, at: Date.now() }, ...v].slice(0, 80));
     const color = e.tone === "ok" ? "32" : e.tone === "warn" ? "33" : "36";
     termRef.current?.writeln(`\x1b[1;${color}m● ${e.text}\x1b[0m`);
   };
@@ -48,6 +48,9 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     note(e);
   };
   const lxcBuf = useRef("");
+  // 쉽게 보기(알림만) / 전체 기록(원래 콘솔). 처음엔 쉽게 보기
+  const [easy, setEasy] = useState(true);
+  useEffect(() => { if (!easy) setTimeout(() => window.dispatchEvent(new Event("resize")), 30); }, [easy]);
 
   useEffect(() => {
     let disposed = false;
@@ -107,7 +110,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
               // 줄 단위로 모아서 오류 · 알림 찾기
               const lines = (lxcBuf.current + text).split("\n");
               lxcBuf.current = (lines.pop() ?? "").slice(-2000);
-              for (const l of lines) { const p = plain(l); if (p.trim()) { const i = findIssue(p); if (i) setIssues((v) => (v.some((x) => x.id === i.id) ? v : [i, ...v].slice(0, 3))); } }
+              for (const l of lines) { const p = plain(l); if (p.trim()) inspect(p); }
             };
             ws.onclose = () => { if (!disposed) { setStatus("연결 끊김, 재연결 중"); retry = setTimeout(connect, 4000); } };
             term.onData((d) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "input", data: d })); });
@@ -116,6 +119,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
         } catch (e) {
           term.writeln(`\x1b[31m콘솔에 연결하지 못했어요. ${e instanceof Error ? e.message : String(e)}\x1b[0m`);
           setStatus("실패");
+          note({ id: "conn-fail", text: "콘솔에 아직 연결하지 못했어요. 잠시 뒤 다시 연결해요.", tone: "warn" });
           if (!disposed) retry = setTimeout(connect, 10000);
         }
       };
@@ -134,6 +138,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
     history.current.unshift(c);
     hIdx.current = -1;
     if (raw === undefined) setCmd("");
+    setEvents((v) => [{ id: `cmd-${Date.now()}`, text: `› ${c}`, tone: "info" as const, at: Date.now() }, ...v].slice(0, 80));
     if (conn?.kind === "ptero" && ws?.readyState === 1) { ws.send(JSON.stringify({ event: "send command", args: [c] })); return; }
     if (conn?.kind === "lxc" && ws?.readyState === 1) { ws.send(JSON.stringify({ type: "input", data: c + "\r" })); return; }
     termRef.current?.writeln(`\x1b[36m> ${c}\x1b[0m`);
@@ -185,19 +190,32 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
         </div>
       </div>
     ))}
-    {events.length > 0 && (
-      <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-        {events.map((e, n) => (
-          <span key={e.at + e.id} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${e.tone === "ok" ? "bg-ok/15 text-ok" : e.tone === "warn" ? "bg-warn/15 text-warn" : "bg-white/[0.06] text-white/75"} ${n > 0 ? "opacity-70" : ""}`}>
-            <i className={`h-1.5 w-1.5 rounded-full ${e.tone === "ok" ? "bg-ok" : e.tone === "warn" ? "bg-warn" : "bg-white/50"}`} />{e.text}
-            <span className="font-normal opacity-60">{new Date(e.at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}</span>
-          </span>
-        ))}
-      </div>
-    )}
     <div className="overflow-hidden rounded-xl border border-line bg-bg">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span className="flex items-center gap-3"><button type="button" onClick={() => setKo((v) => !v)} className="rounded-full border border-line px-2.5 py-0.5 hover:text-white" title="새로 나오는 줄부터 바뀌어요">{ko ? "원문 보기" : "한국어로 보기"}</button><span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span></span></div>
-      <div ref={el} className="px-2 py-1" style={{ height }} />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+        <div className="min-w-0"><div className="text-sm font-bold">콘솔</div><div className="text-xs text-muted">서버에서 생긴 일을 보여 줘요</div></div>
+        <span className="flex items-center gap-3 text-xs text-muted">
+          <span className="flex rounded-full bg-white/[0.06] p-0.5 font-semibold">
+            {([[true, "쉽게 보기"], [false, "전체 기록"]] as const).map(([v, l]) => <button key={l} type="button" onClick={() => setEasy(v)} className={easy === v ? "rounded-full bg-white px-3 py-1 text-[#05060a]" : "rounded-full px-3 py-1 hover:text-white"}>{l}</button>)}
+          </span>
+          {!easy && <button type="button" onClick={() => setKo((v) => !v)} className="rounded-full border border-line px-2.5 py-0.5 hover:text-white" title="새로 나오는 줄부터 바뀌어요">{ko ? "원문" : "한국어"}</button>}<span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span></span></div>
+      {easy && (
+        <div className="overflow-y-auto px-4 py-3" style={{ height }}>
+          {events.length === 0 ? (
+            <div className="grid h-full place-items-center text-center text-sm text-muted">서버를 켜면 여기에 소식이 올라와요.</div>
+          ) : (
+            <ol className="space-y-1.5">
+              {events.map((e) => (
+                <li key={e.at + e.id} className="flex items-start gap-3 rounded-xl px-2 py-1.5 hover:bg-white/[0.03]">
+                  <span className="w-12 shrink-0 pt-0.5 text-xs text-muted">{new Date(e.at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }).replace("오전 ", "").replace("오후 ", "")}</span>
+                  <i className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${e.tone === "ok" ? "bg-ok" : e.tone === "warn" ? "bg-warn" : "bg-white/40"}`} />
+                  <span className={`min-w-0 flex-1 break-words text-sm ${e.tone === "ok" ? "text-white" : e.tone === "warn" ? "text-warn" : "text-white/75"}`}>{e.text}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+      <div ref={el} className={easy ? "hidden" : "px-2 py-1"} style={{ height }} />
       {!hideInput && (conn ? conn.canWrite : canWrite) && (
         <form className="flex items-center gap-2 border-t border-line bg-black/30 px-3 py-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <span className="font-mono text-sm font-bold text-accent">&gt;</span>

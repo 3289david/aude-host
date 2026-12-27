@@ -29,11 +29,19 @@ const KNOWN: Record<string, [string, string]> = {
   "latest.log": ["최근 로그", ""],
 };
 
+const FOLDER_HINT: Record<string, string> = {
+  plugins: "플러그인을 넣는 곳", mods: "모드를 넣는 곳", world: "월드 (건물과 땅)", world_nether: "네더 월드", world_the_end: "엔드 월드",
+  logs: "서버 기록이 쌓이는 곳", config: "모드 · 서버의 자세한 설정", backups: "백업", src: "코드", node_modules: "설치한 패키지 (건드리지 않아도 돼요)",
+  cache: "임시 파일", libraries: "서버가 쓰는 파일", versions: "서버가 쓰는 파일", "crash-reports": "멈췄을 때 남은 기록", datapacks: "데이터팩",
+};
+/** 맨 위 폴더에서 접어 둘 파일: 서버가 알아서 쓰는 것들 */
+export const SYSTEM = /^(cache|libraries|versions|\.paper|\.paper-remapped|\.fabric|\.cache|\.mixin\.out|debug|usercache\.json|version_history\.json|help\.yml|permissions\.yml|\.console_history|wepif\.yml|.*\.jar|.*\.lock)$/i;
+
 /** 목록에 보일 이름: 아는 파일은 쉬운 이름, 나머지는 확장자를 작게 */
 export function displayName(name: string, folder: boolean): { title: string; ext: string; hint: string } {
   const k = KNOWN[name];
   if (k) return { title: k[0], ext: name, hint: k[1] };
-  if (folder) return { title: name, ext: "", hint: "" };
+  if (folder) return { title: name, ext: "", hint: FOLDER_HINT[name.toLowerCase()] ?? "폴더" };
   const m = name.match(/^(.+?)(\.(?:tar\.gz|[a-z0-9]{1,8}))$/i);
   return m ? { title: m[1]!, ext: m[2]!.slice(1).toUpperCase(), hint: "" } : { title: name, ext: "", hint: "" };
 }

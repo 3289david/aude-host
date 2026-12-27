@@ -4,7 +4,7 @@ import { api, bytes, dt } from "@/lib/api";
 import { Button, Card, Modal, Textarea, Loading, useApi, useAction, toast, ask, cx } from "@/components/ui";
 import { EntryIcon, FolderIcon, RowButton, ActIcon } from "@/components/FileIcon";
 import type { TabProps } from "../types";
-import { displayName, hasFriendly, FriendlyEditor } from "./FileEditors";
+import { displayName, hasFriendly, FriendlyEditor, SYSTEM } from "./FileEditors";
 
 type F = { name: string; is_file: boolean; size: number; modified_at: string; mimetype: string };
 const join = (dir: string, name: string) => (dir === "/" ? `/${name}` : `${dir}/${name}`);
@@ -24,6 +24,9 @@ export function Files({ s }: TabProps) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [edit, setEdit] = useState<{ path: string; content: string; raw?: boolean } | null>(null);
   const [drag, setDrag] = useState(false);
+  const [q, setQ] = useState("");
+  const [showSys, setShowSys] = useState(false);
+  const plugRef = useRef<HTMLInputElement>(null);
   const { busy, run } = useAction();
   const upRef = useRef<HTMLInputElement>(null);
   const w = s.permissions["files.write"];
@@ -60,10 +63,28 @@ export function Files({ s }: TabProps) {
   };
   const crumbs = dir.split("/").filter(Boolean);
   const selArr = [...sel];
-  const rows = [...(list.data ?? [])].sort((a, b) => Number(a.is_file) - Number(b.is_file) || a.name.localeCompare(b.name));
+  const sorted = [...(list.data ?? [])].sort((a, b) => Number(a.is_file) - Number(b.is_file) || a.name.localeCompare(b.name));
+  const term = q.trim().toLowerCase();
+  const hit = (f: F) => !term || f.name.toLowerCase().includes(term) || displayName(f.name, !f.is_file).title.toLowerCase().includes(term);
+  // 맨 위 폴더의 서버가 쓰는 파일은 접어 둔다 (찾을 때는 다 보여 준다)
+  const sys = dir === "/" && !term ? sorted.filter((f) => SYSTEM.test(f.name)) : [];
+  const rows = sorted.filter((f) => hit(f) && !sys.includes(f)).concat(showSys ? sys : []);
+  const plugDir = jarFolder(s);
 
   return (
     <div className="space-y-4">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div><h2 className="text-xl font-extrabold">서버 파일</h2><p className="mt-1 text-sm text-muted">{mc ? "플러그인을 넣거나 설정을 바꿀 수 있어요." : "코드와 설정 파일을 올리고 고칠 수 있어요."}</p></div>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="파일 찾기" className="w-full rounded-xl border border-line bg-black/20 px-3.5 py-2 text-sm outline-none focus:border-accent sm:w-56" />
+    </div>
+    {mc && w && (
+      <div className="flex flex-wrap gap-2">
+        <RowButton icon="upload" onClick={() => plugRef.current?.click()}>{plugDir === "/mods" ? "모드 넣기" : "플러그인 넣기"}</RowButton>
+        <input ref={plugRef} type="file" accept=".jar" multiple hidden onChange={async (e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; if (f.length) await run("plug", async () => { await send(plugDir, f); await list.reload(); }, `${f.length}개를 ${plugDir.slice(1)} 폴더에 넣었어요. 서버를 다시 켜면 적용돼요.`); }} />
+        <RowButton icon="edit" onClick={() => window.dispatchEvent(new CustomEvent("aude:goto", { detail: { main: "game" } }))}>게임 설정</RowButton>
+        <RowButton icon="download" onClick={() => act({ action: "compress", root: "/", files: ["world"] }, "월드를 압축했어요. 목록에서 압축 파일을 받으세요.")}>월드 내려받기</RowButton>
+      </div>
+    )}
     <SftpStrip s={s} />
     <Card title={
       <div className="flex flex-wrap items-center gap-1 text-sm">
@@ -120,7 +141,14 @@ export function Files({ s }: TabProps) {
                 </span>
               </div>
             ))}
-            {rows.length === 0 && <div className="p-10 text-center text-muted">빈 폴더예요.{w ? " 파일을 끌어다 놓으면 올라가요." : ""}</div>}
+            {sys.length > 0 && (
+              <button onClick={() => setShowSys((v) => !v)} className="flex w-full items-center gap-3 px-2 py-3 text-left text-sm text-muted hover:bg-white/[0.03]">
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-white/[0.06]"><ActIcon name={showSys ? "up" : "plus"} /></span>
+                <span>서버가 쓰는 파일 {sys.length}개 <span className="text-white/40">· 그대로 두면 돼요</span></span>
+                <span className="ml-auto text-xs">{showSys ? "접기" : "보기"}</span>
+              </button>
+            )}
+            {rows.length === 0 && sys.length === 0 && <div className="p-10 text-center text-muted">{term ? "찾는 파일이 없어요." : `빈 폴더예요.${w ? " 파일을 끌어다 놓으면 올라가요." : ""}`}</div>}
           </div>
         )}
       </div>

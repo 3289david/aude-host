@@ -21,7 +21,7 @@ import { Sftp } from "./tabs/Sftp";
 import { Env } from "./tabs/Env";
 import { Discord } from "./tabs/Discord";
 import { Shield } from "./tabs/Shield";
-import { GameRules, MotdIcon, LiveMap, JoinLink } from "./tabs/World";
+import { GameSettings } from "./tabs/GameSettings";
 import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
 import { SetupRedirect } from "./AutoSetup";
@@ -32,6 +32,9 @@ type Net = { allocations: { port: number; is_default: boolean }[]; domains: { ho
 
 /** 메뉴 아이콘 (24 칸 선) */
 const ICONS = {
+  console: "M4 5h16v14H4zM8 10l2.5 2L8 14M12.5 14H16",
+  game: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4",
+  sftp: "M12 3v6M6 15v-3h12v3M4 15h4v5H4zM10 15h4v5h-4zM16 15h4v5h-4zM9 3h6v6H9z",
   home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z",
   files: "M3 7h6l2 2h10v10H3z",
   plugins: "M10 4h4v3a2 2 0 1 0 4 0V4h2v6h-3a2 2 0 1 0 0 4h3v6h-6v-3a2 2 0 1 0-4 0v3H4V4z",
@@ -79,16 +82,18 @@ function useLiveState(id: string, on: boolean) {
 export function Panel({ id, back }: { id: string; back: { href: string; label: string } }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
-  const [main, setMain] = useState("home");
+  const [main, setMain] = useState("console");
   const [sub, setSub] = useState<Record<string, string>>({});
   const [startAi] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1");
 
   // 메뉴 이동: ?tab=… 주소와 "aude:goto" 이벤트. 예전 이름도 받는다
   const go = useCallback((m: string, x?: string) => {
     const MAP: Record<string, [string, string?]> = {
-      console: ["home"], overview: ["home"], game: ["settings", x ?? "rules"], world: ["settings", x ?? "rules"], shield: ["settings", "shield"],
+      home: ["console"], overview: ["console"], world: ["game", x], shield: ["settings", "shield"], discord: ["settings", "discord"],
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
     };
+    if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
+    if (m === "settings" && x && ["rules", "motd", "map", "join"].includes(x)) { setMain("game"); setSub((v) => ({ ...v, game: x })); return; }
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
     const [mm, xx] = MAP[m] ?? [m, x ? SUB[x] ?? x : undefined];
     setMain(mm);
@@ -109,19 +114,20 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const mc = s.category === "MINECRAFT";
   const modded = ["fabric", "forge", "neoforge", "quilt"].includes((s.mcLoader ?? s.egg?.variant ?? "").toLowerCase());
 
-  // 메뉴: 자주 쓰는 것만 위에, 나머지는 설정 안에
+  // 위쪽 탭: 자주 쓰는 것만. 나머지는 설정 안에
   const items: Item[] = ([
-    { id: "home", label: "홈", icon: "home", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
+    { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={startAi} state={live.state} onPower={live.soon} /> },
     { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
+    { id: "game", label: "게임 설정", icon: "game", show: mc && p.settings, el: (x) => <GameSettings {...x} sub={sub.game} onSub={(v) => setSub((o) => ({ ...o, game: v }))} /> },
+    { id: "players", label: "플레이어", icon: "players", show: mc && p.players, el: (x) => <Players {...x} /> },
     { id: "plugins", label: modded ? "모드" : "플러그인", icon: "plugins", show: mc && p.plugins, el: (x) => <Plugins {...x} /> },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, el: (x) => <DiscordBot {...x} /> },
     { id: "deploy", label: "배포", icon: "deploy", show: !mc && (p.deploy || (s.category === "TELEGRAM_BOT" && p.settings)), subs: [
       { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
       { id: "telegram", label: "텔레그램", show: s.category === "TELEGRAM_BOT" && p.settings, el: (x) => <Telegram {...x} /> },
     ] },
-    { id: "players", label: "플레이어", icon: "players", show: mc && p.players, el: (x) => <Players {...x} /> },
     { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
-    { id: "discord", label: "디스코드", icon: "discord", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
+    { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"], el: (x) => <Sftp {...x} /> },
     { id: "settings", label: "설정", icon: "settings", show: true, subs: [
       { id: "general", label: "기본", show: p.settings, el: (x) => (
         <div className="space-y-8">
@@ -131,11 +137,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         </div>
       ) },
       { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
-      { id: "sftp", label: "SFTP · 접속", show: p["files.read"], el: (x) => <Sftp {...x} /> },
-      { id: "rules", label: "게임 규칙", show: mc && p.settings, el: (x) => <GameRules {...x} /> },
-      { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
-      { id: "map", label: "실시간 지도", show: mc && p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
-      { id: "join", label: "화이트리스트 링크", show: mc && p.players, el: (x) => <JoinLink {...x} /> },
+      { id: "discord", label: "디스코드", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
       { id: "startup", label: mc ? "버전" : "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
@@ -210,44 +212,36 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       {s.status === "SUSPENDED" && <Notice>운영 정책으로 정지됐어요. 고객지원에 문의해 주세요.</Notice>}
       {s.status === "INSTALL_FAILED" && <Notice>설치에 실패했어요. 고객지원에 문의해 주세요.</Notice>}
 
-      {/* 왼쪽 메뉴 + 내용 */}
-      <div className="grid gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">
-        <nav className="lg:sticky lg:top-20 lg:self-start">
-          <div className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white/[0.02] p-1.5 lg:flex-col lg:overflow-visible">
-            {items.map((m) => (
-              <div key={m.id} className="contents lg:block">
-                <button onClick={() => pick(m.id)}
-                  className={cx("flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-semibold transition lg:w-full",
-                    cur.id === m.id ? "bg-white text-[#05060a]" : "text-white/70 hover:bg-white/[0.06] hover:text-white")}>
-                  <Icon name={m.icon} />{m.label}
-                </button>
-                {/* 설정 · 배포의 작은 메뉴: 큰 화면에선 아래로 펼친다 */}
-                {cur.id === m.id && m.subs && m.subs.length > 1 && (
-                  <div className="hidden space-y-0.5 py-1 pl-4 lg:block">
-                    {m.subs.map((x) => (
-                      <button key={x.id} onClick={() => pick(m.id, x.id)}
-                        className={cx("block w-full rounded-lg px-3 py-1.5 text-left text-sm transition", curSub?.id === x.id ? "bg-accent/20 font-semibold text-white" : "text-muted hover:text-white", x.id === "danger" && curSub?.id !== x.id && "text-bad/80")}>{x.label}</button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          {/* 작은 화면: 작은 메뉴는 가로로 */}
-          {cur.subs && cur.subs.length > 1 && (
-            <div className="mt-2 flex gap-1 overflow-x-auto lg:hidden">
+      {/* 위쪽 탭 */}
+      <nav className="sticky top-14 z-10 -mx-1 overflow-x-auto border-b border-line bg-bg/90 px-1 backdrop-blur">
+        <div className="flex min-w-max gap-1">
+          {items.map((m) => (
+            <button key={m.id} onClick={() => pick(m.id)}
+              className={cx("relative flex items-center gap-2 whitespace-nowrap px-4 py-3.5 text-sm font-semibold transition",
+                cur.id === m.id ? "text-white" : "text-muted hover:text-white")}>
+              <Icon name={m.icon} />{m.label}
+              {cur.id === m.id && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-accent" />}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <main key={cur.id} className="sub-in min-w-0">
+        {cur.subs && cur.subs.length > 1 ? (
+          <div className="grid gap-5 lg:grid-cols-[190px_minmax(0,1fr)]">
+            <div className="flex gap-1 overflow-x-auto lg:sticky lg:top-32 lg:flex-col lg:self-start">
               {cur.subs.map((x) => (
                 <button key={x.id} onClick={() => pick(cur.id, x.id)}
-                  className={cx("shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-sm transition", curSub?.id === x.id ? "bg-accent/25 font-semibold text-white" : "text-muted hover:text-white")}>{x.label}</button>
+                  className={cx("shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-left text-sm transition", curSub?.id === x.id ? "bg-white/[0.08] font-semibold text-white" : "text-muted hover:text-white", x.id === "danger" && curSub?.id !== x.id && "text-bad/80")}>{x.label}</button>
               ))}
             </div>
-          )}
-        </nav>
-        <main key={`${cur.id}-${curSub?.id ?? ""}`} className="sub-in min-w-0">
-          {curSub && <h2 className="mb-4 text-xl font-extrabold">{curSub.label}</h2>}
-          {curSub ? curSub.el(props) : cur.el?.(props)}
-        </main>
-      </div>
+            <div key={curSub?.id} className="sub-in min-w-0">
+              <h2 className="mb-4 text-xl font-extrabold">{curSub?.label}</h2>
+              {curSub?.el(props)}
+            </div>
+          </div>
+        ) : curSub ? curSub.el(props) : cur.el?.(props)}
+      </main>
     </div>
   );
 }
