@@ -240,6 +240,8 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       </div>
 
       {/* 설정 · 게임의 작은 메뉴는 왼쪽 목록으로 */}
+      {/* 콘솔은 다른 메뉴로 가도 연결과 기록이 이어지게 늘 붙여 두고 숨기기만 한다 */}
+      <div className={cur.id === "console" ? "sub-in" : "hidden"}>{items.find((m) => m.id === "console")?.el?.(props)}</div>
       <Slide k={cur.id} index={items.findIndex((m) => m.id === cur.id)}>
         {(cur.id === "settings" || cur.id === "game") && cur.subs && cur.subs.length > 1 ? (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
@@ -253,7 +255,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
             </div>
             <div key={curSub?.id} className="sub-in min-w-0">{curSub?.el(props)}</div>
           </div>
-        ) : <div key={curSub?.id ?? cur.id} className="sub-in">{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
+        ) : cur.id === "console" ? null : <div key={curSub?.id ?? cur.id} className="sub-in">{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
       </Slide>
     </div>
   );

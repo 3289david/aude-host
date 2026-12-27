@@ -35,7 +35,7 @@ export function Backups({ s }: TabProps) {
   const list = useApi<B[]>(`/api/servers/${s.id}/backups`);
   const { busy, run } = useAction();
   return (
-    <>
+    <div className="space-y-5">
     <AutoBackup id={s.id} />
     <Card title={`백업 (${list.data?.length ?? 0} / ${s.limits.backups})`} actions={<Button size="sm" loading={busy === "create"} onClick={async () => { const name = await ask.prompt("백업 이름 (비워 두면 날짜로)", "", { ok: "백업 만들기" }); if (name === null) return; void run("create", async () => { await api(`/api/servers/${s.id}/backups`, { body: { name: name || undefined } }); await list.reload(); }, "백업을 시작했어요."); }}>백업 만들기</Button>}>
       {!list.data ? <Loading error={list.error} /> : (
@@ -51,6 +51,6 @@ export function Backups({ s }: TabProps) {
         ])} empty="백업이 없어요." />
       )}
     </Card>
-    </>
+    </div>
   );
 }

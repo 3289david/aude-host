@@ -9,9 +9,9 @@ export const Folds = ({ children }: { children: ReactNode }) => <div className="
 export function Fold({ title, sub, value, actions, button = "설정", children }: { title: string; sub?: string; /** 지금 상태 (짧게) */ value?: ReactNode; /** 창을 열지 않고 바로 쓰는 스위치 */ actions?: ReactNode; button?: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex items-center justify-between gap-5 px-6 py-5">
+    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 px-6 py-5">
       <div className="min-w-0"><h2 className="font-bold">{title}</h2>{sub && <p className="mt-0.5 text-sm text-muted">{sub}</p>}</div>
-      <div className="flex shrink-0 items-center gap-4">{value && <span className="hidden text-sm text-muted sm:inline">{value}</span>}{actions}{children && <Button variant="ghost" onClick={() => setOpen(true)}>{button}</Button>}</div>
+      <div className="ml-auto flex shrink-0 items-center gap-4">{value && <span className="hidden text-sm text-muted sm:inline">{value}</span>}{actions}{children && <Button variant="ghost" onClick={() => setOpen(true)}>{button}</Button>}</div>
       {children && <Modal open={open} onClose={() => setOpen(false)} title={title}>{children}</Modal>}
     </div>
   );
