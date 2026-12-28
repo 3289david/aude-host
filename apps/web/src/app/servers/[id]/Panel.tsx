@@ -90,12 +90,13 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   // 메뉴 이동: ?tab=… 주소와 "aude:goto" 이벤트. 예전 이름도 받는다
   const go = useCallback((m: string, x?: string) => {
     const MAP: Record<string, [string, string?]> = {
-      home: ["console"], overview: ["console"], world: ["game", x ?? "rules"], shield: ["settings", "shield"],
+      home: ["console"], overview: ["console"], world: ["game", x ?? "rules"], shield: mcRef.current ? ["game", "shield"] : ["settings", "shield"],
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
     if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
-    if (m === "settings" && mcRef.current && (x === "startup" || x === "databases")) { setMain("game"); setSub((v) => ({ ...v, game: x === "startup" ? "version" : x })); return; }
+    if (m === "settings" && x === "danger") { setMain("settings"); setSub((v) => ({ ...v, settings: "billing" })); return; }
+    if (m === "settings" && mcRef.current && (x === "startup" || x === "databases" || x === "shield")) { setMain("game"); setSub((v) => ({ ...v, game: x === "startup" ? "version" : x })); return; }
     if (m === "settings" && x && ["rules", "motd", "map", "join"].includes(x)) { setMain("game"); setSub((v) => ({ ...v, game: x })); return; }
     const [mm, xx] = MAP[m] ?? [m, x ? SUB[x] ?? x : undefined];
     setMain(mm);
@@ -136,6 +137,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: mc && p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
       { id: "join", label: "화이트리스트 링크", show: mc && p.players, el: (x) => <JoinLink {...x} /> },
+      { id: "shield", label: "접속 보안", show: mc, el: (x) => <Shield {...x} /> },
       { id: "databases", label: "플러그인 데이터베이스", show: mc && p.settings && ptero, el: (x) => <Databases {...x} /> },
     ] },
     { id: "discord", label: "디스코드", icon: "discord", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
@@ -157,10 +159,15 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
           {p.schedules && ptero && <Section title="예약 작업"><ScheduleTab {...x} /></Section>}
         </div>
       ) },
-      { id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> },
+      { id: "shield", label: "보안", show: !mc, el: (x) => <Shield {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
-      { id: "billing", label: "기간 · 연장", show: p.billing, el: (x) => <Billing {...x} /> },
-      { id: "danger", label: "삭제 · 재설치", show: p.danger, el: (x) => <Danger {...x} /> },
+      // 기간 · 연장과 삭제 · 재설치를 한 곳에
+      { id: "billing", label: "기간 · 삭제", show: p.billing || p.danger, el: (x) => (
+        <div className="space-y-8">
+          {p.billing && <Billing {...x} />}
+          {p.danger && <Section title="삭제 · 재설치"><Danger {...x} /></Section>}
+        </div>
+      ) },
     ] },
   ] as Item[]).map((m) => ({ ...m, subs: m.subs?.filter((x) => x.show) })).filter((m) => m.show && (!m.subs || m.subs.length > 0));
 

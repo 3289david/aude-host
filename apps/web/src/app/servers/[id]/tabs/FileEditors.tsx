@@ -32,7 +32,7 @@ const KNOWN: Record<string, [string, string]> = {
 /** 목록에 보일 이름: 아는 파일은 쉬운 이름, 나머지는 확장자를 작게 */
 export function displayName(name: string, folder: boolean): { title: string; ext: string; hint: string } {
   const k = KNOWN[name];
-  if (k) return { title: k[0], ext: name, hint: k[1] };
+  if (k) return { title: k[0], ext: "", hint: k[1] || name };
   if (folder) return { title: name, ext: "", hint: "" };
   const m = name.match(/^(.+?)(\.(?:tar\.gz|[a-z0-9]{1,8}))$/i);
   return m ? { title: m[1]!, ext: m[2]!.slice(1).toUpperCase(), hint: "" } : { title: name, ext: "", hint: "" };

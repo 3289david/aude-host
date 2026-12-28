@@ -63,8 +63,41 @@ export function FolderIcon({ name = "", size = 28, open = false }: { name?: stri
   );
 }
 
+/** 뜻이 있는 파일: 확장자 글자 대신 그 뜻의 그림 (24칸 선) */
+const MEANING: [RegExp, string, string][] = [
+  // 관리자(OP): 사람 + 왕관
+  [/^ops\.json$/i, "#f59e0b", "M12 13a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 21a7 7 0 0 1 14 0M8.5 4.5 10 6l2-2.5L14 6l1.5-1.5"],
+  // 화이트리스트: 사람 + 체크
+  [/^whitelist\.json$/i, "#22c55e", "M10 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20a6.5 6.5 0 0 1 11-4.7M15 18l2 2 4-4"],
+  // 차단한 플레이어: 사람 + 금지
+  [/^banned-players\.json$/i, "#ef4444", "M10 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20a6.5 6.5 0 0 1 10.3-5.3M18 14a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM15.5 19.5l5-5"],
+  // 차단한 IP: 방패 + 금지
+  [/^banned-ips\.json$/i, "#ef4444", "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 9l6 6M15 9l-6 6"],
+  // 들어온 사람 기록: 사람 둘
+  [/^usercache\.json$/i, "#38bdf8", "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.5M17.5 14a6 6 0 0 1 3.5 5"],
+  // 서버 설정: 톱니
+  [/^server\.properties$/i, "#0ea5e9", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"],
+  // 약관 동의: 문서 + 체크
+  [/^eula\.txt$/i, "#22c55e", "M7 3h7l4 4v14H7zM14 3v4h4M9.5 14l2 2 4-4"],
+  // 서버 아이콘: 사진
+  [/^server-icon\.png$/i, "#ec4899", "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01"],
+  // 버킷 · 스피곳 · 페이퍼 설정: 슬라이더
+  [/^(bukkit|spigot|paper-global|paper-world-defaults|purpur|commands|permissions)\.yml$/i, "#a78bfa", "M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0M16 5v4M10 10v4M18 15v4"],
+  // 최근 로그
+  [/^latest\.log$/i, "#94a3b8", "M6 4h12v16H6zM9 9h6M9 12h6M9 15h4"],
+  // 환경변수: 열쇠
+  [/^\.env(\..+)?$/i, "#eab308", "M7.5 16a4 4 0 1 1 3.8-5.2H21v3h-2v2h-2.5v-2h-5.2A4 4 0 0 1 7.5 16zM7.5 12h.01"],
+];
+export function hasMeaning(name: string) { return MEANING.some(([re]) => re.test(name)); }
+
 /** 파일 아이콘: 귀퉁이를 접은 종이 + 종류 글자 */
 export function FileIcon({ name, size = 28 }: { name: string; size?: number }) {
+  const m = MEANING.find(([re]) => re.test(name));
+  if (m) return (
+    <span className="grid shrink-0 place-items-center rounded-lg" style={{ width: size, height: size, background: `${m[1]}22`, color: m[1] }} aria-hidden>
+      <svg viewBox="0 0 24 24" width={size * 0.66} height={size * 0.66} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={m[2]} /></svg>
+    </span>
+  );
   const [color, label] = fileKind(name);
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden className="shrink-0">
