@@ -144,8 +144,6 @@ export function ServersView() {
           const srv = p.servers[0];
           const kind = kindOf(srv?.category ?? p.category ?? "");
           const plan = `${planName(p.memoryMb, p.category)} · ${mb(p.memoryMb)} · ${expired ? "만료됨" : `${left}일 남음`}${p.autoRenew ? " · 자동 연장" : ""}`;
-          const renew = <button onClick={() => setRenewing(p)} className={cx(small, (expired || left <= 3) && "border-accent bg-accent text-white")}>30일 연장</button>;
-          const upgrade = p.isOwner && !expired && <Link href={`/order?mode=pool&upgrade=${p.id}`} className={small}>업그레이드</Link>;
           const storage = (
             <div className="flex items-center justify-between gap-2 text-xs text-muted">
               <span>저장공간 {mb(p.diskUsedMb)} / {mb(p.diskMb)}</span>
@@ -162,14 +160,14 @@ export function ServersView() {
             <ServerCard key={p.id} img="/img/servers/install.webp" badge={["설치 전", "bg-warn"]}
               title={kind ? `새 ${kind.name}` : "새 유료 서버"} sub={plan} warn={!expired && left <= 3}
               main={p.isOwner && !expired && <button onClick={() => (canFit(f) ? navTo(router, `/pools/${p.id}/new`) : toast.err(new Error("서버를 만들 수 없어요.")))} className={primary}>설치하기</button>}
-              extra={<>{upgrade}{renew}</>} foot={storage} />
+              foot={storage} />
           );
           return (
             <ServerCard key={p.id} href={`/servers/${srv.id}`} img={`/img/thumb/${kind?.img ?? "vps"}.webp`} badge={statusOf(srv.status)}
               title={srv.name} sub={`${kind?.name ?? "유료 서버"} · ${plan}${srv.mine ? "" : ` · ${srv.ownerName}`}`} warn={expired || left <= 3}
               quick={{ id: srv.id, status: srv.status, address: addrOf(srv.id) }}
               main={<Link href={`/servers/${srv.id}`} className={primary}>관리하기</Link>}
-              extra={<>{upgrade}{renew}</>} foot={storage} />
+              foot={storage} />
           );
         })}
 

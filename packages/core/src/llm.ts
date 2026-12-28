@@ -3,9 +3,10 @@
 //   OPENROUTER_API_KEY        OpenRouter 키 (https://openrouter.ai/keys)
 //   OPENROUTER_FREE_MODEL     먼저 써 보는 무료 모델 (비우면 openrouter/free). 무료 한도가 차면 아래 유료 모델로 넘어간다. "off" 면 무료를 쓰지 않는다
 //   OPENROUTER_MODEL          유료 모델 (기본 qwen/qwen3.7-flash: 아주 저렴, 한국어 괜찮음)
-//   OPENROUTER_VISION_MODEL   이미지를 보는 모델 (기본 google/gemini-2.5-flash-lite)
+//   OPENROUTER_VISION_MODEL   이미지를 보는 모델 (기본 qwen/qwen3.7-flash)
+//   OPENROUTER_IMAGE_MODEL    그림을 만드는 모델 (기본 qwen/qwen-image-2.1-turbo)
 //   OPENROUTER_STT_MODEL      말을 글자로 (기본 openai/gpt-4o-mini-transcribe)
-//   OPENROUTER_TTS_MODEL      글자를 말로 (기본 google/gemini-2.5-flash-tts), PHONE_AI_VOICE 목소리 (기본 Kore: 안내 멘트와 같은 목소리)
+//   OPENROUTER_TTS_MODEL      글자를 말로 (기본 qwen/qwen3-tts-1.7b), PHONE_AI_VOICE 목소리 (기본 sohee: 한국어 여성 목소리)
 //   OPENROUTER_BASE_URL       기본 https://openrouter.ai/api/v1
 
 export type LlmMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -14,7 +15,7 @@ const base = () => (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/ap
 const key = () => process.env.OPENROUTER_API_KEY || "";
 /** 기본 모델 */
 export const defaultModel = () => process.env.OPENROUTER_MODEL || "qwen/qwen3.7-flash";
-export const visionModel = () => process.env.OPENROUTER_VISION_MODEL || "google/gemini-2.5-flash-lite";
+export const visionModel = () => process.env.OPENROUTER_VISION_MODEL || "qwen/qwen3.7-flash";
 
 export const llmReady = () => !!key();
 /** 화면에 보여도 되는 말로 바꾼다. 자세한 내용은 로그에만 */
@@ -112,7 +113,7 @@ export async function transcribe(wav: Buffer): Promise<string> {
 export async function* speak(text: string): AsyncGenerator<{ data: Buffer; rate: number }> {
   const res = await fetch(`${base()}/audio/speech`, {
     method: "POST", signal: AbortSignal.timeout(30_000), headers: headers(),
-    body: JSON.stringify({ model: process.env.OPENROUTER_TTS_MODEL || "google/gemini-2.5-flash-tts", voice: process.env.PHONE_AI_VOICE || "Kore", input: text, response_format: "pcm" }),
+    body: JSON.stringify({ model: process.env.OPENROUTER_TTS_MODEL || "qwen/qwen3-tts-1.7b", voice: process.env.PHONE_AI_VOICE || "sohee", input: text, response_format: "pcm" }),
   });
   if (!res.ok || !res.body) throw new Error(`음성 합성 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
   const rate = Number(/rate=(\d+)/.exec(res.headers.get("content-type") ?? "")?.[1]) || 24_000;
@@ -120,22 +121,23 @@ export async function* speak(text: string): AsyncGenerator<{ data: Buffer; rate:
 }
 
 // ───────── 그림 만들기 (서버 아이콘 등) ─────────
-export const imageModel = () => process.env.OPENROUTER_IMAGE_MODEL || "google/gemini-2.5-flash-image";
+export const imageModel = () => process.env.OPENROUTER_IMAGE_MODEL || "qwen/qwen-image-2.1-turbo";
 
-/** 프롬프트로 그림 한 장을 만들어 바이트로 돌려준다 (OpenRouter 이미지 출력 모델) */
+/** 프롬프트로 그림 한 장을 만들어 바이트로 돌려준다 (OpenRouter 이미지 API, 정사각형) */
 export async function generateImage(prompt: string): Promise<Buffer> {
-  const res = await fetch(`${base()}/chat/completions`, {
+  const res = await fetch(`${base()}/images`, {
     method: "POST",
     signal: AbortSignal.timeout(120_000),
     headers: headers(),
-    body: JSON.stringify({ model: imageModel(), modalities: ["image", "text"], messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: imageModel(), prompt, aspect_ratio: "1:1" }),
   });
   if (!res.ok) throw new Error(`그림 만들기 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
-  const j = (await res.json()) as { choices?: { message?: { images?: { image_url?: { url?: string } }[] } }[]; error?: { message?: string } };
+  const j = (await res.json()) as { data?: { b64_json?: string; url?: string }[]; error?: { message?: string } };
   if (j.error) throw new Error(`그림 만들기 오류: ${j.error.message ?? ""}`);
-  const url = j.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+  const d = j.data?.[0];
+  if (d?.b64_json) return Buffer.from(d.b64_json, "base64");
+  const url = d?.url;
   if (!url) throw new Error("그림이 오지 않았어요. 다시 해 주세요.");
-  if (url.startsWith("data:")) return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
   const img = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!img.ok) throw new Error("그림을 받지 못했어요.");
   return Buffer.from(await img.arrayBuffer());

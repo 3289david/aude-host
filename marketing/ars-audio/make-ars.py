@@ -1,5 +1,5 @@
-# 대표번호 음원 만들기: 연결음(직접 작곡 · 합성) + 안내 멘트(Gemini 한국어 음성).
-# 사용: GEMINI_API_KEY=... python make-ars.py [이름 ...]      (이름을 적으면 그것만 다시 만든다. 키는 저장소에 넣지 않는다)
+# 대표번호 음원 만들기: 연결음(직접 작곡 · 합성) + 안내 멘트(OpenRouter 한국어 음성).
+# 사용: OPENROUTER_API_KEY=... python make-ars.py [이름 ...]      (이름을 적으면 그것만 다시 만든다. 키는 저장소에 넣지 않는다)
 # 결과: apps/web/public/audio/ars/*.mp3  (웹훅 ARS 가 재생)   ·   wav-8k/*.wav (070 서비스에 직접 올리는 8kHz 모노 파일)
 import base64, json, os, subprocess, sys, time, urllib.request, urllib.error
 import numpy as np
@@ -8,8 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "../../apps/web/public/audio/ars")
 WAV = os.path.join(HERE, "wav-8k")
 SR = 24000
-MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
-VOICE = os.environ.get("GEMINI_TTS_VOICE", "Kore")
+MODEL = os.environ.get("OPENROUTER_TTS_MODEL", "qwen/qwen3-tts-1.7b")
+VOICE = os.environ.get("PHONE_AI_VOICE", "sohee")
 
 LINES = {
     "greeting": "안녕하세요, 오데스트입니다.",
@@ -71,19 +71,17 @@ def hold():
 
 # ── 음성 ──
 def tts(text):
-    key = os.environ["GEMINI_API_KEY"]
-    body = {"contents": [{"parts": [{"text": text}]}], "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}
+    key = os.environ["OPENROUTER_API_KEY"]
+    body = {"model": MODEL, "voice": VOICE, "input": text, "response_format": "pcm"}
     for i in range(6):
         try:
-            r = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent", json.dumps(body).encode(), {"content-type": "application/json", "x-goog-api-key": key})
-            d = json.load(urllib.request.urlopen(r, timeout=90))
-            p = d["candidates"][0]["content"]["parts"][0]["inlineData"]
-            raw = base64.b64decode(p["data"])
+            r = urllib.request.Request("https://openrouter.ai/api/v1/audio/speech", json.dumps(body).encode(), {"content-type": "application/json", "authorization": f"Bearer {key}"})
+            raw = urllib.request.urlopen(r, timeout=90).read()
             # 모델에 따라 WAV 파일이나 24kHz 원본(PCM)으로 온다
             src = ["-i", "-"] if raw[:4] == b"RIFF" else ["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "-"]
             pcm = subprocess.run(["ffmpeg", "-v", "error", *src, "-f", "s16le", "-ar", str(SR), "-ac", "1", "-"], input=raw, capture_output=True, check=True).stdout
             return np.frombuffer(pcm, "<i2").astype(float) / 32768
-        except (urllib.error.HTTPError, KeyError, TimeoutError) as e:
+        except (urllib.error.HTTPError, TimeoutError) as e:
             msg = e.read().decode()[:300] if isinstance(e, urllib.error.HTTPError) else repr(e)
             print("  다시:", msg.replace("\n", " ")); time.sleep(8 * (i + 1))
     raise SystemExit("음성을 만들지 못했어요")

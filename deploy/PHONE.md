@@ -65,5 +65,5 @@ TWILIO_SMS_FROM=
 
 - 사이트가 재생하는 것: `apps/web/public/audio/ars/*.mp3`
 - 070 서비스에 직접 올리는 것(8kHz 모노 WAV): `marketing/ars-audio/wav-8k/*.wav`
-- 멘트 바꾸기: `marketing/ars-audio/make-ars.py` 의 `LINES` 를 고치고 `GEMINI_API_KEY=... python make-ars.py 이름`. `check-ars.py` 로 대본대로 읽었는지 확인해요.
+- 멘트 바꾸기: `marketing/ars-audio/make-ars.py` 의 `LINES` 를 고치고 `OPENROUTER_API_KEY=... python make-ars.py 이름`. `check-ars.py` 로 대본대로 읽었는지 확인해요.
 - 연결음은 직접 만든 가락을 합성한 것이라 다른 곡의 저작권과 상관없어요.
