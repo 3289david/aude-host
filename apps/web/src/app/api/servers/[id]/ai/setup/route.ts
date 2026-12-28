@@ -1,8 +1,6 @@
 import { z } from "zod";
-import { aiChatTurn, SERVER_AI_TIER } from "@aude/core/ai";
+import { startAiChat, SERVER_AI_TIER } from "@aude/core/ai";
 import { route, requireServer, body, bad } from "@/lib/http";
-
-export const maxDuration = 180;
 
 /**
  * AI 자동 세팅: 목표(+ 미리 올린 파일)를 주면 AI 가 계획→설정 (위험 작업은 승인 대기)
@@ -21,5 +19,5 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
     staged.length ? `사용자가 올린 설정/기타 파일 (aude-setup 폴더): ${staged.join(", ")}. 내용을 읽고 알맞은 위치(설정 파일, 데이터팩이면 world/datapacks 등)로 적용하세요.` : "",
     "먼저 plan_task 로 계획을 보여준 뒤, 서버 상태와 파일을 확인하고 필요한 설정 파일 수정/플러그인 설치를 진행하세요. 끝나면 complete_task 로 요약하세요.",
   ].filter(Boolean).join("\n");
-  return aiChatTurn({ serverId: id, userId: a.user.id, role: a.role, tier: SERVER_AI_TIER, message });
+  return startAiChat({ serverId: id, userId: a.user.id, role: a.role, tier: SERVER_AI_TIER, message });
 });

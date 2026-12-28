@@ -3,7 +3,7 @@
 //   OPENROUTER_API_KEY        OpenRouter 키 (https://openrouter.ai/keys)
 //   OPENROUTER_FREE_MODEL     먼저 써 보는 무료 모델 (비우면 openrouter/free). 무료 한도가 차면 아래 유료 모델로 넘어간다. "off" 면 무료를 쓰지 않는다
 //   OPENROUTER_MODEL          유료 모델 (기본 qwen/qwen3.7-flash: 아주 저렴, 한국어 괜찮음)
-//   OPENROUTER_VISION_MODEL   이미지를 보는 모델 (기본 google/gemini-2.5-flash)
+//   OPENROUTER_VISION_MODEL   이미지를 보는 모델 (기본 google/gemini-2.5-flash-lite)
 //   OPENROUTER_STT_MODEL      말을 글자로 (기본 openai/gpt-4o-mini-transcribe)
 //   OPENROUTER_TTS_MODEL      글자를 말로 (기본 google/gemini-2.5-flash-tts), PHONE_AI_VOICE 목소리 (기본 Kore: 안내 멘트와 같은 목소리)
 //   OPENROUTER_BASE_URL       기본 https://openrouter.ai/api/v1
@@ -14,9 +14,16 @@ const base = () => (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/ap
 const key = () => process.env.OPENROUTER_API_KEY || "";
 /** 기본 모델 */
 export const defaultModel = () => process.env.OPENROUTER_MODEL || "qwen/qwen3.7-flash";
-export const visionModel = () => process.env.OPENROUTER_VISION_MODEL || "google/gemini-2.5-flash";
+export const visionModel = () => process.env.OPENROUTER_VISION_MODEL || "google/gemini-2.5-flash-lite";
 
 export const llmReady = () => !!key();
+/** 화면에 보여도 되는 말로 바꾼다. 자세한 내용은 로그에만 */
+function failed(status: number, detail: string): Error {
+  console.error(`[llm] ${status} ${detail.slice(0, 500)}`);
+  if (status === 429) return new Error("지금 AI 를 쓰는 사람이 많아요. 잠시 뒤 다시 보내 주세요.");
+  if (status === 401 || status === 402 || status === 403) return new Error("지금은 AI 를 쓸 수 없어요. 고객지원에 알려 주세요.");
+  return new Error("AI 가 답하지 못했어요. 잠시 뒤 다시 보내 주세요.");
+}
 
 // ───────── 무료 먼저, 다 차면 저렴한 유료 ─────────
 const freeModel = () => { const m = process.env.OPENROUTER_FREE_MODEL ?? "openrouter/free"; return m === "off" ? null : m; };
@@ -46,7 +53,7 @@ async function send(models: string[], body: Record<string, unknown>, signal: Abo
 }
 
 const headers = () => {
-  if (!key()) throw new Error("AI 키(OPENROUTER_API_KEY)가 설정되지 않았어요.");
+  if (!key()) throw failed(401, "OPENROUTER_API_KEY 가 없음");
   return {
     authorization: `Bearer ${key()}`,
     "content-type": "application/json",
@@ -74,13 +81,13 @@ export async function chat(opts: { messages: OrMessage[]; model?: string; tools?
     ...(opts.tools?.length ? { tools: opts.tools, tool_choice: "auto" } : {}),
     ...(opts.json ? { response_format: { type: "json_object" } } : {}),
   }, opts.signal ?? AbortSignal.timeout(120_000));
-  if (!res.ok) throw new Error(`AI 호출 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  if (!res.ok) throw failed(res.status, await res.text().catch(() => ""));
   const j = (await res.json()) as {
     choices?: { message: { content: string | null; tool_calls?: OrToolCall[] }; finish_reason: string }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number };
     error?: { message?: string };
   };
-  if (j.error) throw new Error(`AI 오류: ${j.error.message ?? "알 수 없음"}`);
+  if (j.error) throw failed(500, j.error.message ?? "");
   const c = j.choices?.[0];
   if (!c) throw new Error("AI 가 답을 주지 않았어요.");
   return {
@@ -139,7 +146,7 @@ type StreamOpts = { messages: LlmMessage[]; model?: string; maxTokens?: number; 
 
 export async function streamChat(opts: StreamOpts): Promise<string> {
   const res = await send(modelsFor(opts.model), { messages: opts.messages, stream: true, max_tokens: opts.maxTokens ?? 800, temperature: opts.temperature ?? 0.4 }, opts.signal ?? AbortSignal.timeout(60_000));
-  if (!res.ok || !res.body) throw new Error(`AI 호출 실패 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  if (!res.ok || !res.body) throw failed(res.status, await res.text().catch(() => ""));
 
   const reader = res.body.getReader();
   const dec = new TextDecoder();
@@ -157,7 +164,7 @@ export async function streamChat(opts: StreamOpts): Promise<string> {
       if (data === "[DONE]") return out;
       let j: { choices?: { delta?: { content?: string | null } }[]; error?: { message?: string } };
       try { j = JSON.parse(data); } catch { continue; }
-      if (j.error) throw new Error(`AI 오류: ${j.error.message || "알 수 없음"}`);
+      if (j.error) throw failed(500, j.error.message ?? "");
       const piece = j.choices?.[0]?.delta?.content;
       if (piece) { out += piece; opts.onDelta?.(piece); }
     }

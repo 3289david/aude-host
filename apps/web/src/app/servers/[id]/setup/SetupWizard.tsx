@@ -194,8 +194,15 @@ export function SetupWizard({ id }: { id: string }) {
         }
         if (t.id === "ai") {
           if (full && s.permissions.settings) await put("", { aiAuto: true }, "PATCH");
-          set(t.id, "run", "1~2분 걸려요");
-          await put("/ai/setup", { goal: goal.trim(), files: files.length ? paths : [] });
+          set(t.id, "run", "몇 분 걸려요");
+          const { chatId } = (await put("/ai/setup", { goal: goal.trim(), files: files.length ? paths : [] })) as { chatId: string };
+          // AI 는 뒤에서 일한다. 다 끝날 때까지 기다리되, 너무 오래 걸리면 넘어간다 (작업은 계속된다)
+          for (const until = Date.now() + 8 * 60_000; Date.now() < until; ) {
+            await new Promise((r) => setTimeout(r, 2500));
+            const st = await api<{ running: boolean; error: string | null }>(`/api/servers/${s.id}/ai/chat?chatId=${chatId}`).catch(() => null);
+            if (st?.error) throw new Error(st.error);
+            if (st && !st.running) break;
+          }
           note = "AI 메뉴에서 내용을 확인할 수 있어요";
         }
         set(t.id, "ok", note);

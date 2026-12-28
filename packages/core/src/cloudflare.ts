@@ -17,7 +17,9 @@ export async function cf<T>(method: string, path: string, body?: unknown): Promi
 /** 서브도메인으로 쓸 수 있는 도메인들. 기본값은 mine.pub, SUBDOMAIN_BASE / SUBDOMAIN_BASES 로 추가 */
 export function subdomainBases(): string[] {
   const list = [...(process.env.SUBDOMAIN_BASES ?? "mine.pub").split(","), process.env.SUBDOMAIN_BASE ?? ""];
-  return [...new Set(list.map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  const bases = [...new Set(list.map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  // 맨 앞이 기본 주소다. 환경변수에 적힌 순서와 상관없이 mine.pub 를 먼저 쓴다
+  return bases.includes("mine.pub") ? ["mine.pub", ...bases.filter((x) => x !== "mine.pub")] : bases;
 }
 
 /** CF_ZONES="krl.kr=zoneId,mine.pub=zoneId" 로 도메인별 존을 지정. 없으면 CF_ZONE_ID */
