@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { api } from "@/lib/api";
 import { useApi, useAction, cx, toast } from "@/components/ui";
 import { Console, type LiveStats, type Usage as Load } from "./Console";
+import { UsageCards } from "./UsageCards";
 import type { ServerInfo } from "../types";
 import { McCommandMenu, InlineCommand, type Cmd } from "./McCommands";
 
@@ -135,6 +136,8 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
   const resetAt = u?.resetAt ? new Date(u.resetAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) : "";
 
   return (
+    <div className="space-y-2.5 md:space-y-3">
+    {!ai && load && s.permissions["console.read"] && <UsageCards list={load} />}
     <div ref={frame} style={{ "--con-h": `${conH}px` } as React.CSSProperties} className={cx("overflow-hidden rounded-3xl border border-line", ai ? "bg-[#07080c]" : "bg-white/[0.02]")}>
       {/* 위: 명령어 / AI 고르기 (AI 모드에선 CLI 화면 안에 들어간다) */}
       {ai && canAi && (
@@ -158,7 +161,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
       {/* 콘솔은 AI 모드에서도 연결을 유지하려고 숨기기만 한다 */}
       <div className={cx(mode === "ai" && "hidden")}>
         {s.permissions["console.read"]
-          ? <Console serverId={s.id} server={s} state={state} usage={load} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height="var(--con-h)" />
+          ? <Console serverId={s.id} server={s} state={state} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height="var(--con-h)" />
           : <div className="grid h-40 place-items-center text-sm text-muted">콘솔을 볼 권한이 없어요.</div>}
       </div>
 
@@ -251,6 +254,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
           )}
         </div>
       )}
+    </div>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { cx } from "@/components/ui";
 import { FloatArt, Blocks } from "@/components/Motion";
 import type { Event } from "@/lib/logHelp";
 import type { ServerInfo } from "../types";
-import type { Usage } from "./Console";
+
 
 const ART: Record<string, string> = { MINECRAFT: "minecraft", DISCORD_BOT: "discord-bot", TELEGRAM_BOT: "telegram-bot", APP: "apps", DATABASE: "database" };
 export type Feed = Event & { at: number };
@@ -37,7 +37,7 @@ const Head = ({ n, className }: { n: string; className: string }) => (
   <img loading="lazy" src={`https://mc-heads.net/avatar/${encodeURIComponent(n)}/64`} alt="" title={n} className={cx("shrink-0 rounded-lg bg-white/10", className)} />
 );
 
-export function EasyView({ s, state, events, progress, usage, height }: { s: ServerInfo; state: string | null; events: Feed[]; progress: number | null; usage?: Usage[]; height: number | string }) {
+export function EasyView({ s, state, events, progress, height }: { s: ServerInfo; state: string | null; events: Feed[]; progress: number | null; height: number | string }) {
   const mc = s.category === "MINECRAFT";
   const people = useMemo(() => online(events), [events]);
   const on = state === "running", moving = state === "starting" || state === "stopping";
@@ -59,7 +59,6 @@ export function EasyView({ s, state, events, progress, usage, height }: { s: Ser
         {on && people.length > 0 && <span className="hidden shrink-0 -space-x-2 sm:flex">{people.slice(0, 6).map((n) => <Head key={n} n={n} className="h-10 w-10 ring-2 ring-[#0b0d12]" />)}</span>}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 md:px-4">
-        <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted lg:hidden">{(usage ?? []).map((u) => <span key={u.label}>{u.label} <b className={u.tone ?? "text-white"}>{u.value}</b></span>)}</div>
         {events.length === 0 ? <div className="grid h-full place-items-center text-base text-muted">아직 기록이 없어요.</div> : (
           <ol className="space-y-1.5">
             {events.map((e, i) => {

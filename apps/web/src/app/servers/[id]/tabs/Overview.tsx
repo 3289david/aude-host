@@ -42,7 +42,7 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
       ["저장공간", live.diskMb, s.limits.diskMb, room, mb],
     ] as [string, number | undefined, number, (p: number) => string, (n: number) => string][]).map(([label, v, max, word, unit]) => {
       const p = pct(v ?? 0, max), off = label !== "저장공간" && live.state !== "running";
-      return { label, value: v === undefined ? "확인 중" : off ? "꺼짐" : word(p), sub: `${unit(v ?? 0)} / ${unit(max)}`, pct: p, tone: p > 90 ? "text-bad" : p > 70 ? "text-warn" : undefined };
+      return { label, value: v === undefined ? "확인 중" : off ? "꺼짐" : word(p), sub: v === undefined ? `최대 ${unit(max)}` : `${unit(v)} / ${unit(max)}`, pct: p, tone: p > 90 ? "text-bad" : p > 70 ? "text-warn" : undefined };
     }),
   ];
 

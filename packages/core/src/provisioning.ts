@@ -147,8 +147,8 @@ export async function provisionServer(input: { userId: string; planId: string; n
       // 공인 IP 는 남는 게 있을 때만 준다. 포트 포워딩 1000개는 항상
       const ipRow = await db.query.lxcIps.findFirst({ where: and(eq(t.lxcIps.nodeId, node.id), sql`${t.lxcIps.serverId} is null`) });
       const block = await allocatePortBlock(node.id);
-      // 마크 서버 포트: 무료 2개, 유료 100개 (블록 자리는 그대로 1000칸씩 잡는다)
-      const mcPorts = plan.category === "MINECRAFT" ? (server.poolId ? Number(process.env.POOL_PORTS ?? 100) : Math.max(2, plan.allocations)) : 0;
+      // 마크 서버 포트: 무료 5개, 유료 100개 (블록 자리는 그대로 1000칸씩 잡는다)
+      const mcPorts = plan.category === "MINECRAFT" ? (server.poolId ? Number(process.env.POOL_PORTS ?? 100) : Math.max(5, plan.allocations)) : 0;
       const ports = mcPorts ? { start: block.start, count: Math.min(block.count, mcPorts) } : block;
       await db.update(t.servers).set({ portStart: ports.start, portCount: ports.count }).where(eq(t.servers.id, server.id));
       const r = await lxc.create(node, {

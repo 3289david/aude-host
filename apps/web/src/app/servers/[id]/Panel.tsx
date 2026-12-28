@@ -330,7 +330,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return <section><h3 className="mb-3 text-sm font-semibold text-muted">{title}</h3>{children}</section>;
 }
 
-/** 전원: 지금 상태에서 쓸 수 있는 버튼만 보여 준다. ⋯ 에 일시정지 */
+/** 전원: 지금 상태에 꼭 필요한 버튼만 보여 준다. ⋯ 에 강제 종료 · 일시정지 */
 function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDone: () => void }) {
   const { busy, run } = useAction();
   const [more, setMore] = useState(false);
@@ -345,17 +345,16 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   }, [more]);
   const mc = s.category === "MINECRAFT";
   const off = s.status !== "ACTIVE";
-  // 상태에 맞는 버튼만: 꺼짐 → 켜기 / 켜는 중 → 정지 · 강제 종료 / 켜짐 → 재시작 · 정지 · 강제 종료 / 끄는 중 → 강제 종료
-  const can = {
-    start: state === "offline" || state === "unknown",
-    restart: state === "running" || state === "unknown",
-    stop: state === "running" || state === "starting" || state === "unknown",
-    kill: !!state && state !== "offline",
-  };
+  // 상태마다 꼭 필요한 버튼만: 꺼짐 → 켜기 / 켜는 중 → 정지 / 켜짐 → 재시작 · 정지 / 끄는 중 → 강제 종료. 나머지는 ⋯ 안에
+  const unknown = state === "unknown";
+  const can = { start: state === "offline", restart: state === "running" || unknown, stop: state === "running" || state === "starting", kill: state === "stopping" };
+  const inMore = { start: unknown, stop: unknown, kill: state === "running" || state === "starting" || unknown };
   const power = (a: string, msg: string) => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a } }); onDone(); }, msg);
   const later = (a: "restart" | "stop") => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a, warn: { ingame: mc && o.ingame, discord: o.discord, kick: mc && o.kick } } }); setAsk1(null); onDone(); }, `1분 뒤 ${a === "restart" ? "다시 켜요" : "꺼요"}. 알림을 보냈어요.`);
   // 켜기: 마크 약관 동의가 아직이면 동의 창부터
   const start = () => (s.needsEula ? window.dispatchEvent(new Event("aude:eula")) : void power("start", "켜는 중이에요."));
+  const kill = async () => { if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); };
+  const item = "block w-full px-4 py-2.5 text-left text-sm hover:bg-white/[0.05] disabled:opacity-35";
   const btn = "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2.5 text-xs font-bold transition disabled:opacity-35 sm:gap-2 sm:px-4 sm:text-sm";
   return (
     <div className="flex items-center gap-1.5 sm:gap-2 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button>svg]:hidden sm:[&>button>svg]:block">
@@ -369,7 +368,7 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
       {can.stop && <button disabled={off || !!busy} onClick={() => setAsk1("stop")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg>정지
       </button>}
-      {can.kill && <button disabled={off || !!busy} onClick={async () => { if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className={cx(btn, "bg-bad/90 text-white hover:-translate-y-px")}>
+      {can.kill && <button disabled={off || !!busy} onClick={() => void kill()} className={cx(btn, "bg-bad/90 text-white hover:-translate-y-px")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" /></svg>강제 종료
       </button>}
       <Modal open={!!ask1} onClose={() => setAsk1(null)} title={ask1 === "stop" ? "서버 끄기" : "서버 다시 켜기"}>
@@ -394,6 +393,9 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
         <button onClick={() => setMore((v) => !v)} aria-label="더 보기" className="grid h-10 w-10 place-items-center rounded-full border border-white/20 text-lg hover:border-white/50">⋯</button>
         {more && (
           <div className="absolute right-0 top-12 z-20 w-44 overflow-hidden rounded-2xl border border-line bg-panel py-1 shadow-2xl">
+            {inMore.start && <button disabled={off || !!busy} onClick={() => { setMore(false); start(); }} className={item}>켜기</button>}
+            {inMore.stop && <button disabled={off || !!busy} onClick={() => { setMore(false); setAsk1("stop"); }} className={item}>정지</button>}
+            {inMore.kill && <button disabled={off || !!busy} onClick={() => { setMore(false); void kill(); }} className={cx(item, "text-bad")}>강제 종료</button>}
             <button onClick={() => { setMore(false); void run("pause", () => api(`/api/servers/${s.id}/pause`, { body: { paused: !s.maintenance } }), s.maintenance ? "다시 열었어요." : "일시정지했어요."); }} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-white/[0.05]">{s.maintenance ? "일시정지 풀기" : "일시정지"}</button>
           </div>
         )}

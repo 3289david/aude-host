@@ -24,7 +24,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 
 export const POST = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "network");
-  // 포트 개수: 요금제 기준(마크 무료 2개 · 유료 100개). 게임 패널 쪽 한도가 예전 값이면 먼저 맞춘다
+  // 포트 개수: 요금제 기준(무료 5개 · 유료 100개). 게임 패널 쪽 한도가 예전 값이면 먼저 맞춘다
   const max = (await effectiveLimits(a.server)).plan.allocations;
   const have = (await pteroClient.allocations(a.server.pteroIdentifier!)).length;
   if (have >= max) throw bad(`포트는 ${max}개까지 쓸 수 있어요.`);
