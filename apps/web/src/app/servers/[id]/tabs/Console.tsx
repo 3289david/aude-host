@@ -10,11 +10,13 @@ import { EasyView } from "./EasyView";
 import type { ServerInfo } from "../types";
 
 type Conn = { kind: "ptero"; socket: string; token: string; canWrite: boolean } | { kind: "lxc"; url: string; canWrite: boolean };
+/** 사용량 한 칸: 쉬운 말과 숫자 */
+export type Usage = { label: string; value: string; sub: string; pct: number; tone?: string };
 export type LiveStats = { state: string; cpu: number; memoryMb: number; diskMb: number; netRx: number; netTx: number; uptimeMs: number };
 
 /** Pterodactyl Wings 웹소켓 / LXC 에이전트 pty 웹소켓에 직접 연결하는 터미널 */
 /** hideInput: 입력창을 밖(작업창)에서 그릴 때. onSender 로 "명령 보내기" 함수를 넘겨준다 */
-export function Console({ serverId, server, state, canWrite, onStats, hideInput, onSender, height = 420 }: { serverId: string; server: ServerInfo; /** 콘솔 연결이 알려 주지 않을 때 쓸 상태 */ state?: string | null; canWrite?: boolean; onStats?: (s: Partial<LiveStats>) => void; hideInput?: boolean; onSender?: (send: (cmd: string) => void) => void; height?: number | string }) {
+export function Console({ serverId, server, state, usage, canWrite, onStats, hideInput, onSender, height = 420 }: { serverId: string; server: ServerInfo; /** 콘솔 연결이 알려 주지 않을 때 쓸 상태 */ state?: string | null; usage?: Usage[]; canWrite?: boolean; onStats?: (s: Partial<LiveStats>) => void; hideInput?: boolean; onSender?: (send: (cmd: string) => void) => void; height?: number | string }) {
   const el = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -199,10 +201,12 @@ export function Console({ serverId, server, state, canWrite, onStats, hideInput,
       </div>
     ))}
     <div className="overflow-hidden rounded-xl border border-line bg-bg">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 text-sm text-muted"><span className="font-bold text-white">콘솔</span><span className="flex items-center gap-3"><span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span><span className="flex rounded-full bg-white/[0.06] p-0.5 font-semibold">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 text-sm text-muted"><span className="font-bold text-white lg:hidden">콘솔</span><span className="hidden min-w-0 items-center gap-5 lg:flex">
+          {(usage ?? []).map((u) => <span key={u.label} title={u.sub} className="flex items-center gap-1.5 whitespace-nowrap"><i className={`h-2 w-2 rounded-full ${u.pct > 90 ? "bg-bad" : u.pct > 70 ? "bg-warn" : "bg-ok"}`} />{u.label} <b className={u.tone ?? "text-white"}>{u.value}</b><span className="hidden text-xs xl:inline">{u.sub}</span></span>)}
+        </span><span className="flex items-center gap-3"><span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span><span className="flex rounded-full bg-white/[0.06] p-0.5 font-semibold">
           {([[true, "쉽게 보기"], [false, "원본 로그"]] as const).map(([v, l]) => <button key={l} type="button" aria-pressed={easy === v} onClick={() => setEasy(v)} className={easy === v ? "rounded-full bg-white px-3 py-1 text-[#05060a]" : "rounded-full px-3 py-1 text-white/75 hover:text-white"}>{l}</button>)}
         </span></span></div>
-      {easy && <EasyView s={server} state={["running", "starting", "stopping", "offline"].includes(status) ? status : state ?? null} events={events} progress={progress} height={height} />}
+      {easy && <EasyView s={server} state={["running", "starting", "stopping", "offline"].includes(status) ? status : state ?? null} events={events} progress={progress} usage={usage} height={height} />}
       <div ref={el} {...(easy ? {} : { "data-con": "" })} className={easy ? "hidden" : "px-2 py-1"} style={{ height }} />
       {!hideInput && (conn ? conn.canWrite : canWrite) && (
         <form className="flex items-center gap-2 border-t border-line bg-black/30 px-3 py-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>

@@ -1,11 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, mb } from "@/lib/api";
-import type { LiveStats } from "./Console";
+import type { LiveStats, Usage } from "./Console";
 import { Workbench } from "./Workbench";
 import type { TabProps } from "../types";
-
-const STATE: Record<string, string> = { running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음", unknown: "확인 안 됨" };
 
 export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
   const [live, setLive] = useState<Partial<LiveStats>>({});
@@ -32,37 +30,23 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
   }, [s.id, s.backend]);
 
 
+  /** 숫자를 몰라도 알 수 있게 */
+  const feel = (p: number) => (p > 90 ? "한계예요" : p > 70 ? "바빠요" : "편안해요");
+  const room = (p: number) => (p > 90 ? "거의 꽉 찼어요" : p > 70 ? "많이 썼어요" : "넉넉해요");
   const pct = (v: number, m: number) => (m > 0 ? Math.min(100, (v / m) * 100) : 0);
-  const tiles: { label: string; value: string; sub: string; pct?: number; tone?: string }[] = [
-    { label: "상태", value: STATE[live.state ?? ""] ?? "확인 중", sub: live.uptimeMs ? `${Math.floor(live.uptimeMs / 3600000)}시간째 켜져 있어요` : "", tone: live.state === "running" ? "text-ok" : live.state === "starting" || live.state === "stopping" ? "text-warn" : "text-white/70" },
-    { label: "CPU", value: `${(live.cpu ?? 0).toFixed(0)}%`, sub: `최대 ${s.limits.cpuPercent}%`, pct: pct(live.cpu ?? 0, s.limits.cpuPercent) },
-    { label: "메모리", value: mb(live.memoryMb ?? 0), sub: `${mb(s.limits.memoryMb)} 중`, pct: pct(live.memoryMb ?? 0, s.limits.memoryMb) },
-    { label: "저장공간", value: mb(live.diskMb ?? 0), sub: `${mb(s.limits.diskMb)} 중`, pct: pct(live.diskMb ?? 0, s.limits.diskMb) },
+  const usage: Usage[] = [
+    // 크게는 쉬운 말, 작게는 숫자
+    ...([
+      ["CPU", live.cpu, s.limits.cpuPercent, feel, (n: number) => `${n.toFixed(0)}%`],
+      ["메모리", live.memoryMb, s.limits.memoryMb, feel, mb],
+      ["저장공간", live.diskMb, s.limits.diskMb, room, mb],
+    ] as [string, number | undefined, number, (p: number) => string, (n: number) => string][]).map(([label, v, max, word, unit]) => {
+      const p = pct(v ?? 0, max), off = label !== "저장공간" && live.state !== "running";
+      return { label, value: v === undefined ? "확인 중" : off ? "쉬는 중" : word(p), sub: `${unit(v ?? 0)} / ${unit(max)}`, pct: p, tone: p > 90 ? "text-bad" : p > 70 ? "text-warn" : undefined };
+    }),
   ];
 
   return (
-    <div className="space-y-3 md:space-y-4">
-      {/* 지금 상태: 휴대폰에서도 한 줄에 4칸 */}
-      {/* 휴대폰: 한 줄 요약 */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-white/[0.02] px-3 py-2 text-xs sm:hidden">
-        {tiles.slice(1).map((t) => (
-          <span key={t.label} className="flex min-w-0 items-center gap-1.5"><i className={`h-1.5 w-1.5 shrink-0 rounded-full ${(t.pct ?? 0) > 90 ? "bg-bad" : (t.pct ?? 0) > 70 ? "bg-warn" : "bg-accent"}`} /><span className="text-muted">{t.label}</span><b className="truncate">{t.value}</b></span>
-        ))}
-      </div>
-      <div className="hidden grid-cols-4 gap-2 sm:grid md:gap-3">
-        {tiles.map((t) => (
-          <div key={t.label} className="min-w-0 rounded-2xl border border-line bg-white/[0.02] px-2.5 py-2 md:px-4 md:py-3">
-            <div className="truncate text-[11px] text-muted md:text-xs">{t.label}</div>
-            <div className={`mt-0.5 truncate text-sm font-extrabold md:text-lg ${t.tone ?? ""}`}>{t.value}{t.sub && <span className="ml-1.5 text-xs font-normal text-muted">{t.sub}</span>}</div>
-            {t.pct !== undefined
-              ? <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10 md:h-1.5"><div className={`h-full rounded-full transition-[width] duration-700 ${t.pct > 90 ? "bg-bad" : t.pct > 70 ? "bg-warn" : "bg-accent"}`} style={{ width: `${t.pct}%` }} /></div>
-              : <div className="mt-1.5 h-1 md:h-1.5" />}
-          </div>
-        ))}
-      </div>
-
-      <Workbench s={s} state={live.state} startAi={startAi} onStats={(x) => setLive((p) => ({ ...p, ...x }))} />
-
-    </div>
+    <Workbench s={s} state={live.state} load={usage} startAi={startAi} onStats={(x) => setLive((p) => ({ ...p, ...x }))} />
   );
 }

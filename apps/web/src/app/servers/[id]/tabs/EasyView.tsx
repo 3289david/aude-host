@@ -6,6 +6,8 @@ import { FloatArt, Blocks } from "@/components/Motion";
 import { copyText } from "@/lib/copy";
 import type { Event } from "@/lib/logHelp";
 import type { ServerInfo } from "../types";
+import type { Usage } from "./Console";
+import { QuickActions } from "./QuickActions";
 
 const ART: Record<string, string> = { MINECRAFT: "minecraft", DISCORD_BOT: "discord-bot", TELEGRAM_BOT: "telegram-bot", APP: "apps", DATABASE: "database" };
 type Net = { allocations: { port: number; is_default: boolean }[]; domains: { hostname: string; type: string }[]; needsPort?: boolean; portStart: number | null };
@@ -38,7 +40,7 @@ const Head = ({ n, className }: { n: string; className: string }) => (
   <img loading="lazy" src={`https://mc-heads.net/avatar/${encodeURIComponent(n)}/64`} alt="" title={n} className={cx("shrink-0 rounded-lg bg-white/10", className)} />
 );
 
-export function EasyView({ s, state, events, progress, height }: { s: ServerInfo; state: string | null; events: Feed[]; progress: number | null; height: number | string }) {
+export function EasyView({ s, state, events, progress, usage, height }: { s: ServerInfo; state: string | null; events: Feed[]; progress: number | null; usage?: Usage[]; height: number | string }) {
   const mc = s.category === "MINECRAFT";
   const net = useApi<Net>(s.permissions.network ? `/api/servers/${s.id}/network` : null);
   const people = useMemo(() => online(events), [events]);
@@ -58,18 +60,21 @@ export function EasyView({ s, state, events, progress, height }: { s: ServerInfo
   };
   return (
     <div data-con className="flex flex-col" style={{ height }}>
-      <div className={cx("relative flex shrink-0 items-center gap-4 overflow-hidden border-b border-line px-4 py-3 md:gap-6 md:px-6", on ? "bg-[linear-gradient(100deg,rgba(31,157,92,.22),transparent_70%)]" : moving ? "bg-[linear-gradient(100deg,rgba(183,121,31,.22),transparent_70%)]" : "bg-white/[0.02]")}>
-        <FloatArt src={`/img/${ART[s.category] ?? "apps"}.webp`} cubes={on} dim={!on && !moving} className="h-16 w-20 md:h-24 md:w-32" />
+      <div className={cx("relative flex shrink-0 items-center gap-4 overflow-hidden border-b border-line px-4 py-2 md:gap-6 md:px-6", on ? "bg-[linear-gradient(100deg,rgba(31,157,92,.22),transparent_70%)]" : moving ? "bg-[linear-gradient(100deg,rgba(183,121,31,.22),transparent_70%)]" : "bg-white/[0.02]")}>
+        <FloatArt src={`/img/${ART[s.category] ?? "apps"}.webp`} cubes={on} dim={!on && !moving} className="h-14 w-16 md:h-20 md:w-28" />
         <div className="min-w-0 flex-1">
-          <div className="text-xl font-extrabold md:text-2xl" aria-live="polite">{title}</div>
+          <div className="text-lg font-extrabold md:text-2xl" aria-live="polite">{title}</div>
           <div className="mt-0.5 text-sm text-muted">{sub}</div>
           {state === "starting" && progress !== null && <div className="mt-2 h-2.5 max-w-sm overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-warn transition-[width] duration-500" style={{ width: `${progress}%` }} /></div>}
         </div>
         {moving && <Blocks className="hidden sm:inline-flex" />}
         {on && people.length > 0 && <span className="hidden shrink-0 -space-x-2 sm:flex">{people.slice(0, 6).map((n) => <Head key={n} n={n} className="h-10 w-10 ring-2 ring-[#0b0d12]" />)}</span>}
-        {on && mc && address && <button onClick={() => void invite()} className="shrink-0 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px md:px-5">친구 초대하기</button>}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 md:px-4">
+      {/* 휴대폰에선 버튼과 알림을 같이 밀어 보고, 컴퓨터에선 버튼은 늘 보이게 두고 알림만 움직인다 */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:overflow-hidden">
+      <div className="shrink-0 p-2 sm:p-3 sm:pb-1"><QuickActions s={s} on={on} people={people} onInvite={address ? () => void invite() : null} /></div>
+      <div className="px-3 py-2 sm:min-h-0 sm:flex-1 sm:overflow-y-auto">
+        <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted lg:hidden">{(usage ?? []).map((u) => <span key={u.label}>{u.label} <b className={u.tone ?? "text-white"}>{u.value}</b></span>)}</div>
         {events.length === 0 ? <div className="grid h-full place-items-center text-base text-muted">서버에서 생긴 일이 여기에 나와요.</div> : (
           <ol className="space-y-1.5">
             {events.map((e, i) => {
@@ -88,6 +93,7 @@ export function EasyView({ s, state, events, progress, height }: { s: ServerInfo
             })}
           </ol>
         )}
+      </div>
       </div>
     </div>
   );

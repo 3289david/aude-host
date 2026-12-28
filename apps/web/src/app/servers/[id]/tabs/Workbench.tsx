@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApi, useAction, cx, toast } from "@/components/ui";
-import { Console, type LiveStats } from "./Console";
+import { Console, type LiveStats, type Usage as Load } from "./Console";
 import type { ServerInfo } from "../types";
 import { McCommandMenu, InlineCommand, type Cmd } from "./McCommands";
 
@@ -16,7 +16,7 @@ type Usage = { pct: number; resetAt: string | null; windowHours: number };
 type Mode = "cmd" | "ai";
 
 /** 콘솔 + AI 한 창: 위에서 명령어 / AI 를 고르고, 아래 한 입력칸에 쓴다 */
-export function Workbench({ s, onStats, startAi, state }: { s: ServerInfo; state?: string | null; onStats?: (x: Partial<LiveStats>) => void; startAi?: boolean }) {
+export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo; state?: string | null; /** CPU · 메모리 · 저장공간 */ load?: Load[]; onStats?: (x: Partial<LiveStats>) => void; startAi?: boolean }) {
   const mc = s.category === "MINECRAFT";
   const canCmd = s.permissions["console.write"];
   const canAi = s.permissions.ai;
@@ -45,7 +45,7 @@ export function Workbench({ s, onStats, startAi, state }: { s: ServerInfo; state
       if (!el || !el.offsetParent) return; // 다른 메뉴를 보는 중이라 숨겨져 있으면 그대로
       const box = el.querySelector<HTMLElement>("[data-con]")?.offsetHeight ?? 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
-      setConH(Math.max(window.innerWidth < 640 ? 176 : 230, Math.min(680, Math.round(window.innerHeight - top - (el.offsetHeight - box) - 16))));
+      setConH(Math.max(window.innerWidth < 640 ? 240 : 300, Math.min(680, Math.round(window.innerHeight - top - (el.offsetHeight - box) - 16))));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -158,7 +158,7 @@ export function Workbench({ s, onStats, startAi, state }: { s: ServerInfo; state
       {/* 콘솔은 AI 모드에서도 연결을 유지하려고 숨기기만 한다 */}
       <div className={cx(mode === "ai" && "hidden")}>
         {s.permissions["console.read"]
-          ? <Console serverId={s.id} server={s} state={state} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height="var(--con-h)" />
+          ? <Console serverId={s.id} server={s} state={state} usage={load} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height="var(--con-h)" />
           : <div className="grid h-40 place-items-center text-sm text-muted">콘솔을 볼 권한이 없어요.</div>}
       </div>
 
