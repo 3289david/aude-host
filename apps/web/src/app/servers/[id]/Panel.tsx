@@ -32,6 +32,7 @@ type Net = { allocations: { port: number; is_default: boolean }[]; domains: { ho
 
 /** 메뉴 아이콘 (24 칸 선) */
 const ICONS = {
+  ai: "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z",
   sftp: "M4 6h16v5H4zM4 13h16v5H4zM7.5 8.5h.01M7.5 15.5h.01M11 8.5h5M11 15.5h5",
   console: "M4 5h16v14H4zM8 10l2.5 2L8 14M12.5 14H16",
   game: "M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L14.5 13h-5l-1.1 1.8A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 11v3M6.5 12.5h3M15.5 11.5h.01M17.5 13h.01",
@@ -121,6 +122,8 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   // 메뉴: 자주 쓰는 것만 위에, 나머지는 설정 안에
   const items: Item[] = ([
     { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
+    // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
+    { id: "ai", label: "AI", icon: "ai", show: p.ai },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, el: (x) => <DiscordBot {...x} /> },
     { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
     { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"], el: (x) => <Sftp {...x} /> },
@@ -174,7 +177,10 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const cur = items.find((m) => m.id === main) ?? items[0]!;
   const curSub = cur.subs ? cur.subs.find((x) => x.id === sub[cur.id]) ?? cur.subs[0]! : null;
   const props = { s, reload };
-  const pick = (m: string, x?: string) => { setMain(m); if (x) setSub((v) => ({ ...v, [m]: x })); };
+  const pick = (m: string, x?: string) => {
+    setMain(m); if (x) setSub((v) => ({ ...v, [m]: x }));
+    if (m === "ai" || m === "console") window.dispatchEvent(new CustomEvent("aude:mode", { detail: m === "ai" ? "ai" : "cmd" }));
+  };
 
   // 상태: 설치가 끝났으면 실제로 켜져 있는지
   const running = live.state === "running" || live.state === "starting";
@@ -253,7 +259,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
 
       {/* 설정 · 게임의 작은 메뉴는 왼쪽 목록으로 */}
       {/* 콘솔은 다른 메뉴로 가도 연결과 기록이 이어지게 늘 붙여 두고 숨기기만 한다 */}
-      <div className={cur.id === "console" ? "sub-in" : "hidden"}>{items.find((m) => m.id === "console")?.el?.(props)}</div>
+      <div className={cur.id === "console" || cur.id === "ai" ? "sub-in" : "hidden"}>{items.find((m) => m.id === "console")?.el?.(props)}</div>
       <Slide k={cur.id} index={items.findIndex((m) => m.id === cur.id)}>
         {(cur.id === "settings" || cur.id === "game") && cur.subs && cur.subs.length > 1 ? (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
@@ -267,7 +273,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
             </div>
             <div key={curSub?.id} className="sub-in min-w-0">{curSub?.el(props)}</div>
           </div>
-        ) : cur.id === "console" ? null : <div key={curSub?.id ?? cur.id} className="sub-in">{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
+        ) : cur.id === "console" || cur.id === "ai" ? null : <div key={curSub?.id ?? cur.id} className="sub-in">{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
       </Slide>
     </div>
   );

@@ -21,6 +21,12 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const canCmd = s.permissions["console.write"];
   const canAi = s.permissions.ai;
   const [mode, setMode] = useState<Mode>(startAi && canAi ? "ai" : canCmd ? "cmd" : "ai");
+  // 위쪽 메뉴의 콘솔 / AI 를 누르면 이 창의 모드도 바뀐다
+  useEffect(() => {
+    const on = (e: Event) => { const m = (e as CustomEvent<Mode>).detail; if (m === "ai" ? canAi : canCmd) setMode(m); };
+    window.addEventListener("aude:mode", on);
+    return () => window.removeEventListener("aude:mode", on);
+  }, [canAi, canCmd]);
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
   // 명령어 목록에서 고른, 값이 필요한 명령어 (입력줄에서 고른다)
