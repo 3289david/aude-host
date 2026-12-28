@@ -2,7 +2,7 @@
 // 환경변수:
 //   OPENROUTER_API_KEY        OpenRouter 키 (https://openrouter.ai/keys)
 //   OPENROUTER_FREE_MODEL     먼저 써 보는 무료 모델 (비우면 openrouter/free). 무료 한도가 차면 아래 유료 모델로 넘어간다. "off" 면 무료를 쓰지 않는다
-//   OPENROUTER_MODEL          유료 모델 (기본 qwen/qwen3.7-flash: 아주 저렴, 한국어 괜찮음)
+//   OPENROUTER_MODEL          유료 모델 (기본 deepseek/deepseek-v4.1-flash-1214: 성능은 최상위권에 가깝고 아주 저렴)
 //   OPENROUTER_VISION_MODEL   이미지를 보는 모델 (기본 qwen/qwen3.7-flash)
 //   OPENROUTER_IMAGE_MODEL    그림을 만드는 모델 (기본 qwen/qwen-image-2.1-turbo)
 //   OPENROUTER_STT_MODEL      말을 글자로 (기본 openai/gpt-4o-mini-transcribe)
@@ -14,7 +14,7 @@ export type LlmMessage = { role: "system" | "user" | "assistant"; content: strin
 const base = () => (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
 const key = () => process.env.OPENROUTER_API_KEY || "";
 /** 기본 모델 */
-export const defaultModel = () => process.env.OPENROUTER_MODEL || "qwen/qwen3.7-flash";
+export const defaultModel = () => process.env.OPENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1214";
 export const visionModel = () => process.env.OPENROUTER_VISION_MODEL || "qwen/qwen3.7-flash";
 
 export const llmReady = () => !!key();
@@ -41,11 +41,14 @@ function coolFree(status: number, body: string) {
 }
 /** 고른 모델이 없으면 무료 → 유료 순서 */
 const modelsFor = (explicit?: string) => { if (explicit) return [explicit]; const f = freeModel(); return f && Date.now() >= freeAgainAt ? [f, defaultModel()] : [defaultModel()]; };
+/** 생각하는 시간은 도구를 쓰는 서버 AI 만 짧게. 나머지는 꺼야 짧은 답이 잘리지 않고 빨리 온다.
+ *  제공 업체가 여럿인 모델은 손님 글을 모아 두지 않는 곳으로만 보낸다 */
+const extras = (model: string, tools: boolean) => ({ reasoning: { effort: tools ? "low" : "none" }, ...(model.startsWith("deepseek/") ? { provider: { data_collection: "deny" } } : {}) });
 /** 순서대로 보내 보고, 무료 모델이 막히면 다음 모델로 */
 async function send(models: string[], body: Record<string, unknown>, signal: AbortSignal): Promise<Response> {
   let last: Response | null = null;
   for (const [i, model] of models.entries()) {
-    const res = await fetch(`${base()}/chat/completions`, { method: "POST", signal, headers: headers(), body: JSON.stringify({ ...body, model }) });
+    const res = await fetch(`${base()}/chat/completions`, { method: "POST", signal, headers: headers(), body: JSON.stringify({ ...body, model, ...(model === freeModel() ? {} : extras(model, !!body.tools)) }) });
     if (res.ok || i === models.length - 1 || model !== freeModel()) return res;
     coolFree(res.status, await res.text().catch(() => ""));
     last = res;
@@ -70,7 +73,7 @@ export type OrToolCall = { id: string; type: "function"; function: { name: strin
 export type OrContent = string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
 export type OrMessage =
   | { role: "system" | "user"; content: OrContent }
-  | { role: "assistant"; content: string | null; tool_calls?: OrToolCall[] }
+  | { role: "assistant"; content: string | null; tool_calls?: OrToolCall[]; /** 모델이 생각한 내용: 도구를 쓴 뒤 그대로 돌려줘야 이어서 생각한다 */ reasoning_details?: unknown[] }
   | { role: "tool"; tool_call_id: string; content: string };
 export type OrUsage = { input_tokens: number; output_tokens: number };
 
@@ -84,7 +87,7 @@ export async function chat(opts: { messages: OrMessage[]; model?: string; tools?
   }, opts.signal ?? AbortSignal.timeout(120_000));
   if (!res.ok) throw failed(res.status, await res.text().catch(() => ""));
   const j = (await res.json()) as {
-    choices?: { message: { content: string | null; tool_calls?: OrToolCall[] }; finish_reason: string }[];
+    choices?: { message: { content: string | null; tool_calls?: OrToolCall[]; reasoning_details?: unknown[] }; finish_reason: string }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number };
     error?: { message?: string };
   };
@@ -94,6 +97,7 @@ export async function chat(opts: { messages: OrMessage[]; model?: string; tools?
   return {
     text: c.message.content ?? "",
     toolCalls: c.message.tool_calls ?? [],
+    reasoning: c.message.reasoning_details,
     finish: c.finish_reason,
     usage: { input_tokens: j.usage?.prompt_tokens ?? 0, output_tokens: j.usage?.completion_tokens ?? 0 } as OrUsage,
   };

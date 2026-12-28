@@ -294,7 +294,7 @@ ${autoMode ? "자동 모드가 켜져 있어 사용자가 묻지 않고 끝까�
         finished = true;
         break;
       }
-      messages.push({ role: "assistant", content: r.text || null, tool_calls: r.toolCalls });
+      messages.push({ role: "assistant", content: r.text || null, tool_calls: r.toolCalls, ...(r.reasoning?.length ? { reasoning_details: r.reasoning } : {}) });
       if (r.text) reply = r.text;
 
       for (const call of r.toolCalls) {

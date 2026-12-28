@@ -12,7 +12,7 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
     const c = await db.query.aiChats.findFirst({ where: and(eq(t.aiChats.id, chatId), eq(t.aiChats.userId, a.user.id), eq(t.aiChats.serverId, id)) });
     if (!c) throw notFound();
     const used = new Set((c.messages as { tool_calls?: { function: { name: string } }[] }[]).flatMap((m) => m.tool_calls?.map((x) => x.function.name) ?? []));
-    return { id: c.id, messages: c.messages, running: st.running, error: st.error, labels: Object.fromEntries([...used].map((n) => [n, AI_TOOL_LABELS[n] ?? n])) };
+    return { id: c.id, messages: (c.messages as Record<string, unknown>[]).map(({ reasoning_details: _, ...m }) => m), running: st.running, error: st.error, labels: Object.fromEntries([...used].map((n) => [n, AI_TOOL_LABELS[n] ?? n])) };
   }
   return db.select({ id: t.aiChats.id, model: t.aiChats.model, updatedAt: t.aiChats.updatedAt, title: sql<string | null>`left(${t.aiChats.messages}->0->>'content', 60)` }).from(t.aiChats).where(and(eq(t.aiChats.serverId, id), eq(t.aiChats.userId, a.user.id), sql`jsonb_array_length(${t.aiChats.messages}) > 0`)).orderBy(desc(t.aiChats.updatedAt)).limit(20);
 });
