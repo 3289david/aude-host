@@ -55,9 +55,9 @@ function Search({ s, word, modpack }: { s: TabProps["s"]; word: string; modpack?
   return (
     <Card title={`${word} 찾기`}>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(q); }}>
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${word} 이름`} className="min-w-0 flex-1" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${word} 이름`} className="min-w-0 flex-1 max-sm:basis-full" />
         {/* 마크 버전: 드롭다운 */}
-        <div className="w-40"><Select value={gv} onChange={(e) => setGv(e.target.value)}><option value="">모든 버전</option>{(games.data?.versions ?? []).map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
+        <div className="min-w-32 flex-1 sm:w-40 sm:flex-none"><Select value={gv} onChange={(e) => setGv(e.target.value)}><option value="">모든 버전</option>{(games.data?.versions ?? []).map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
         <Button>검색</Button>
       </form>
       {modpack && <p className="mt-2 text-xs text-warn">설치하면 서버를 끄고 모드 · 설정을 바꿔요. 먼저 백업해 두세요.</p>}
@@ -156,7 +156,7 @@ function JarUpload({ s, mod, word, onDone }: { s: TabProps["s"]; mod: boolean; w
     <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); up(e.dataTransfer.files); }}
       className={`flex flex-wrap items-center gap-3 rounded-2xl border-2 border-dashed px-5 py-4 transition ${drag ? "border-accent bg-accent/10" : "border-white/15"}`}>
       <FileIcon name="a.jar" size={30} />
-      <div className="min-w-0 flex-1"><div className="font-semibold">갖고 있는 {word} 파일 올리기</div><div className="text-sm text-muted">.jar 를 끌어다 놓으면 {dir.slice(1)} 폴더에 바로 들어가요.</div></div>
+      <div className="min-w-0 flex-1"><div className="font-semibold">{word} 파일 올리기</div><div className="text-sm text-muted">.jar 를 끌어다 놓으면 {dir.slice(1)} 폴더에 바로 들어가요.</div></div>
       <RowButton icon="upload" tone="accent" disabled={busy === "up"} onClick={() => pick.current?.click()}>{busy === "up" ? "올리는 중…" : "파일 고르기"}</RowButton>
       <input ref={pick} type="file" accept=".jar,.zip" multiple hidden onChange={(e) => { up(e.target.files); e.target.value = ""; }} />
     </div>

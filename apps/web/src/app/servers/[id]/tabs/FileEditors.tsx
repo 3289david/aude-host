@@ -8,34 +8,48 @@ import { RowButton } from "@/components/FileIcon";
 /** 알려진 파일의 쉬운 이름 */
 const KNOWN: Record<string, [string, string]> = {
   "server.properties": ["서버 설정", "인원 · 게임 모드 · 난이도"],
-  "ops.json": ["관리자 (OP)", "명령어를 쓸 수 있는 사람"],
-  "whitelist.json": ["화이트리스트", "들어올 수 있는 사람"],
-  "banned-players.json": ["차단한 플레이어", "들어오지 못하는 사람"],
-  "banned-ips.json": ["차단한 IP", "들어오지 못하는 주소"],
-  "usercache.json": ["들어온 사람 기록", "한 번이라도 들어온 사람"],
-  "eula.txt": ["마크 약관 동의", ""],
-  "bukkit.yml": ["Bukkit 설정", ""],
-  "spigot.yml": ["Spigot 설정", ""],
-  "paper-global.yml": ["Paper 설정", ""],
-  "paper-world-defaults.yml": ["Paper 월드 설정", ""],
-  "purpur.yml": ["Purpur 설정", ""],
-  "commands.yml": ["명령어 별명", ""],
-  "permissions.yml": ["권한", ""],
-  "help.yml": ["도움말", ""],
-  "server-icon.png": ["서버 아이콘", ""],
-  "package.json": ["Node.js 패키지", ""],
-  "requirements.txt": ["파이썬 패키지", ""],
-  ".env": ["환경변수", "토큰 · 비밀 값"],
-  "latest.log": ["최근 로그", ""],
+  "ops.json": ["관리자 (OP)", "명령어 권한이 있는 플레이어"],
+  "whitelist.json": ["화이트리스트", "접속을 허용한 플레이어"],
+  "banned-players.json": ["차단한 플레이어", "접속을 막은 플레이어"],
+  "banned-ips.json": ["차단한 IP", "접속을 막은 IP"],
+  "usercache.json": ["플레이어 기록", "접속한 적 있는 플레이어"],
+  "eula.txt": ["마인크래프트 약관", "동의 여부"],
+  "bukkit.yml": ["Bukkit 설정", "몹 수 · 청크 · 저장 주기"],
+  "spigot.yml": ["Spigot 설정", "안내 문구 · 엔티티 범위"],
+  "paper-global.yml": ["Paper 전체 설정", "서버 전체에 적용"],
+  "paper-world-defaults.yml": ["Paper 월드 설정", "모든 월드의 기본값"],
+  "purpur.yml": ["Purpur 설정", "추가 게임 기능"],
+  "commands.yml": ["명령어 설정", "명령어 단축 이름"],
+  "permissions.yml": ["권한 설정", "기본 권한 묶음"],
+  "help.yml": ["도움말 설정", "/help 에 나오는 내용"],
+  "server-icon.png": ["서버 아이콘", "서버 목록에 보이는 그림"],
+  "package.json": ["패키지 목록", "Node.js 가 쓰는 라이브러리"],
+  "requirements.txt": ["패키지 목록", "파이썬이 쓰는 라이브러리"],
+  ".env": ["환경 변수", "토큰 · 비밀번호"],
+  "latest.log": ["최근 로그", "마지막으로 켰을 때의 기록"],
 };
 
+/** 폴더 설명 */
+const FOLDER: [RegExp, string][] = [
+  [/^plugins$/i, "플러그인과 플러그인 설정"], [/^mods$/i, "모드 파일"], [/^world$/i, "기본 월드"], [/^world_nether$/i, "네더 월드"], [/^world_the_end$/i, "엔드 월드"],
+  [/^logs$/i, "서버 로그"], [/^config$/i, "서버 · 모드 설정"], [/^crash-reports$/i, "비정상 종료 기록"], [/^datapacks$/i, "데이터팩"], [/^resourcepacks$/i, "리소스팩"],
+  [/^libraries$/i, "서버 실행에 필요한 파일"], [/^versions$/i, "서버 실행에 필요한 파일"], [/^(cache|\.cache)$/i, "임시 파일"], [/^\.paper(-remapped)?$/i, "Paper 가 만든 파일"], [/^\.fabric$/i, "Fabric 이 만든 파일"],
+  [/^playerdata$/i, "플레이어 위치 · 인벤토리"], [/^region$/i, "월드 지형"], [/^entities$/i, "몹 · 엔티티"], [/^stats$/i, "플레이어 통계"], [/^advancements$/i, "발전 과제"], [/^poi$/i, "마을 · 작업대 위치"], [/^data$/i, "지도 · 습격 정보"], [/^DIM-1$/i, "네더 지형"], [/^DIM1$/i, "엔드 지형"],
+  [/^node_modules$/i, "설치한 패키지"], [/^src$/i, "소스 코드"], [/^public$/i, "공개 파일"], [/^(dist|build|\.next)$/i, "빌드 결과"], [/^(venv|\.venv|__pycache__|\.local)$/i, "파이썬 실행 환경"], [/^\.git$/i, "Git 기록"], [/^\.npm$/i, "npm 임시 파일"], [/^backups?$/i, "백업"], [/^aude-setup$/i, "설치 때 올린 파일"],
+  [/^Essentials$/i, "EssentialsX 설정"], [/^LuckPerms$/i, "LuckPerms 설정"], [/^BlueMap$/i, "실시간 지도 설정"], [/^voicechat$/i, "음성 채팅 설정"], [/^Geyser-Spigot$/i, "베드락 접속 설정"], [/^floodgate$/i, "베드락 로그인 설정"],
+];
+const folderHint = (name: string, dir: string) => FOLDER.find(([re]) => re.test(name))?.[1] ?? (/^\/plugins$/i.test(dir) ? `${name} 플러그인 설정` : "폴더");
+/** 자주 보는 파일 종류 설명 */
+const KIND: [RegExp, string][] = [[/\.jar$/i, "실행 파일"], [/\.ya?ml$/i, "설정 파일"], [/\.(json5?|toml|properties|conf|cfg|ini)$/i, "설정 파일"], [/\.(log|log\.gz)$/i, "로그"], [/\.(zip|tar|tgz|gz|rar|7z)$/i, "압축 파일"], [/\.(png|jpe?g|gif|webp|svg|ico)$/i, "이미지"], [/\.(js|mjs|cjs|ts|tsx|py|java|kt|html?|css)$/i, "코드"], [/\.(db|sqlite|mv\.db)$/i, "데이터베이스"], [/\.(sh|bat|cmd)$/i, "실행 스크립트"], [/\.(txt|md)$/i, "문서"]];
+
 /** 목록에 보일 이름: 아는 파일은 쉬운 이름, 나머지는 확장자를 작게 */
-export function displayName(name: string, folder: boolean): { title: string; ext: string; hint: string } {
+export function displayName(name: string, folder: boolean, dir = "/"): { title: string; ext: string; hint: string } {
   const k = KNOWN[name];
   if (k) return { title: k[0], ext: "", hint: k[1] || name };
-  if (folder) return { title: name, ext: "", hint: "" };
+  if (folder) return { title: name, ext: "", hint: folderHint(name, dir) };
   const m = name.match(/^(.+?)(\.(?:tar\.gz|[a-z0-9]{1,8}))$/i);
-  return m ? { title: m[1]!, ext: m[2]!.slice(1).toUpperCase(), hint: "" } : { title: name, ext: "", hint: "" };
+  const hint = (/\.jar$/i.test(name) && /^\/(plugins|mods)$/i.test(dir) ? (/mods/i.test(dir) ? "모드" : "플러그인") : KIND.find(([re]) => re.test(name))?.[1]) ?? "파일";
+  return m ? { title: m[1]!, ext: m[2]!.slice(1).toUpperCase(), hint } : { title: name, ext: "", hint };
 }
 
 export const hasFriendly = (path: string) => /(^|\/)(server\.properties|ops\.json|whitelist\.json|banned-players\.json|banned-ips\.json|usercache\.json|eula\.txt)$/.test(path);

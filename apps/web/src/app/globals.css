@@ -268,12 +268,8 @@ button:not(:disabled):active { scale: .97; }
   button:not(:disabled):active { scale: none; }
 }
 
-/* ───── 서버 화면 크게 보기: 글자와 간격 변수만 키워서 안의 모든 화면이 같이 커진다 ───── */
-.easy-ui {
-  --text-xs: .875rem; --text-sm: 1rem; --text-base: 1.125rem; --text-lg: 1.3rem; --text-xl: 1.5rem; --text-2xl: 1.8rem; --text-3xl: 2.25rem; --text-4xl: 2.75rem;
-  font-size: var(--text-base);
-}
-@media (max-width: 640px) { .easy-ui { --text-xs: .8125rem; --text-sm: .9375rem; --text-base: 1.0625rem; --text-lg: 1.2rem; --text-xl: 1.375rem; --text-2xl: 1.6rem; --text-3xl: 1.9rem; --text-4xl: 2.2rem; } }
+/* ───── 서버 화면: 작은 글자만 읽기 편하게 조금 키운다. 크게 할 것(버전 고르기 · 백업 만들기 등)은 그 자리에서 정한다 ───── */
+.easy-ui { --text-xs: .8125rem; --text-sm: .9375rem; --text-base: 1rem; }
 /* 그림 가장자리를 배경에 녹인다 */
 .art { mask-image: radial-gradient(closest-side, #000 45%, transparent 94%); -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent 94%); }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-8px) rotate(1deg); } }

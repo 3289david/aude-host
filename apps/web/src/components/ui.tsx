@@ -9,7 +9,7 @@ export function cx(...c: (string | false | null | undefined)[]) { return c.filte
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" | "subtle"; size?: "sm" | "md"; loading?: boolean };
 export function Button({ variant = "primary", size = "md", loading, className, children, disabled, ...rest }: BtnProps) {
   const v = { primary: "bg-brand hover:bg-brand2 text-white", ghost: "border border-line hover:bg-panel2", danger: "bg-bad hover:opacity-90 text-white", subtle: "bg-panel2 hover:bg-line" }[variant];
-  const s = size === "sm" ? "px-3 py-1 text-xs" : "px-5 py-2.5 text-sm";
+  const s = size === "sm" ? "px-4 py-2 text-xs" : "px-5 py-2.5 text-sm";
   return <button className={cx("inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed", v, s, className)} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>{loading ? <span className="relative inline-flex items-center justify-center gap-1.5"><span className="invisible inline-flex items-center gap-1.5">{children}</span><span role="status" aria-label="처리 중" className="absolute h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /></span> : children}</button>;
 }
 
@@ -173,7 +173,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 }
 export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="flex items-center gap-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50">
+    <button type="button" role="switch" aria-checked={checked} aria-label={label || "켜고 끄기"} disabled={disabled} onClick={() => onChange(!checked)} className="flex items-center gap-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50">
       {/* 켜짐: 보라색 + 빛, 꺼짐: 회색 테두리 */}
       <span className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", checked ? "bg-accent shadow-[0_0_16px_rgba(139,107,255,.6)]" : "bg-white/10 ring-1 ring-inset ring-white/20")}>
         <span className={cx("absolute left-1 top-1 h-5 w-5 rounded-full shadow transition-transform duration-200", checked ? "translate-x-5 bg-white" : "translate-x-0 bg-white/60")} />
@@ -186,8 +186,8 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cx("rounded-2xl border border-line bg-white/[0.03] backdrop-blur-sm", className)}>
-      {(title || actions) && <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5"><h3 className="font-semibold">{title}</h3><div className="flex gap-2">{actions}</div></header>}
-      <div className="p-5">{children}</div>
+      {(title || actions) && <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5"><h3 className="min-w-0 font-semibold">{title}</h3><div className="flex flex-wrap gap-2">{actions}</div></header>}
+      <div className="p-4 sm:p-5">{children}</div>
     </section>
   );
 }
@@ -219,17 +219,18 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Table({ head, rows, empty = "아직 없어요." }: { head: ReactNode[]; rows: ReactNode[][]; empty?: string }) {
   if (rows.length === 0) return <Empty>{empty}</Empty>;
   return (
-    <div className="overflow-x-auto"><table className="w-full text-sm">
-      <thead><tr className="border-b border-line text-left text-xs text-muted">{head.map((h, i) => <th key={i} className="px-2 py-2 font-medium">{h}</th>)}</tr></thead>
-      <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line/60 last:border-0 hover:bg-panel2/50">{r.map((c, j) => <td key={j} className="px-2 py-2 align-top">{c}</td>)}</tr>)}</tbody>
+    <div className="overflow-x-auto"><table className="w-full text-sm max-sm:block">
+      <thead className="max-sm:hidden"><tr className="border-b border-line text-left text-xs text-muted">{head.map((h, i) => <th key={i} className="px-2 py-2 font-medium">{h}</th>)}</tr></thead>
+      {/* 휴대폰: 줄마다 한 묶음으로 세워서 "이름: 값" 처럼 보여 준다 */}
+      <tbody className="max-sm:block">{rows.map((r, i) => <tr key={i} className="border-b border-line/60 last:border-0 hover:bg-panel2/50 max-sm:block max-sm:space-y-1.5 max-sm:py-4">{r.map((c, j) => <td key={j} data-h={typeof head[j] === "string" ? head[j] : ""} className={cx("px-2 py-2 align-top max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:break-all max-sm:py-0.5", j === 0 ? "max-sm:text-base max-sm:font-bold" : head[j] ? "max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:text-muted max-sm:before:content-[attr(data-h)]" : "max-sm:pt-2 max-sm:[&>*]:w-full")}>{c}</td>)}</tr>)}</tbody>
     </table></div>
   );
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <nav className="flex gap-1 overflow-x-auto border-b border-line">
-      {tabs.map((t) => <button key={t.id} type="button" aria-current={value === t.id ? "page" : undefined} onClick={() => onChange(t.id)} className={cx("whitespace-nowrap border-b-2 px-3 py-2 text-sm transition", value === t.id ? "border-brand text-white" : "border-transparent text-muted hover:text-white")}>{t.label}</button>)}
+    <nav className="no-bar flex max-w-full gap-1 overflow-x-auto border-b border-line">
+      {tabs.map((t) => <button key={t.id} type="button" aria-current={value === t.id ? "page" : undefined} onClick={() => onChange(t.id)} className={cx("shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition", value === t.id ? "border-brand text-white" : "border-transparent text-muted hover:text-white")}>{t.label}</button>)}
     </nav>
   );
 }
@@ -412,5 +413,5 @@ export function Sparkline({ points, max, height = 60, color = "var(--color-brand
 }
 
 export function Copy({ text }: { text: string }) {
-  return <button type="button" className="shrink-0 text-xs text-brand2 hover:underline" onClick={async () => { if (await copyText(text)) toast.ok("복사했어요."); else toast.err("복사하지 못했어요. 글자를 길게 눌러 복사해 주세요."); }}>복사</button>;
+  return <button type="button" className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-brand2 transition hover:bg-white/10" onClick={async () => { if (await copyText(text)) toast.ok("복사했어요."); else toast.err("복사하지 못했어요. 글자를 길게 눌러 복사해 주세요."); }}>복사</button>;
 }

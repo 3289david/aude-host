@@ -23,7 +23,7 @@ const MOD_LOADERS = ["fabric", "forge", "neoforge", "quilt"], PLUGIN_LOADERS = [
 const THUMB: Record<string, string> = { MINECRAFT: "minecraft", DISCORD_BOT: "discord-bot", TELEGRAM_BOT: "telegram-bot", APP: "apps", DATABASE: "database", GENERAL: "vps" };
 const KIND: Record<string, string> = { MINECRAFT: "마인크래프트 서버", DISCORD_BOT: "디스코드 봇", TELEGRAM_BOT: "텔레그램 봇", APP: "웹 · 앱", DATABASE: "데이터베이스", GENERAL: "리눅스 서버" };
 const EXAMPLES: Record<string, string[]> = {
-  MINECRAFT: ["친구들끼리 하는 야생 서버", "경제 · 땅 보호가 있는 20명 서버", "미니게임 서버, 로비와 스폰 보호"],
+  MINECRAFT: ["20명이 함께하는 야생 서버", "경제 · 땅 보호가 있는 20명 서버", "미니게임 서버, 로비와 스폰 보호"],
   DISCORD_BOT: ["Node.js 디스코드 봇, 24시간 켜 두기", "Python 음악 봇"],
   TELEGRAM_BOT: ["Python 텔레그램 알림 봇"],
   APP: ["Next.js 웹사이트", "Express API 서버"],
@@ -106,7 +106,7 @@ export function SetupWizard({ id }: { id: string }) {
     ...(s.permissions.network ? [{ id: "addr", label: "주소" }] : []),
     ...(canVersion ? [{ id: "version", label: "버전" }] : []),
     ...(plug || canFiles ? [{ id: "files", label: mc ? (mod ? "모드" : "플러그인") : "파일" }] : []),
-    ...(plug ? [{ id: "auto", label: "기본 세팅" }] : []),
+    ...(plug ? [{ id: "auto", label: "기본 구성" }] : []),
     ...(canAi ? [{ id: "goal", label: "AI" }] : []),
     { id: "install", label: "설치" },
     { id: "done", label: "완료" },
@@ -123,13 +123,13 @@ export function SetupWizard({ id }: { id: string }) {
   const plan = (): Task[] => {
     const t = (tid: string, label: string, on: boolean): Task[] => (on ? [{ id: tid, label, state: "wait" }] : []);
     return [
-      ...t("ready", "서버 준비 기다리기", s.backend === "PTERODACTYL"),
-      ...t("addr", `주소를 ${finalAddr}.${base} 로 정하기`, s.permissions.network && finalAddr !== sub),
-      ...t("version", `마인크래프트 ${ver} 받기`, !!ver),
-      ...t("starter", `플러그인 ${todo.length}개 받아서 설치하기`, todo.length > 0),
-      ...t("files", `내 파일 ${files.length}개 넣기`, files.length > 0),
-      ...t("auto", `기본 세팅 ${chosen.length}개 설치하기`, plug),
-      ...t("ai", "AI 가 원하는 대로 설정하기", canAi && (goal.trim().length >= 5 || staged.length > 0)),
+      ...t("ready", "서버 준비", s.backend === "PTERODACTYL"),
+      ...t("addr", `주소를 ${finalAddr}.${base} 로 설정`, s.permissions.network && finalAddr !== sub),
+      ...t("version", `마인크래프트 ${ver} 설치`, !!ver),
+      ...t("starter", `플러그인 ${todo.length}개 설치`, todo.length > 0),
+      ...t("files", `내 파일 ${files.length}개 올리기`, files.length > 0),
+      ...t("auto", `기본 구성 ${chosen.length}개 설치`, plug),
+      ...t("ai", "AI 자동 설정", canAi && (goal.trim().length >= 5 || staged.length > 0)),
     ];
   };
 
@@ -174,7 +174,7 @@ export function SetupWizard({ id }: { id: string }) {
             bad.push(...r.results.filter((x) => !x.ok));
           }
           if (bad.length) { set(t.id, "fail", bad.map((x) => `${x.name}: ${x.reason ?? "받지 못했어요."}`).join(" ")); continue; }
-          note = "켜면 한국어 설정까지 맞춰요";
+          note = "서버를 켜면 기본 설정을 적용해요";
         }
         if (t.id === "files") {
           const groups = new Map<string, File[]>();
@@ -190,13 +190,13 @@ export function SetupWizard({ id }: { id: string }) {
         if (t.id === "auto") {
           const r = (await put("/mc/auto", { items: chosen })) as { failed: string[] };
           if (r.failed?.length) { set(t.id, "fail", `${r.failed.join(", ")} 을(를) 받지 못했어요. 나머지는 설치했어요.`); continue; }
-          note = "서버를 켜면 저절로 마무리돼요";
+          note = "서버를 켜면 설정을 마무리해요";
         }
         if (t.id === "ai") {
           if (full && s.permissions.settings) await put("", { aiAuto: true }, "PATCH");
           set(t.id, "run", "1~2분 걸려요");
           await put("/ai/setup", { goal: goal.trim(), files: files.length ? paths : [] });
-          note = "AI 메뉴에서 무엇을 했는지 볼 수 있어요";
+          note = "AI 메뉴에서 내용을 확인할 수 있어요";
         }
         set(t.id, "ok", note);
       } catch (e) { set(t.id, "fail", e instanceof Error ? e.message : String(e)); }
@@ -233,61 +233,61 @@ export function SetupWizard({ id }: { id: string }) {
           <div className="text-center">
             {mc ? <VoxelStage preset="island" className="mx-auto h-72 w-full max-w-xl md:h-80" /> : <FloatArt src={`/img/${THUMB[s.category] === "vps" ? "apps" : THUMB[s.category]}.webp`} cubes className="mx-auto h-64 w-80" />}
             <h1 className="text-3xl font-extrabold md:text-4xl">{s.name}</h1>
-            <p className="mt-3 text-lg text-muted">몇 가지만 고르면 나머지는 알아서 설치해 드려요.</p>
+            <p className="mt-3 text-lg text-muted">몇 가지만 선택하면 나머지는 자동으로 설치해요.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-2 text-sm">{[s.egg?.name ?? KIND[s.category] ?? s.line, `메모리 ${mb(s.limits.memoryMb)}`, `저장공간 ${mb(s.limits.diskMb)}`].map((x) => <span key={x} className="rounded-full bg-white/[0.07] px-4 py-2 font-semibold">{x}</span>)}</div>
           </div>
         )}
 
         {cur.id === "addr" && (
           <div>
-            <Head art="/img/order/name.webp" title="서버 주소를 정해 주세요" sub="친구들이 이 주소로 들어와요." />
+            <Head art="/img/order/name.webp" title="서버 주소를 정해 주세요" sub="이 주소로 서버에 접속해요." />
             <div className={cx("flex items-center overflow-hidden rounded-3xl border-2 bg-black/30 transition", addrBad ? "border-bad" : "border-white/20 focus-within:border-accent")}>
               <input autoFocus value={addr} onChange={(e) => setAddr(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} onKeyDown={(e) => { if (e.key === "Enter" && !addrBad) next(); }} maxLength={32} placeholder={main && !first ? sub : random}
                 className="min-w-0 flex-1 bg-transparent py-6 pl-6 font-mono text-2xl font-extrabold outline-none placeholder:text-white/30 md:text-4xl" aria-label="주소 이름" />
               <span className="shrink-0 pr-6 font-mono text-lg text-muted md:text-3xl">.{base}</span>
             </div>
             <div className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-3 text-base" aria-live="polite">
-              {!addr ? <span className="text-muted">{main && !first ? "비워 두면 지금 주소를 그대로 써요." : <>비워 두면 <b className="font-mono text-white">{random}</b> 로 정해요.</>}</span>
+              {!addr ? <span className="text-muted">{main && !first ? "입력하지 않으면 현재 주소를 유지해요." : <>입력하지 않으면 <b className="font-mono text-white">{random}</b> 로 만들어요.</>}</span>
                 : addr.length < 3 ? <span className="text-muted">영문 · 숫자로 3자 이상 적어 주세요.</span>
-                : addr === sub ? <span className="text-muted">지금 쓰는 주소예요.</span>
-                : check?.name !== addr ? <span className="text-muted">쓸 수 있는지 보는 중…</span>
-                : check.reason ? <span className="font-semibold text-bad">{check.reason}</span> : <span className="font-semibold text-ok">쓸 수 있는 주소예요!</span>}
-              <button type="button" onClick={() => { const n = randomName(); setRandom(n); setAddr(n); }} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50"><ActIcon name="refresh" />랜덤으로 뽑기</button>
+                : addr === sub ? <span className="text-muted">현재 주소예요.</span>
+                : check?.name !== addr ? <span className="text-muted">확인 중…</span>
+                : check.reason ? <span className="font-semibold text-bad">{check.reason}</span> : <span className="font-semibold text-ok">사용할 수 있는 주소예요.</span>}
+              <button type="button" onClick={() => { const n = randomName(); setRandom(n); setAddr(n); }} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50"><ActIcon name="refresh" />랜덤 이름</button>
             </div>
           </div>
         )}
 
         {cur.id === "version" && (
           <div>
-            <Head art="/img/order/version.webp" title="어떤 버전으로 할까요?" sub="친구들의 마인크래프트와 같은 버전을 골라요." />
+            <Head art="/img/order/version.webp" title="마인크래프트 버전" sub="접속할 게임과 같은 버전을 선택해 주세요." />
             <div className="grid gap-3 sm:grid-cols-2">
-              <BigChoice on={!ver} onClick={() => setVer("")} title="지금 그대로" sub={starter.data?.version ? `마인크래프트 ${starter.data.version}` : "처음 고른 버전을 써요"} />
-              <BigChoice on={!!ver && ver === papers.data?.versions[0]} disabled={!papers.data} onClick={() => setVer(papers.data!.versions[0]!)} title="가장 최신" sub={papers.data ? `마인크래프트 ${papers.data.versions[0]}` : "불러오는 중…"} />
+              <BigChoice on={!ver} onClick={() => setVer("")} title="현재 버전" sub={starter.data?.version ? `마인크래프트 ${starter.data.version}` : "바꾸지 않아요"} />
+              <BigChoice on={!!ver && ver === papers.data?.versions[0]} disabled={!papers.data} onClick={() => setVer(papers.data!.versions[0]!)} title="최신 버전" sub={papers.data ? `마인크래프트 ${papers.data.versions[0]}` : "불러오는 중…"} />
             </div>
-            <div className="mt-6 text-base font-bold">다른 버전 고르기</div>
+            <div className="mt-6 text-base font-bold">다른 버전</div>
             <Select value={ver} onChange={(e) => setVer(e.target.value)} disabled={!papers.data} placeholder="버전 고르기" aria-label="마인크래프트 버전" className="mt-2 rounded-3xl border-2 !px-6 !py-5 !text-xl font-bold">
               {(papers.data?.versions ?? []).map((v) => <option key={v} value={v}>{v}</option>)}
             </Select>
-            {papers.error && <p className="mt-3 text-sm text-warn">버전 목록을 불러오지 못했어요. 지금 그대로 두고 나중에 바꿀 수 있어요.</p>}
+            {papers.error && <p className="mt-3 text-sm text-warn">버전 목록을 불러오지 못했어요. 설치한 뒤 게임 › 버전에서 바꿀 수 있어요.</p>}
           </div>
         )}
 
         {cur.id === "files" && (
           <div>
-            <Head art="/img/variant/modpack.webp" title={mc ? `쓰고 싶은 ${word} 있나요?` : "넣을 파일이 있나요?"} sub={plug ? "고르면 받아서 설치하고 세팅까지 해 드려요. 없으면 다음으로 넘어가세요." : mc ? "갖고 있는 .jar 를 올려 주세요. 없으면 다음으로 넘어가세요." : "올린 파일은 서버에 바로 들어가요."} />
+            <Head art="/img/variant/modpack.webp" title={mc ? `쓰고 싶은 ${word} 있나요?` : "넣을 파일이 있나요?"} sub={plug ? "선택하면 설치하고 기본 설정까지 해요. 없으면 다음을 누르세요." : mc ? "가진 .jar 파일을 올려 주세요. 없으면 다음을 누르세요." : "올린 파일은 서버에 바로 들어가요."} />
             {plug && (starter.data ? <StarterPick data={starter.data} value={picks} onChange={setPicks} /> : <Loading error={starter.error} />)}
             {canFiles && (
               <div onClick={() => pick.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}
                 className={cx("mt-5 flex cursor-pointer items-center gap-4 rounded-3xl border-2 border-dashed p-6 transition", drag ? "border-accent bg-accent/10" : "border-white/20 hover:border-white/40")}>
                 <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/[0.07]"><ActIcon name="upload" size={26} /></span>
-                <span><span className="block text-lg font-bold">갖고 있는 파일 올리기</span><span className="block text-sm text-muted">끌어다 놓거나 눌러서 고르세요{mc ? " (.jar · .yml · .zip)" : ""}</span></span>
+                <span><span className="block text-lg font-bold">파일 올리기</span><span className="block text-sm text-muted">끌어다 놓거나 눌러서 고르세요{mc ? " (.jar · .yml · .zip)" : ""}</span></span>
                 <input ref={pick} type="file" multiple hidden onClick={(e) => e.stopPropagation()} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
               </div>
             )}
             {files.map((f) => (
               <div key={f.name + f.size} className="mt-2 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 text-base">
                 <FileIcon name={f.name} size={30} /><span className="min-w-0 flex-1 truncate font-semibold">{f.name}</span>
-                <span className="shrink-0 text-sm text-muted">{folderOf(s, f) === "aude-setup" ? "AI 가 맞춰요" : folderOf(s, f) ? `${folderOf(s, f)} 폴더` : ""} {size(f.size)}</span>
+                <span className="shrink-0 text-sm text-muted">{folderOf(s, f) === "aude-setup" ? "AI 가 적용" : folderOf(s, f) ? `${folderOf(s, f)} 폴더` : ""} {size(f.size)}</span>
                 <button onClick={() => setFiles((v) => v.filter((x) => x !== f))} aria-label={`${f.name} 빼기`} className="shrink-0 text-muted hover:text-white"><ActIcon name="x" size={18} /></button>
               </div>
             ))}
@@ -296,10 +296,10 @@ export function SetupWizard({ id }: { id: string }) {
 
         {cur.id === "auto" && (
           <div>
-            <Head art="/img/servers/install.webp" title="이런 것도 같이 넣을까요?" sub="필요 없는 건 눌러서 끄세요." />
+            <Head art="/img/servers/install.webp" title="기본 구성" sub="필요 없는 항목은 끄세요." />
             {!mcAuto.data ? <Loading error={mcAuto.error} /> : (
               <div className="grid gap-3">
-                {autoItems.map((x) => <PickCard key={x.id} name={x.name} why={x.why} on={builtIn(x.id) || chosen.includes(x.id)} disabled={builtIn(x.id)} badge={builtIn(x.id) ? "이미 들어 있어요" : undefined} onClick={() => flip(x.id)} icon={<FloatArt src={ITEM_ART[x.id] ?? "/img/servers/install.webp"} dim={!builtIn(x.id) && !chosen.includes(x.id)} className="h-20 w-20" />} />)}
+                {autoItems.map((x) => <PickCard key={x.id} name={x.name} why={x.why} on={builtIn(x.id) || chosen.includes(x.id)} disabled={builtIn(x.id)} badge={builtIn(x.id) ? "기본 포함" : undefined} onClick={() => flip(x.id)} icon={<FloatArt src={ITEM_ART[x.id] ?? "/img/servers/install.webp"} dim={!builtIn(x.id) && !chosen.includes(x.id)} className="h-20 w-20" />} />)}
               </div>
             )}
             {onePort && <p className="mt-4 text-sm text-muted">이 서버는 포트가 {s.limits.allocations}개라 BlueMap 과 Simple Voice Chat 중 하나만 켤 수 있어요.</p>}
@@ -308,12 +308,12 @@ export function SetupWizard({ id }: { id: string }) {
 
         {cur.id === "goal" && (
           <div>
-            <Head art="/img/ai/hero.webp" title="AI 에게 부탁할 게 있나요?" sub="적어 두면 필요한 것을 찾아서 받고, 설정까지 해 줘요. 없으면 비워 두세요." />
+            <Head art="/img/ai/hero.webp" title="AI 자동 설정" sub="원하는 서버를 적으면 필요한 것을 설치하고 설정해요. 필요 없으면 비워 두세요." />
             <textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={3} maxLength={2000} aria-label="AI 에게 부탁할 것" placeholder={(EXAMPLES[s.category] ?? ["원하는 서버를 적어 주세요"])[0]}
               className="w-full resize-none rounded-3xl border-2 border-white/20 bg-black/30 px-6 py-5 text-xl font-semibold outline-none placeholder:text-white/30 focus:border-accent" />
             <div className="mt-3 flex flex-wrap gap-2">{(EXAMPLES[s.category] ?? []).map((x) => <button key={x} onClick={() => setGoal(x)} className={cx("rounded-full border-2 px-5 py-2.5 text-sm font-semibold transition", goal === x ? "border-accent bg-accent/15 text-white" : "border-line text-white/75 hover:border-white/30")}>{x}</button>)}</div>
             {s.permissions.settings && (goal.trim().length >= 5 || staged.length > 0) && (
-              <div className="mt-6"><PickCard on={full} onClick={() => setFull(!full)} name="AI 에게 모두 맡기기" why="다운로드 · 설치 · 설정 · 재시작까지 묻지 않고 해요. 지우거나 버전을 바꾸기 전에는 백업부터 만들어요. AI 메뉴에서 언제든 끌 수 있어요." icon={<FloatArt src="/img/thumb/ai.webp" className="h-20 w-24" />} /></div>
+              <div className="mt-6"><PickCard on={full} onClick={() => setFull(!full)} name="AI 에게 모든 권한 주기" why="다운로드 · 설치 · 설정 · 재시작을 확인 없이 진행해요. 파일을 지우거나 버전을 바꾸기 전에는 백업해요. AI 메뉴에서 끌 수 있어요." icon={<FloatArt src="/img/thumb/ai.webp" className="h-20 w-24" />} /></div>
             )}
           </div>
         )}
@@ -321,8 +321,8 @@ export function SetupWizard({ id }: { id: string }) {
         {cur.id === "install" && (
           <div className="mx-auto max-w-2xl text-center">
             <Blocks className="mx-auto mt-6 h-20 scale-150" />
-            <h1 className="mt-6 text-3xl font-extrabold md:text-4xl">설치하고 있어요</h1>
-            <p className="mt-2 text-lg text-muted">이 창을 열어 두고 조금만 기다려 주세요.</p>
+            <h1 className="mt-6 text-3xl font-extrabold md:text-4xl">설치 중</h1>
+            <p className="mt-2 text-lg text-muted">끝날 때까지 이 창을 닫지 마세요.</p>
             <TaskList tasks={tasks} />
           </div>
         )}
@@ -331,13 +331,13 @@ export function SetupWizard({ id }: { id: string }) {
           <div className="mx-auto max-w-2xl text-center">
             {!failed.length && <Confetti />}
             <FloatArt src={failed.length ? "/img/servers/empty.webp" : "/img/landing/start.webp"} cubes={!failed.length} className="mx-auto h-60 w-60" />
-            <h1 className="text-3xl font-extrabold md:text-4xl">{failed.length ? "몇 가지를 못 했어요" : "다 됐어요!"}</h1>
+            <h1 className="text-3xl font-extrabold md:text-4xl">{failed.length ? "일부를 설치하지 못했어요" : "설치 완료"}</h1>
             {main && <p className="mt-3 font-mono text-xl font-bold text-accent">{main.hostname}</p>}
             {tasks.length > 0 && <TaskList tasks={tasks} />}
             <div className="mt-8 grid gap-3">
-              {failed.length > 0 && <button onClick={() => void run(tasks.map((t) => (t.state === "ok" ? t : { ...t, state: "wait", note: undefined })))} className="rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a]">못 한 것 다시 하기</button>}
-              {s.permissions.power && <button onClick={async () => { if (!s.needsEula) try { await api(`/api/servers/${s.id}/power`, { body: { action: "start" } }); toast.ok("서버를 켜는 중이에요."); } catch (e) { toast.err(e); } toPanel(); }} className={cx("rounded-3xl py-5 text-xl font-bold", failed.length ? "border-2 border-white/20" : "bg-ok text-[#05060a]")}>{s.needsEula ? "서버 화면으로 가서 켜기" : "서버 켜기"}</button>}
-              {!s.needsEula && <button onClick={toPanel} className="py-3 text-base font-semibold text-muted hover:text-white">나중에 켤게요</button>}
+              {failed.length > 0 && <button onClick={() => void run(tasks.map((t) => (t.state === "ok" ? t : { ...t, state: "wait", note: undefined })))} className="rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a]">실패한 항목 다시 설치</button>}
+              {s.permissions.power && <button onClick={async () => { if (!s.needsEula) try { await api(`/api/servers/${s.id}/power`, { body: { action: "start" } }); toast.ok("서버를 켜는 중이에요."); } catch (e) { toast.err(e); } toPanel(); }} className={cx("rounded-3xl py-5 text-xl font-bold", failed.length ? "border-2 border-white/20" : "bg-ok text-[#05060a]")}>{s.needsEula ? "서버 화면으로 이동" : "서버 켜기"}</button>}
+              {!s.needsEula && <button onClick={toPanel} className="py-3 text-base font-semibold text-muted hover:text-white">나중에 켜기</button>}
             </div>
           </div>
         )}

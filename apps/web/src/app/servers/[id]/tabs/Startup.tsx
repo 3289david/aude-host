@@ -68,9 +68,9 @@ export function Startup({ s }: TabProps) {
         <section className="rounded-3xl border border-line bg-white/[0.02] p-5 md:p-8">
           <div className="flex items-center gap-5">
             <FloatArt src="/img/order/version.webp" className="h-24 w-24 md:h-36 md:w-36" />
-            <div><h2 className="text-2xl font-extrabold md:text-3xl">마인크래프트 버전</h2><p className="mt-1 text-base text-muted">고르면 맞는 Java 까지 같이 바꿔요.</p></div>
+            <div><h2 className="text-2xl font-extrabold md:text-3xl">마인크래프트 버전</h2><p className="mt-1 text-base text-muted">맞는 Java 버전으로 함께 바꿔요.</p></div>
           </div>
-          <Select value={pv} onChange={(e) => setPv(e.target.value)} disabled={!paper.data} aria-label="마인크래프트 버전" placeholder={paper.data ? "버전 고르기" : paper.error ? "목록을 불러오지 못했어요" : "버전 목록 불러오는 중…"} className="mt-6 rounded-3xl border-2 !px-6 !py-5 !text-2xl font-extrabold">
+          <Select value={pv} onChange={(e) => setPv(e.target.value)} disabled={!paper.data} aria-label="마인크래프트 버전" placeholder={paper.data ? "버전 선택" : paper.error ? "목록을 불러오지 못했어요" : "버전 목록 불러오는 중…"} className="mt-6 rounded-3xl border-2 !px-6 !py-5 !text-2xl font-extrabold">
             {(paper.data?.versions ?? []).map((v) => <option key={v} value={v}>{v === newest ? `${v} (최신)` : v}</option>)}
           </Select>
           <button disabled={!pv || offline || busy === "paper"} onClick={() => void run("paper", async () => {
@@ -78,12 +78,12 @@ export function Startup({ s }: TabProps) {
             const img = want ? javaImg(want) : undefined;
             if (img && img !== current) await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { dockerImage: img } });
             await st.reload();
-          }, `${pv} 으로 바꿨어요. 서버를 다시 켜 주세요.`)} className="mt-3 w-full rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">{busy === "paper" ? "받는 중…" : pv ? `${pv} 로 바꾸기` : "버전을 먼저 골라 주세요"}</button>
-          {pv && <p className="mt-3 text-center text-sm text-muted">월드가 있으면 더 낮은 버전으로 내리지 마세요. 월드가 깨질 수 있어요.</p>}
+          }, `${pv} 으로 바꿨어요. 서버를 다시 켜 주세요.`)} className="mt-3 w-full rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">{busy === "paper" ? "받는 중…" : pv ? `${pv} 로 바꾸기` : "버전을 선택해 주세요"}</button>
+          {pv && <p className="mt-3 text-center text-sm text-muted">월드가 있으면 낮은 버전으로 내리지 마세요. 월드가 손상될 수 있어요.</p>}
         </section>
       )}
 
-      <Box title={mc ? "Java 버전" : "런타임 버전"} sub={mc ? (isPaper ? "위에서 버전을 바꾸면 저절로 맞춰져요. 보통은 그대로 두세요." : "안 맞으면 서버가 안 켜져요.") : undefined}>
+      <Box title={mc ? "Java 버전" : "런타임 버전"} sub={mc ? (isPaper ? "버전을 바꾸면 자동으로 맞춰요." : "맞지 않으면 서버가 켜지지 않아요.") : undefined}>
         {list.length === 0 ? <p className="text-sm text-muted">고를 수 있는 버전이 하나예요.</p> : (
           <Select value={current ?? ""} onChange={(e) => void setImage(e.target.value)} disabled={offline || !!busy?.startsWith("img:")} aria-label={mc ? "Java 버전" : "런타임 버전"} placeholder="버전 고르기" className="rounded-3xl border-2 !px-6 !py-4 !text-xl font-bold">
             {list.map(([label, img]) => <option key={img} value={img}>{label}</option>)}

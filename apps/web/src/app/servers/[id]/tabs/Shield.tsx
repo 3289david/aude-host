@@ -14,7 +14,7 @@ type D = {
 };
 
 const KIND: Record<string, string> = { blocked: "막음", banned: "자동 차단", rate_limited: "속도 제한", flood: "폭주", attack_start: "공격 감지", attack_end: "공격 끝", scan: "포트 스캔", failover: "게이트웨이 전환", link_saturated: "회선 포화" };
-const box = "rounded-3xl border border-line bg-white/[0.02] p-6";
+const box = "rounded-3xl border border-line bg-white/[0.02] p-4 md:p-6";
 
 /** 서버 › 보안: 공격은 자동으로 막는다. 사용자가 고르는 건 나라 · IP 차단뿐 */
 export function Shield({ s }: TabProps) {
@@ -89,7 +89,7 @@ export function Shield({ s }: TabProps) {
                 </button>
                 ))}
               </>}
-            {st.blockCountries.length > 0 && can && <button onClick={() => void save({ blockCountries: [] }, "모두 풀었어요.")} className="ml-auto px-2 text-xs text-muted hover:text-white">모두 풀기</button>}
+            {st.blockCountries.length > 0 && can && <button onClick={() => void save({ blockCountries: [] }, "모두 풀었어요.")} className="ml-auto rounded-full border border-line px-4 py-2 text-xs font-semibold hover:border-white/40">모두 풀기</button>}
           </div>
 
           {/* 고르기 */}
@@ -155,7 +155,7 @@ export function Shield({ s }: TabProps) {
                   {r.action !== "block" && <span className="rounded-full bg-ok/15 px-2 py-0.5 text-xs font-bold text-ok">허용</span>}
                   <span className="font-mono">{r.cidr}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-muted">{r.source === "auto" ? "자동 차단" : ""}{r.reason ? `${r.source === "auto" ? " · " : ""}${r.reason}` : ""}{r.expiresAt ? ` · ${dt(r.expiresAt)}까지` : ""}</span>
-                  {can && <button onClick={async () => { if (await ask.confirm(`${r.cidr} 을(를) 풀까요?`)) void run(r.id, async () => { await api(`/api/servers/${s.id}/shield`, { method: "DELETE", body: { ruleId: r.id } }); await d.reload(); }); }} className="text-xs text-muted hover:text-bad">풀기</button>}
+                  {can && <button onClick={async () => { if (await ask.confirm(`${r.cidr} 을(를) 풀까요?`)) void run(r.id, async () => { await api(`/api/servers/${s.id}/shield`, { method: "DELETE", body: { ruleId: r.id } }); await d.reload(); }); }} className="shrink-0 rounded-full border border-line px-4 py-2 text-xs font-semibold hover:border-bad/60 hover:text-bad">풀기</button>}
                 </div>
               ))}
             </div>
@@ -209,7 +209,7 @@ function McIpBan({ serverId, can }: { serverId: string; can: boolean }) {
             <div key={b.ip} className="flex items-center gap-3 py-2.5 text-sm">
               <span className="font-mono">{b.ip}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-muted">{b.reason && b.reason !== "Banned by an operator." ? b.reason : ""}</span>
-              {can && <button onClick={async () => { if (await ask.confirm(`${b.ip} 밴을 풀까요?`)) void act("pardonIp", b.ip, "풀었어요."); }} className="text-xs text-muted hover:text-bad">풀기</button>}
+              {can && <button onClick={async () => { if (await ask.confirm(`${b.ip} 밴을 풀까요?`)) void act("pardonIp", b.ip, "풀었어요."); }} className="shrink-0 rounded-full border border-line px-4 py-2 text-xs font-semibold hover:border-bad/60 hover:text-bad">풀기</button>}
             </div>
           ))}
         </div>

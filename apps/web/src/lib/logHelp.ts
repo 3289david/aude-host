@@ -84,8 +84,8 @@ const ISSUES: Rule[] = [
     fixes: [{ kind: "goto", label: "봇 관리 열기", main: "bot" }],
   })],
   [/Can't keep up! Is the server overloaded\?/i, () => ({
-    id: "lag", tone: "warn", title: "서버가 조금 버거워해요",
-    cause: "잠깐 느려졌어요. 자주 보이면 시야 거리를 줄이거나 메모리를 늘려 주세요.",
+    id: "lag", tone: "warn", title: "서버 처리가 늦어지고 있어요",
+    cause: "자주 나오면 시야 거리를 줄이거나 메모리를 늘려 주세요.",
     fixes: [askAi("서버가 렉이 걸려. 가볍게 설정을 맞춰 줘.", "AI 로 가볍게 맞추기")],
   })],
   // 위 규칙에 없는 오류: AI 개요로 원인을 알려 준다

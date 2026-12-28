@@ -1,16 +1,13 @@
 "use client";
 // 쉽게 보기: 지금 상태를 큰 그림과 한 문장으로, 서버에서 생긴 일을 큰 줄로
 import { useMemo } from "react";
-import { useApi, toast, cx } from "@/components/ui";
+import { cx } from "@/components/ui";
 import { FloatArt, Blocks } from "@/components/Motion";
-import { copyText } from "@/lib/copy";
 import type { Event } from "@/lib/logHelp";
 import type { ServerInfo } from "../types";
 import type { Usage } from "./Console";
-import { QuickActions } from "./QuickActions";
 
 const ART: Record<string, string> = { MINECRAFT: "minecraft", DISCORD_BOT: "discord-bot", TELEGRAM_BOT: "telegram-bot", APP: "apps", DATABASE: "database" };
-type Net = { allocations: { port: number; is_default: boolean }[]; domains: { hostname: string; type: string }[]; needsPort?: boolean; portStart: number | null };
 export type Feed = Event & { at: number };
 const NAME = /^[A-Za-z0-9_.]{2,17}$/;
 
@@ -42,22 +39,13 @@ const Head = ({ n, className }: { n: string; className: string }) => (
 
 export function EasyView({ s, state, events, progress, usage, height }: { s: ServerInfo; state: string | null; events: Feed[]; progress: number | null; usage?: Usage[]; height: number | string }) {
   const mc = s.category === "MINECRAFT";
-  const net = useApi<Net>(s.permissions.network ? `/api/servers/${s.id}/network` : null);
   const people = useMemo(() => online(events), [events]);
   const on = state === "running", moving = state === "starting" || state === "stopping";
-  const host = (net.data?.domains.find((d) => d.type === "SUBDOMAIN") ?? net.data?.domains[0])?.hostname;
-  const port = net.data?.needsPort ? net.data.allocations.find((a) => a.is_default)?.port ?? net.data.portStart : null;
-  const address = host ? `${host}${port ? `:${port}` : ""}` : null;
-  const [title, sub] = on ? ["잘 돌아가고 있어요", !mc ? "문제가 생기면 여기서 바로 알려 드릴게요." : people.length ? `지금 ${people.length}명이 놀고 있어요.` : "친구를 불러 볼까요?"]
-    : state === "starting" ? [progress !== null ? `켜고 있어요 · ${progress}%` : "켜고 있어요", mc ? "월드를 준비해요. 처음엔 몇 분 걸릴 수 있어요." : "금방 끝나요."]
-    : state === "stopping" ? ["저장하고 끄는 중이에요", "창을 닫아도 괜찮아요."]
-    : state === "offline" ? ["지금은 쉬고 있어요", "위의 초록색 켜기 버튼을 누르면 시작해요."]
-    : ["상태를 물어보고 있어요", "잠시만 기다려 주세요."];
-  const invite = async () => {
-    if (!address) return;
-    const ok = await copyText(`${s.name} 서버로 놀러 와!\n주소: ${address}\n마인크래프트 → 멀티플레이 → 서버 추가에 붙여 넣으면 돼.`);
-    if (ok) toast.ok("초대 글을 복사했어요. 친구에게 붙여 넣어 주세요."); else toast.err(new Error("복사하지 못했어요."));
-  };
+  const [title, sub] = on ? ["실행 중", mc ? (people.length ? `접속 ${people.length}명` : "접속한 플레이어가 없어요.") : "정상적으로 실행되고 있어요."]
+    : state === "starting" ? [progress !== null ? `시작하는 중 ${progress}%` : "시작하는 중", mc ? "월드를 불러오고 있어요. 처음에는 몇 분 걸려요." : "잠시만 기다려 주세요."]
+    : state === "stopping" ? ["종료하는 중", "데이터를 저장하고 있어요."]
+    : state === "offline" ? ["꺼져 있음", "켜기를 누르면 시작해요."]
+    : ["상태 확인 중", "잠시만 기다려 주세요."];
   return (
     <div data-con className="flex flex-col" style={{ height }}>
       <div className={cx("relative flex shrink-0 items-center gap-4 overflow-hidden border-b border-line px-4 py-2 md:gap-6 md:px-6", on ? "bg-[linear-gradient(100deg,rgba(31,157,92,.22),transparent_70%)]" : moving ? "bg-[linear-gradient(100deg,rgba(183,121,31,.22),transparent_70%)]" : "bg-white/[0.02]")}>
@@ -70,12 +58,9 @@ export function EasyView({ s, state, events, progress, usage, height }: { s: Ser
         {moving && <Blocks className="hidden sm:inline-flex" />}
         {on && people.length > 0 && <span className="hidden shrink-0 -space-x-2 sm:flex">{people.slice(0, 6).map((n) => <Head key={n} n={n} className="h-10 w-10 ring-2 ring-[#0b0d12]" />)}</span>}
       </div>
-      {/* 휴대폰에선 버튼과 알림을 같이 밀어 보고, 컴퓨터에선 버튼은 늘 보이게 두고 알림만 움직인다 */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:overflow-hidden">
-      <div className="shrink-0 p-2 sm:p-3 sm:pb-1"><QuickActions s={s} on={on} people={people} onInvite={address ? () => void invite() : null} /></div>
-      <div className="px-3 py-2 sm:min-h-0 sm:flex-1 sm:overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 md:px-4">
         <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted lg:hidden">{(usage ?? []).map((u) => <span key={u.label}>{u.label} <b className={u.tone ?? "text-white"}>{u.value}</b></span>)}</div>
-        {events.length === 0 ? <div className="grid h-full place-items-center text-base text-muted">서버에서 생긴 일이 여기에 나와요.</div> : (
+        {events.length === 0 ? <div className="grid h-full place-items-center text-base text-muted">아직 기록이 없어요.</div> : (
           <ol className="space-y-1.5">
             {events.map((e, i) => {
               const n = who(e), icon = ICON[e.id.startsWith("cmd-") ? "cmd" : e.id];
@@ -93,7 +78,6 @@ export function EasyView({ s, state, events, progress, usage, height }: { s: Ser
             })}
           </ol>
         )}
-      </div>
       </div>
     </div>
   );

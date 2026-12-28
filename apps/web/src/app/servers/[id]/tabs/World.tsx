@@ -4,11 +4,11 @@ import { api } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
-function Box({ title, sub, children, right }: { title: string; sub?: string; children: React.ReactNode; right?: React.ReactNode }) {
+function Box({ title, sub, children, right }: { /** 한 칸뿐인 화면은 맨 위 제목과 겹치니 비운다 */ title?: string; sub?: string; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
-      <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{title}</h2>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}</div>{right}</div>
-      <div className="mt-5">{children}</div>
+    <section className="rounded-3xl border border-line bg-white/[0.02] p-4 md:p-6">
+      {(title || right) && <div className="mb-4 flex items-start justify-between gap-3"><div>{title && <h2 className="text-lg font-bold">{title}</h2>}{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}</div>{right}</div>}
+      {children}
     </section>
   );
 }
@@ -35,7 +35,7 @@ export function GameRules({ s }: TabProps) {
   };
   const groups = [...new Set(d.data.rules.map((r) => r.group))];
   return (
-    <Box title="게임 규칙" sub="눌러서 바로 켜고 꺼요." right={<button onClick={() => void d.reload()} className={ghost}>새로고침</button>}>
+    <Box right={<button onClick={() => void d.reload()} className={ghost}>새로고침</button>}>
       {offline && <div className="mb-4 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">서버를 켜면 지금 값을 보고 바꿀 수 있어요.</div>}
       <div className="space-y-6">
         {groups.map((g) => (
@@ -140,7 +140,7 @@ export function MotdIcon({ s }: TabProps) {
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
           {[["&l", "굵게"], ["&o", "기울임"], ["&n", "밑줄"], ["&m", "취소선"], ["&r", "초기화"]].map(([c, l]) => <button key={c} onClick={() => insert(c!)} className={ghost + " !px-3 !py-1.5 !text-xs"}>{l}</button>)}
-          <button onClick={rainbow} className={ghost + " !px-3 !py-1.5 !text-xs"}>🌈 무지개 글자</button>
+          <button onClick={rainbow} className={ghost + " !px-3 !py-1.5 !text-xs"}>무지개 글자</button>
           {PRESETS.map((p) => <button key={p.label} onClick={() => setMotd(p.motd)} className={ghost + " !px-3 !py-1.5 !text-xs"}>예시: {p.label}</button>)}
         </div>
         <textarea value={motd} onChange={(e) => setMotd(e.target.value.split("\n").slice(0, 2).join("\n"))} rows={2} spellCheck={false}
@@ -188,13 +188,13 @@ export function LiveMap({ s }: TabProps) {
   const m = d.data.map;
   const on = m?.state === "ON";
   return (
-    <Box title="실시간 지도" sub="월드를 웹에서 3D 지도로 보여 줘요."
+    <Box
       right={m && <button disabled={busy === "off"} onClick={async () => { if (await ask.confirm("지도를 끌까요? 지도 플러그인과 데이터를 지워요.")) void run("off", async () => { await api(`/api/servers/${s.id}/mc/map`, { method: "DELETE" }); await d.reload(); }, "지도를 껐어요."); }} className={ghost}>끄기</button>}>
       {!m ? (
         <div className="flex flex-wrap items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img loading="lazy" decoding="async" src="/img/thumb/sites.webp" alt="" className="h-20 w-28 rounded-2xl object-cover" />
-          <p className="min-w-0 flex-1 text-sm text-muted">켜면 지도 플러그인(BlueMap)을 깔고 포트를 하나 더 받아요.<br />서버를 한 번 켜면 몇 분 뒤에 지도가 보여요.</p>
+          <p className="min-w-0 flex-1 text-sm text-muted">켜면 지도 플러그인(BlueMap)을 설치하고 포트를 하나 더 써요.<br />서버를 한 번 켜면 몇 분 뒤에 지도가 보여요.</p>
           <button disabled={busy === "on"} onClick={() => void run("on", async () => { await api(`/api/servers/${s.id}/mc/map`, { method: "POST" }); await d.reload(); }, "켰어요. 서버를 켜거나 다시 켜 주세요.")} className={white}>{busy === "on" ? "켜는 중…" : "지도 켜기"}</button>
         </div>
       ) : (
@@ -225,7 +225,7 @@ export function JoinLink({ s }: TabProps) {
   const j = d.data.join;
   const set = (body: Record<string, boolean>, msg?: string) => run("j", async () => { await api(`/api/servers/${s.id}/mc/join`, { body }); await d.reload(); }, msg);
   return (
-    <Box title="화이트리스트 신청 링크" sub="링크를 보내면 친구가 닉네임만 넣고 바로 등록돼요.">
+    <Box>
       {!j?.on ? (
         <button disabled={busy === "j"} onClick={() => void set({ on: true }, "링크를 만들었어요.")} className={white}>링크 만들기</button>
       ) : (
@@ -237,7 +237,7 @@ export function JoinLink({ s }: TabProps) {
             <button onClick={() => void set({ reset: true }, "새 링크를 만들었어요. 예전 링크는 이제 안 돼요.")} className={ghost}>새 링크로 바꾸기</button>
             <button onClick={() => void set({ on: false }, "링크를 껐어요.")} className={ghost}>링크 끄기</button>
           </div>
-          <p className="text-xs text-muted">서버의 화이트리스트도 켜 두세요. (콘솔 버튼 🛡️ 화이트리스트 켜기)</p>
+          <p className="text-xs text-muted">서버의 화이트리스트도 켜 두세요. (파일 › 서버 설정)</p>
         </div>
       )}
     </Box>
@@ -247,9 +247,9 @@ export function JoinLink({ s }: TabProps) {
 // ───────── 자동 세팅 (Bedrock · 지도 · 음성 채팅 · spark · 한국어) ─────────
 type Auto = { auto: { state: string; installed?: string[]; voicePort?: number; at?: string } | null; korean: string | null; essentials: { slug: string; name: string; why: string }[] };
 const STEP: Record<string, [string, string]> = {
-  PENDING: ["설치를 기다리는 중", "서버 설치가 끝나면 필요한 것들을 깔아요."],
+  PENDING: ["설치를 기다리는 중", "서버 설치가 끝나면 필요한 플러그인을 설치해요."],
   INSTALLED: ["서버를 한 번 켜 주세요", "켜지면 설정을 마치고 한 번 다시 켜요."],
-  DONE: ["다 됐어요", "Bedrock · 지도 · 음성 채팅 · 한국어가 켜져 있어요."],
+  DONE: ["설치 완료", "Bedrock · 지도 · 음성 채팅 · 한국어가 켜져 있어요."],
 };
 
 export function AutoSetup({ s }: TabProps) {
@@ -257,7 +257,7 @@ export function AutoSetup({ s }: TabProps) {
   const { busy, run } = useAction();
   if (!d.data) return <Loading error={d.error} />;
   const a = d.data.auto;
-  const [title, sub] = a ? STEP[a.state] ?? [a.state, ""] : ["아직 안 했어요", "버튼 한 번으로 필요한 것들을 깔고 설정해요."];
+  const [title, sub] = a ? STEP[a.state] ?? [a.state, ""] : ["아직 안 했어요", "버튼 한 번으로 필요한 플러그인을 설치하고 설정해요."];
   const have = new Set(a?.installed ?? []);
   const items = [
     { name: "베드락 접속", why: "베드락에서도 들어와요", on: have.has("Geyser") },

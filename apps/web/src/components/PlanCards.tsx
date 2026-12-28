@@ -27,7 +27,7 @@ export function ServerPlans() {
           <div className="mt-1 text-5xl font-extrabold">0원</div>
           <div className="mt-1 text-base text-muted">7일마다 연장</div>
         </div>
-        <ul className="grid flex-1 grid-cols-2 gap-x-6 gap-y-2 text-base text-white/85 sm:grid-cols-3 sm:text-lg">
+        <ul className="grid flex-1 grid-cols-1 gap-x-6 gap-y-2 text-base text-white/85 sm:grid-cols-3 sm:text-lg">
           <Check>마크 2GB · 2코어 1개</Check><Check>또는 봇 · 웹 · DB 512MB 2개</Check><Check>무료 웹호스팅</Check>
           {INCLUDED.map((x) => <Check key={x}>{x}</Check>)}
         </ul>

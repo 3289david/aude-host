@@ -7,8 +7,8 @@ import type { TabProps } from "../types";
 type P = { online: { count: number; max: number; players: string[] }; whitelist: { name: string }[]; banned: { name: string; reason: string }[]; ops: { name: string }[] };
 type Sec = "online" | "whitelist" | "ops" | "banned";
 
-const box = "rounded-3xl border border-line bg-white/[0.02] p-6";
-const small = "rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-40";
+const box = "rounded-3xl border border-line bg-white/[0.02] p-4 md:p-6";
+const small = "rounded-full border border-line px-4 py-2 text-xs font-semibold text-muted transition hover:border-white/40 hover:text-white disabled:opacity-40";
 
 /** 플레이어: 왼쪽 세로 메뉴(접속 중 · 화이트리스트 · OP · 밴) + 오른쪽 목록 */
 export function Players({ s }: TabProps) {
@@ -45,18 +45,18 @@ export function Players({ s }: TabProps) {
   );
 
   const row = (n: string, right: React.ReactNode, sub?: string) => (
-    <div key={n} className="flex items-center gap-3 py-2.5">
+    <div key={n} className="flex flex-wrap items-center gap-3 py-3.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img loading="lazy" decoding="async" src={`https://mc-heads.net/avatar/${encodeURIComponent(n)}/32`} alt="" className="h-8 w-8 rounded-lg bg-white/5" />
-      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{n}</span>{sub && <span className="block truncate text-xs text-muted">{sub}</span>}</span>
-      <span className="flex shrink-0 gap-1.5">{right}</span>
+      <img loading="lazy" decoding="async" src={`https://mc-heads.net/avatar/${encodeURIComponent(n)}/64`} alt="" className="h-12 w-12 rounded-xl bg-white/5" />
+      <span className="min-w-0 flex-1"><span className="block truncate text-base font-bold">{n}</span>{sub && <span className="block truncate text-xs text-muted">{sub}</span>}</span>
+      <span className="flex gap-1.5 max-sm:w-full max-sm:[&>button]:flex-1">{right}</span>
     </div>
   );
   const empty = (t: string) => <p className="py-10 text-center text-sm text-muted">{t}</p>;
 
   return (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
-      <div className="flex gap-1 overflow-x-auto md:flex-col">
+      <div className="no-bar flex gap-1 overflow-x-auto md:flex-col">
         {nav.map((n) => (
           <button key={n.id} onClick={() => { setSec(n.id); setName(""); }}
             className={cx("flex items-center justify-between gap-3 whitespace-nowrap rounded-full px-4 py-2 text-left text-sm font-semibold transition md:rounded-xl", sec === n.id ? "bg-accent/20 text-white" : "text-muted hover:bg-white/[0.04] hover:text-white")}>

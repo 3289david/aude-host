@@ -99,23 +99,23 @@ export function Files({ s }: TabProps) {
               </button>
             )}
             {rows.map((f) => (
-              <div key={f.name} className={cx("group flex items-center gap-3 px-2 py-2", sel.has(f.name) ? "bg-accent/10" : "hover:bg-white/[0.03]")}>
+              <div key={f.name} className={cx("group flex items-center gap-3 px-1 py-2.5 sm:px-2", sel.has(f.name) ? "bg-accent/10" : "hover:bg-white/[0.03]")}>
                 {w && <input type="checkbox" className="accent-[#8b6bff]" checked={sel.has(f.name)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(f.name); else n.delete(f.name); setSel(n); }} aria-label={`${f.name} 고르기`} />}
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => void open(f)}>
-                  <EntryIcon name={f.name} folder={!f.is_file} />
-                  {(() => { const n = displayName(f.name, !f.is_file); return (
+                  <EntryIcon name={f.name} folder={!f.is_file} size={36} />
+                  {(() => { const n = displayName(f.name, !f.is_file, dir); return (
                     <span className="min-w-0"><span className="flex items-center gap-2"><span className="truncate font-semibold">{n.title}</span>{n.ext && <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-muted">{n.ext}</span>}</span>
-                      <span className="block truncate text-xs text-muted">{n.hint || (f.is_file ? <span className="md:hidden">{bytes(f.size)}</span> : "폴더")}</span></span>
+                      <span className="block truncate text-xs text-muted">{n.hint}{f.is_file === true && <span className="md:hidden"> · {bytes(f.size)}</span>}</span></span>
                   ); })()}
                 </button>
                 <span className="hidden w-20 text-right text-xs text-muted md:inline">{f.is_file ? bytes(f.size) : ""}</span>
                 <span className="hidden w-36 text-right text-xs text-muted lg:inline">{dt(f.modified_at)}</span>
                 <span className="flex shrink-0 justify-end gap-1.5">
-                  {f.is_file && TEXT.test(f.name) && <span className="hidden sm:inline"><RowButton icon="edit" onClick={() => void open(f)}>{w ? "편집" : "보기"}</RowButton></span>}
-                  {f.is_file && <RowButton icon="download" onClick={() => void download(f.name)}>받기</RowButton>}
-                  {w && f.is_file && ARCHIVE.test(f.name) && <RowButton icon="unzip" onClick={() => act({ action: "decompress", root: dir, file: f.name }, "압축을 풀었어요.")}>풀기</RowButton>}
-                  {w && <span className="hidden md:inline"><RowButton icon="rename" onClick={async () => { const to = await ask.prompt("새 이름 (폴더/이름 으로 옮길 수도 있어요)", f.name); if (to && to !== f.name) void act({ action: "rename", root: dir, from: f.name, to }, "바꿨어요."); }}>이름</RowButton></span>}
-                  {w && <RowButton icon="trash" tone="bad" onClick={async () => { if (await ask.confirm(`${f.name} 을(를) 지울까요? 되돌릴 수 없어요.`)) void act({ action: "delete", root: dir, files: [f.name] }, "지웠어요."); }}>삭제</RowButton>}
+                  {f.is_file && TEXT.test(f.name) && <span className="hidden sm:inline"><RowButton compact icon="edit" onClick={() => void open(f)}>{w ? "편집" : "보기"}</RowButton></span>}
+                  {f.is_file && <RowButton compact icon="download" onClick={() => void download(f.name)}>받기</RowButton>}
+                  {w && f.is_file && ARCHIVE.test(f.name) && <RowButton compact icon="unzip" onClick={() => act({ action: "decompress", root: dir, file: f.name }, "압축을 풀었어요.")}>풀기</RowButton>}
+                  {w && <span className="hidden md:inline"><RowButton compact icon="rename" onClick={async () => { const to = await ask.prompt("새 이름 (폴더/이름 으로 옮길 수도 있어요)", f.name); if (to && to !== f.name) void act({ action: "rename", root: dir, from: f.name, to }, "바꿨어요."); }}>이름</RowButton></span>}
+                  {w && <RowButton compact icon="trash" tone="bad" onClick={async () => { if (await ask.confirm(`${f.name} 을(를) 지울까요? 되돌릴 수 없어요.`)) void act({ action: "delete", root: dir, files: [f.name] }, "지웠어요."); }}>삭제</RowButton>}
                 </span>
               </div>
             ))}

@@ -73,18 +73,18 @@ export function Starter({ s }: TabProps) {
   const restart = async () => { try { await api(`/api/servers/${s.id}/power`, { body: { action: "restart" } }); toast.ok("다시 켜는 중이에요."); setRes(null); } catch (e) { toast.err(e); } };
   return (
     <div className="space-y-5">
-      <div><h2 className="text-2xl font-extrabold">어떤 서버로 만들까요?</h2><p className="mt-1 text-sm text-muted">고르면 서버 버전에 맞는 것을 받아서 설치하고, 한국어 설정까지 해 드려요.{data.version && ` 지금 버전 ${data.version}`}</p></div>
+      <p className="text-sm text-muted">선택하면 서버 버전에 맞게 설치하고 기본 설정까지 해요.{data.version && ` 현재 버전 ${data.version}`}</p>
       {res && (
         <div className="space-y-2 rounded-3xl border border-line bg-white/[0.03] p-5">
           {res.map((r) => <div key={r.slug} className="flex items-start gap-3 text-base"><b className={r.ok ? "text-ok" : "text-bad"}>{r.ok ? "✓" : "!"}</b><span><b>{r.name}</b>{r.reason && <span className="ml-2 text-sm text-muted">{r.reason}</span>}</span></div>)}
-          {res.some((r) => r.ok) && s.permissions.power && <button onClick={() => void restart()} className="mt-2 w-full rounded-2xl bg-ok py-4 text-lg font-bold text-[#05060a]">서버를 다시 켜서 적용하기</button>}
+          {res.some((r) => r.ok) && s.permissions.power && <button onClick={() => void restart()} className="mt-2 w-full rounded-2xl bg-ok py-4 text-lg font-bold text-[#05060a]">재시작하고 적용</button>}
         </div>
       )}
       <StarterPick data={data} value={pick} onChange={setPick} />
       {(todo.length > 0 || now) && (
         <div className="sticky bottom-3 z-20 flex items-center justify-between gap-4 rounded-3xl border border-accent/50 bg-[#14121f] p-3 pl-6 shadow-2xl">
           {now ? <><span className="min-w-0 truncate text-base font-bold">{now} 받는 중…</span><Blocks className="mr-3" /></>
-            : <><span className="text-base font-bold">{todo.length}개 골랐어요</span><button onClick={() => void go()} className="rounded-2xl bg-white px-7 py-3.5 text-base font-bold text-[#05060a] transition hover:-translate-y-px">설치하기</button></>}
+            : <><span className="text-base font-bold">{todo.length}개 선택</span><button onClick={() => void go()} className="rounded-2xl bg-white px-7 py-3.5 text-base font-bold text-[#05060a] transition hover:-translate-y-px">설치하기</button></>}
         </div>
       )}
     </div>

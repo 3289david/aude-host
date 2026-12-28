@@ -59,9 +59,9 @@ export const GAMERULES: GameRule[] = [
   { group: "몹", key: "doPatrolSpawning", label: "약탈자 순찰대", desc: "약탈자 무리가 돌아다녀요" },
   { group: "몹", key: "doTraderSpawning", label: "떠돌이 상인", desc: "떠돌이 상인이 찾아와요" },
   { group: "몹", key: "doWardenSpawning", label: "워든", desc: "고대 도시에서 워든이 나와요" },
-  { group: "몹", key: "forgiveDeadPlayers", label: "죽으면 화 풀기", desc: "화난 몹이 플레이어가 죽으면 진정해요" },
-  { group: "몹", key: "universalAnger", label: "모두에게 화내기", desc: "공격받은 몹이 근처 모두에게 화내요" },
-  { group: "몹", key: "maxEntityCramming", label: "몹 끼임 한도", desc: "한 칸에 이만큼 넘게 모이면 다쳐요 (기본 24)", type: "int", min: 1, max: 100 },
+  { group: "몹", key: "forgiveDeadPlayers", label: "사망 시 적대 해제", desc: "대상이 죽으면 중립 몹이 공격을 멈춰요" },
+  { group: "몹", key: "universalAnger", label: "적대 대상 확대", desc: "공격받은 중립 몹이 근처 플레이어를 모두 공격해요" },
+  { group: "몹", key: "maxEntityCramming", label: "몹 밀집 한도", desc: "한 칸에 이 수를 넘으면 피해를 받아요 (기본 24)", type: "int", min: 1, max: 100 },
   // 채팅
   { group: "채팅", key: "announceAdvancements", label: "발전 과제 알림", desc: "채팅에 발전 과제 달성 표시" },
   { group: "채팅", key: "showDeathMessages", label: "죽음 메시지", desc: "채팅에 죽은 이유 표시" },

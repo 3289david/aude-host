@@ -148,7 +148,7 @@ export function ActIcon({ name, size = 15 }: { name: ActionName; size?: number }
 }
 
 /** 줄마다 붙는 작은 버튼 (아이콘 + 글자) */
-export function RowButton({ icon, children, tone = "plain", onClick, disabled, title }: { icon: ActionName; children?: React.ReactNode; tone?: "plain" | "warn" | "bad" | "accent"; onClick?: () => void; disabled?: boolean; title?: string }) {
+export function RowButton({ icon, children, tone = "plain", onClick, disabled, title, compact }: { /** 휴대폰에서는 그림만 */ compact?: boolean; icon: ActionName; children?: React.ReactNode; tone?: "plain" | "warn" | "bad" | "accent"; onClick?: () => void; disabled?: boolean; title?: string }) {
   const c = {
     plain: "border-white/15 text-white/85 hover:border-white/40 hover:bg-white/[0.06]",
     accent: "border-accent/50 bg-accent/10 text-white hover:bg-accent/20",
@@ -156,9 +156,9 @@ export function RowButton({ icon, children, tone = "plain", onClick, disabled, t
     bad: "border-bad/40 text-bad hover:bg-bad/10",
   }[tone];
   return (
-    <button type="button" title={title} disabled={disabled} onClick={onClick}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40 ${c}`}>
-      <ActIcon name={icon} size={13} />{children}
+    <button type="button" title={title} aria-label={compact && typeof children === "string" ? children : undefined} disabled={disabled} onClick={onClick}
+      className={`inline-flex items-center gap-1.5 justify-center whitespace-nowrap rounded-full border text-xs font-semibold transition disabled:opacity-40 ${compact ? "h-10 w-10 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5" : "px-3.5 py-2"} ${c}`}>
+      <ActIcon name={icon} size={compact ? 16 : 14} />{compact ? <span className="hidden sm:inline">{children}</span> : children}
     </button>
   );
 }

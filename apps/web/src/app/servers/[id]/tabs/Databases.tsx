@@ -18,7 +18,7 @@ export function Databases({ s }: TabProps) {
   const post = (body: Record<string, unknown>) => api(`/api/servers/${s.id}/databases`, { body });
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-4"><h2 className="text-xl font-bold">데이터베이스 <span className="font-normal text-muted">{d.data.databases.length}</span></h2><Button onClick={() => setWin(true)}>만들기</Button></div>
+      <div className="flex items-center justify-between gap-4"><h2 className="text-lg font-bold">{d.data.databases.length}개</h2><Button onClick={() => setWin(true)}>만들기</Button></div>
       <Modal open={win} onClose={() => setWin(false)} title="데이터베이스 만들기">
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void run("c", async () => { await post({ action: "create", name: name.trim() }); setName(""); setWin(false); await d.reload(); }, "만들었어요."); }}>
           <input value={name} onChange={(e) => setName(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} maxLength={32} placeholder="이름 (영문 · 숫자 · _)"
@@ -35,7 +35,7 @@ export function Databases({ s }: TabProps) {
             ))}
             <div className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-4 py-3">
               <span className="min-w-0 flex-1"><span className="block text-xs text-muted">비밀번호</span><span className="break-all font-mono">{x.password ? (show[x.id] ? x.password : "••••••••••") : "-"}</span></span>
-              {x.password && <button type="button" onClick={() => setShow({ ...show, [x.id]: !show[x.id] })} className="text-xs text-muted hover:text-white">{show[x.id] ? "숨기기" : "보기"}</button>}
+              {x.password && <button type="button" onClick={() => setShow({ ...show, [x.id]: !show[x.id] })} className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:border-white/40">{show[x.id] ? "숨기기" : "보기"}</button>}
               {x.password && <Copy text={x.password} />}
             </div>
           </div>

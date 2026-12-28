@@ -31,8 +31,8 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
 
 
   /** 숫자를 몰라도 알 수 있게 */
-  const feel = (p: number) => (p > 90 ? "한계예요" : p > 70 ? "바빠요" : "편안해요");
-  const room = (p: number) => (p > 90 ? "거의 꽉 찼어요" : p > 70 ? "많이 썼어요" : "넉넉해요");
+  const feel = (p: number) => (p > 90 ? "매우 높음" : p > 70 ? "높음" : "정상");
+  const room = (p: number) => (p > 90 ? "거의 참" : p > 70 ? "부족" : "여유");
   const pct = (v: number, m: number) => (m > 0 ? Math.min(100, (v / m) * 100) : 0);
   const usage: Usage[] = [
     // 크게는 쉬운 말, 작게는 숫자
@@ -42,7 +42,7 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
       ["저장공간", live.diskMb, s.limits.diskMb, room, mb],
     ] as [string, number | undefined, number, (p: number) => string, (n: number) => string][]).map(([label, v, max, word, unit]) => {
       const p = pct(v ?? 0, max), off = label !== "저장공간" && live.state !== "running";
-      return { label, value: v === undefined ? "확인 중" : off ? "쉬는 중" : word(p), sub: `${unit(v ?? 0)} / ${unit(max)}`, pct: p, tone: p > 90 ? "text-bad" : p > 70 ? "text-warn" : undefined };
+      return { label, value: v === undefined ? "확인 중" : off ? "꺼짐" : word(p), sub: `${unit(v ?? 0)} / ${unit(max)}`, pct: p, tone: p > 90 ? "text-bad" : p > 70 ? "text-warn" : undefined };
     }),
   ];
 

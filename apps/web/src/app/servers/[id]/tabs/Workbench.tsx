@@ -45,7 +45,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
       if (!el || !el.offsetParent) return; // 다른 메뉴를 보는 중이라 숨겨져 있으면 그대로
       const box = el.querySelector<HTMLElement>("[data-con]")?.offsetHeight ?? 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
-      setConH(Math.max(window.innerWidth < 640 ? 240 : 300, Math.min(680, Math.round(window.innerHeight - top - (el.offsetHeight - box) - 16))));
+      setConH(Math.max(window.innerWidth < 640 ? 220 : 260, Math.min(680, Math.round(window.innerHeight - top - (el.offsetHeight - box) - 16))));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -144,10 +144,10 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
             {/* 자동 모드: 켜면 AI 가 위험한 작업도 묻지 않고 끝까지 한다 */}
             {ai && s.permissions.settings && (
               <button type="button" role="switch" aria-checked={aiAuto} title={aiAuto ? "AI 가 묻지 않고 끝까지 해요" : "위험한 작업은 먼저 물어봐요"}
-                onClick={() => void run("auto", async () => { await api(`/api/servers/${s.id}`, { method: "PATCH", body: { aiAuto: !aiAuto } }); setAiAuto(!aiAuto); }, !aiAuto ? "자동 모드를 켰어요. AI 가 묻지 않고 끝까지 해요." : "자동 모드를 껐어요. 위험한 작업은 먼저 물어봐요.")}
-                className={cx("flex items-center gap-2 rounded-full px-3 py-1 font-mono text-xs transition", aiAuto ? "bg-accent/20 text-accent" : "text-muted hover:text-white")}>
+                onClick={() => void run("auto", async () => { await api(`/api/servers/${s.id}`, { method: "PATCH", body: { aiAuto: !aiAuto } }); setAiAuto(!aiAuto); }, !aiAuto ? "모든 권한을 켰어요. AI 가 확인 없이 진행해요." : "모든 권한을 껐어요. 위험한 작업은 먼저 확인해요.")}
+                className={cx("flex items-center gap-2 rounded-full px-3 py-2 font-mono text-xs transition", aiAuto ? "bg-accent/20 text-accent" : "text-muted hover:text-white")}>
                 <i className={cx("relative h-4 w-7 rounded-full transition", aiAuto ? "bg-accent" : "bg-white/15")}><i className={cx("absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all", aiAuto ? "left-3.5" : "left-0.5")} /></i>
-                자동 모드 {aiAuto ? "ON" : "OFF"}
+                모든 권한 {aiAuto ? "ON" : "OFF"}
               </button>
             )}
             {ai && msgs.length > 0 && <button onClick={() => { setChatId(undefined); setMsgs([]); loadChats(); }} className="px-2 font-mono text-xs text-muted hover:text-white">/new</button>}
@@ -164,29 +164,29 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
 
       {/* AI 대화 (AI 모드) */}
       {mode === "ai" && canAi && (
-        <div ref={scroller} data-con style={{ height: "var(--con-h)" }} className="space-y-2.5 overflow-y-auto px-5 py-4 font-mono text-[13px] leading-6">
+        <div ref={scroller} data-con style={{ height: "var(--con-h)" }} className="space-y-2.5 overflow-y-auto overflow-x-hidden break-words px-4 py-4 font-mono sm:px-5 text-[13px] leading-6">
           {/* 첫 화면: 가운데에 사용량. 채팅을 시작하면 사라진다 */}
           {msgs.length === 0 && !sending && (
             <div className="space-y-4 text-[13px]">
               {/* 터미널처럼: 상태 줄 */}
               <div>
                 <div><span className="font-bold text-accent">aude</span><span className="text-muted">@</span><span className="text-white">{s.name}</span> <span className="text-muted">~ ai</span></div>
-                <div className="text-white/25">{"─".repeat(48)}</div>
+                <div className="overflow-hidden whitespace-nowrap text-white/25">{"─".repeat(48)}</div>
                 {u && (
-                  <div className="whitespace-pre text-muted">
+                  <div className="overflow-hidden whitespace-pre text-muted">
                     {"사용량  "}<span className={full ? "text-bad" : "text-accent"}>{"█".repeat(Math.round(Math.min(100, u.pct) / 5))}</span><span className="text-white/15">{"░".repeat(20 - Math.round(Math.min(100, u.pct) / 5))}</span>
                     {"  "}<span className={full ? "text-bad" : "text-white"}>{String(u.pct).padStart(3)}%</span>
                   </div>
                 )}
                 {u && <div className="whitespace-pre text-muted">{"초기화  "}{full && resetAt ? `${resetAt}에 다시 쓸 수 있어요` : `${u.windowHours}시간 단위`}</div>}
-                <div className="text-white/25">{"─".repeat(48)}</div>
+                <div className="overflow-hidden whitespace-nowrap text-white/25">{"─".repeat(48)}</div>
               </div>
 
               {/* 이렇게 부탁해 보세요 */}
               <div>
                 <div className="text-muted"># 이렇게 부탁해 보세요</div>
                 {(mc ? ["렉 원인 찾아줘", "플러그인 추천해줘", "최근 오류 정리해줘"] : ["최근 오류 정리해줘", "메모리 사용량 확인해줘", "재시작해줘"]).map((q) => (
-                  <button key={q} onClick={() => { setText(q); inputRef.current?.focus(); }} className="group block text-left text-white/70 hover:text-white">
+                  <button key={q} onClick={() => { setText(q); inputRef.current?.focus(); }} className="group block w-full py-1 text-left text-white/70 hover:text-white">
                     <span className="text-accent/60 group-hover:text-accent">$ </span>{q}
                   </button>
                 ))}
@@ -215,8 +215,8 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
               <div className="text-warn">? 실행해도 될까요</div>
               <div className="truncate text-white/70" title={JSON.stringify(a.input)}>{a.tool} {JSON.stringify(a.input)}</div>
               <div className="mt-1 flex gap-3">
-                <button disabled={busy === a.id} onClick={() => void decide(a, true)} className="text-ok hover:underline">[실행]</button>
-                <button disabled={busy === a.id} onClick={() => void decide(a, false)} className="text-muted hover:text-white hover:underline">[취소]</button>
+                <button disabled={busy === a.id} onClick={() => void decide(a, true)} className="py-1.5 pr-2 text-ok hover:underline">[실행]</button>
+                <button disabled={busy === a.id} onClick={() => void decide(a, false)} className="py-1.5 pr-2 text-muted hover:text-white hover:underline">[취소]</button>
               </div>
             </div>
           ))}
@@ -240,7 +240,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
           ) : (
           <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
             {canCmd && mc && mode === "cmd" && (
-              <button type="button" onClick={() => setMenu((v) => !v)} className={cx("shrink-0 rounded-xl border px-3 py-2 text-sm font-semibold transition", menu ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>명령어 {menu ? "▾" : "▴"}</button>
+              <button type="button" onClick={() => setMenu((v) => !v)} className={cx("shrink-0 whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-semibold transition", menu ? "border-accent bg-accent/15 text-white" : "border-line text-muted hover:text-white")}>명령어 {menu ? "▾" : "▴"}</button>
             )}
             <span className="font-mono text-sm font-bold text-accent">&gt;</span>
             <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" spellCheck={false} maxLength={mode === "cmd" ? 1000 : 4000}

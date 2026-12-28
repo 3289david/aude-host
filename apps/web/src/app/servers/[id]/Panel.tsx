@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Loading, useApi, useAction, Copy, cx, toast, ask, Modal } from "@/components/ui";
+import { Loading, Select, useApi, useAction, Copy, cx, toast, ask, Modal } from "@/components/ui";
 import { api, mb } from "@/lib/api";
 import type { ServerInfo } from "./types";
 import { Overview } from "./tabs/Overview";
@@ -25,6 +25,7 @@ import { GameRules, MotdIcon, LiveMap, JoinLink } from "./tabs/World";
 import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
 import { SetupRedirect } from "./AutoSetup";
+import { FloatArt } from "@/components/Motion";
 
 type Props = { s: ServerInfo; reload: () => Promise<void> };
 type Item = { id: string; label: string; icon: keyof typeof ICONS; show: boolean; el?: (p: Props) => React.ReactNode; subs?: { id: string; label: string; show: boolean; el: (p: Props) => React.ReactNode }[] };
@@ -215,7 +216,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
               {s.isStaff && <span className="hidden shrink-0 rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn sm:inline">관리자 보기</span>}
             </div>
             <div className="mt-0.5 truncate text-xs text-muted md:text-sm">
-              {s.egg?.name ?? KIND[s.category] ?? s.line} · {mb(s.limits.memoryMb)} · <button onClick={() => pick("settings", "billing")} className="underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
+              {s.egg?.name ?? KIND[s.category] ?? s.line} · {mb(s.limits.memoryMb)} · <button onClick={() => pick("settings", "billing")} className="-my-2 py-2 underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
             </div>
           </div>
           {p.power && <div className="w-full sm:w-auto"><Power s={s} state={live.state} onDone={live.soon} /></div>}
@@ -267,8 +268,9 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       <div className={cur.id === "console" || cur.id === "ai" ? "sub-in" : "hidden"}>{items.find((m) => m.id === "console")?.el?.(props)}</div>
       <Slide k={cur.id} index={items.findIndex((m) => m.id === cur.id)}>
         {(cur.id === "settings" || cur.id === "game") && cur.subs && cur.subs.length > 1 ? (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_1fr]">
-            <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-col">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[200px_minmax(0,1fr)] md:gap-6">
+            <div className="md:hidden"><Select value={curSub?.id} onChange={(e) => pick(cur.id, e.target.value)} aria-label={`${cur.label} 메뉴`} className="rounded-2xl border-2 !px-5 !py-4 !text-lg font-bold">{cur.subs.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</Select></div>
+            <div className="hidden gap-1 md:flex md:flex-col">
               {cur.subs.map((x) => (
                 <button key={x.id} onClick={() => pick(cur.id, x.id)}
                   className={cx("whitespace-nowrap rounded-full px-4 py-2.5 text-left text-sm font-semibold transition md:rounded-xl",
@@ -276,9 +278,9 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
                     x.id === "danger" && curSub?.id !== x.id && "text-bad")}>{x.label}</button>
               ))}
             </div>
-            <div key={curSub?.id} className="sub-in min-w-0">{curSub?.el(props)}</div>
+            <div key={curSub?.id} className="page-body sub-in min-w-0"><PageHead id={cur.id} sub={curSub?.id} />{curSub?.el(props)}</div>
           </div>
-        ) : cur.id === "console" || cur.id === "ai" ? null : <div key={curSub?.id ?? cur.id} className="sub-in">{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
+        ) : cur.id === "console" || cur.id === "ai" ? null : <div key={curSub?.id ?? cur.id} className="page-body sub-in"><PageHead id={cur.id} sub={curSub?.id} />{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
       </Slide>
     </div>
   );
@@ -288,12 +290,47 @@ function Notice({ children }: { children: React.ReactNode }) {
   return <div className="rounded-2xl border border-bad/40 bg-bad/10 px-5 py-4 text-sm text-bad">{children}</div>;
 }
 
+/** 메뉴마다 맨 위: 큰 그림 · 제목 · 한 줄 설명. 버전 화면은 자기 머리가 따로 있다 */
+const HEADS: Record<string, [art: string, title: string, sub: string]> = {
+  files: ["thumb/c-attach", "파일", "서버에 있는 파일을 올리고 고쳐요."],
+  sftp: ["ipv6/anywhere", "SFTP", "컴퓨터 프로그램으로 파일을 옮겨요."],
+  backups: ["thumb/c-backup", "백업", "서버를 저장해 두고 필요할 때 되돌려요."],
+  bot: ["discord-bot", "봇 관리", "봇 토큰과 상태를 관리해요."],
+  deploy: ["ai/anywhere", "배포", "GitHub 저장소의 코드를 서버에 올려요."],
+  plugins: ["variant/modpack", "플러그인", "추천 플러그인을 고르거나 직접 찾아서 설치해요."],
+  players: ["landing/domain", "플레이어", "접속자 · 화이트리스트 · 관리자를 관리해요."],
+  "game.rules": ["games", "게임 규칙", "켜고 끄면 바로 적용돼요."],
+  "game.motd": ["order/name", "MOTD · 아이콘", "서버 목록에 보이는 소개와 그림이에요."],
+  "game.map": ["domains/server", "실시간 지도", "월드를 웹에서 3D 지도로 보여 줘요."],
+  "game.join": ["domains/verify", "화이트리스트 링크", "링크를 받은 사람이 닉네임을 직접 등록해요."],
+  discord: ["discord-bot", "디스코드", "디스코드 서버에서 이 서버를 관리해요."],
+  shield: ["shield/gate", "접속 보안", "공격은 자동으로 막고, 나라와 IP 를 차단할 수 있어요."],
+  databases: ["database", "데이터베이스", "플러그인이나 프로그램이 쓰는 MySQL 이에요."],
+  "settings.general": ["order/size", "기본 설정", "이름과 공개 상태를 정해요."],
+  "settings.network": ["landing/domain", "주소", "접속 주소를 바꾸거나 추가해요."],
+  "settings.startup": ["order/version", "시작 설정", "실행 버전과 시작 변수를 정해요."],
+  "settings.env": ["domains/dns", "환경 변수", "토큰처럼 코드에 적지 않는 값을 넣어요."],
+  "settings.automation": ["servers/install", "자동화", "재시작 · 알림 · 예약 작업을 정해요."],
+  "settings.team": ["ai/confirm", "함께 관리", "다른 사람에게 서버 권한을 나눠요."],
+  "settings.billing": ["order/pay", "기간 · 삭제", "사용 기간을 늘리거나 서버를 지워요."],
+};
+function PageHead({ id, sub }: { id: string; sub?: string }) {
+  const h = HEADS[`${id}.${sub}`] ?? HEADS[sub ?? ""] ?? (sub ? undefined : HEADS[id]);
+  if (!h) return null;
+  return (
+    <div className="mb-4 flex items-center gap-3 md:mb-5 md:gap-4">
+      <FloatArt src={`/img/${h[0]}.webp`} className="h-14 w-14 md:h-20 md:w-20" />
+      <div className="min-w-0"><h2 className="text-xl font-extrabold md:text-2xl">{h[1]}</h2><p className="mt-0.5 text-sm text-muted">{h[2]}</p></div>
+    </div>
+  );
+}
+
 /** 설정 안의 작은 묶음 제목 */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return <section><h3 className="mb-3 text-sm font-semibold text-muted">{title}</h3>{children}</section>;
 }
 
-/** 전원: 켜기 · 재시작 · 정지 · 강제 종료를 늘 보여 주고 상태에 맞지 않는 것만 흐리게. ⋯ 에 일시정지 */
+/** 전원: 지금 상태에서 쓸 수 있는 버튼만 보여 준다. ⋯ 에 일시정지 */
 function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDone: () => void }) {
   const { busy, run } = useAction();
   const [more, setMore] = useState(false);
@@ -310,10 +347,10 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   const off = s.status !== "ACTIVE";
   // 상태에 맞는 버튼만: 꺼짐 → 켜기 / 켜는 중 → 정지 · 강제 종료 / 켜짐 → 재시작 · 정지 · 강제 종료 / 끄는 중 → 강제 종료
   const can = {
-    start: !state || state === "offline" || state === "unknown",
-    restart: !state || state === "running" || state === "unknown",
-    stop: !state || state === "running" || state === "starting" || state === "unknown",
-    kill: !state || state !== "offline",
+    start: state === "offline" || state === "unknown",
+    restart: state === "running" || state === "unknown",
+    stop: state === "running" || state === "starting" || state === "unknown",
+    kill: !!state && state !== "offline",
   };
   const power = (a: string, msg: string) => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a } }); onDone(); }, msg);
   const later = (a: "restart" | "stop") => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a, warn: { ingame: mc && o.ingame, discord: o.discord, kick: mc && o.kick } } }); setAsk1(null); onDone(); }, `1분 뒤 ${a === "restart" ? "다시 켜요" : "꺼요"}. 알림을 보냈어요.`);
@@ -322,19 +359,19 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   const btn = "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2.5 text-xs font-bold transition disabled:opacity-35 sm:gap-2 sm:px-4 sm:text-sm";
   return (
     <div className="flex items-center gap-1.5 sm:gap-2 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button>svg]:hidden sm:[&>button>svg]:block">
-      {/* 켜기 · 재시작 · 정지 · 강제 종료를 늘 다 보여 준다. 지금 상태에 맞지 않는 것만 흐리게 */}
-      <button disabled={off || !!busy || !can.start} onClick={start} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>
+      {/* 지금 상태에서 쓸 수 있는 버튼만 */}
+      {can.start && <button disabled={off || !!busy} onClick={start} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>{busy === "start" ? "켜는 중…" : "켜기"}
-      </button>
-      <button disabled={off || !!busy || !can.restart} onClick={() => setAsk1("restart")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
+      </button>}
+      {can.restart && <button disabled={off || !!busy} onClick={() => setAsk1("restart")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5" /></svg>재시작
-      </button>
-      <button disabled={off || !!busy || !can.stop} onClick={() => setAsk1("stop")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
+      </button>}
+      {can.stop && <button disabled={off || !!busy} onClick={() => setAsk1("stop")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg>정지
-      </button>
-      <button disabled={off || !!busy || !can.kill} onClick={async () => { if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className={cx(btn, "bg-bad/90 text-white hover:-translate-y-px")}>
+      </button>}
+      {can.kill && <button disabled={off || !!busy} onClick={async () => { if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className={cx(btn, "bg-bad/90 text-white hover:-translate-y-px")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" /></svg>강제 종료
-      </button>
+      </button>}
       <Modal open={!!ask1} onClose={() => setAsk1(null)} title={ask1 === "stop" ? "서버 끄기" : "서버 다시 켜기"}>
         {ask1 && (
           <div className="space-y-4">

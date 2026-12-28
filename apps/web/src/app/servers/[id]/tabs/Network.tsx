@@ -36,9 +36,9 @@ export function Network({ s }: TabProps) {
     await api(`/api/servers/${s.id}/domains/${main.id}`, { method: "PATCH", body: { name: renaming } });
     setRenaming(null); await net.reload();
   }, "주소를 바꿨어요. 1~2분 뒤부터 새 주소로 들어와요.");
-  const bases = sites.data?.bases ?? [];
+  const bases = sites.data?.bases ?? [], homeBase = bases.includes(base) ? base : bases[0] ?? base;
   const addSub = () => run("sub", async () => {
-    const b = extraBase || bases[0];
+    const b = extraBase || homeBase;
     await api(`/api/servers/${s.id}/domains`, { body: { type: "SUBDOMAIN", name: b ? `${extra}.${b}` : extra } });
     setExtra(""); await net.reload();
   }, "주소를 만들었어요. 1~2분 뒤부터 들어올 수 있어요.");
@@ -50,7 +50,7 @@ export function Network({ s }: TabProps) {
   return (
     <div className="space-y-5">
       {/* 기본 주소 */}
-      <section className="rounded-3xl border border-line bg-[radial-gradient(70%_140%_at_0%_0%,rgba(139,107,255,.18),transparent)] p-6">
+      <section className="rounded-3xl border border-line bg-[radial-gradient(70%_140%_at_0%_0%,rgba(139,107,255,.18),transparent)] p-4 md:p-6">
         <div className="flex items-center gap-2 text-sm font-semibold text-muted">서버 주소 <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[11px] text-accent">기본</span></div>
         {main ? (
           renaming === null ? (
@@ -72,27 +72,27 @@ export function Network({ s }: TabProps) {
             </form>
           )
         ) : <p className="mt-3 text-sm text-muted">주소를 만드는 중이에요. 잠시 뒤 새로고침해 주세요.</p>}
-        <p className="mt-3 text-sm text-muted">{s.category === "MINECRAFT" ? "친구에게 이 주소만 알려 주면 바로 들어와요." : "이 주소로 접속해요."}</p>
+        <p className="mt-3 text-sm text-muted">이 주소로 서버에 접속해요.</p>
       </section>
 
       {/* 접속 주소 더 만들기 (서버마다 10개까지) */}
-      <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
+      <section className="rounded-3xl border border-line bg-white/[0.02] p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">접속 주소 더 만들기</h2>
           <span className="text-sm text-muted">{subs.length} / {MAX_ADDR}</span>
         </div>
-        <p className="mt-1 text-sm text-muted">같은 서버로 들어오는 주소를 여러 개 만들 수 있어요.</p>
+        <p className="mt-1 text-sm text-muted">서버 하나에 주소를 여러 개 연결할 수 있어요.</p>
         {s.permissions.network && subs.length < MAX_ADDR && (
           <form className="mt-4 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void addSub(); }}>
             <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-2xl border border-white/15 bg-black/30 focus-within:border-accent">
               <input value={extra} onChange={(e) => setExtra(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} maxLength={32} placeholder="새 이름" aria-label="새 주소 이름"
                 className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono outline-none" />
-              <span className="pr-4 font-mono text-muted">.{extraBase || bases[0] || base}</span>
+              <span className="pr-4 font-mono text-muted">.{extraBase || homeBase}</span>
             </div>
             <button disabled={extra.length < 3 || busy === "sub"} className="rounded-full bg-white px-5 py-3 text-sm font-bold text-[#05060a] disabled:opacity-40">{busy === "sub" ? "만드는 중…" : "추가하기"}</button>
             {bases.length > 1 && (
               <div className="flex w-full flex-wrap gap-1">
-                {bases.map((b) => <button key={b} type="button" onClick={() => setExtraBase(b)} className={cx("rounded-full px-3 py-1.5 font-mono text-xs font-semibold transition", (extraBase || bases[0]) === b ? "bg-white text-[#05060a]" : "border border-white/15 text-white/75 hover:border-white/40")}>.{b}</button>)}
+                {bases.map((b) => <button key={b} type="button" onClick={() => setExtraBase(b)} className={cx("rounded-full px-3 py-1.5 font-mono text-xs font-semibold transition", (extraBase || homeBase) === b ? "bg-white text-[#05060a]" : "border border-white/15 text-white/75 hover:border-white/40")}>.{b}</button>)}
               </div>
             )}
           </form>
@@ -100,7 +100,7 @@ export function Network({ s }: TabProps) {
         {subs.length > 1 && (
           <div className="mt-4 divide-y divide-line">
             {subs.slice(1).map((x) => (
-              <div key={x.id} className="flex items-center gap-2 py-2.5"><span className="flex-1 truncate font-mono text-sm font-semibold">{x.hostname}</span><Copy text={x.hostname} />
+              <div key={x.id} className="flex flex-wrap items-center gap-2 py-3"><span className="min-w-0 flex-1 basis-48 break-all font-mono text-sm font-semibold">{x.hostname}</span><Copy text={x.hostname} />
                 {s.permissions.network && <RowButton icon="trash" tone="bad" onClick={async () => { if (await ask.confirm(`${x.hostname} 을(를) 지울까요?`)) void run(x.id, async () => { await api(`/api/servers/${s.id}/domains/${x.id}`, { method: "DELETE" }); await net.reload(); }, "지웠어요."); }}>지우기</RowButton>}
               </div>
             ))}
@@ -109,7 +109,7 @@ export function Network({ s }: TabProps) {
       </section>
 
       {/* 내 도메인 */}
-      <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
+      <section className="rounded-3xl border border-line bg-white/[0.02] p-4 md:p-6">
         <h2 className="text-lg font-bold">내 도메인으로 쓰기</h2>
         <p className="mt-1 text-sm text-muted">갖고 있는 도메인(예: play.mycraft.kr)을 이 서버에 붙여요.</p>
         {s.permissions.network && (
@@ -139,7 +139,7 @@ export function Network({ s }: TabProps) {
             {customs.map((x) => (
               <div key={x.id} className="flex flex-wrap items-center gap-3 py-3">
                 <i className={cx("h-2.5 w-2.5 rounded-full", x.verified ? "bg-ok" : "bg-warn")} />
-                <span className="min-w-0 flex-1 truncate font-mono font-semibold">{x.hostname}</span>
+                <span className="min-w-0 flex-1 break-all font-mono font-semibold max-sm:basis-[calc(100%-2rem)]">{x.hostname}</span>
                 <span className={cx("rounded-full px-2.5 py-0.5 text-xs font-semibold", x.verified ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn")}>{x.verified ? "연결됨" : "확인 기다리는 중"}</span>
                 {s.permissions.network && <>
                   {!x.verified && <RowButton icon="refresh" onClick={() => run(x.id, async () => { await api(`/api/servers/${s.id}/domains/${x.id}`, { method: "POST" }); await net.reload(); })}>연결 확인</RowButton>}
