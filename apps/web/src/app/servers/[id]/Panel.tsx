@@ -93,11 +93,9 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     const MAP: Record<string, [string, string?]> = {
       home: ["console"], overview: ["console"], world: ["game", x ?? "rules"], shield: mcRef.current ? ["game", "shield"] : ["settings", "shield"],
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
-      players: ["game", "players"], discord: ["settings", "discord"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
     if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
-    if (m === "files" && (x === "sftp" || x === "backups")) { setMain(x); return; }
     if (m === "settings" && x === "danger") { setMain("settings"); setSub((v) => ({ ...v, settings: "billing" })); return; }
     if (m === "settings" && mcRef.current && (x === "startup" || x === "databases" || x === "shield")) { setMain("game"); setSub((v) => ({ ...v, game: x === "startup" ? "version" : x })); return; }
     if (m === "settings" && x && ["rules", "motd", "map", "join"].includes(x)) { setMain("game"); setSub((v) => ({ ...v, game: x })); return; }
@@ -135,8 +133,8 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
       { id: "telegram", label: "텔레그램", show: s.category === "TELEGRAM_BOT" && p.settings, el: (x) => <Telegram {...x} /> },
     ] },
+    { id: "players", label: "플레이어", icon: "players", show: mc && p.players, el: (x) => <Players {...x} /> },
     { id: "game", label: "게임", icon: "game", show: mc, subs: [
-      { id: "players", label: "플레이어", show: mc && p.players, el: (x) => <Players {...x} /> },
       { id: "version", label: "버전", show: mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "rules", label: "게임 규칙", show: mc && p.settings, el: (x) => <GameRules {...x} /> },
       { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
@@ -145,6 +143,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "shield", label: "접속 보안", show: mc, el: (x) => <Shield {...x} /> },
       { id: "databases", label: "플러그인 데이터베이스", show: mc && p.settings && ptero, el: (x) => <Databases {...x} /> },
     ] },
+    { id: "discord", label: "디스코드", icon: "discord", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
     { id: "settings", label: "설정", icon: "settings", show: true, subs: [
       { id: "general", label: "기본", show: p.settings, el: (x) => (
         <div className="space-y-8">
@@ -154,7 +153,6 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         </div>
       ) },
       { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
-      { id: "discord", label: "디스코드", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
       { id: "startup", label: "시작 설정", show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: !mc && p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
