@@ -93,9 +93,10 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     const MAP: Record<string, [string, string?]> = {
       home: ["console"], overview: ["console"], world: ["game", x ?? "rules"], shield: mcRef.current ? ["game", "shield"] : ["settings", "shield"],
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
+      sftp: ["files", "sftp"], backups: ["files", "backups"], players: ["game", "players"], discord: ["settings", "discord"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
-    if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
+    if (m === "settings" && x === "sftp") { setMain("files"); setSub((v) => ({ ...v, files: "sftp" })); return; }
     if (m === "settings" && x === "danger") { setMain("settings"); setSub((v) => ({ ...v, settings: "billing" })); return; }
     if (m === "settings" && mcRef.current && (x === "startup" || x === "databases" || x === "shield")) { setMain("game"); setSub((v) => ({ ...v, game: x === "startup" ? "version" : x })); return; }
     if (m === "settings" && x && ["rules", "motd", "map", "join"].includes(x)) { setMain("game"); setSub((v) => ({ ...v, game: x })); return; }
@@ -125,16 +126,19 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
     { id: "ai", label: "AI", icon: "ai", show: p.ai },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, el: (x) => <DiscordBot {...x} /> },
-    { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
-    { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"], el: (x) => <Sftp {...x} /> },
-    { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
+    // 파일: 파일 · SFTP · 백업을 한 메뉴에 (오른쪽 작은 메뉴로 고른다)
+    { id: "files", label: "파일", icon: "files", show: p["files.read"] || p.backups, subs: [
+      { id: "files", label: "파일", show: p["files.read"], el: (x) => <Files {...x} /> },
+      { id: "sftp", label: "SFTP", show: p["files.read"], el: (x) => <Sftp {...x} /> },
+      { id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> },
+    ] },
     { id: "plugins", label: modded ? "모드" : "플러그인", icon: "plugins", show: mc && p.plugins, el: (x) => <Plugins {...x} /> },
     { id: "deploy", label: "배포", icon: "deploy", show: !mc && (p.deploy || (s.category === "TELEGRAM_BOT" && p.settings)), subs: [
       { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
       { id: "telegram", label: "텔레그램", show: s.category === "TELEGRAM_BOT" && p.settings, el: (x) => <Telegram {...x} /> },
     ] },
-    { id: "players", label: "플레이어", icon: "players", show: mc && p.players, el: (x) => <Players {...x} /> },
     { id: "game", label: "게임", icon: "game", show: mc, subs: [
+      { id: "players", label: "플레이어", show: mc && p.players, el: (x) => <Players {...x} /> },
       { id: "version", label: "버전", show: mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "rules", label: "게임 규칙", show: mc && p.settings, el: (x) => <GameRules {...x} /> },
       { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
@@ -143,7 +147,6 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "shield", label: "접속 보안", show: mc, el: (x) => <Shield {...x} /> },
       { id: "databases", label: "플러그인 데이터베이스", show: mc && p.settings && ptero, el: (x) => <Databases {...x} /> },
     ] },
-    { id: "discord", label: "디스코드", icon: "discord", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
     { id: "settings", label: "설정", icon: "settings", show: true, subs: [
       { id: "general", label: "기본", show: p.settings, el: (x) => (
         <div className="space-y-8">
@@ -153,6 +156,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         </div>
       ) },
       { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
+      { id: "discord", label: "디스코드", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
       { id: "startup", label: "시작 설정", show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: !mc && p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
@@ -311,7 +315,7 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   const start = () => (s.needsEula ? window.dispatchEvent(new Event("aude:eula")) : void power("start", "켜는 중이에요."));
   const btn = "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2.5 text-xs font-bold transition disabled:opacity-35 sm:gap-2 sm:px-4 sm:text-sm";
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
+    <div className="flex items-center gap-1.5 sm:gap-2 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button>svg]:hidden sm:[&>button>svg]:block">
       {/* 켜기 · 재시작 · 정지 · 강제 종료를 늘 다 보여 준다. 지금 상태에 맞지 않는 것만 흐리게 */}
       <button disabled={off || !!busy || on} onClick={start} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>{busy === "start" ? "켜는 중…" : "켜기"}
