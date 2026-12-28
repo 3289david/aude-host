@@ -23,10 +23,10 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const [mode, setMode] = useState<Mode>(startAi && canAi ? "ai" : canCmd ? "cmd" : "ai");
   // 위쪽 메뉴의 콘솔 / AI 를 누르면 이 창의 모드도 바뀐다
   useEffect(() => {
-    const on = (e: Event) => { const m = (e as CustomEvent<Mode>).detail; if (m === "ai" ? canAi : canCmd) setMode(m); };
+    const on = (e: Event) => { const m = (e as CustomEvent<Mode>).detail; if (m !== "ai" || canAi) setMode(m); };
     window.addEventListener("aude:mode", on);
     return () => window.removeEventListener("aude:mode", on);
-  }, [canAi, canCmd]);
+  }, [canAi]);
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
   // 명령어 목록에서 고른, 값이 필요한 명령어 (입력줄에서 고른다)
@@ -119,14 +119,9 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   return (
     <div className={cx("overflow-hidden rounded-3xl border border-line [--con-h:clamp(120px,calc(100dvh-700px),640px)] md:[--con-h:clamp(160px,calc(100dvh-650px),640px)]", ai ? "bg-[#07080c]" : "bg-white/[0.02]")}>
       {/* 위: 명령어 / AI 고르기 (AI 모드에선 CLI 화면 안에 들어간다) */}
-      {canCmd && canAi && (
+      {ai && canAi && (
         <div className={cx("flex items-center justify-between gap-3 px-3 py-2", !ai && "border-b border-line")}>
-          <div className={cx("flex w-fit rounded-full p-0.5 text-sm font-semibold", ai ? "bg-white/[0.04] font-mono text-xs" : "bg-white/[0.06]")}>
-            {(["cmd", "ai"] as const).map((m) => (
-              <button key={m} type="button" onClick={() => { setMode(m); setMenu(false); setPicked(null); inputRef.current?.focus(); }}
-                className={cx("rounded-full px-4 py-1.5 transition", mode === m ? (m === "ai" ? "bg-accent text-white" : "bg-white text-[#05060a]") : "text-muted hover:text-white")}>{m === "cmd" ? "명령어" : "AI"}</button>
-            ))}
-          </div>
+          <span className={cx("text-sm font-semibold", ai ? "font-mono text-xs text-accent" : "text-white/80")}>{ai ? "AI" : "명령어"}</span>
           <span className="flex items-center gap-3">
             {/* 자동 모드: 켜면 AI 가 위험한 작업도 묻지 않고 끝까지 한다 */}
             {ai && s.permissions.settings && (

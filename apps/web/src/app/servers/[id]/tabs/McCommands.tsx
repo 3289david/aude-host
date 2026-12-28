@@ -36,6 +36,8 @@ const EFFECTS: Opt[] = [
 const MODES: Opt[] = [["survival", "서바이벌"], ["creative", "크리에이티브"], ["adventure", "모험"], ["spectator", "관전"]];
 const ENTITIES: Opt[] = [["item", "떨어진 아이템"], ["arrow", "화살"], ["experience_orb", "경험치 구슬"], ["zombie", "좀비"], ["skeleton", "스켈레톤"], ["creeper", "크리퍼"], ["spider", "거미"], ["enderman", "엔더맨"]];
 
+const MOBS: Opt[] = [["zombie", "좀비"], ["skeleton", "스켈레톤"], ["creeper", "크리퍼"], ["spider", "거미"], ["enderman", "엔더맨"], ["villager", "주민"], ["cow", "소"], ["pig", "돼지"], ["sheep", "양"], ["chicken", "닭"], ["wolf", "늑대"], ["cat", "고양이"], ["horse", "말"], ["iron_golem", "철 골렘"], ["ender_dragon", "엔더 드래곤"], ["wither", "위더"], ["warden", "워든"]];
+const ENCHANTS: Opt[] = [["sharpness", "날카로움"], ["protection", "보호"], ["efficiency", "효율"], ["unbreaking", "내구성"], ["fortune", "행운"], ["silk_touch", "섬세한 손길"], ["mending", "수선"], ["looting", "약탈"], ["power", "힘"], ["infinity", "무한"], ["feather_falling", "가벼운 착지"], ["fire_aspect", "발화"]];
 const who: Arg = { k: "player", label: "누구", selectors: true };
 const reason: Arg = { k: "text", label: "사유", placeholder: "비워도 돼요", opt: true, max: 100 };
 
@@ -43,8 +45,8 @@ export const MC_COMMANDS: { group: string; items: Cmd[] }[] = [
   { group: "시간 · 날씨", items: [
     { label: "시간 바꾸기", args: [{ k: "pick", label: "시간", options: [["day", "아침"], ["noon", "정오"], ["night", "밤"], ["midnight", "자정"]] }], build: ([t]) => `time set ${t}` },
     { label: "날씨", args: [{ k: "pick", label: "날씨", options: [["clear", "맑음"], ["rain", "비"], ["thunder", "천둥"]] }], build: ([w]) => `weather ${w}` },
-    { label: "낮밤 흐름", args: [{ k: "pick", label: "시간이", options: [["true", "흐르게"], ["false", "멈추게"]] }], build: ([v]) => `gamerule doDaylightCycle ${v}` },
-    { label: "날씨 변화", args: [{ k: "pick", label: "날씨가", options: [["true", "바뀌게"], ["false", "고정"]] }], build: ([v]) => `gamerule doWeatherCycle ${v}` },
+    { label: "낮밤 흐름", args: [{ k: "pick", label: "시간이", options: [["true", "흐르게"], ["false", "멈추게"]] }], build: ([v]) => [`gamerule doDaylightCycle ${v}`, `gamerule advance_time ${v}`] /* 1.21.11 부터 이름이 바뀜 */ },
+    { label: "날씨 변화", args: [{ k: "pick", label: "날씨가", options: [["true", "바뀌게"], ["false", "고정"]] }], build: ([v]) => [`gamerule doWeatherCycle ${v}`, `gamerule advance_weather ${v}`] },
   ] },
   { group: "서버", items: [
     { label: "지금 저장", build: () => "save-all" },
@@ -75,6 +77,11 @@ export const MC_COMMANDS: { group: string; items: Cmd[] }[] = [
     { label: "체력 · 배고픔 채우기", args: [who], build: ([p]) => [`effect give ${p} minecraft:instant_health 1 10`, `effect give ${p} minecraft:saturation 1 10`] },
     { label: "인벤토리 비우기", args: [who], build: ([p]) => `clear ${p}` },
     { label: "죽이기", args: [who], build: ([p]) => `kill ${p}` },
+    { label: "개인 스폰 지정", args: [who, { k: "text", label: "좌표", placeholder: "x y z  비우면 지금 자리", opt: true }], build: ([p, c]) => `spawnpoint ${p}${c ? ` ${c}` : ""}` },
+    { label: "인챈트", args: [who, { k: "pick", label: "마법", options: ENCHANTS }, { k: "num", label: "레벨", min: 1, max: 5, def: 1 }], build: ([p, e, n]) => `enchant ${p} minecraft:${e} ${n}` },
+    { label: "경험치 빼기", args: [who, { k: "num", label: "레벨", min: 1, max: 100000, def: 1 }], build: ([p, n]) => `xp add ${p} -${n} levels` },
+    { label: "IP 밴", args: [{ k: "player", label: "누구" }, reason], build: ([p, r]) => `ban-ip ${p}${r ? ` ${r}` : ""}` },
+    { label: "밴 목록", build: () => "banlist" },
     { label: "화이트리스트", args: [{ k: "pick", label: "할 일", options: [["add", "추가"], ["remove", "빼기"]] }, { k: "player", label: "누구", from: "whitelist" }], build: ([a, p]) => `whitelist ${a} ${p}` },
   ] },
   { group: "월드", items: [
@@ -83,6 +90,10 @@ export const MC_COMMANDS: { group: string; items: Cmd[] }[] = [
     { label: "월드 경계", args: [{ k: "num", label: "크기", min: 16, max: 59999968, def: 5000, unit: "블록" }], build: ([n]) => `worldborder set ${n}` },
     { label: "청소", args: [{ k: "pick", label: "무엇을", options: ENTITIES }], build: ([e]) => `kill @e[type=minecraft:${e}]` },
     { label: "시드 보기", build: () => "seed" },
+    { label: "몹 소환", args: [{ k: "pick", label: "무엇을", options: MOBS }, { k: "player", label: "누구 옆에", selectors: true }], build: ([m, p]) => `execute at ${p} run summon minecraft:${m} ~ ~ ~` },
+    { label: "월드 경계 중심", args: [{ k: "text", label: "좌표", placeholder: "x z  예) 0 0" }], build: ([c]) => `worldborder center ${c}` },
+    { label: "월드 경계 풀기", build: () => "worldborder set 59999968" },
+    { label: "번개 내리기", args: [{ k: "player", label: "누구 위에", selectors: true }], build: ([p]) => `execute at ${p} run summon minecraft:lightning_bolt ~ ~ ~` },
   ] },
   { group: "화이트리스트", items: [
     { label: "화이트리스트 사용", args: [{ k: "pick", label: "화이트리스트", options: [["on", "켜기"], ["off", "끄기"]] }], build: ([v]) => `whitelist ${v}` },

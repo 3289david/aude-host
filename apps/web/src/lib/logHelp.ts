@@ -88,6 +88,12 @@ const ISSUES: Rule[] = [
     cause: "잠깐 느려졌어요. 자주 보이면 시야 거리를 줄이거나 메모리를 늘려 주세요.",
     fixes: [askAi("서버가 렉이 걸려. 가볍게 설정을 맞춰 줘.", "AI 로 가볍게 맞추기")],
   })],
+  // 위 규칙에 없는 오류: AI 개요로 원인을 알려 준다
+  [/\b(ERROR|SEVERE|FATAL)\]|Exception in thread|^\s*(Uncaught )?\w*Error: |Traceback \(most recent call last\)/, () => ({
+    id: "error", tone: "bad", title: "오류가 났어요",
+    cause: "로그에 오류가 있어요. 아래 AI 개요에서 원인을 확인해 보세요.",
+    fixes: [askAi("콘솔에 오류가 났어. 최근 로그를 보고 원인을 찾아서 고쳐 줘.", "AI 로 고치기")],
+  })],
 ];
 
 const EVENTS: [RegExp, (m: RegExpMatchArray) => Event][] = [

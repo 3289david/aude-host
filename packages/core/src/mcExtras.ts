@@ -32,47 +32,101 @@ export const GAMERULES: GameRule[] = [
   { group: "플레이어", key: "doImmediateRespawn", label: "바로 부활", desc: "죽으면 화면 없이 바로 부활" },
   { group: "플레이어", key: "fallDamage", label: "낙하 피해", desc: "떨어지면 다쳐요" },
   { group: "플레이어", key: "playersSleepingPercentage", label: "잠자기 인원 %", desc: "이만큼 자면 아침이 와요 (0~100)", type: "int", min: 0, max: 100 },
+  { group: "플레이어", key: "drowningDamage", label: "물속 피해", desc: "숨이 다하면 다쳐요" },
+  { group: "플레이어", key: "fireDamage", label: "불 피해", desc: "불 · 용암에 다쳐요" },
+  { group: "플레이어", key: "freezeDamage", label: "얼음 피해", desc: "가루눈에 빠지면 다쳐요" },
+  { group: "플레이어", key: "spawnRadius", label: "처음 나오는 범위", desc: "스폰 주변 몇 칸 안에서 시작할지", type: "int", min: 0, max: 100 },
+  { group: "플레이어", key: "disableElytraMovementCheck", label: "겉날개 속도 검사 끄기", desc: "빨리 날다 튕기는 걸 막아요" },
+  { group: "플레이어", key: "spectatorsGenerateChunks", label: "관전자가 땅 만들기", desc: "끄면 관전 모드로 새 땅을 만들지 않아요" },
   // 월드
   { group: "월드", key: "doDaylightCycle", label: "낮밤 바뀜", desc: "끄면 시간이 멈춰요" },
   { group: "월드", key: "doWeatherCycle", label: "날씨 바뀜", desc: "끄면 날씨가 그대로" },
   { group: "월드", key: "doFireTick", label: "불 번짐", desc: "끄면 불이 퍼지지 않아요" },
   { group: "월드", key: "randomTickSpeed", label: "작물 자라는 속도", desc: "기본 3. 높을수록 빨리 자라요", type: "int", min: 0, max: 100 },
+  { group: "월드", key: "doTileDrops", label: "블록 부수면 아이템", desc: "끄면 부순 블록이 떨어지지 않아요" },
+  { group: "월드", key: "doEntityDrops", label: "수레 · 액자 아이템", desc: "부수면 아이템으로 떨어져요" },
+  { group: "월드", key: "tntExplodes", label: "TNT 터짐", desc: "끄면 TNT 가 터지지 않아요" },
+  { group: "월드", key: "doInsomnia", label: "팬텀", desc: "오래 안 자면 팬텀이 나와요" },
+  { group: "월드", key: "waterSourceConversion", label: "무한 물", desc: "물 두 칸 사이에 새 물이 생겨요" },
+  { group: "월드", key: "lavaSourceConversion", label: "무한 용암", desc: "용암 두 칸 사이에 새 용암이 생겨요" },
+  { group: "월드", key: "snowAccumulationHeight", label: "눈 쌓이는 높이", desc: "눈이 몇 겹까지 쌓일지 (기본 1)", type: "int", min: 0, max: 8 },
   // 몹
   { group: "몹", key: "doMobSpawning", label: "몹 생성", desc: "끄면 몹이 자연적으로 안 생겨요" },
   { group: "몹", key: "mobGriefing", label: "몹이 블록 부수기", desc: "크리퍼 폭발 · 엔더맨 블록 줍기" },
+  { group: "몹", key: "doMobLoot", label: "몹 아이템", desc: "몹을 잡으면 아이템이 떨어져요" },
+  { group: "몹", key: "doPatrolSpawning", label: "약탈자 순찰대", desc: "약탈자 무리가 돌아다녀요" },
+  { group: "몹", key: "doTraderSpawning", label: "떠돌이 상인", desc: "떠돌이 상인이 찾아와요" },
+  { group: "몹", key: "doWardenSpawning", label: "워든", desc: "고대 도시에서 워든이 나와요" },
+  { group: "몹", key: "forgiveDeadPlayers", label: "죽으면 화 풀기", desc: "화난 몹이 플레이어가 죽으면 진정해요" },
+  { group: "몹", key: "universalAnger", label: "모두에게 화내기", desc: "공격받은 몹이 근처 모두에게 화내요" },
+  { group: "몹", key: "maxEntityCramming", label: "몹 끼임 한도", desc: "한 칸에 이만큼 넘게 모이면 다쳐요 (기본 24)", type: "int", min: 1, max: 100 },
   // 채팅
   { group: "채팅", key: "announceAdvancements", label: "발전 과제 알림", desc: "채팅에 발전 과제 달성 표시" },
   { group: "채팅", key: "showDeathMessages", label: "죽음 메시지", desc: "채팅에 죽은 이유 표시" },
   { group: "채팅", key: "reducedDebugInfo", label: "좌표 숨기기", desc: "F3 화면에서 좌표를 가려요" },
+  { group: "채팅", key: "sendCommandFeedback", label: "명령 결과 보이기", desc: "명령어를 쓰면 채팅에 결과가 나와요" },
+  { group: "채팅", key: "commandBlockOutput", label: "명령 블록 알림", desc: "명령 블록이 쓴 명령을 관리자에게 알려요" },
+  { group: "채팅", key: "logAdminCommands", label: "관리자 명령 기록", desc: "OP 가 쓴 명령을 기록해요" },
 ];
 
-/** 지금 값 읽기: 켜져 있는 서버에 gamerule 명령을 한꺼번에 보내 답을 모은다 */
+/**
+ * 1.21.11 부터 규칙 이름이 바뀌었다 (keepInventory → keep_inventory). 대부분은 소문자와 _ 로만 바뀌고, 아래는 이름까지 다르다.
+ * invert: 뜻이 반대로 바뀐 것 / radius: 켜고 끄기가 거리로 바뀐 것 (0 = 끔)
+ */
+const NEW_RULES: Record<string, { name: string; invert?: boolean; radius?: boolean }> = {
+  naturalRegeneration: { name: "natural_health_regeneration" }, doImmediateRespawn: { name: "immediate_respawn" },
+  spawnRadius: { name: "respawn_radius" }, disableElytraMovementCheck: { name: "elytra_movement_check", invert: true },
+  doDaylightCycle: { name: "advance_time" }, doWeatherCycle: { name: "advance_weather" }, doFireTick: { name: "fire_spread_radius_around_player", radius: true },
+  doTileDrops: { name: "block_drops" }, doEntityDrops: { name: "entity_drops" }, doInsomnia: { name: "spawn_phantoms" }, snowAccumulationHeight: { name: "max_snow_accumulation_height" },
+  doMobSpawning: { name: "spawn_mobs" }, doMobLoot: { name: "mob_drops" }, doPatrolSpawning: { name: "spawn_patrols" }, doTraderSpawning: { name: "spawn_wandering_traders" }, doWardenSpawning: { name: "spawn_wardens" },
+  announceAdvancements: { name: "show_advancement_messages" },
+};
+export const newRule = (key: string): { name: string; invert?: boolean; radius?: boolean } => NEW_RULES[key] ?? { name: key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`) };
+
+/** "Gamerule keepInventory is currently set to: false" → ["keepInventory", false]. 새 버전은 이름 앞에 minecraft: 가 붙을 수 있다 */
+export function parseRule(line: string): [string, boolean | number] | null {
+  const m = /Gamerule (?:minecraft:)?(\w+) is currently set to: (true|false|-?\d+)/i.exec(line);
+  return m ? [m[1]!, /^-?\d+$/.test(m[2]!) ? Number(m[2]) : m[2]!.toLowerCase() === "true"] : null;
+}
+/** 이 서버가 새 이름을 쓰는지: 새 이름으로 물어봐서 답이 오면 새 버전 */
+const usesNewRules = async (s: ServerRow) => (await ops.commandsWithOutput(s, ["gamerule keep_inventory"], 1200)).some((l) => parseRule(l)?.[0] === "keep_inventory");
+
+/** 지금 값 읽기: 켜져 있는 서버에 gamerule 명령을 한꺼번에 보내 답을 모은다. 이 버전에 없는 규칙은 null */
 export async function readGamerules(s: ServerRow): Promise<Record<string, boolean | number | null>> {
   const out: Record<string, boolean | number | null> = Object.fromEntries(GAMERULES.map((g) => [g.key, null]));
   if (!(await isRunning(s))) return out;
-  const rules = GAMERULES.filter((g) => g.key !== "pvp");
-  const lines = await ops.commandsWithOutput(s, rules.map((g) => `gamerule ${g.key}`), 2500);
+  const fresh = await usesNewRules(s);
+  const byName = new Map(GAMERULES.map((g) => [fresh ? newRule(g.key).name : g.key, g.key]));
+  const lines = await ops.commandsWithOutput(s, [...byName.keys()].map((n) => `gamerule ${n}`), 2500);
   for (const l of lines) {
-    // "Gamerule keepInventory is currently set to: false"
-    const m = /Gamerule (\w+) is currently set to: (true|false|-?\d+)/i.exec(l);
-    if (m && m[1]! in out) out[m[1]!] = /^-?\d+$/.test(m[2]!) ? Number(m[2]) : m[2]!.toLowerCase() === "true";
+    const r = parseRule(l), key = r && byName.get(r[0]);
+    if (!r || !key) continue;
+    const n = newRule(key);
+    out[key] = fresh && n.radius ? r[1] !== 0 : fresh && n.invert ? !r[1] : r[1];
   }
-  const props = await ops.files.read(s, "/server.properties").catch(() => "");
-  const pvp = /^pvp=(true|false)/m.exec(props);
-  out.pvp = pvp ? pvp[1] === "true" : null;
+  // PvP 는 예전 버전에선 규칙이 아니라 server.properties 에 있다
+  if (out.pvp === null) {
+    const props = await ops.files.read(s, "/server.properties").catch(() => "");
+    const pvp = /^pvp=(true|false)/m.exec(props);
+    out.pvp = pvp ? pvp[1] === "true" : null;
+  }
   return out;
 }
 
 export async function setGamerule(s: ServerRow, key: string, on: boolean | number) {
   const g = GAMERULES.find((x) => x.key === key);
   if (!g) throw new Error("없는 규칙이에요.");
-  if (g.type === "int" && (typeof on !== "number" || !Number.isInteger(on) || on < (g.min ?? 0) || on > (g.max ?? 1000))) throw new Error(`${g.min ?? 0}~${g.max ?? 1000} 사이 숫자로 넣어 주세요.`);
-  if (key === "pvp") {
+  if (g.type === "int" ? typeof on !== "number" || !Number.isInteger(on) || on < (g.min ?? 0) || on > (g.max ?? 1000) : typeof on !== "boolean") throw new Error(g.type === "int" ? `${g.min ?? 0}~${g.max ?? 1000} 사이 숫자로 넣어 주세요.` : "켜기나 끄기로 골라 주세요.");
+  const running = await isRunning(s);
+  if (key === "pvp" && (!running || !(await ops.commandsWithOutput(s, ["gamerule pvp"], 1200)).some((l) => parseRule(l)?.[0] === "pvp"))) {
     await setProperty(s, "pvp", String(on));
     return { restart: true };
   }
-  if (!(await isRunning(s))) throw new Error("서버를 켠 뒤에 바꿀 수 있어요.");
-  await ops.command(s, `gamerule ${key} ${on}`);
+  if (!running) throw new Error("서버를 켠 뒤에 바꿀 수 있어요.");
+  if (await usesNewRules(s)) {
+    const n = newRule(key);
+    await ops.command(s, `gamerule ${n.name} ${n.radius ? (on ? 128 : 0) : n.invert ? !on : on}`);
+  } else await ops.command(s, `gamerule ${key} ${on}`);
   return { restart: false };
 }
 

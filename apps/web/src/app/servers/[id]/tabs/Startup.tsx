@@ -13,11 +13,14 @@ const JAVA_FALLBACK: Record<string, string> = {
   "Java 11": "ghcr.io/pterodactyl/yolks:java_11",
   "Java 17": "ghcr.io/pterodactyl/yolks:java_17",
   "Java 21": "ghcr.io/pterodactyl/yolks:java_21",
+  "Java 25": "ghcr.io/pterodactyl/yolks:java_25",
 };
 
-/** 마크 버전에 맞는 Java: 1.20.5+ → 21, 1.17+ → 17, 그 전 → 8 */
+/** 마크 버전에 맞는 Java: 26.x+ → 25, 1.20.5+ → 21, 1.17+ → 17, 그 전 → 8 */
 function javaFor(mc: string) {
-  const [, minor = 0, patch = 0] = mc.split(".").map((x) => parseInt(x, 10) || 0);
+  const [major = 1, minor = 0, patch = 0] = mc.split(".").map((x) => parseInt(x, 10) || 0);
+  // 새 버전 이름(26.1 같은 연도식)부터는 Java 25
+  if (major >= 26) return 25;
   if (minor > 20 || (minor === 20 && patch >= 5)) return 21;
   if (minor >= 17) return 17;
   return 8;

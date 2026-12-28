@@ -83,7 +83,7 @@ function useLiveState(id: string, on: boolean) {
 export function Panel({ id, back }: { id: string; back: { href: string; label: string } }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
-  const [main, setMain] = useState("console");
+  const [main, setMain] = useState(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1" ? "ai" : "console"));
   const mcRef = useRef(false);
   const [sub, setSub] = useState<Record<string, string>>({});
   const [startAi] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1");
@@ -92,6 +92,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const go = useCallback((m: string, x?: string) => {
     const MAP: Record<string, [string, string?]> = {
       home: ["console"], overview: ["console"], world: ["game", x ?? "rules"], shield: mcRef.current ? ["game", "shield"] : ["settings", "shield"],
+      discord: mcRef.current ? ["game", "discord"] : ["settings", "discord"],
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
@@ -110,6 +111,10 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     window.addEventListener("aude:goto", on);
     return () => window.removeEventListener("aude:goto", on);
   }, [go]);
+  // 콘솔과 AI 는 같은 창: 메뉴가 바뀌면 창의 모드도, 오류 카드의 "AI 로 고치기"를 누르면 메뉴도 따라간다
+  const ready = !!s;
+  useEffect(() => { if (ready && (main === "ai" || main === "console")) window.dispatchEvent(new CustomEvent("aude:mode", { detail: main === "ai" ? "ai" : "cmd" })); }, [main, ready]);
+  useEffect(() => { const on = () => { if (s?.permissions.ai) setMain("ai"); }; window.addEventListener("aude:askai", on); return () => window.removeEventListener("aude:askai", on); }, [s?.permissions.ai]);
   const live = useLiveState(id, s?.status === "ACTIVE");
   if (!s) return <Loading error={error} />;
 
@@ -140,10 +145,10 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       { id: "motd", label: "MOTD · 아이콘", show: mc && p.settings, el: (x) => <MotdIcon {...x} /> },
       { id: "map", label: "실시간 지도", show: mc && p.plugins && ptero, el: (x) => <LiveMap {...x} /> },
       { id: "join", label: "화이트리스트 링크", show: mc && p.players, el: (x) => <JoinLink {...x} /> },
+      { id: "discord", label: "디스코드", show: mc && p.settings, el: (x) => <Discord {...x} /> },
       { id: "shield", label: "접속 보안", show: mc, el: (x) => <Shield {...x} /> },
       { id: "databases", label: "플러그인 데이터베이스", show: mc && p.settings && ptero, el: (x) => <Databases {...x} /> },
     ] },
-    { id: "discord", label: "디스코드", icon: "discord", show: p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
     { id: "settings", label: "설정", icon: "settings", show: true, subs: [
       { id: "general", label: "기본", show: p.settings, el: (x) => (
         <div className="space-y-8">
@@ -153,6 +158,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         </div>
       ) },
       { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
+      { id: "discord", label: "디스코드", show: !mc && p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
       { id: "startup", label: "시작 설정", show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"], el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: !mc && p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
@@ -179,7 +185,6 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const props = { s, reload };
   const pick = (m: string, x?: string) => {
     setMain(m); if (x) setSub((v) => ({ ...v, [m]: x }));
-    if (m === "ai" || m === "console") window.dispatchEvent(new CustomEvent("aude:mode", { detail: m === "ai" ? "ai" : "cmd" }));
   };
 
   // 상태: 설치가 끝났으면 실제로 켜져 있는지
@@ -303,8 +308,13 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   }, [more]);
   const mc = s.category === "MINECRAFT";
   const off = s.status !== "ACTIVE";
-  const on = state === "running" || state === "starting";
-  const stopped = state === "offline";
+  // 상태에 맞는 버튼만: 꺼짐 → 켜기 / 켜는 중 → 정지 · 강제 종료 / 켜짐 → 재시작 · 정지 · 강제 종료 / 끄는 중 → 강제 종료
+  const can = {
+    start: !state || state === "offline" || state === "unknown",
+    restart: !state || state === "running" || state === "unknown",
+    stop: !state || state === "running" || state === "starting" || state === "unknown",
+    kill: !state || state !== "offline",
+  };
   const power = (a: string, msg: string) => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a } }); onDone(); }, msg);
   const later = (a: "restart" | "stop") => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a, warn: { ingame: mc && o.ingame, discord: o.discord, kick: mc && o.kick } } }); setAsk1(null); onDone(); }, `1분 뒤 ${a === "restart" ? "다시 켜요" : "꺼요"}. 알림을 보냈어요.`);
   // 켜기: 마크 약관 동의가 아직이면 동의 창부터
@@ -313,16 +323,16 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   return (
     <div className="flex items-center gap-1.5 sm:gap-2 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button>svg]:hidden sm:[&>button>svg]:block">
       {/* 켜기 · 재시작 · 정지 · 강제 종료를 늘 다 보여 준다. 지금 상태에 맞지 않는 것만 흐리게 */}
-      <button disabled={off || !!busy || on} onClick={start} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>
+      <button disabled={off || !!busy || !can.start} onClick={start} className={cx(btn, "bg-ok text-[#05060a] hover:-translate-y-px")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>{busy === "start" ? "켜는 중…" : "켜기"}
       </button>
-      <button disabled={off || !!busy || stopped} onClick={() => setAsk1("restart")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
+      <button disabled={off || !!busy || !can.restart} onClick={() => setAsk1("restart")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5" /></svg>재시작
       </button>
-      <button disabled={off || !!busy || stopped} onClick={() => setAsk1("stop")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
+      <button disabled={off || !!busy || !can.stop} onClick={() => setAsk1("stop")} className={cx(btn, "border border-white/25 hover:border-white/50")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg>정지
       </button>
-      <button disabled={off || !!busy || stopped} onClick={async () => { if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className={cx(btn, "bg-bad/90 text-white hover:-translate-y-px")}>
+      <button disabled={off || !!busy || !can.kill} onClick={async () => { if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); }} className={cx(btn, "bg-bad/90 text-white hover:-translate-y-px")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" /></svg>강제 종료
       </button>
       <Modal open={!!ask1} onClose={() => setAsk1(null)} title={ask1 === "stop" ? "서버 끄기" : "서버 다시 켜기"}>

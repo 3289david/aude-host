@@ -9,6 +9,7 @@ const JAVA_IMAGES: Record<string, string> = {
   "Java 11": "ghcr.io/pterodactyl/yolks:java_11",
   "Java 17": "ghcr.io/pterodactyl/yolks:java_17",
   "Java 21": "ghcr.io/pterodactyl/yolks:java_21",
+  "Java 25": "ghcr.io/pterodactyl/yolks:java_25",
 };
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {

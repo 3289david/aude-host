@@ -38,9 +38,11 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
   };
   const inspect = (line: string) => {
     const i = findIssue(line);
-    if (i) setIssues((v) => (v.some((x) => x.id === i.id) ? v : [i, ...v].slice(0, 3)));
+    // 원인을 아는 오류가 있으면 "오류가 났어요"(그 밖의 오류)는 따로 띄우지 않는다
+    if (i) setIssues((v) => (v.some((x) => x.id === i.id) || (i.id === "error" && v.some((x) => x.tone === "bad")) ? v : [i, ...v.filter((x) => x.id !== "error")].slice(0, 3)));
     const e = findEvent(line);
     if (e?.id === "up") setIssues((v) => v.filter((x) => x.tone !== "warn" && x.id !== "port" && x.id !== "loop"));
+    if (e?.id === "starting") setIssues([]); // 새로 켜면 지난번 오류는 치운다
     note(e);
   };
   const lxcBuf = useRef("");
@@ -163,7 +165,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
 
   return (
     <div className="space-y-3">
-    {issues.map((i) => (
+    {issues.map((i, at) => (
       <div key={i.id} role="alert" className={i.tone === "bad" ? "rounded-2xl border border-bad/50 bg-bad/10 p-4" : "rounded-2xl border border-warn/50 bg-warn/10 p-4"}>
         <div className="flex items-start gap-3">
           <span className={i.tone === "bad" ? "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-bad text-white" : "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warn text-[#05060a]"}>
@@ -172,6 +174,7 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
           <div className="min-w-0 flex-1">
             <div className={i.tone === "bad" ? "font-bold text-bad" : "font-bold text-warn"}>{i.title}</div>
             <div className="mt-0.5 text-sm text-white/80"><b className="text-white/60">원인</b> · {i.cause}</div>
+            {i.tone === "bad" && at === issues.findIndex((x) => x.tone === "bad") && <AiBrief serverId={serverId} button={!i.fixes.some((f) => f.kind === "ai")} />}
             <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer select-none hover:text-white">로그 원문 보기</summary><code className="mt-1 block whitespace-pre-wrap break-all rounded-lg bg-black/40 p-2 font-mono">{i.line}</code></details>
             <div className="mt-3 flex flex-wrap gap-2">
               {i.fixes.map((f, n) => (
@@ -220,6 +223,46 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
         </form>
       )}
     </div>
+    </div>
+  );
+}
+
+type Brief = { summary: string | null; fix: string | null };
+const briefs = new Map<string, Promise<Brief>>();
+/** 최근 로그 전체를 읽는 것이라 서버마다 한 번. 화면을 다시 열어도 10분 동안은 받은 답을 쓴다 (AI 사용량을 아끼게) */
+function loadBrief(serverId: string): Promise<Brief> {
+  const key = `aude-ai-brief-${serverId}`;
+  try { const c = JSON.parse(sessionStorage.getItem(key) ?? "null") as { at: number; v: Brief } | null; if (c && Date.now() - c.at < 600_000) return Promise.resolve(c.v); } catch { /* 저장소를 못 쓰면 새로 묻는다 */ }
+  const hit = briefs.get(serverId);
+  if (hit) return hit;
+  const p = api<Brief>(`/api/servers/${serverId}/ai/diagnose`, { method: "POST" }).then((v) => { try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), v })); } catch { /* 무시 */ } return v; });
+  briefs.set(serverId, p);
+  void p.catch(() => undefined).finally(() => setTimeout(() => briefs.delete(serverId), 60_000));
+  return p;
+}
+
+/** 오류 카드 안의 AI 개요: 무엇이 문제인지 · 해 볼 일을 쉬운 말로 */
+function AiBrief({ serverId, button }: { serverId: string; button: boolean }) {
+  const [v, setV] = useState<Brief | "loading" | "fail">("loading");
+  useEffect(() => {
+    let off = false;
+    loadBrief(serverId).then((r) => { if (!off) setV(r); }, () => { if (!off) setV("fail"); });
+    return () => { off = true; };
+  }, [serverId]);
+  if (v === "fail" || (v !== "loading" && !v.summary)) return null;
+  return (
+    <div className="mt-3 rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm">
+      <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-accent">
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /></svg>AI 개요
+      </div>
+      {v === "loading" ? <div className="animate-pulse text-white/60">로그를 읽고 있어요…</div> : (
+        <>
+          <p className="text-white/90">{v.summary}</p>
+          {v.fix && <ul className="mt-1.5 space-y-0.5 text-white/75">{v.fix.split("\n").map((l) => l.replace(/^[-•]\s*/, "").trim()).filter(Boolean).map((l) => <li key={l}>· {l}</li>)}</ul>}
+{button && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("aude:askai", { detail: `콘솔에 이런 오류가 났어. ${v.summary} 고쳐 줘.` }))}
+            className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-bold text-white transition hover:-translate-y-px">AI 로 고치기</button>}
+        </>
+      )}
     </div>
   );
 }
