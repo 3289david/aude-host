@@ -93,10 +93,11 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     const MAP: Record<string, [string, string?]> = {
       home: ["console"], overview: ["console"], world: ["game", x ?? "rules"], shield: mcRef.current ? ["game", "shield"] : ["settings", "shield"],
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
-      sftp: ["files", "sftp"], backups: ["files", "backups"], players: ["game", "players"], discord: ["settings", "discord"],
+      players: ["game", "players"], discord: ["settings", "discord"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
-    if (m === "settings" && x === "sftp") { setMain("files"); setSub((v) => ({ ...v, files: "sftp" })); return; }
+    if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
+    if (m === "files" && (x === "sftp" || x === "backups")) { setMain(x); return; }
     if (m === "settings" && x === "danger") { setMain("settings"); setSub((v) => ({ ...v, settings: "billing" })); return; }
     if (m === "settings" && mcRef.current && (x === "startup" || x === "databases" || x === "shield")) { setMain("game"); setSub((v) => ({ ...v, game: x === "startup" ? "version" : x })); return; }
     if (m === "settings" && x && ["rules", "motd", "map", "join"].includes(x)) { setMain("game"); setSub((v) => ({ ...v, game: x })); return; }
@@ -126,12 +127,9 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
     { id: "ai", label: "AI", icon: "ai", show: p.ai },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, el: (x) => <DiscordBot {...x} /> },
-    // 파일: 파일 · SFTP · 백업을 한 메뉴에 (오른쪽 작은 메뉴로 고른다)
-    { id: "files", label: "파일", icon: "files", show: p["files.read"] || p.backups, subs: [
-      { id: "files", label: "파일", show: p["files.read"], el: (x) => <Files {...x} /> },
-      { id: "sftp", label: "SFTP", show: p["files.read"], el: (x) => <Sftp {...x} /> },
-      { id: "backups", label: "백업", show: p.backups, el: (x) => <Backups {...x} /> },
-    ] },
+    { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
+    { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"], el: (x) => <Sftp {...x} /> },
+    { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
     { id: "plugins", label: modded ? "모드" : "플러그인", icon: "plugins", show: mc && p.plugins, el: (x) => <Plugins {...x} /> },
     { id: "deploy", label: "배포", icon: "deploy", show: !mc && (p.deploy || (s.category === "TELEGRAM_BOT" && p.settings)), subs: [
       { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
