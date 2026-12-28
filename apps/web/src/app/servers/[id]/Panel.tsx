@@ -197,7 +197,7 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
   const address = host ? (port ? `${host}:${port}` : host) : null;
 
   return (
-    <div className="space-y-3 md:space-y-4">
+    <div className="easy-ui -mt-5 space-y-2.5 sm:mt-0 md:space-y-3">
       <SetupRedirect s={s} />
       <EulaModal s={s} reload={reload} onStarted={live.soon} />
 
@@ -244,10 +244,10 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       <div className="flex flex-wrap items-center gap-2">
         <div className="hidden min-w-0 flex-1 sm:block"><MainNav items={items.map((m) => ({ id: m.id, label: m.label, icon: m.icon }))} value={cur.id} onChange={(id) => pick(id)} /></div>
         {/* 휴대폰: 아이콘 메뉴를 4칸씩 한눈에 */}
-        <nav className="grid w-full grid-cols-4 gap-1 rounded-2xl border border-white/15 bg-white/[0.04] p-1 sm:hidden">
+        <nav className="grid w-full grid-cols-5 gap-0.5 rounded-2xl border border-white/15 bg-white/[0.04] p-1 sm:hidden">
           {items.map((m) => (
             <button key={m.id} onClick={() => pick(m.id)} aria-current={cur.id === m.id ? "page" : undefined}
-              className={cx("flex flex-col items-center gap-1 rounded-xl py-2 text-[12px] font-bold transition", cur.id === m.id ? "bg-white text-[#05060a]" : "text-white/75")}>
+              className={cx("flex flex-col items-center gap-1 whitespace-nowrap rounded-xl py-1.5 text-[12px] font-bold transition", cur.id === m.id ? "bg-white text-[#05060a]" : "text-white/75")}>
               <Icon name={m.icon} className="h-5 w-5" />{m.label}
             </button>
           ))}
@@ -407,7 +407,7 @@ function MainNav({ items, value, onChange }: { items: { id: string; label: strin
       {pill && <span aria-hidden className="absolute bottom-1 top-1 rounded-full bg-white shadow-[0_6px_24px_-6px_rgba(255,255,255,.35)] transition-[transform,width] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)]" style={{ width: pill.w, transform: `translateX(${pill.x - 4}px)`, left: 4 }} />}
       {items.map((m) => (
         <button key={m.id} data-id={m.id} onClick={() => onChange(m.id)} aria-current={value === m.id ? "page" : undefined}
-          className={cx("relative z-10 flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-[15px] font-bold transition-colors duration-300", value === m.id ? "text-[#05060a]" : "text-white/75 hover:text-white")}><Icon name={m.icon} />{m.label}</button>
+          className={cx("relative z-10 flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2.5 text-sm font-bold transition-colors duration-300", value === m.id ? "text-[#05060a]" : "text-white/75 hover:text-white")}><Icon name={m.icon} />{m.label}</button>
       ))}
     </nav>
   );

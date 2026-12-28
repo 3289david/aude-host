@@ -53,16 +53,15 @@ export function Overview({ s, startAi }: TabProps & { startAi?: boolean }) {
         {tiles.map((t) => (
           <div key={t.label} className="min-w-0 rounded-2xl border border-line bg-white/[0.02] px-2.5 py-2 md:px-4 md:py-3">
             <div className="truncate text-[11px] text-muted md:text-xs">{t.label}</div>
-            <div className={`mt-0.5 truncate text-sm font-extrabold md:text-lg ${t.tone ?? ""}`}>{t.value}</div>
+            <div className={`mt-0.5 truncate text-sm font-extrabold md:text-lg ${t.tone ?? ""}`}>{t.value}{t.sub && <span className="ml-1.5 text-xs font-normal text-muted">{t.sub}</span>}</div>
             {t.pct !== undefined
               ? <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10 md:h-1.5"><div className={`h-full rounded-full transition-[width] duration-700 ${t.pct > 90 ? "bg-bad" : t.pct > 70 ? "bg-warn" : "bg-accent"}`} style={{ width: `${t.pct}%` }} /></div>
               : <div className="mt-1.5 h-1 md:h-1.5" />}
-            <div className="mt-1 hidden truncate text-xs text-muted md:block">{t.sub || "\u00a0"}</div>
           </div>
         ))}
       </div>
 
-      <Workbench s={s} startAi={startAi} onStats={(x) => setLive((p) => ({ ...p, ...x }))} />
+      <Workbench s={s} state={live.state} startAi={startAi} onStats={(x) => setLive((p) => ({ ...p, ...x }))} />
 
     </div>
   );

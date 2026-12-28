@@ -6,7 +6,10 @@ const MODRINTH = "https://api.modrinth.com/v2";
 const UA = { "User-Agent": "aude-host/1.0 (https://audest.kr)" };
 
 export type ModrinthHit = { project_id: string; slug: string; title: string; description: string; downloads: number; icon_url: string | null; categories: string[]; versions: string[]; project_type: string };
-export type ModrinthVersion = { id: string; name: string; version_number: string; game_versions: string[]; loaders: string[]; date_published: string; files: { url: string; filename: string; primary: boolean; size: number }[] };
+export type ModrinthVersion = { id: string; name: string; version_number: string; game_versions: string[]; loaders: string[]; date_published: string; version_type?: "release" | "beta" | "alpha"; files: { url: string; filename: string; primary: boolean; size: number }[] };
+
+/** 정식 버전을 먼저, 없으면 가장 최신 */
+export const stable = (vs: ModrinthVersion[]) => vs.find((v) => v.version_type === "release") ?? vs[0];
 
 export const modrinth = {
   async search(query: string, opts: { loader?: string; gameVersion?: string; type?: "plugin" | "mod" | "datapack" | "modpack"; offset?: number } = {}) {
@@ -29,6 +32,12 @@ export const modrinth = {
     const res = await fetch(`${MODRINTH}/project/${encodeURIComponent(projectId)}/version?${p}`, { headers: UA });
     if (!res.ok) throw new Error(`Modrinth 버전 조회 실패 ${res.status}`);
     return (await res.json()) as ModrinthVersion[];
+  },
+  /** 여러 프로젝트의 아이콘 한꺼번에 (slug → 그림 주소) */
+  async icons(slugs: string[]): Promise<Record<string, string | null>> {
+    const res = await fetch(`${MODRINTH}/projects?ids=${encodeURIComponent(JSON.stringify(slugs))}`, { headers: UA, signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return {};
+    return Object.fromEntries(((await res.json()) as { slug: string; icon_url: string | null }[]).map((x) => [x.slug, x.icon_url]));
   },
   async version(versionId: string): Promise<ModrinthVersion> {
     const res = await fetch(`${MODRINTH}/version/${encodeURIComponent(versionId)}`, { headers: UA });

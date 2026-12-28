@@ -2,13 +2,14 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useApi, useAction, cx, Select } from "@/components/ui";
+import { FloatArt } from "@/components/Motion";
 import type { TabProps } from "../types";
 
 type V = { name: string; description: string; env_variable: string; server_value: string; default_value: string; is_editable: boolean; rules: string };
 type St = { variables: V[]; meta: { startup_command: string; docker_images: Record<string, string> }; image: string | null };
 
 /** 서버에 못 닿을 때도 보여 줄 기본 Java 목록 */
-const JAVA_FALLBACK: Record<string, string> = {
+export const JAVA_IMAGES: Record<string, string> = {
   "Java 8": "ghcr.io/pterodactyl/yolks:java_8",
   "Java 11": "ghcr.io/pterodactyl/yolks:java_11",
   "Java 17": "ghcr.io/pterodactyl/yolks:java_17",
@@ -17,7 +18,7 @@ const JAVA_FALLBACK: Record<string, string> = {
 };
 
 /** 마크 버전에 맞는 Java: 26.x+ → 25, 1.20.5+ → 21, 1.17+ → 17, 그 전 → 8 */
-function javaFor(mc: string) {
+export function javaFor(mc: string) {
   const [major = 1, minor = 0, patch = 0] = mc.split(".").map((x) => parseInt(x, 10) || 0);
   // 새 버전 이름(26.1 같은 연도식)부터는 Java 25
   if (major >= 26) return 25;
@@ -35,7 +36,6 @@ function Box({ title, sub, children, right }: { title: string; sub?: string; chi
     </section>
   );
 }
-const pill = (on: boolean) => cx("rounded-2xl border px-4 py-3 text-left transition disabled:opacity-40", on ? "border-accent bg-accent/15 text-white ring-2 ring-accent/40" : "border-line text-muted hover:border-white/30 hover:text-white");
 
 export function Startup({ s }: TabProps) {
   const mc = s.category === "MINECRAFT";
@@ -49,51 +49,45 @@ export function Startup({ s }: TabProps) {
   useEffect(() => { if (st.data) setVals(Object.fromEntries(st.data.variables.map((v) => [v.env_variable, v.server_value ?? ""]))); }, [st.data]);
 
   const offline = !!st.error && !st.data;
-  const images = st.data?.meta.docker_images ?? (mc ? JAVA_FALLBACK : {});
+  const images = st.data?.meta.docker_images ?? (mc ? JAVA_IMAGES : {});
   const list = Object.entries(images).sort(([a, ai], [b, bi]) => javaNum(a, ai) - javaNum(b, bi));
   const current = st.data?.image ?? null;
   const changed = st.data ? Object.fromEntries(Object.entries(vals).filter(([k, v]) => st.data!.variables.find((x) => x.env_variable === k)?.server_value !== v)) : {};
   const want = pv ? javaFor(pv) : null;
   const javaImg = (n: number) => list.find(([l, i]) => javaNum(l, i) === n)?.[1];
 
+  const isPaper = ["paper", "purpur", "spigot", "folia"].includes((s.mcLoader ?? s.egg?.variant ?? "paper").toLowerCase());
+  const newest = paper.data?.versions[0];
   const setImage = (img: string) => run(`img:${img}`, async () => { await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { dockerImage: img } }); await st.reload(); }, "바꿨어요. 서버를 다시 켜면 적용돼요.");
 
   return (
     <div className="space-y-5">
       {offline && <div className="rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">설정을 불러오지 못했어요.</div>}
 
-      {mc && (
-        <Box title="마인크래프트 버전" sub="맞는 Java 로 같이 바꿔요.">
-          <div className="flex flex-wrap gap-2">
-            <div className="min-w-[200px] flex-1">
-              <Select value={pv} onChange={(e) => setPv(e.target.value)} disabled={!paper.data} placeholder={paper.data ? "버전 고르기" : "버전 목록 불러오는 중…"} className="rounded-2xl py-3 text-base">
-                {[...(paper.data?.versions ?? [])].reverse().map((v) => <option key={v} value={v}>{v} · Java {javaFor(v)}</option>)}
-              </Select>
-            </div>
-            <button disabled={!pv || offline || busy === "paper"} onClick={() => void run("paper", async () => {
-              await api(`/api/servers/${s.id}/mc/paper`, { body: { version: pv } });
-              const img = want ? javaImg(want) : undefined;
-              if (img && img !== current) await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { dockerImage: img } });
-              await st.reload();
-            }, `${pv} 으로 바꿨어요. 서버를 다시 켜 주세요.`)} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">{busy === "paper" ? "받는 중…" : "이 버전으로"}</button>
+      {mc && isPaper && (
+        <section className="rounded-3xl border border-line bg-white/[0.02] p-5 md:p-8">
+          <div className="flex items-center gap-5">
+            <FloatArt src="/img/order/version.webp" className="h-24 w-24 md:h-36 md:w-36" />
+            <div><h2 className="text-2xl font-extrabold md:text-3xl">마인크래프트 버전</h2><p className="mt-1 text-base text-muted">고르면 맞는 Java 까지 같이 바꿔요.</p></div>
           </div>
-          {want && <p className="mt-3 text-sm text-muted">→ <b className="text-white">Java {want}</b></p>}
-        </Box>
+          <Select value={pv} onChange={(e) => setPv(e.target.value)} disabled={!paper.data} aria-label="마인크래프트 버전" placeholder={paper.data ? "버전 고르기" : paper.error ? "목록을 불러오지 못했어요" : "버전 목록 불러오는 중…"} className="mt-6 rounded-3xl border-2 !px-6 !py-5 !text-2xl font-extrabold">
+            {(paper.data?.versions ?? []).map((v) => <option key={v} value={v}>{v === newest ? `${v} (최신)` : v}</option>)}
+          </Select>
+          <button disabled={!pv || offline || busy === "paper"} onClick={() => void run("paper", async () => {
+            await api(`/api/servers/${s.id}/mc/paper`, { body: { version: pv } });
+            const img = want ? javaImg(want) : undefined;
+            if (img && img !== current) await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { dockerImage: img } });
+            await st.reload();
+          }, `${pv} 으로 바꿨어요. 서버를 다시 켜 주세요.`)} className="mt-3 w-full rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">{busy === "paper" ? "받는 중…" : pv ? `${pv} 로 바꾸기` : "버전을 먼저 골라 주세요"}</button>
+          {pv && <p className="mt-3 text-center text-sm text-muted">월드가 있으면 더 낮은 버전으로 내리지 마세요. 월드가 깨질 수 있어요.</p>}
+        </section>
       )}
 
-      <Box title={mc ? "Java 버전" : "런타임 버전"} sub={mc ? "안 맞으면 서버가 안 켜져요." : undefined}>
+      <Box title={mc ? "Java 버전" : "런타임 버전"} sub={mc ? (isPaper ? "위에서 버전을 바꾸면 저절로 맞춰져요. 보통은 그대로 두세요." : "안 맞으면 서버가 안 켜져요.") : undefined}>
         {list.length === 0 ? <p className="text-sm text-muted">고를 수 있는 버전이 하나예요.</p> : (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {list.map(([label, img]) => {
-              const on = current === img;
-              return (
-                <button key={img} disabled={offline || on || busy?.startsWith("img:")} onClick={() => void setImage(img)} className={pill(on)}>
-                  <div className="font-bold">{label}</div>
-                  <div className="mt-0.5 text-xs">{on ? "지금 쓰는 중" : busy === `img:${img}` ? "바꾸는 중…" : want && javaNum(label, img) === want ? "추천" : " "}</div>
-                </button>
-              );
-            })}
-          </div>
+          <Select value={current ?? ""} onChange={(e) => void setImage(e.target.value)} disabled={offline || !!busy?.startsWith("img:")} aria-label={mc ? "Java 버전" : "런타임 버전"} placeholder="버전 고르기" className="rounded-3xl border-2 !px-6 !py-4 !text-xl font-bold">
+            {list.map(([label, img]) => <option key={img} value={img}>{label}</option>)}
+          </Select>
         )}
       </Box>
 

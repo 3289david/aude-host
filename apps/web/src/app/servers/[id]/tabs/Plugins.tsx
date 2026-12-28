@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, bytes } from "@/lib/api";
 import { Button, Card, Input, Select, Loading, useApi, useAction, Modal, Empty, Tabs, ask, toast } from "@/components/ui";
 import type { TabProps } from "../types";
+import { Starter } from "./Starter";
 import { FileIcon, RowButton } from "@/components/FileIcon";
 
 type Hit = { project_id: string; title: string; description: string; downloads: number; icon_url: string | null; versions: string[] };
@@ -24,15 +25,17 @@ export function Plugins({ s }: TabProps) {
   const mod = MOD_LOADERS.includes(loader);
   const word = mod ? "모드" : "플러그인";
   // 플러그인 서버에는 모드팩 탭이 없다 (모드팩은 모드 로더에서만)
-  const tabs = [{ id: "search" as const, label: `${word} 찾기 · 설치` }, { id: "installed" as const, label: `설치된 ${word}` }, ...(mod ? [{ id: "modpack" as const, label: "모드팩" }] : [])];
-  const [sub, setSub] = useState<"search" | "installed" | "modpack">("search");
+  const plug = ["paper", "purpur", "spigot", "folia"].includes(loader);
+  const tabs = [...(plug ? [{ id: "starter" as const, label: "추천" }] : []), { id: "search" as const, label: `${word} 찾기 · 설치` }, { id: "installed" as const, label: `설치된 ${word}` }, ...(mod ? [{ id: "modpack" as const, label: "모드팩" }] : [])];
+  const [sub, setSub] = useState<"starter" | "search" | "installed" | "modpack">(plug ? "starter" : "search");
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Tabs value={sub} onChange={setSub} tabs={tabs} />
         {LOADER_NAME[loader] && <span className="ml-auto rounded-full bg-white/[0.06] px-3 py-1 text-xs text-muted">이 서버: {LOADER_NAME[loader]}</span>}
       </div>
-      {s.permissions["files.write"] && <JarUpload s={s} mod={mod} word={word} onDone={() => setSub("installed")} />}
+      {sub === "starter" && <Starter s={s} reload={async () => undefined} />}
+      {sub !== "starter" && s.permissions["files.write"] && <JarUpload s={s} mod={mod} word={word} onDone={() => setSub("installed")} />}
       {sub === "search" && <Search s={s} word={word} />}
       {sub === "installed" && <Installed s={s} mod={mod} word={word} />}
       {sub === "modpack" && mod && <Search s={s} word="모드팩" modpack />}

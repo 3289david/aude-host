@@ -1,6 +1,7 @@
 // Audest 백그라운드 워커: 결제 감지, 만료 처리, 모니터링, 선주문, 빌드/배포 큐
 import { db, t, eq, and, lt, lte, gt, inArray, isNotNull, sql, desc } from "@aude/db";
 import { mapStep, mcAutoStep } from "@aude/core/mcExtras";
+import { tuneStep } from "@aude/core/mcStarter";
 import { ensurePolicy, syncPorts, endAutoAttacks, gatewaysActive } from "@aude/core/shield";
 import { syncWebDns, syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setProxyProtocol } from "@aude/core/shieldEdge";
 import { syncTunnel } from "@aude/core/cloudflareShield";
@@ -185,6 +186,12 @@ every("bedrock", 60_000, async () => {
 every("mcAuto", 60_000, async () => {
   const list = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), sql`${t.servers.features}->'auto'->>'state' in ('PENDING','INSTALLED')`));
   for (const s of list) await mcAutoStep(s).catch((e) => systemLog("warn", "mcAuto", String(e), { serverId: s.id }));
+});
+
+// ── 추천 플러그인 마무리: 서버가 켜지면 한국어 · 권한을 맞춘다 ──
+every("mcTune", 60_000, async () => {
+  const list = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), sql`jsonb_array_length(coalesce(${t.servers.features}->'tune'->'slugs', '[]'::jsonb)) > 0`));
+  for (const s of list) await tuneStep(s).catch((e) => systemLog("warn", "mcTune", String(e), { serverId: s.id }));
 });
 
 // ── 실시간 지도(BlueMap) 마무리: 첫 실행으로 설정 파일이 생기면 포트 · 다운로드 동의를 넣는다 ──

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApi, useAction, cx, toast } from "@/components/ui";
 import { Console, type LiveStats } from "./Console";
@@ -16,7 +16,7 @@ type Usage = { pct: number; resetAt: string | null; windowHours: number };
 type Mode = "cmd" | "ai";
 
 /** 콘솔 + AI 한 창: 위에서 명령어 / AI 를 고르고, 아래 한 입력칸에 쓴다 */
-export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x: Partial<LiveStats>) => void; startAi?: boolean }) {
+export function Workbench({ s, onStats, startAi, state }: { s: ServerInfo; state?: string | null; onStats?: (x: Partial<LiveStats>) => void; startAi?: boolean }) {
   const mc = s.category === "MINECRAFT";
   const canCmd = s.permissions["console.write"];
   const canAi = s.permissions.ai;
@@ -35,6 +35,24 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const menuRef = useRef<HTMLDivElement>(null);
   const sender = useRef<((c: string) => void) | null>(null);
   const onSender = useCallback((fn: (c: string) => void) => { sender.current = fn; }, []);
+
+  // 스크롤 없이 입력칸까지 보이게: 이 창 위에 있는 것들을 뺀 만큼만 콘솔 높이로 쓴다
+  const frame = useRef<HTMLDivElement>(null);
+  const [conH, setConH] = useState(260);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = frame.current;
+      if (!el || !el.offsetParent) return; // 다른 메뉴를 보는 중이라 숨겨져 있으면 그대로
+      const box = el.querySelector<HTMLElement>("[data-con]")?.offsetHeight ?? 0;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setConH(Math.max(window.innerWidth < 640 ? 176 : 230, Math.min(680, Math.round(window.innerHeight - top - (el.offsetHeight - box) - 16))));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (frame.current?.parentElement) ro.observe(frame.current.parentElement);
+    window.addEventListener("resize", fit);
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
+  }, [mode]);
 
   // AI
   const usage = useApi<Usage>(canAi ? "/api/ai/usage" : null);
@@ -117,7 +135,7 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
   const resetAt = u?.resetAt ? new Date(u.resetAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) : "";
 
   return (
-    <div className={cx("overflow-hidden rounded-3xl border border-line [--con-h:clamp(120px,calc(100dvh-700px),640px)] md:[--con-h:clamp(160px,calc(100dvh-650px),640px)]", ai ? "bg-[#07080c]" : "bg-white/[0.02]")}>
+    <div ref={frame} style={{ "--con-h": `${conH}px` } as React.CSSProperties} className={cx("overflow-hidden rounded-3xl border border-line", ai ? "bg-[#07080c]" : "bg-white/[0.02]")}>
       {/* 위: 명령어 / AI 고르기 (AI 모드에선 CLI 화면 안에 들어간다) */}
       {ai && canAi && (
         <div className={cx("flex items-center justify-between gap-3 px-3 py-2", !ai && "border-b border-line")}>
@@ -140,13 +158,13 @@ export function Workbench({ s, onStats, startAi }: { s: ServerInfo; onStats?: (x
       {/* 콘솔은 AI 모드에서도 연결을 유지하려고 숨기기만 한다 */}
       <div className={cx(mode === "ai" && "hidden")}>
         {s.permissions["console.read"]
-          ? <Console serverId={s.id} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height="var(--con-h)" />
+          ? <Console serverId={s.id} server={s} state={state} canWrite={canCmd} onStats={onStats} hideInput onSender={onSender} height="var(--con-h)" />
           : <div className="grid h-40 place-items-center text-sm text-muted">콘솔을 볼 권한이 없어요.</div>}
       </div>
 
       {/* AI 대화 (AI 모드) */}
       {mode === "ai" && canAi && (
-        <div ref={scroller} style={{ height: "calc(var(--con-h) + 40px)" }} className="space-y-2.5 overflow-y-auto px-5 py-4 font-mono text-[13px] leading-6">
+        <div ref={scroller} data-con style={{ height: "var(--con-h)" }} className="space-y-2.5 overflow-y-auto px-5 py-4 font-mono text-[13px] leading-6">
           {/* 첫 화면: 가운데에 사용량. 채팅을 시작하면 사라진다 */}
           {msgs.length === 0 && !sending && (
             <div className="space-y-4 text-[13px]">

@@ -91,7 +91,7 @@ export function Select({ value, onChange, children, disabled, className, placeho
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [hi, setHi] = useState(0);
-  const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean; big: boolean } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const cur = opts.find((o) => o.value === String(value ?? ""));
@@ -102,7 +102,7 @@ export function Select({ value, onChange, children, disabled, className, placeho
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
     const up = window.innerHeight - r.bottom < 300 && r.top > window.innerHeight - r.bottom;
-    setPos({ left: r.left, top: up ? r.top - 6 : r.bottom + 6, width: Math.max(r.width, 200), up });
+    setPos({ left: r.left, top: up ? r.top - 6 : r.bottom + 6, width: Math.max(r.width, 200), up, big: !!btn.current?.closest(".easy-ui") });
   };
   const show = () => { if (disabled) return; place(); setQ(""); setHi(Math.max(0, opts.findIndex((o) => o === cur))); setOpen(true); };
   const pick = (o: Opt) => {
@@ -143,12 +143,12 @@ export function Select({ value, onChange, children, disabled, className, placeho
       {open && pos && createPortal(
         <div ref={box} role="listbox" onKeyDown={key}
           style={{ left: pos.left, width: pos.width, ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}
-          className={cx("fixed z-[60] overflow-hidden rounded-2xl text-white border border-white/15 bg-[#0f0d1a]/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,.8)] backdrop-blur-xl", pos.up ? "origin-bottom" : "origin-top", "sub-in")}>
+          className={cx(pos.big && "easy-ui", "fixed z-[60] overflow-hidden rounded-2xl text-white border border-white/15 bg-[#0f0d1a]/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,.8)] backdrop-blur-xl", pos.up ? "origin-bottom" : "origin-top", "sub-in")}>
           {search && (
             <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setHi(0); }} placeholder="검색"
               className="mb-1.5 w-full rounded-xl bg-white/[0.06] px-3 py-2 text-sm outline-none placeholder:text-white/30" />
           )}
-          <div className="max-h-64 overflow-y-auto [color-scheme:dark] [scrollbar-color:rgba(255,255,255,.2)_transparent] [scrollbar-width:thin]">
+          <div className={cx(pos.big ? "max-h-80" : "max-h-64", "overflow-y-auto [color-scheme:dark] [scrollbar-color:rgba(255,255,255,.2)_transparent] [scrollbar-width:thin]")}>
             {shown.length === 0 && <div className="px-3 py-3 text-sm text-muted">없어요</div>}
             {shown.map((o, i) => {
               const sel = o.value === String(value ?? "");
@@ -261,7 +261,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   // body 로 띄운다: 움직이는(transform) 부모 안에 있으면 fixed 가 화면이 아니라 부모 기준이 되어 버림
   // 글자를 끌어서 고르다가 창 밖에서 손을 떼도 닫히지 않게, 누르기 시작한 곳도 본다
   return createPortal(
-    <div className="theme-dark backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 text-white backdrop-blur-sm" onMouseDown={(e) => { down.current = e.target === e.currentTarget; }} onClick={(e) => { if (down.current && e.target === e.currentTarget) onClose(); }}>
+    <div className="theme-dark easy-ui backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 text-white backdrop-blur-sm" onMouseDown={(e) => { down.current = e.target === e.currentTarget; }} onClick={(e) => { if (down.current && e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-line bg-panel shadow-[0_30px_100px_-20px_rgba(139,107,255,.35)] outline-none">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-6 py-4"><h3 className="text-lg font-bold">{title}</h3><button type="button" onClick={onClose} aria-label="닫기" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-white"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button></header>
         <div className="no-bar overflow-y-auto p-6">{children}</div>

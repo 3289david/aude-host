@@ -6,13 +6,15 @@ import { api } from "@/lib/api";
 import { toast } from "@/components/ui";
 import { findIssue, findEvent, plain, type Issue, type Event, type Fix } from "@/lib/logHelp";
 import { ActIcon } from "@/components/FileIcon";
+import { EasyView } from "./EasyView";
+import type { ServerInfo } from "../types";
 
 type Conn = { kind: "ptero"; socket: string; token: string; canWrite: boolean } | { kind: "lxc"; url: string; canWrite: boolean };
 export type LiveStats = { state: string; cpu: number; memoryMb: number; diskMb: number; netRx: number; netTx: number; uptimeMs: number };
 
 /** Pterodactyl Wings 웹소켓 / LXC 에이전트 pty 웹소켓에 직접 연결하는 터미널 */
 /** hideInput: 입력창을 밖(작업창)에서 그릴 때. onSender 로 "명령 보내기" 함수를 넘겨준다 */
-export function Console({ serverId, canWrite, onStats, hideInput, onSender, height = 420 }: { serverId: string; canWrite?: boolean; onStats?: (s: Partial<LiveStats>) => void; hideInput?: boolean; onSender?: (send: (cmd: string) => void) => void; height?: number | string }) {
+export function Console({ serverId, server, state, canWrite, onStats, hideInput, onSender, height = 420 }: { serverId: string; server: ServerInfo; /** 콘솔 연결이 알려 주지 않을 때 쓸 상태 */ state?: string | null; canWrite?: boolean; onStats?: (s: Partial<LiveStats>) => void; hideInput?: boolean; onSender?: (send: (cmd: string) => void) => void; height?: number | string }) {
   const el = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -27,21 +29,28 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
   // 고쳐야 할 오류(빨간 카드)와 쉬운 말 알림
   const [issues, setIssues] = useState<Issue[]>([]);
   const [events, setEvents] = useState<(Event & { at: number })[]>([]);
-  const lastEvent = useRef("");
+  const lastEvent = useRef(""), lastState = useRef("");
+  /** 켜지는 중 월드 준비 % */
+  const [progress, setProgress] = useState<number | null>(null);
   const note = (e: Event | null) => {
     if (!e) return;
     const key = e.id;
     if (lastEvent.current === key) return;
+    // 켜짐 · 꺼짐은 로그와 연결 상태가 따로 알려 줘서, 상태가 그대로면 한 번만
+    if (["up", "down", "starting"].includes(key)) { if (lastState.current === key) return; lastState.current = key; }
     lastEvent.current = key;
     setEvents((v) => [{ ...e, at: Date.now() }, ...v].slice(0, 100));
 
   };
   const inspect = (line: string) => {
+    const pc = /Preparing spawn area: (\d+)%/i.exec(line);
+    if (pc) setProgress(Number(pc[1]));
     const i = findIssue(line);
     // 원인을 아는 오류가 있으면 "오류가 났어요"(그 밖의 오류)는 따로 띄우지 않는다
     if (i) setIssues((v) => (v.some((x) => x.id === i.id) || (i.id === "error" && v.some((x) => x.tone === "bad")) ? v : [i, ...v.filter((x) => x.id !== "error")].slice(0, 3)));
     const e = findEvent(line);
     if (e?.id === "up") setIssues((v) => v.filter((x) => x.tone !== "warn" && x.id !== "port" && x.id !== "loop"));
+    if (e?.id === "up" || e?.id === "down") setProgress(null);
     if (e?.id === "starting") setIssues([]); // 새로 켜면 지난번 오류는 치운다
     note(e);
   };
@@ -190,25 +199,11 @@ export function Console({ serverId, canWrite, onStats, hideInput, onSender, heig
       </div>
     ))}
     <div className="overflow-hidden rounded-xl border border-line bg-bg">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-xs text-muted"><span>콘솔</span><span className="flex items-center gap-3"><span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span><span className="flex rounded-full bg-white/[0.06] p-0.5 font-semibold">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 text-sm text-muted"><span className="font-bold text-white">콘솔</span><span className="flex items-center gap-3"><span>{({ running: "켜져 있음", starting: "켜는 중", stopping: "끄는 중", offline: "꺼져 있음" } as Record<string, string>)[status] ?? status}</span><span className="flex rounded-full bg-white/[0.06] p-0.5 font-semibold">
           {([[true, "쉽게 보기"], [false, "원본 로그"]] as const).map(([v, l]) => <button key={l} type="button" aria-pressed={easy === v} onClick={() => setEasy(v)} className={easy === v ? "rounded-full bg-white px-3 py-1 text-[#05060a]" : "rounded-full px-3 py-1 text-white/75 hover:text-white"}>{l}</button>)}
         </span></span></div>
-      {easy && (
-        <div className="overflow-y-auto px-3 py-2" style={{ height }}>
-          {events.length === 0 ? <div className="grid h-full place-items-center text-sm text-muted">아직 알림이 없어요.</div> : (
-            <ol className="space-y-1">
-              {events.map((e) => (
-                <li key={e.at + e.id} className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-sm">
-                  <i className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${e.tone === "ok" ? "bg-ok" : e.tone === "warn" ? "bg-warn" : "bg-white/40"}`} />
-                  <span className={`min-w-0 flex-1 break-words ${e.tone === "warn" ? "text-warn" : "text-white/90"}`}>{e.text}</span>
-                  <span className="shrink-0 text-xs text-muted">{new Date(e.at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
-      <div ref={el} className={easy ? "hidden" : "px-2 py-1"} style={{ height }} />
+      {easy && <EasyView s={server} state={["running", "starting", "stopping", "offline"].includes(status) ? status : state ?? null} events={events} progress={progress} height={height} />}
+      <div ref={el} {...(easy ? {} : { "data-con": "" })} className={easy ? "hidden" : "px-2 py-1"} style={{ height }} />
       {!hideInput && (conn ? conn.canWrite : canWrite) && (
         <form className="flex items-center gap-2 border-t border-line bg-black/30 px-3 py-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <span className="font-mono text-sm font-bold text-accent">&gt;</span>

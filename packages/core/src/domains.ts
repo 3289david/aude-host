@@ -212,6 +212,14 @@ export async function createSubdomain(server: ServerRow, input: string, actorId:
   return d!;
 }
 
+/** 쓸 수 있는 이름인지 미리 보기. 안 되면 이유 */
+export async function checkSubdomain(input: string, baseArg?: string): Promise<{ hostname: string; reason: string | null }> {
+  const { sub, base } = splitSubdomain(input, baseArg), hostname = `${sub}.${base}`;
+  if (!SUB_RE.test(sub) || sub.length < 3) return { hostname, reason: "영문 소문자 · 숫자 · - 로 3자 이상 적어 주세요." };
+  if (RESERVED_SUBS.has(sub)) return { hostname, reason: "쓸 수 없는 이름이에요." };
+  return { hostname, reason: (await hostTaken(hostname)) ? "이미 쓰고 있는 주소예요." : null };
+}
+
 /** 서버 이름에서 주소 이름 만들기: "My Bot!" → "my-bot". 영문이 없으면 빈 값 */
 export function slugOf(name: string): string {
   return name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24).replace(/-+$/, "");

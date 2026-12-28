@@ -4,10 +4,12 @@ import { db, t, eq } from "@aude/db";
 import type { ServerFeatures } from "@aude/db/schema";
 import { ops, type ServerRow } from "./serverOps";
 import { pteroClient } from "./pterodactyl";
-import { modrinth, installModrinthVersion, detectLoader } from "./minecraft";
+import { modrinth, installModrinthVersion, detectLoader, stable } from "./minecraft";
 import { uploadBinary } from "./pluginMaker";
 import { generateImage } from "./llm";
 import { randomToken } from "./security";
+import { AUTO_ITEMS } from "./mcItems";
+export { AUTO_ITEMS };
 
 // ───────── 공통 ─────────
 export async function features(serverId: string): Promise<ServerFeatures> {
@@ -267,24 +269,92 @@ export async function mapStep(s: ServerRow) {
 }
 
 // ───────── 새 마크 서버 자동 세팅 ─────────
-/** 처음부터 넣어 두는 플러그인 (Modrinth 프로젝트) */
-export const ESSENTIALS: { slug: string; name: string; why: string }[] = [
-  { slug: "bluemap", name: "BlueMap", why: "실시간 3D 지도" },
-  { slug: "simple-voice-chat", name: "Simple Voice Chat", why: "게임 안 음성 채팅" },
-  { slug: "spark", name: "spark", why: "렉 원인 찾기" },
-];
+export const ESSENTIALS: { slug: string; name: string; why: string }[] = AUTO_ITEMS.filter((x) => !["geyser", "korean"].includes(x.id)).map((x) => ({ slug: x.id, name: x.name, why: x.why }));
 const PLUGIN_LOADERS = ["paper", "purpur", "spigot", "folia", "bukkit"];
 
+/** 지금 서버의 마크 버전: 켠 적이 있으면 Paper 가 남긴 기록, 없으면 시작 설정. 모르면 null */
+export async function gameVersionOf(s: ServerRow): Promise<string | null> {
+  const h = await ops.files.read(s, "/version_history.json").catch(() => "");
+  const m = /"currentVersion"\s*:\s*"[^"]*\(MC: ([\d.]+)\)/.exec(h) ?? /"currentVersion"\s*:\s*"([\d]+\.[\d.]+\d)-/.exec(h);
+  if (m) return m[1]!;
+  if (s.backend !== "PTERODACTYL" || !s.pteroIdentifier) return null;
+  const st = await pteroClient.startup(s.pteroIdentifier).catch(() => null);
+  const v = st?.variables.find((x) => /^(MINECRAFT|MC|VANILLA)_VERSION$/.test(x.env_variable))?.server_value;
+  return v && /^\d+\.\d+(\.\d+)?$/.test(v) ? v : null;
+}
+
 async function installLatest(s: ServerRow, slug: string) {
-  const loader = s.mcLoader ?? (await detectLoader(s));
-  const vs = await modrinth.versions(slug, PLUGIN_LOADERS.includes(loader) ? "paper" : loader);
-  if (!vs[0]) throw new Error(`${slug} 에 맞는 버전이 없어요.`);
-  await installModrinthVersion(s, vs[0].id);
+  const loader = s.mcLoader ?? (await detectLoader(s)), l = PLUGIN_LOADERS.includes(loader) ? "paper" : loader;
+  const game = await gameVersionOf(s);
+  // 서버의 마크 버전에 맞는 것을 먼저 찾고, 없으면 가장 최신
+  const v = (game ? stable(await modrinth.versions(slug, l, game)) : undefined) ?? stable(await modrinth.versions(slug, l));
+  if (!v) throw new Error(`${slug} 에 맞는 버전이 없어요.`);
+  await installModrinthVersion(s, v.id);
+}
+
+/** spark: Paper 1.21 부터는 서버에 들어 있어 받을 게 없다. 그 전 버전은 만든 사람의 빌드 서버에서 (Modrinth 에는 모드용만 있다) */
+async function installSpark(s: ServerRow) {
+  const loader = s.mcLoader ?? (await detectLoader(s)), [major = 0, minor = 0] = ((await gameVersionOf(s)) ?? "").split(".").map(Number);
+  if (["paper", "purpur", "folia"].includes(loader) && (!major || major > 1 || minor >= 21)) return;
+  if (!PLUGIN_LOADERS.includes(loader)) return installLatest(s, "spark");
+  const CI = "https://ci.lucko.me/job/spark/lastSuccessfulBuild";
+  const r = await fetch(`${CI}/api/json?tree=artifacts%5BfileName,relativePath%5D`, { signal: AbortSignal.timeout(15_000) });
+  const a = r.ok ? ((await r.json()) as { artifacts: { fileName: string; relativePath: string }[] }).artifacts.find((x) => /^spark-[\d.]+-bukkit\.jar$/.test(x.fileName)) : undefined;
+  if (!a) throw new Error("spark 를 받지 못했어요.");
+  await ops.files.pull(s, `${CI}/artifact/${a.relativePath}`, "/plugins", a.fileName);
 }
 
 /** 서버를 만들 때 부른다: 자동 세팅을 시작으로 표시 (실제 일은 worker) */
 export function autoSetupFeatures(): Pick<ServerFeatures, "auto" | "map"> {
-  return { auto: { state: "PENDING" }, map: { state: "PENDING", slug: randomToken(10).toLowerCase(), public: true } };
+  // 설치 화면에서 무엇을 깔지 고를 시간을 준다. 고르지 않고 두면 20분 뒤 전부 설치
+  return { auto: { state: "PENDING", until: new Date(Date.now() + 20 * 60_000).toISOString() }, map: { state: "PENDING", slug: randomToken(10).toLowerCase(), public: true } };
+}
+
+/** 고른 것을 설치한다. 아직 서버를 설치하는 중이면 false. 다시 할 때 꺼 둔 것은 플러그인 파일을 뺀다 (설정 폴더는 둔다) */
+export async function autoInstall(s: ServerRow): Promise<{ installed: string[]; failed: string[] } | false> {
+  if (s.backend !== "PTERODACTYL" || !s.pteroIdentifier) throw new Error("이 서버에서는 할 수 없어요.");
+  const d = (await pteroClient.details(s.pteroIdentifier)) as { is_installing?: boolean; status?: string | null };
+  if (d.is_installing || d.status === "installing") return false;
+  const f = await features(s.id), a = f.auto ?? { state: "PENDING" as const };
+  const want = (id: string) => !a.items || a.items.includes(id);
+  const off = AUTO_ITEMS.filter((x) => x.jar && !want(x.id));
+  if (off.length) {
+    const jars = (await ops.files.list(s, "/plugins").catch(() => [])).filter((x) => x.is_file && off.some((o) => o.jar!.test(x.name))).map((x) => x.name);
+    if (jars.length) await ops.files.remove(s, "/plugins", jars);
+  }
+  const installed: string[] = [], failed: string[] = [];
+  // 지도 · 음성 채팅은 포트를 하나씩 쓴다. 끈 것의 포트는 돌려줘서 다른 쪽이 쓸 수 있게 한다
+  let map = f.map, voice = a.voiceAllocId ? { id: a.voiceAllocId, port: a.voicePort! } : null;
+  const release = (id: number) => pteroClient.deleteAllocation(s.pteroIdentifier!, id).catch(() => undefined);
+  if (!want("bluemap") && map?.allocationId) await release(map.allocationId);
+  if (!want("bluemap")) map = undefined;
+  if (!want("simple-voice-chat") && voice) { await release(voice.id); voice = null; }
+  if (want("bluemap")) {
+    map ??= autoSetupFeatures().map!;
+    if (!map.allocationId) { const al = await pteroClient.assignAllocation(s.pteroIdentifier).catch(() => null); if (al) map = { ...map, port: al.port, allocationId: al.id }; }
+  }
+  if (want("simple-voice-chat") && !voice) voice = await pteroClient.assignAllocation(s.pteroIdentifier).then((x) => ({ id: x.id, port: x.port })).catch(() => null);
+  for (const p of AUTO_ITEMS) {
+    if (!want(p.id) || p.id === "korean") continue;
+    try {
+      if (p.id === "geyser") {
+        // Bedrock (Geyser + Floodgate)
+        await ops.files.pull(s, "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot", "/plugins", "Geyser-Spigot.jar");
+        await ops.files.pull(s, "https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot", "/plugins", "floodgate-spigot.jar");
+        installed.push("Geyser");
+        continue;
+      }
+      if ((p.id === "bluemap" && !map?.port) || (p.id === "simple-voice-chat" && !voice)) throw new Error("포트가 모자라요");
+      if (p.id === "spark") await installSpark(s); else await installLatest(s, p.id);
+      installed.push(p.name);
+    } catch { failed.push(p.name); /* 하나 실패해도 계속 */ }
+  }
+  await setFeatures(s.id, {
+    auto: { state: "INSTALLED", items: a.items, voicePort: voice?.port, voiceAllocId: voice?.id, installed, at: new Date().toISOString() },
+    map: map ? { ...map, state: installed.includes("BlueMap") ? "INSTALLED" : "FAILED" } : undefined,
+  });
+  await db.update(t.servers).set({ bedrock: installed.includes("Geyser") ? "INSTALLED" : null }).where(eq(t.servers.id, s.id));
+  return { installed, failed };
 }
 
 /**
@@ -298,32 +368,8 @@ export async function mcAutoStep(s: ServerRow) {
   if (!a || a.state === "DONE" || s.backend !== "PTERODACTYL" || !s.pteroIdentifier) return;
 
   if (a.state === "PENDING") {
-    const d = (await pteroClient.details(s.pteroIdentifier)) as { is_installing?: boolean; status?: string | null };
-    if (d.is_installing || d.status === "installing") return;
-    const installed: string[] = [];
-    // 지도 · 음성 채팅용 포트
-    let map = f.map;
-    if (map && !map.allocationId) {
-      const al = await pteroClient.assignAllocation(s.pteroIdentifier).catch(() => null);
-      if (al) map = { ...map, port: al.port, allocationId: al.id };
-    }
-    const voice = a.voiceAllocId ? { id: a.voiceAllocId, port: a.voicePort! } : await pteroClient.assignAllocation(s.pteroIdentifier).catch(() => null);
-    // Bedrock (Geyser + Floodgate)
-    try {
-      await ops.files.pull(s, "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot", "/plugins", "Geyser-Spigot.jar");
-      await ops.files.pull(s, "https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot", "/plugins", "floodgate-spigot.jar");
-      installed.push("Geyser");
-    } catch { /* Bedrock 은 건너뜀 */ }
-    for (const p of ESSENTIALS) {
-      if (p.slug === "bluemap" && !map?.port) continue;
-      if (p.slug === "simple-voice-chat" && !voice) continue;
-      try { await installLatest(s, p.slug); installed.push(p.name); } catch { /* 하나 실패해도 계속 */ }
-    }
-    await setFeatures(s.id, {
-      auto: { state: "INSTALLED", voicePort: voice?.port, voiceAllocId: voice?.id, installed },
-      ...(map ? { map: { ...map, state: installed.includes("BlueMap") ? "INSTALLED" : "FAILED" } } : {}),
-    });
-    await db.update(t.servers).set({ bedrock: installed.includes("Geyser") ? "INSTALLED" : null }).where(eq(t.servers.id, s.id));
+    if (a.until && Date.parse(a.until) > Date.now()) return; // 아직 고르는 중
+    await autoInstall(s);
     return;
   }
 
@@ -334,6 +380,8 @@ export async function mcAutoStep(s: ServerRow) {
   const write = (p: string, c: string) => ops.files.write(s, p, c).catch(() => undefined);
 
   const geyser = await read("/plugins/Geyser-Spigot/config.yml");
+  // 플러그인을 넣은 뒤 아직 다시 켜지 않았으면 설정 파일이 없다: 하루까지 기다린다
+  if (a.installed?.includes("Geyser") && geyser === null && a.at && Date.now() - Date.parse(a.at) < 86_400_000) return;
   if (geyser) await write("/plugins/Geyser-Spigot/config.yml", patchGeyserLocal(geyser));
   const m = f.map;
   if (m?.port) {
@@ -346,7 +394,7 @@ export async function mcAutoStep(s: ServerRow) {
     const v = await read("/plugins/voicechat/voicechat-server.properties");
     if (v !== null) await write("/plugins/voicechat/voicechat-server.properties", /^port=/m.test(v) ? v.replace(/^port=.*$/m, `port=${a.voicePort}`) : `${v}\nport=${a.voicePort}\n`);
   }
-  await koreanPatch(s).catch(() => undefined);
+  if (!a.items || a.items.includes("korean")) await koreanPatch(s).catch(() => undefined);
   if (await isRunning(s)) await ops.power(s, "restart").catch(() => undefined);
   await setFeatures(s.id, { auto: { ...a, state: "DONE", at: new Date().toISOString() }, ...(m ? { map: { ...m, state: m.state === "INSTALLED" ? "ON" : m.state } } : {}) });
   await db.update(t.servers).set({ bedrock: geyser ? "ON" : s.bedrock === "INSTALLED" ? null : s.bedrock }).where(eq(t.servers.id, s.id));
@@ -360,10 +408,18 @@ function patchGeyserLocal(text: string) {
     .replace(/^(\s*default-locale:\s*).*$/m, "$1ko_kr");
 }
 
-/** 이미 있는 서버에서 자동 세팅을 다시 */
-export async function restartAutoSetup(s: ServerRow) {
+/** 고른 것으로 자동 세팅 시작 (처음 · 다시 모두). 바로 설치하고, 서버를 아직 설치하는 중이면 worker 가 이어서 한다 */
+export async function restartAutoSetup(s: ServerRow, items?: string[]) {
   const f = await features(s.id);
-  await setFeatures(s.id, { auto: { state: "PENDING", voicePort: f.auto?.voicePort, voiceAllocId: f.auto?.voiceAllocId }, map: f.map ?? autoSetupFeatures().map });
+  // 여기서 설치하는 동안 worker 가 같은 일을 하지 않게 잠깐 막아 둔다
+  const auto = { state: "PENDING" as const, items: items ?? f.auto?.items, voicePort: f.auto?.voicePort, voiceAllocId: f.auto?.voiceAllocId };
+  await setFeatures(s.id, { auto: { ...auto, until: new Date(Date.now() + 5 * 60_000).toISOString() } });
+  try {
+    const r = await autoInstall(s);
+    if (r) return r;
+  } catch { /* 아래에서 worker 에게 넘긴다 */ }
+  await setFeatures(s.id, { auto });
+  return null;
 }
 
 // ───────── 화이트리스트 신청 링크 ─────────

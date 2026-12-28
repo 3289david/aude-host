@@ -268,7 +268,9 @@ export type ServerFeatures = {
   /** 한국어 패치를 적용한 시각 */
   korean?: string;
   /** 새 마크 서버 자동 세팅: PENDING 설치 대기 → INSTALLED 첫 실행 대기 → DONE */
-  auto?: { state: "PENDING" | "INSTALLED" | "DONE"; voicePort?: number; voiceAllocId?: number; installed?: string[]; at?: string };
+  auto?: { state: "PENDING" | "INSTALLED" | "DONE"; voicePort?: number; voiceAllocId?: number; installed?: string[]; at?: string; /** 설치 화면에서 고를 때까지 기다리는 때 (지나면 전부 설치) */ until?: string; /** 고른 것 (없으면 전부) */ items?: string[] };
+  /** 추천 플러그인 마무리: 서버가 켜지면 한국어 · 권한을 맞출 것 */
+  tune?: { slugs: string[]; at: string };
   /** AI 자동 모드: 켜면 위험한 작업도 묻지 않고 바로 한다 */
   aiAuto?: boolean;
   /** Audefend: 게임 서버(Paper)가 PROXY protocol 을 받게 설정됨 → 게이트웨이 mc-shield 가 진짜 접속자 IP 를 붙여 보낸다 */
