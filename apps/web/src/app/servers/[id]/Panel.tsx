@@ -254,7 +254,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
         )}
       </header>
 
-      {s.plan.isFree && <AdBanner />}
+      {s.plan.isFree && <AdBanner category={s.category} />}
 
       {s.status === "EXPIRED" && <Notice>기간이 끝나 멈췄어요. {s.deleteAt ? `${day(s.deleteAt)}까지 ` : ""}<button onClick={() => pick("settings", "billing")} className="font-bold underline">연장</button>하면 그대로 돌아와요.</Notice>}
       {s.status === "SUSPENDED" && <Notice>운영 정책으로 정지됐어요. 고객지원에 문의해 주세요.</Notice>}
