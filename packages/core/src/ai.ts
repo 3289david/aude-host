@@ -172,9 +172,20 @@ const forModel = (list: Msg[]): Msg[] => list.map((m, i) => (m.role === "tool" &
  * AI 는 모두 무료. 대신 "사용량" 으로 제한한다:
  * 실제로 쓴 토큰을 단위로 바꿔 더하고, 지난 5시간 동안 AI_USAGE_BUDGET 을 넘으면 잠시 멈춘다.
  * 긴 작업(파일을 많이 읽는 일)은 많이, 짧은 질문은 조금 쓴다.
- * 환경변수: AI_USAGE_BUDGET (기본 300), AI_LIMIT_WINDOW_HOURS (기본 5)
+ * 유료 서버가 있는 사람은 3배. 환경변수: AI_USAGE_BUDGET (유료, 기본 300), AI_USAGE_BUDGET_FREE (무료, 기본 100), AI_LIMIT_WINDOW_HOURS (기본 5)
  */
-export const AI_USAGE_BUDGET = () => Number(process.env.AI_USAGE_BUDGET ?? 300);
+export const AI_USAGE_BUDGET = (paid = true) => (paid ? Number(process.env.AI_USAGE_BUDGET || 300) : Number(process.env.AI_USAGE_BUDGET_FREE || 100));
+
+/** 유료로 쓰고 있는지: 기간이 남은 유료 사양이나 유료 서버가 있으면 */
+export async function isPaidUser(userId: string): Promise<boolean> {
+  const now = new Date();
+  const [pool, server] = await Promise.all([
+    db.select({ id: t.resourcePools.id }).from(t.resourcePools).where(and(eq(t.resourcePools.ownerId, userId), gte(t.resourcePools.expiresAt, now))).limit(1),
+    db.select({ id: t.servers.id }).from(t.servers).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
+      .where(and(eq(t.servers.ownerId, userId), eq(t.plans.isFree, false), eq(t.servers.status, "ACTIVE"), gte(t.servers.expiresAt, now))).limit(1),
+  ]);
+  return pool.length > 0 || server.length > 0;
+}
 export const AI_WINDOW_HOURS = () => Number(process.env.AI_LIMIT_WINDOW_HOURS ?? 5);
 /** 서버 AI 가 쓰는 단계 (선택지 없이 하나) */
 export const SERVER_AI_TIER: AiTier = "fast";
@@ -183,18 +194,18 @@ export const SERVER_AI_TIER: AiTier = "fast";
 export const usageUnits = (tier: AiTier, u: { input_tokens: number; output_tokens: number }) =>
   (u.input_tokens * AI_TIERS[tier].creditsPerMTokIn + u.output_tokens * AI_TIERS[tier].creditsPerMTokOut) / 1_000_000;
 
-export type AiUsage = { pct: number; used: number; budget: number; resetAt: string | null; windowHours: number };
+export type AiUsage = { pct: number; used: number; budget: number; resetAt: string | null; windowHours: number; /** 유료 한도를 쓰는지 */ paid: boolean };
 
 /** 지난 5시간 사용량 */
 export async function aiUsage(userId: string): Promise<AiUsage> {
-  const hours = AI_WINDOW_HOURS(), budget = AI_USAGE_BUDGET();
+  const hours = AI_WINDOW_HOURS(), paid = await isPaidUser(userId), budget = AI_USAGE_BUDGET(paid);
   const since = new Date(Date.now() - hours * 3600_000);
   const [r] = await db.select({ used: sql<number>`coalesce(sum((${t.activityLogs.meta}->>'units')::float), 0)::float`, first: sql<string | null>`min(${t.activityLogs.createdAt})` })
     .from(t.activityLogs)
     .where(and(eq(t.activityLogs.userId, userId), eq(t.activityLogs.action, "ai.use"), gte(t.activityLogs.createdAt, since)));
   const used = Number(r?.used ?? 0);
   return {
-    used, budget, windowHours: hours,
+    used, budget, paid, windowHours: hours,
     pct: Math.min(100, Math.round((used / budget) * 100)),
     // 가장 오래된 사용이 5시간 밖으로 빠지는 때부터 다시 여유가 생긴다
     resetAt: r?.first ? new Date(new Date(r.first).getTime() + hours * 3600_000).toISOString() : null,
@@ -206,7 +217,7 @@ export async function assertAiQuota(userId: string) {
   const u = await aiUsage(userId);
   if (u.used < u.budget) return;
   const at = u.resetAt ? new Date(u.resetAt).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" }) : "";
-  throw new Error(`AI 사용량을 다 썼어요. ${at ? `${at}부터 다시 쓸 수 있어요.` : "잠시 뒤 다시 써 주세요."}`);
+  throw new Error(`AI 사용량을 다 썼어요. ${at ? `${at}부터 다시 쓸 수 있어요.` : "잠시 뒤 다시 써 주세요."}${u.paid ? "" : " 유료 서버를 쓰면 3배 더 쓸 수 있어요."}`);
 }
 
 /** 쓴 만큼 기록 */

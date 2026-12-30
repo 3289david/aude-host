@@ -50,6 +50,22 @@ export async function installStarters(s: ServerRow, slugs: string[], version?: s
   return results;
 }
 
+/** 끄기: 플러그인 파일만 지운다 (설정 폴더는 남겨서 다시 켜면 그대로). 이것이 있어야 도는 것도 같이 지운다 */
+export async function removeStarter(s: ServerRow, slug: string): Promise<string[]> {
+  if (!STARTERS.some((p) => p.slug === slug)) throw new Error("추천 목록에 없는 플러그인이에요.");
+  const have = await installedStarters(s);
+  const gone = STARTERS.filter((p) => have.includes(p.slug) && (p.slug === slug || p.needs?.includes(slug)));
+  if (!gone.length) return [];
+  const jars = (await ops.files.list(s, "/plugins")).filter((f) => f.is_file && /\.jar$/i.test(f.name) && gone.some((p) => p.jar.test(f.name))).map((f) => f.name);
+  if (jars.length) await ops.files.remove(s, "/plugins", jars);
+  const cur = await features(s.id);
+  if (cur.tune) {
+    const slugs = cur.tune.slugs.filter((x) => !gone.some((p) => p.slug === x));
+    await db.update(t.servers).set({ features: { ...cur, tune: slugs.length ? { ...cur.tune, slugs } : undefined } }).where(eq(t.servers.id, s.id));
+  }
+  return gone.map((p) => p.name);
+}
+
 /** 권한 플러그인이 있으면 일반 플레이어는 편의 명령어를 못 쓴다. 자주 쓰는 것만 열어 준다 */
 const PLAYER_PERMS = ["home", "sethome", "delhome", "tpa", "tpaccept", "tpdeny", "msg", "balance", "pay"].map((x) => `essentials.${x}`);
 

@@ -15,6 +15,10 @@ export const GET = route(async () => {
   return out;
 });
 
+/** "nodejs generic" → "Node.js" */
+const NICE: Record<string, string> = { nodejs: "Node.js", "node.js": "Node.js", node: "Node.js", python: "Python", bun: "Bun", java: "Java" };
+const eggName = (n: string) => { const v = n.replace(/[\s_(-]+generic\)?\s*$/i, "").trim() || n; return NICE[v.toLowerCase()] ?? v; };
+
 /** egg 를 상품 템플릿으로 가져오기 */
 export const POST = route(async (req) => {
   await requireAdminArea("nodes");
@@ -22,6 +26,6 @@ export const POST = route(async (req) => {
   const e = await ptero.getEgg(b.nestId, b.eggId);
   const environment: Record<string, string> = {};
   for (const v of e.relationships?.variables?.data ?? []) environment[v.attributes.env_variable] = v.attributes.default_value ?? "";
-  const [row] = await db.insert(t.eggs).values({ name: e.name, description: e.description, category: b.category, variant: b.variant, pteroNestId: b.nestId || null, pteroEggId: b.eggId, dockerImage: e.docker_image || Object.values(e.docker_images)[0] || null, startup: e.startup, environment, allowCustomImage: b.allowCustomImage }).returning();
+  const [row] = await db.insert(t.eggs).values({ name: eggName(e.name), description: e.description, category: b.category, variant: b.variant, pteroNestId: b.nestId || null, pteroEggId: b.eggId, dockerImage: e.docker_image || Object.values(e.docker_images)[0] || null, startup: e.startup, environment, allowCustomImage: b.allowCustomImage }).returning();
   return row;
 });

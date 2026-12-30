@@ -25,6 +25,7 @@ export function Files({ s }: TabProps) {
   const [edit, setEdit] = useState<{ path: string; content: string; raw?: boolean } | null>(null);
   const [drag, setDrag] = useState(false);
   const { busy, run } = useAction();
+  const stale = useRef(false);
   const upRef = useRef<HTMLInputElement>(null);
   const w = s.permissions["files.write"];
   const mc = s.category === "MINECRAFT";
@@ -35,7 +36,16 @@ export function Files({ s }: TabProps) {
     if (!f.is_file) return go(join(dir, f.name));
     if (!TEXT.test(f.name)) return void download(f.name);
     if (f.size > 4_000_000) { toast.err("4MB 이상 파일은 받아서 고쳐 주세요."); return; }
-    try { const r = await api<{ content: string }>(`/api/servers/${s.id}/files/content?file=${encodeURIComponent(join(dir, f.name))}`); setEdit({ path: join(dir, f.name), content: r.content }); } catch (e) { toast.err(e); }
+    try { const r = await api<{ content: string }>(`/api/servers/${s.id}/files/content?file=${encodeURIComponent(join(dir, f.name))}`); stale.current = false; setEdit({ path: join(dir, f.name), content: r.content }); } catch (e) { toast.err(e); }
+  };
+  /** 쉬운 화면 ↔ 원문. 목록을 고쳤으면 파일을 다시 읽는다 (옛 내용으로 덮어쓰지 않게) */
+  const flip = async () => {
+    if (!edit) return;
+    let content = edit.content;
+    if (stale.current) {
+      try { content = (await api<{ content: string }>(`/api/servers/${s.id}/files/content?file=${encodeURIComponent(edit.path)}`)).content; stale.current = false; } catch (e) { toast.err(e); return; }
+    }
+    setEdit({ ...edit, content, raw: !edit.raw });
   };
   const download = async (name: string) => { try { const r = await api<{ url: string }>(`/api/servers/${s.id}/files/download?file=${encodeURIComponent(join(dir, name))}`); window.open(r.url, "_blank"); } catch (e) { toast.err(e); } };
   const send = async (to: string, files: File[]) => {
@@ -102,7 +112,7 @@ export function Files({ s }: TabProps) {
               <div key={f.name} className={cx("group flex items-center gap-3 px-1 py-2.5 sm:px-2", sel.has(f.name) ? "bg-accent/10" : "hover:bg-white/[0.03]")}>
                 {w && <input type="checkbox" className="accent-[#8b6bff]" checked={sel.has(f.name)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(f.name); else n.delete(f.name); setSel(n); }} aria-label={`${f.name} 고르기`} />}
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => void open(f)}>
-                  <EntryIcon name={f.name} folder={!f.is_file} size={36} />
+                  <EntryIcon name={f.name} folder={!f.is_file} size={36} dir={dir} />
                   {(() => { const n = displayName(f.name, !f.is_file, dir); return (
                     <span className="min-w-0"><span className="flex items-center gap-2"><span className="truncate font-semibold">{n.title}</span>{n.ext && <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-muted">{n.ext}</span>}</span>
                       <span className="block truncate text-xs text-muted">{n.hint}{f.is_file === true && <span className="md:hidden"> · {bytes(f.size)}</span>}</span></span>
@@ -125,12 +135,16 @@ export function Files({ s }: TabProps) {
       </div>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit ? displayName(edit.path.split("/").pop()!, false).title : ""}>
         {edit && <div className="space-y-3">
-          {hasFriendly(edit.path) && (
-            <div className="flex justify-end"><button onClick={() => setEdit({ ...edit, raw: !edit.raw })} className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:text-white">{edit.raw ? "쉬운 화면으로" : "파일 원문 보기"}</button></div>
+          {(mc && hasFriendly(edit.path)) && (
+            <div className="flex justify-end"><button onClick={() => void flip()} className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:text-white">{edit.raw ? "쉬운 화면으로" : "파일 원문 보기"}</button></div>
           )}
-          {hasFriendly(edit.path) && !edit.raw
-            ? <FriendlyEditor serverId={s.id} path={edit.path} content={edit.content} canWrite={w}
-                save={async (content, msg) => { await api(`/api/servers/${s.id}/files/content`, { method: "PUT", body: { file: edit.path, content } }); setEdit({ ...edit, content }); await list.reload(); toast.ok(msg ?? "저장했어요."); }} />
+          {(mc && hasFriendly(edit.path)) && !edit.raw
+            ? <FriendlyEditor serverId={s.id} path={edit.path} content={edit.content} canWrite={w} canPlayers={s.permissions.players}
+                changed={() => { stale.current = true; void list.reload(); }}
+                save={async (content, msg) => {
+                  try { await api(`/api/servers/${s.id}/files/content`, { method: "PUT", body: { file: edit.path, content } }); } catch (e) { toast.err(e); return false; }
+                  setEdit((x) => (x ? { ...x, content } : x)); void list.reload(); toast.ok(msg ?? "저장했어요."); return true;
+                }} />
             : <>
               <Textarea rows={22} value={edit.content} onChange={(e) => setEdit({ ...edit, content: e.target.value })} readOnly={!w} spellCheck={false} />
               {w && <Button loading={busy === "save"} onClick={() => run("save", async () => { await api(`/api/servers/${s.id}/files/content`, { method: "PUT", body: { file: edit.path, content: edit.content } }); await list.reload(); setEdit(null); }, "저장했어요.")}>저장</Button>}

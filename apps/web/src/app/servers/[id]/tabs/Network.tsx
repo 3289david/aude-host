@@ -13,7 +13,7 @@ const MAX_ADDR = 10;
 type Rec = { type: string; name: string; value: string; port?: number; target?: string };
 
 /** 주소: 기본은 이름.mine.pub. 이름을 바꾸거나 내 도메인을 붙일 수 있다. 포트는 고급에 */
-export function Network({ s }: TabProps) {
+export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
   const net = useApi<Net>(`/api/servers/${s.id}/network`);
   const { busy, run } = useAction();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -110,8 +110,10 @@ export function Network({ s }: TabProps) {
 
       {/* 내 도메인 */}
       <section className="rounded-3xl border border-line bg-white/[0.02] p-4 md:p-6">
-        <h2 className="text-lg font-bold">내 도메인으로 쓰기</h2>
-        <p className="mt-1 text-sm text-muted">갖고 있는 도메인(예: play.mycraft.kr)을 이 서버에 붙여요.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-lg font-bold">내 도메인으로 쓰기</h2><p className="mt-1 text-sm text-muted">갖고 있는 도메인을 이 서버에 붙여요.</p></div>
+          <a href={buyDomain} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold transition hover:border-white/50">도메인 구매하기</a>
+        </div>
         {s.permissions.network && (
           <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (custom.includes(".")) void addCustom(); }}>
             <input value={custom} onChange={(e) => setCustom(e.target.value.trim())} placeholder="play.mycraft.kr"

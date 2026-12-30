@@ -3,6 +3,7 @@
 import { db, t, eq, and, desc, gt, sql } from "@aude/db";
 import { ops, type ServerRow } from "./serverOps";
 import { logActivity } from "./activity";
+import { scanBot, tokenVarOf, parseEnv } from "./botScan";
 
 export const DISCORD_TOKEN_VAR = "DISCORD_TOKEN";
 const ENV_FILE = "/.env";
@@ -32,14 +33,16 @@ export async function setDiscordToken(s: ServerRow, token: string, actorId: stri
   const tk = token.trim();
   if (!TOKEN_RE.test(tk)) throw new Error("봇 토큰 형식이 아니에요. 디스코드 개발자 포털 › Bot › Reset Token 에서 복사해 주세요.");
   const me = await discord<{ id: string; username: string }>(tk, "/users/@me");
-  await ops.files.write(s, ENV_FILE, envSet(await readEnv(s), DISCORD_TOKEN_VAR, tk));
+  // 코드가 읽는 이름으로 넣는다 (TOKEN · BOT_TOKEN 을 쓰는 봇도 많다)
+  const name = await scanBot(s).then((x) => x.tokenVar).catch(() => DISCORD_TOKEN_VAR);
+  await ops.files.write(s, ENV_FILE, envSet(await readEnv(s), name, tk));
   await logActivity({ serverId: s.id, userId: actorId, action: "discord.token_set", meta: { bot: me.username } }); // 토큰은 기록하지 않는다
   return { username: me.username };
 }
 
 export async function clearDiscordToken(s: ServerRow, actorId: string) {
   const env = await readEnv(s);
-  await ops.files.write(s, ENV_FILE, env.replace(new RegExp(`^${DISCORD_TOKEN_VAR}=.*\\n?`, "m"), ""));
+  await ops.files.write(s, ENV_FILE, env.replace(new RegExp(`^${tokenVarOf([...parseEnv(env).keys()])}=.*\\n?`, "m"), ""));
   await logActivity({ serverId: s.id, userId: actorId, action: "discord.token_cleared" });
 }
 
@@ -54,7 +57,7 @@ export async function discordBotInfo(s: ServerRow) {
   const [{ n: crashes7d } = { n: 0 }] = await db.select({ n: sql<number>`count(*)::int` }).from(t.activityLogs)
     .where(and(eq(t.activityLogs.serverId, s.id), eq(t.activityLogs.action, "server.crashed"), gt(t.activityLogs.createdAt, new Date(Date.now() - 7 * 86_400_000))));
   const base = { state, running: state === "running", lastCrashAt: crashes[0]?.at ?? null, crashes7d, autoRestart: s.autoRestartCrash };
-  const token = envGet(env, DISCORD_TOKEN_VAR);
+  const tokenVar = tokenVarOf([...parseEnv(env).keys()]), token = envGet(env, tokenVar);
   if (!token) return { connected: false as const, ...base };
   try {
     const [me, app, guilds] = await Promise.all([
@@ -63,7 +66,7 @@ export async function discordBotInfo(s: ServerRow) {
       discord<{ id: string }[]>(token, "/users/@me/guilds?limit=200").catch(() => []),
     ]);
     const avatar = me.avatar ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=128` : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(me.id) >> 22n) % 6}.png`;
-    return { connected: true as const, ...base, bot: { id: me.id, username: me.username, avatar }, appId: app?.id ?? me.id, guilds: guilds.length, guildsMore: guilds.length >= 200 };
+    return { connected: true as const, ...base, tokenVar, bot: { id: me.id, username: me.username, avatar }, appId: app?.id ?? me.id, guilds: guilds.length, guildsMore: guilds.length >= 200 };
   } catch (e) {
     return { connected: false as const, ...base, error: e instanceof Error ? e.message : String(e) };
   }

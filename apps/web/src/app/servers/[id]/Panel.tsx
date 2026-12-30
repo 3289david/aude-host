@@ -12,8 +12,9 @@ import { Network } from "./tabs/Network";
 import { Players } from "./tabs/Players";
 import { Plugins } from "./tabs/Plugins";
 import { Telegram } from "./tabs/Telegram";
-import { DiscordBot } from "./tabs/DiscordBot";
+import { BotStatus, BotEnv, BotErrors, BotInvite, BotAlerts } from "./tabs/DiscordBot";
 import { Databases } from "./tabs/Databases";
+import { DbStudio } from "./tabs/DbStudio";
 import { Deploy } from "./tabs/Deploy";
 import { Team } from "./tabs/Team";
 import { General, Automation, ScheduleTab, StatusPage } from "./tabs/Settings";
@@ -26,6 +27,7 @@ import { Billing } from "./tabs/Billing";
 import { Danger } from "./tabs/Danger";
 import { SetupRedirect } from "./AutoSetup";
 import { FloatArt } from "@/components/Motion";
+import { AdBanner } from "@/components/AdBanner";
 
 type Props = { s: ServerInfo; reload: () => Promise<void> };
 type Item = { id: string; label: string; icon: keyof typeof ICONS; show: boolean; el?: (p: Props) => React.ReactNode; subs?: { id: string; label: string; show: boolean; el: (p: Props) => React.ReactNode }[] };
@@ -42,6 +44,7 @@ const ICONS = {
   plugins: "M10 4h4v3a2 2 0 1 0 4 0V4h2v6h-3a2 2 0 1 0 0 4h3v6h-6v-3a2 2 0 1 0-4 0v3H4V4z",
   deploy: "M12 3v12m0-12-4 4m4-4 4 4M4 15v5h16v-5",
   bot: "M8 9h8a3 3 0 0 1 3 3v5H5v-5a3 3 0 0 1 3-3zM12 5v4M9 13h.01M15 13h.01",
+  database: "M4 6c0-2 16-2 16 0v12c0 2-16 2-16 0zM4 6c0 2 16 2 16 0M4 12c0 2 16 2 16 0",
   players: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3.5 5.5",
   backups: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5M12 8v4l3 2",
   discord: "M7 7c3-1.3 7-1.3 10 0l1.5 9c-1.5 1.2-3 2-4.5 2l-1-1.6M7 7 5.5 16c1.5 1.2 3 2 4.5 2l1-1.6M9.5 12.5h.01M14.5 12.5h.01",
@@ -81,11 +84,11 @@ function useLiveState(id: string, on: boolean) {
   return { state, soon };
 }
 
-export function Panel({ id, back }: { id: string; back: { href: string; label: string } }) {
+export function Panel({ id, back, buyDomain }: { id: string; back: { href: string; label: string }; /** 도메인 사는 화면 주소 */ buyDomain: string }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
   const [main, setMain] = useState(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1" ? "ai" : "console"));
-  const mcRef = useRef(false);
+  const mcRef = useRef(false), botRef = useRef(false);
   const [sub, setSub] = useState<Record<string, string>>({});
   const [startAi] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1");
 
@@ -97,6 +100,8 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
       telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
+    if (m === "settings" && x === "env" && botRef.current) { setMain("bot"); setSub((v) => ({ ...v, bot: "env" })); return; }
+    if (m === "bot" && !botRef.current) { setMain("settings"); setSub((v) => ({ ...v, settings: x === "env" ? "env" : "startup" })); return; }
     if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
     if (m === "settings" && x === "danger") { setMain("settings"); setSub((v) => ({ ...v, settings: "billing" })); return; }
     if (m === "settings" && mcRef.current && (x === "startup" || x === "databases" || x === "shield")) { setMain("game"); setSub((v) => ({ ...v, game: x === "startup" ? "version" : x })); return; }
@@ -121,8 +126,9 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
 
   const p = s.permissions;
   const ptero = s.backend === "PTERODACTYL";
-  const mc = s.category === "MINECRAFT";
+  const mc = s.category === "MINECRAFT", redis = /redis|valkey|keydb/i.test(s.egg?.variant ?? "");
   mcRef.current = mc;
+  botRef.current = s.category === "DISCORD_BOT";
   const modded = ["fabric", "forge", "neoforge", "quilt"].includes((s.mcLoader ?? s.egg?.variant ?? "").toLowerCase());
 
   // 메뉴: 자주 쓰는 것만 위에, 나머지는 설정 안에
@@ -130,7 +136,18 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
     { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
     // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
     { id: "ai", label: "AI", icon: "ai", show: p.ai },
-    { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, el: (x) => <DiscordBot {...x} /> },
+    { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, subs: [
+      { id: "status", label: "상태", show: true, el: (x) => <BotStatus {...x} /> },
+      { id: "env", label: "환경변수", show: p["files.read"], el: (x) => <BotEnv {...x} /> },
+      { id: "errors", label: "오류", show: p["console.read"], el: (x) => <BotErrors {...x} /> },
+      { id: "invite", label: "초대", show: true, el: (x) => <BotInvite {...x} /> },
+      { id: "alerts", label: "알림", show: true, el: (x) => <BotAlerts {...x} /> },
+    ] },
+    { id: "db", label: "DB", icon: "database", show: s.category === "DATABASE" && p.settings && ptero, subs: [
+      { id: "connect", label: "연결", show: true, el: (x) => <DbStudio {...x} view="connect" /> },
+      { id: "data", label: redis ? "데이터" : "표", show: true, el: (x) => <DbStudio {...x} view="data" /> },
+      { id: "sql", label: redis ? "명령어" : "SQL", show: true, el: (x) => <DbStudio {...x} view="sql" /> },
+    ] },
     { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
     { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"], el: (x) => <Sftp {...x} /> },
     { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
@@ -158,10 +175,10 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
           <Section title="처음 설치"><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4"><span className="text-sm text-muted">주소 · 플러그인 · 자동 세팅을 단계별로 다시 맞춰요.</span><Link href={`/servers/${s.id}/setup`} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50">설치 화면 열기</Link></div></Section>
         </div>
       ) },
-      { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} /> },
+      { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} buyDomain={buyDomain} /> },
       { id: "discord", label: "디스코드", show: !mc && p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
       { id: "startup", label: "시작 설정", show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
-      { id: "env", label: "환경변수", show: !mc && p["files.read"], el: (x) => <Env {...x} /> },
+      { id: "env", label: "환경변수", show: !mc && p["files.read"] && s.category !== "DISCORD_BOT", el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: !mc && p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => (
         <div className="space-y-8">
@@ -237,13 +254,15 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
         )}
       </header>
 
+      {s.plan.isFree && <AdBanner />}
+
       {s.status === "EXPIRED" && <Notice>기간이 끝나 멈췄어요. {s.deleteAt ? `${day(s.deleteAt)}까지 ` : ""}<button onClick={() => pick("settings", "billing")} className="font-bold underline">연장</button>하면 그대로 돌아와요.</Notice>}
       {s.status === "SUSPENDED" && <Notice>운영 정책으로 정지됐어요. 고객지원에 문의해 주세요.</Notice>}
       {s.status === "INSTALL_FAILED" && <Notice>설치에 실패했어요. 고객지원에 문의해 주세요.</Notice>}
 
       {/* 큰 메뉴: 흰 알약이 고른 메뉴로 미끄러져 간다. 배포처럼 작은 메뉴가 있으면 오른쪽에 */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="hidden min-w-0 flex-1 sm:block"><MainNav items={items.map((m) => ({ id: m.id, label: m.label, icon: m.icon }))} value={cur.id} onChange={(id) => pick(id)} /></div>
+        <div className={cx("hidden min-w-0 flex-1 sm:block", cur.id === "bot" && "sm:basis-full")}><MainNav items={items.map((m) => ({ id: m.id, label: m.label, icon: m.icon }))} value={cur.id} onChange={(id) => pick(id)} /></div>
         {/* 휴대폰: 아이콘 메뉴를 4칸씩 한눈에 */}
         <nav className="grid w-full grid-cols-5 gap-0.5 rounded-2xl border border-white/15 bg-white/[0.04] p-1 sm:hidden">
           {items.map((m) => (
@@ -254,10 +273,10 @@ export function Panel({ id, back }: { id: string; back: { href: string; label: s
           ))}
         </nav>
         {cur.subs && cur.subs.length > 1 && cur.id !== "settings" && cur.id !== "game" && (
-          <div key={cur.id} className="sub-in flex shrink-0 gap-1 rounded-full border border-line bg-white/[0.03] p-1">
+          <div key={cur.id} className="sub-in flex max-w-full gap-1 overflow-x-auto rounded-full [scrollbar-width:none] sm:shrink-0 border border-line bg-white/[0.03] p-1">
             {cur.subs.map((x) => (
               <button key={x.id} onClick={() => pick(cur.id, x.id)}
-                className={cx("whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition", curSub?.id === x.id ? "bg-accent text-white" : "text-white/70 hover:text-white")}>{x.label}</button>
+                className={cx("shrink-0 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm font-semibold transition sm:px-4", curSub?.id === x.id ? "bg-accent text-white" : "text-white/70 hover:text-white")}>{x.label}</button>
             ))}
           </div>
         )}
@@ -295,14 +314,21 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   files: ["thumb/c-attach", "파일", "서버에 있는 파일을 올리고 고쳐요."],
   sftp: ["ipv6/anywhere", "SFTP", "컴퓨터 프로그램으로 파일을 옮겨요."],
   backups: ["thumb/c-backup", "백업", "서버를 저장해 두고 필요할 때 되돌려요."],
-  bot: ["discord-bot", "봇 관리", "봇 토큰과 상태를 관리해요."],
+  bot: ["discord-bot", "봇 관리", "봇을 켜는 데 필요한 것을 한눈에 봐요."],
+  "bot.env": ["domains/dns", "환경변수", "토큰과 비밀번호처럼 코드에 적지 않는 값을 넣어요."],
+  "bot.errors": ["ai/confirm", "오류", "어디에서 왜 오류가 났는지 알려 줘요."],
+  "bot.invite": ["discord-bot", "초대", "봇을 내 디스코드 서버에 초대해요."],
+  "bot.alerts": ["servers/install", "알림", "봇이 멈췄을 때 할 일을 정해요."],
+  "db.connect": ["database", "연결", "봇이나 프로그램을 이 데이터베이스에 연결해요."],
+  "db.data": ["domains/bucket", "저장된 데이터", "안에 들어 있는 내용을 살펴봐요."],
+  "db.sql": ["ai/anywhere", "직접 실행", "명령을 적어서 바로 실행해요."],
   deploy: ["ai/anywhere", "배포", "GitHub 저장소의 코드를 서버에 올려요."],
   plugins: ["variant/modpack", "플러그인", "추천 플러그인을 고르거나 직접 찾아서 설치해요."],
   players: ["landing/domain", "플레이어", "접속자 · 화이트리스트 · 관리자를 관리해요."],
   "game.rules": ["games", "게임 규칙", "켜고 끄면 바로 적용돼요."],
   "game.motd": ["order/name", "MOTD · 아이콘", "서버 목록에 보이는 소개와 그림이에요."],
   "game.map": ["domains/server", "실시간 지도", "월드를 웹에서 3D 지도로 보여 줘요."],
-  "game.join": ["domains/verify", "화이트리스트 링크", "링크를 받은 사람이 닉네임을 직접 등록해요."],
+  "game.join": ["domains/verify", "화이트리스트 링크", "링크를 받은 사람이 직접 등록해요."],
   discord: ["discord-bot", "디스코드", "디스코드 서버에서 이 서버를 관리해요."],
   shield: ["shield/gate", "접속 보안", "공격은 자동으로 막고, 나라와 IP 를 차단할 수 있어요."],
   databases: ["database", "데이터베이스", "플러그인이나 프로그램이 쓰는 MySQL 이에요."],
@@ -315,7 +341,7 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   "settings.billing": ["order/pay", "기간 · 삭제", "사용 기간을 늘리거나 서버를 지워요."],
 };
 function PageHead({ id, sub }: { id: string; sub?: string }) {
-  const h = HEADS[`${id}.${sub}`] ?? HEADS[sub ?? ""] ?? (sub ? undefined : HEADS[id]);
+  const h = HEADS[`${id}.${sub}`] ?? HEADS[sub ?? ""] ?? (sub && id !== "bot" ? undefined : HEADS[id]);
   if (!h) return null;
   return (
     <div className="mb-4 flex items-center gap-3 md:mb-5 md:gap-4">
@@ -335,6 +361,7 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   const { busy, run } = useAction();
   const [more, setMore] = useState(false);
   const [ask1, setAsk1] = useState<"restart" | "stop" | null>(null);
+  const [opts, setOpts] = useState(false);
   const [o, setO] = useState({ ingame: true, discord: true, kick: true });
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -371,21 +398,19 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
       {can.kill && <button disabled={off || !!busy} onClick={() => void kill()} className={cx(btn, "bg-bad/90 text-white hover:-translate-y-px")}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" /></svg>강제 종료
       </button>}
-      <Modal open={!!ask1} onClose={() => setAsk1(null)} title={ask1 === "stop" ? "서버 끄기" : "서버 다시 켜기"}>
+      <Modal open={!!ask1} onClose={() => setAsk1(null)} title={ask1 === "stop" ? "서버 정지" : "서버 재시작"}>
         {ask1 && (
-          <div className="space-y-4">
-            <button disabled={!!busy} onClick={() => { const a = ask1; setAsk1(null); void power(a, a === "restart" ? "다시 켜는 중이에요." : "끄는 중이에요."); }} className="w-full rounded-2xl border border-line px-5 py-4 text-left transition hover:border-white/40">
-              <div className="font-bold">바로 {ask1 === "restart" ? "다시 켜기" : "끄기"}</div><div className="text-sm text-muted">지금 바로 해요.</div>
-            </button>
-            <div className="rounded-2xl border border-accent/50 bg-accent/10 p-5">
-              <div className="font-bold">1분 뒤에 {ask1 === "restart" ? "다시 켜기" : "끄기"}</div>
-              <div className="mt-3 space-y-2 text-sm">
-                {mc && <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#8b6bff]" checked={o.ingame} onChange={(e) => setO({ ...o, ingame: e.target.checked })} />게임 안에 미리 알리기</label>}
-                <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#8b6bff]" checked={o.discord} onChange={(e) => setO({ ...o, discord: e.target.checked })} />디스코드로 알리기</label>
-                {mc && <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#8b6bff]" checked={o.kick} onChange={(e) => setO({ ...o, kick: e.target.checked })} />그때 접속한 사람 내보내기 (저장한 뒤)</label>}
+          <div className="space-y-3">
+            <button disabled={!!busy} onClick={() => { const a = ask1; setAsk1(null); void power(a, a === "restart" ? "다시 켜는 중이에요." : "끄는 중이에요."); }} className="w-full rounded-2xl bg-white py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">지금 {ask1 === "restart" ? "재시작" : "정지"}</button>
+            <button disabled={!!busy} onClick={() => void later(ask1)} className="w-full rounded-2xl border border-white/20 py-4 text-base font-bold transition hover:border-white/50 disabled:opacity-40">1분 뒤 {ask1 === "restart" ? "재시작" : "정지"}</button>
+            <button type="button" onClick={() => setOpts(!opts)} aria-expanded={opts} className="mx-auto block px-3 py-1 text-sm text-muted hover:text-white">1분 뒤 알림 설정</button>
+            {opts && (
+              <div className="space-y-3 rounded-2xl bg-white/[0.04] p-4 text-sm">
+                {mc && <label className="flex items-center gap-3"><input type="checkbox" className="accent-[#8b6bff]" checked={o.ingame} onChange={(e) => setO({ ...o, ingame: e.target.checked })} />게임 채팅으로 알리기</label>}
+                <label className="flex items-center gap-3"><input type="checkbox" className="accent-[#8b6bff]" checked={o.discord} onChange={(e) => setO({ ...o, discord: e.target.checked })} />디스코드로 알리기</label>
+                {mc && <label className="flex items-center gap-3"><input type="checkbox" className="accent-[#8b6bff]" checked={o.kick} onChange={(e) => setO({ ...o, kick: e.target.checked })} />저장한 뒤 접속자 내보내기</label>}
               </div>
-              <button disabled={!!busy} onClick={() => void later(ask1)} className="mt-4 w-full rounded-full bg-white py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">1분 뒤에 {ask1 === "restart" ? "다시 켜기" : "끄기"}</button>
-            </div>
+            )}
           </div>
         )}
       </Modal>

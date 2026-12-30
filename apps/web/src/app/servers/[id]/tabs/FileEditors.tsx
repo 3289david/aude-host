@@ -52,9 +52,10 @@ export function displayName(name: string, folder: boolean, dir = "/"): { title: 
   return m ? { title: m[1]!, ext: m[2]!.slice(1).toUpperCase(), hint } : { title: name, ext: "", hint };
 }
 
-export const hasFriendly = (path: string) => /(^|\/)(server\.properties|ops\.json|whitelist\.json|banned-players\.json|banned-ips\.json|usercache\.json|eula\.txt)$/.test(path);
+export const hasFriendly = (path: string) => /^\/(server\.properties|ops\.json|whitelist\.json|banned-players\.json|banned-ips\.json|usercache\.json|eula\.txt)$/.test(path);
 
-type P = { serverId: string; path: string; content: string; canWrite: boolean; save: (content: string, msg?: string) => Promise<void> };
+/** save 는 저장됐는지 돌려준다 (안 되면 이유를 화면에 띄운다). changed 는 목록이 바뀐 뒤 파일을 다시 읽게 한다 */
+type P = { serverId: string; path: string; content: string; canWrite: boolean; canPlayers: boolean; save: (content: string, msg?: string) => Promise<boolean>; changed: () => void };
 
 export function FriendlyEditor(p: P) {
   const base = p.path.split("/").pop()!;
@@ -68,47 +69,52 @@ export function FriendlyEditor(p: P) {
 // ───────── 플레이어 목록 ─────────
 type Kind = "ops" | "whitelist" | "banned-players" | "usercache";
 type Entry = { uuid?: string; name: string; level?: number; reason?: string; created?: string };
-const ADD: Record<Kind, [string, string] | null> = { ops: ["op", "deop"], whitelist: ["whitelist add", "whitelist remove"], "banned-players": ["ban", "pardon"], usercache: null };
+const ADD: Record<Kind, [string, string] | null> = { ops: ["op", "deop"], whitelist: ["whitelistAdd", "whitelistRemove"], "banned-players": ["ban", "pardon"], usercache: null };
 const WORD: Record<Kind, string> = { ops: "관리자로 추가", whitelist: "화이트리스트에 추가", "banned-players": "차단하기", usercache: "" };
+const EMPTY: Record<Kind, string> = { ops: "관리자가 없어요.", whitelist: "등록한 플레이어가 없어요.", "banned-players": "차단한 플레이어가 없어요.", usercache: "접속한 플레이어가 없어요." };
 
 function parse(content: string): Entry[] {
   try { const v = JSON.parse(content || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.name === "string") : []; } catch { return []; }
 }
+const field = "min-w-0 rounded-2xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-accent";
+const empty = "rounded-2xl bg-white/[0.03] p-6 text-center text-sm text-muted";
 
-function PlayerList({ serverId, content, canWrite, save, kind }: P & { kind: Kind }) {
+/** 켜져 있으면 바로, 꺼져 있으면 파일에 적는다 (서버가 알아서 고른다) */
+const act = (serverId: string, action: string, player: string, reason?: string) => api<{ live: boolean; name: string }>(`/api/servers/${serverId}/mc/players`, { body: { action, player, reason: reason || undefined } });
+const when = (live: boolean) => (live ? "" : " 서버를 켜면 적용돼요.");
+
+function PlayerList({ serverId, content, canPlayers, changed, kind }: P & { kind: Kind }) {
   const [list, setList] = useState(() => parse(content));
-  const [name, setName] = useState("");
+  const [name, setName] = useState(""), [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const cmd = ADD[kind];
-  // 켜져 있으면 명령어로(서버가 바로 알아듣는다), 꺼져 있으면 파일을 고친다
-  const command = async (c: string) => { await api(`/api/servers/${serverId}/command`, { body: { command: c } }); };
+  const cmd = ADD[kind], can = canPlayers && !!cmd;
   const add = async () => {
     const n = name.trim();
     if (!/^[A-Za-z0-9_]{2,16}$/.test(n) || !cmd) return toast.err(new Error("마크 닉네임을 정확히 적어 주세요."));
     setBusy(true);
-    try { await command(`${cmd[0]} ${n}`); setList((v) => [...v, { name: n, level: kind === "ops" ? 4 : undefined }]); setName(""); toast.ok(kind === "banned-players" ? `${n} 님을 차단했어요.` : `${n} 님을 추가했어요.`); }
-    catch { toast.err(new Error("서버를 켠 뒤에 추가할 수 있어요.")); }
-    finally { setBusy(false); }
+    try {
+      const r = await act(serverId, cmd[0], n, reason.trim());
+      setList((v) => [...v.filter((x) => x.name.toLowerCase() !== r.name.toLowerCase()), { name: r.name, level: kind === "ops" ? 4 : undefined, reason: reason.trim() || undefined }]);
+      setName(""); setReason(""); changed();
+      toast.ok((kind === "banned-players" ? `${r.name} 님을 차단했어요.` : `${r.name} 님을 추가했어요.`) + when(r.live));
+    } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
   const remove = async (e: Entry) => {
     if (!cmd) return;
     setBusy(true);
-    const next = list.filter((x) => x !== e);
-    try {
-      try { await command(`${cmd[1]} ${e.name}`); } catch { await save(JSON.stringify(next, null, 2)); }
-      setList(next); toast.ok(`${e.name} 님을 뺐어요.`);
-    } catch (err) { toast.err(err); } finally { setBusy(false); }
+    try { const r = await act(serverId, cmd[1], e.name); setList((v) => v.filter((x) => x !== e)); changed(); toast.ok((kind === "banned-players" ? `${e.name} 님의 차단을 풀었어요.` : `${e.name} 님을 뺐어요.`) + when(r.live)); }
+    catch (err) { toast.err(err); } finally { setBusy(false); }
   };
   return (
     <div className="space-y-4">
-      {canWrite && cmd && (
-        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="마크 닉네임" maxLength={16}
-            className="min-w-0 flex-1 rounded-2xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-accent" />
+      {can && (
+        <form className="grid gap-2 sm:flex" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="마크 닉네임" maxLength={16} className={cx(field, "sm:flex-1")} />
+          {kind === "banned-players" && <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="이유 (안 적어도 돼요)" maxLength={100} className={cx(field, "sm:flex-1")} />}
           <button disabled={busy || name.trim().length < 2} className={cx("rounded-full px-5 py-3 text-sm font-bold disabled:opacity-40", kind === "banned-players" ? "bg-bad text-white" : "bg-white text-[#05060a]")}>{WORD[kind]}</button>
         </form>
       )}
-      {list.length === 0 ? <p className="rounded-2xl bg-white/[0.03] p-6 text-center text-sm text-muted">아직 아무도 없어요.</p> : (
+      {list.length === 0 ? <p className={empty}>{EMPTY[kind]}</p> : (
         <div className="grid gap-2 sm:grid-cols-2">
           {list.map((e) => (
             <div key={(e.uuid ?? "") + e.name} className="flex items-center gap-3 rounded-2xl border border-line px-3 py-2.5">
@@ -116,38 +122,59 @@ function PlayerList({ serverId, content, canWrite, save, kind }: P & { kind: Kin
               <img loading="lazy" src={`https://mc-heads.net/avatar/${encodeURIComponent(e.name)}/40`} alt="" className="h-10 w-10 rounded-lg bg-white/5" />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-bold">{e.name}</div>
-                <div className="truncate text-xs text-muted">{kind === "ops" ? `권한 ${e.level ?? 4}단계` : e.reason ? e.reason : kind === "usercache" ? "들어온 적 있어요" : ""}</div>
+                {(kind === "ops" || e.reason) && <div className="truncate text-xs text-muted">{kind === "ops" ? `권한 ${e.level ?? 4}단계` : e.reason}</div>}
               </div>
-              {canWrite && cmd && <RowButton icon="x" tone="bad" disabled={busy} onClick={() => void remove(e)}>빼기</RowButton>}
+              {can && <RowButton icon="x" tone="bad" disabled={busy} onClick={() => void remove(e)}>{kind === "banned-players" ? "풀기" : "빼기"}</RowButton>}
             </div>
           ))}
         </div>
       )}
-      {cmd && <p className="text-xs text-muted">서버가 켜져 있으면 바로 적용돼요.</p>}
     </div>
   );
 }
 
-function IpList({ content, canWrite, save }: P) {
-  const [list, setList] = useState<{ ip: string; reason?: string }[]>(() => { try { const v = JSON.parse(content || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } });
-  return list.length === 0 ? <p className="rounded-2xl bg-white/[0.03] p-6 text-center text-sm text-muted">차단한 주소가 없어요.</p> : (
-    <div className="space-y-2">
-      {list.map((x) => (
-        <div key={x.ip} className="flex items-center gap-3 rounded-2xl border border-line px-4 py-2.5">
-          <span className="flex-1 font-mono font-bold">{x.ip}</span><span className="text-xs text-muted">{x.reason}</span>
-          {canWrite && <RowButton icon="x" tone="bad" onClick={async () => { const next = list.filter((y) => y !== x); await save(JSON.stringify(next, null, 2), "풀었어요. 서버를 다시 켜면 적용돼요."); setList(next); }}>풀기</RowButton>}
+function IpList({ serverId, content, canPlayers, changed }: P) {
+  const [list, setList] = useState<{ ip: string; reason?: string }[]>(() => { try { const v = JSON.parse(content || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.ip === "string") : []; } catch { return []; } });
+  const [ip, setIp] = useState(""), [reason, setReason] = useState(""), [busy, setBusy] = useState(false);
+  const go = async (action: "banIp" | "pardonIp", v: string, why = "") => {
+    setBusy(true);
+    try {
+      const r = await act(serverId, action, v, why);
+      setList((l) => [...l.filter((x) => x.ip !== v), ...(action === "banIp" ? [{ ip: v, reason: why }] : [])]);
+      if (action === "banIp") { setIp(""); setReason(""); }
+      changed(); toast.ok((action === "banIp" ? `${v} 를 차단했어요.` : `${v} 차단을 풀었어요.`) + when(r.live));
+    } catch (e) { toast.err(e); } finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-4">
+      {canPlayers && (
+        <form className="grid gap-2 sm:flex" onSubmit={(e) => { e.preventDefault(); void go("banIp", ip.trim(), reason.trim()); }}>
+          <input value={ip} onChange={(e) => setIp(e.target.value)} placeholder="IP 주소 (예: 1.2.3.4)" maxLength={39} inputMode="decimal" className={cx(field, "font-mono sm:flex-1")} />
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="이유 (안 적어도 돼요)" maxLength={100} className={cx(field, "sm:flex-1")} />
+          <button disabled={busy || !/^(\d{1,3}(\.\d{1,3}){3}|[0-9a-fA-F:]{3,39})$/.test(ip.trim())} className="rounded-full bg-bad px-5 py-3 text-sm font-bold text-white disabled:opacity-40">차단하기</button>
+        </form>
+      )}
+      {list.length === 0 ? <p className={empty}>차단한 IP가 없어요.</p> : (
+        <div className="space-y-2">
+          {list.map((x) => (
+            <div key={x.ip} className="flex items-center gap-3 rounded-2xl border border-line px-4 py-2.5">
+              <span className="min-w-0 flex-1"><span className="block break-all font-mono font-bold">{x.ip}</span>{x.reason && <span className="block truncate text-xs text-muted">{x.reason}</span>}</span>
+              {canPlayers && <RowButton icon="x" tone="bad" disabled={busy} onClick={() => void go("pardonIp", x.ip)}>풀기</RowButton>}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }
 
 function Eula({ content, canWrite, save }: P) {
+  const [busy, setBusy] = useState(false);
   const on = /eula\s*=\s*true/i.test(content);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4">
       <span className={cx("font-bold", on ? "text-ok" : "text-warn")}>{on ? "약관에 동의했어요" : "아직 동의하지 않았어요"}</span>
-      {canWrite && !on && <button onClick={() => void save("eula=true\n", "동의했어요.")} className="rounded-full bg-ok px-5 py-2.5 text-sm font-bold text-[#05060a]">동의하기</button>}
+      {canWrite && !on && <button disabled={busy} onClick={async () => { setBusy(true); await save("eula=true\n", "동의했어요."); setBusy(false); }} className="rounded-full bg-ok px-5 py-2.5 text-sm font-bold text-[#05060a]">동의하기</button>}
     </div>
   );
 }
@@ -178,13 +205,16 @@ const FIELDS: { group: string; items: Field[] }[] = [
     { key: "level-seed", label: "월드 시드", hint: "새 월드를 만들 때만 적용돼요", type: "text" },
   ] },
 ];
+/** 한글은 파일에 \\uXXXX 로 적힌다: 화면에는 글자로, 저장할 때는 다시 바꾼다 */
+const unesc = (v: string) => v.replace(/\\u([0-9a-fA-F]{4})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+const esc = (v: string) => v.replace(/[^\x00-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 const KNOWN_KEYS = new Set(FIELDS.flatMap((g) => g.items.map((f) => f.key)));
 
 function Properties({ content, canWrite, save }: P) {
   const lines = useMemo(() => content.split(/\r?\n/), [content]);
-  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(lines.filter((l) => l && !l.startsWith("#") && l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])));
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(lines.filter((l) => l && !l.startsWith("#") && l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), unesc(l.slice(l.indexOf("=") + 1))])));
   const [more, setMore] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false);
   const set = (k: string, v: string) => { setVals((x) => ({ ...x, [k]: v })); setDirty(true); };
   const build = () => {
     const seen = new Set<string>();
@@ -192,9 +222,9 @@ function Properties({ content, canWrite, save }: P) {
       if (!l || l.startsWith("#") || !l.includes("=")) return l;
       const k = l.slice(0, l.indexOf("="));
       seen.add(k);
-      return `${k}=${vals[k] ?? ""}`;
+      return `${k}=${esc(vals[k] ?? "")}`;
     });
-    for (const [k, v] of Object.entries(vals)) if (!seen.has(k)) out.push(`${k}=${v}`);
+    for (const [k, v] of Object.entries(vals)) if (!seen.has(k)) out.push(`${k}=${esc(v)}`);
     return out.join("\n");
   };
   const input = "w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60";
@@ -241,7 +271,7 @@ function Properties({ content, canWrite, save }: P) {
       {canWrite && (
         <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-line bg-panel/95 py-3 backdrop-blur">
           <span className="text-xs text-muted">{dirty ? "저장하고 서버를 다시 켜면 적용돼요." : ""}</span>
-          <button disabled={!dirty} onClick={() => void save(build(), "저장했어요. 서버를 다시 켜면 적용돼요.").then(() => setDirty(false))} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] disabled:opacity-40">저장</button>
+          <button disabled={!dirty || busy} onClick={async () => { setBusy(true); if (await save(build(), "저장했어요. 서버를 다시 켜면 적용돼요.")) setDirty(false); setBusy(false); }} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] disabled:opacity-40">{busy ? "저장 중…" : "저장"}</button>
         </div>
       )}
     </div>

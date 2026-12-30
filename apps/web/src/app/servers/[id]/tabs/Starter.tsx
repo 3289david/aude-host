@@ -2,11 +2,11 @@
 // 추천 플러그인: 큰 카드로 고르기 (설치 화면과 플러그인 메뉴가 같이 쓴다)
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { Loading, useApi, cx, toast } from "@/components/ui";
+import { Loading, useApi, cx, toast, ask } from "@/components/ui";
 import { FloatArt, Blocks } from "@/components/Motion";
 import type { TabProps } from "../types";
 
-export type StarterData = { version: string | null; installed: string[]; sets: { id: string; name: string; why: string; slugs: string[] }[]; items: { slug: string; name: string; why: string; icon: string | null }[] };
+export type StarterData = { version: string | null; installed: string[]; sets: { id: string; name: string; why: string; slugs: string[] }[]; items: { slug: string; name: string; why: string; icon: string | null; /** 이것이 있어야 도는 플러그인 */ usedBy?: string[] }[] };
 export type StarterResult = { slug: string; name: string; ok: boolean; reason?: string };
 const SET_ART: Record<string, string> = { survival: "/img/landing/domain.webp", economy: "/img/order/paid.webp", build: "/img/servers/empty.webp" };
 
@@ -25,7 +25,7 @@ export function PickCard({ on, onClick, name, why, icon, badge, disabled }: { on
   );
 }
 
-export function StarterPick({ data, value, onChange }: { data: StarterData; value: string[]; onChange: (v: string[]) => void }) {
+export function StarterPick({ data, value, onChange, onRemove, busy }: { data: StarterData; value: string[]; onChange: (v: string[]) => void; /** 설치된 것을 끄면 삭제 */ onRemove?: (slug: string) => void; busy?: string | null }) {
   const have = new Set(data.installed);
   const set = data.sets.find((x) => x.slugs.length === value.length && x.slugs.every((y) => value.includes(y)));
   return (
@@ -41,8 +41,8 @@ export function StarterPick({ data, value, onChange }: { data: StarterData; valu
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         {data.items.map((x) => (
-          <PickCard key={x.slug} name={x.name} why={x.why} on={have.has(x.slug) || value.includes(x.slug)} disabled={have.has(x.slug)} badge={have.has(x.slug) ? "설치됨" : undefined}
-            onClick={() => onChange(value.includes(x.slug) ? value.filter((y) => y !== x.slug) : [...value, x.slug])}
+          <PickCard key={x.slug} name={x.name} why={x.why} on={have.has(x.slug) || value.includes(x.slug)} disabled={busy === x.slug || (have.has(x.slug) && !onRemove)} badge={busy === x.slug ? "삭제하는 중" : have.has(x.slug) ? "설치됨" : undefined}
+            onClick={() => have.has(x.slug) ? onRemove?.(x.slug) : onChange(value.includes(x.slug) ? value.filter((y) => y !== x.slug) : [...value, x.slug])}
             // eslint-disable-next-line @next/next/no-img-element
             icon={x.icon ? <img src={x.icon} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-2xl bg-white/5 object-cover" /> : <span className="h-14 w-14 shrink-0 rounded-2xl bg-white/10" />} />
         ))}
@@ -56,6 +56,7 @@ export function Starter({ s }: TabProps) {
   const d = useApi<StarterData>(`/api/servers/${s.id}/mc/starter`);
   const [pick, setPick] = useState<string[]>([]);
   const [now, setNow] = useState<string | null>(null);
+  const [gone, setGone] = useState<string | null>(null);
   const [res, setRes] = useState<StarterResult[] | null>(null);
   if (!d.data) return <Loading error={d.error} />;
   const data = d.data, todo = pick.filter((x) => !data.installed.includes(x));
@@ -70,6 +71,13 @@ export function Starter({ s }: TabProps) {
     setRes(all.filter((r, i) => all.findIndex((x) => x.slug === r.slug) === i && r.reason !== "이미 있어요"));
     await d.reload();
   };
+  const remove = async (slug: string) => {
+    const me = data.items.find((x) => x.slug === slug)!, also = data.items.filter((x) => data.installed.includes(x.slug) && me.usedBy?.includes(x.slug));
+    if (also.length && !(await ask.confirm(`${also.map((x) => x.name).join(", ")} 도 함께 삭제돼요. 계속할까요?`))) return;
+    setGone(slug);
+    try { await api(`/api/servers/${s.id}/mc/starter`, { method: "DELETE", body: { slug } }); await d.reload(); toast.ok("삭제했어요. 서버를 다시 켜면 적용돼요."); }
+    catch (e) { toast.err(e); } finally { setGone(null); }
+  };
   const restart = async () => { try { await api(`/api/servers/${s.id}/power`, { body: { action: "restart" } }); toast.ok("다시 켜는 중이에요."); setRes(null); } catch (e) { toast.err(e); } };
   return (
     <div className="space-y-5">
@@ -80,7 +88,7 @@ export function Starter({ s }: TabProps) {
           {res.some((r) => r.ok) && s.permissions.power && <button onClick={() => void restart()} className="mt-2 w-full rounded-2xl bg-ok py-4 text-lg font-bold text-[#05060a]">재시작하고 적용</button>}
         </div>
       )}
-      <StarterPick data={data} value={pick} onChange={setPick} />
+      <StarterPick data={data} value={pick} onChange={setPick} onRemove={s.permissions.plugins ? (x) => void remove(x) : undefined} busy={gone} />
       {(todo.length > 0 || now) && (
         <div className="sticky bottom-3 z-20 flex items-center justify-between gap-4 rounded-3xl border border-accent/50 bg-[#14121f] p-3 pl-6 shadow-2xl">
           {now ? <><span className="min-w-0 truncate text-base font-bold">{now} 받는 중…</span><Blocks className="mr-3" /></>

@@ -470,6 +470,13 @@
       "when": 1798462800000,
       "tag": "0066_free_ports",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798466400000,
+      "tag": "0067_mc_account_egg_names",
+      "breakpoints": true
     }
   ]
 }

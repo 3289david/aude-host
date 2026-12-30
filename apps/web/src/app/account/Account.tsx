@@ -5,10 +5,11 @@ import { api, dt } from "@/lib/api";
 import { Loading, useApi, useAction, Copy, cx, toast, Select, ask, Modal } from "@/components/ui";
 import { Fold, Folds } from "@/components/Fold";
 import { Avatar } from "@/components/Avatar";
+import { MsLogo } from "@/components/MsLogo";
 import { startRegistration } from "@simplewebauthn/browser";
 import { BackupCodes, ChangeEmail, LoginHistory, ConnectedApps } from "./Extra";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; kakao: boolean; naver: boolean; social: { kakao: boolean; naver: boolean }; enterprise: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean; marketing: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; kakao: boolean; naver: boolean; social: { kakao: boolean; naver: boolean; minecraft: boolean }; enterprise: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; mcVerified: boolean; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean; marketing: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "pay" | "links" | "dev";
@@ -411,8 +412,24 @@ function Payments() {
   );
 }
 
+/** Microsoft 로그인으로 확인한 마크 계정 */
+function McLink({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
+  const { busy, run } = useAction();
+  if (!u.mcName) return <a href="/api/auth/minecraft" className="inline-flex items-center gap-3 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a]"><MsLogo />Microsoft 계정으로 연결</a>;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img loading="lazy" decoding="async" src={`https://mc-heads.net/avatar/${u.mcName}/48`} alt="" className="h-12 w-12 rounded-xl" />
+      <div className="min-w-0 flex-1"><div className="font-bold">{u.mcName}</div><div className={cx("text-xs", u.mcVerified ? "text-ok" : "text-muted")}>{u.mcVerified ? "확인된 계정" : "확인되지 않은 이름"}</div></div>
+      <a href="/api/auth/minecraft" className={ghost}>{u.mcVerified ? "다른 계정으로" : "계정 연결"}</a>
+      <button disabled={busy === "mcx"} onClick={() => void run("mcx", async () => { await api("/api/me", { method: "PATCH", body: { mcName: null } }); await reload(); }, "연결을 끊었어요.")} className="text-xs text-muted hover:text-bad">끊기</button>
+    </div>
+  );
+}
+
 function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
-  const [mc, setMc] = useState(u.mcName ?? "");
+  const [mc, setMc] = useState(u.mcName ?? ""), [mcErr, setMcErr] = useState("");
+  useEffect(() => { setMcErr(new URLSearchParams(location.search).get("mcError") ?? ""); }, []);
   const { busy, run } = useAction();
   return (
     <div className="space-y-5">
@@ -424,13 +441,15 @@ function Links({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
         </div>
       </Box>
       <ConnectedApps />
-      <Folds><Box title="마크 닉네임" sub="디스코드 역할로 OP 를 줄 때 · 채팅 연동에서 써요.">
+      <Folds><Box title="마인크래프트 계정" sub="디스코드 역할로 OP 를 줄 때 · 채팅 연동에서 써요.">
+        {mcErr && <p className="mb-3 text-sm text-bad">{mcErr}</p>}
+        {u.social.minecraft ? <McLink u={u} reload={reload} /> :
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {/^[A-Za-z0-9_]{3,16}$/.test(mc) && <img loading="lazy" decoding="async" src={`https://mc-heads.net/avatar/${mc}/48`} alt="" className="h-12 w-12 rounded-xl" />}
           <input value={mc} onChange={(e) => setMc(e.target.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 16))} placeholder="Steve" className={input + " max-w-xs font-mono"} />
           <button disabled={busy === "mc" || mc === (u.mcName ?? "") || (mc !== "" && mc.length < 3)} onClick={() => void run("mc", async () => { await api("/api/me", { method: "PATCH", body: { mcName: mc || null } }); await reload(); }, "저장했어요.")} className={primary}>저장</button>
-        </div>
+        </div>}
       </Box></Folds>
     </div>
   );

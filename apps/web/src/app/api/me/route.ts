@@ -1,4 +1,5 @@
 import { socialOn } from "@/lib/social";
+import { minecraftOn } from "@/lib/minecraftAuth";
 import { inEnterprise } from "@aude/core/workspaces";
 import { z } from "zod";
 import { db, t, eq, and, ne, isNull, count } from "@aude/db";
@@ -14,9 +15,9 @@ export const GET = route(async () => {
     emailVerified: !!u.emailVerifiedAt, phoneVerified: !!u.phoneVerifiedAt, totpEnabled: u.totpEnabled,
     discord: u.discordId ? { id: u.discordId, username: u.discordUsername } : null,
     github: u.githubLogin ? { login: u.githubLogin } : null,
-    google: !!u.googleId, kakao: !!u.kakaoId, naver: !!u.naverId, social: { kakao: socialOn("kakao"), naver: socialOn("naver") }, enterprise: await inEnterprise(u.id),
+    google: !!u.googleId, kakao: !!u.kakaoId, naver: !!u.naverId, social: { kakao: socialOn("kakao"), naver: socialOn("naver"), minecraft: minecraftOn() }, enterprise: await inEnterprise(u.id),
     points: u.points,
-    avatar: u.avatar, oauthAvatars: u.oauthAvatars ?? {}, mcName: u.mcName,
+    avatar: u.avatar, oauthAvatars: u.oauthAvatars ?? {}, mcName: u.mcName, mcVerified: !!u.mcUuid,
     unreadMessages: unread?.n ?? 0, hasPassword: !!u.passwordHash, loginAlerts: u.loginAlerts, mailPrefs: { expiry: u.mailPrefs?.expiry !== false, support: u.mailPrefs?.support !== false, events: u.mailPrefs?.events !== false, marketing: u.mailPrefs?.marketing === true },
   };
 });
@@ -39,7 +40,7 @@ export const PATCH = route(async (req) => {
   const set: Partial<typeof t.users.$inferInsert> = {};
   if (b.name) set.name = b.name.trim();
   if (b.locale) set.locale = b.locale;
-  if (b.mcName !== undefined) set.mcName = b.mcName;
+  if (b.mcName !== undefined) { set.mcName = b.mcName; set.mcUuid = null; } // 직접 적은 이름은 확인된 계정이 아니다
   if (b.loginAlerts !== undefined) set.loginAlerts = b.loginAlerts;
   if (b.mailPrefs) set.mailPrefs = { ...(u.mailPrefs ?? {}), ...b.mailPrefs };
   if (b.avatar !== undefined) {

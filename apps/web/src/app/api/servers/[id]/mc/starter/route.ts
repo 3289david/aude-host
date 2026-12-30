@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STARTERS, STARTER_SETS, installStarters, installedStarters } from "@aude/core/mcStarter";
+import { STARTERS, STARTER_SETS, installStarters, installedStarters, removeStarter } from "@aude/core/mcStarter";
 import { gameVersionOf } from "@aude/core/mcExtras";
 import { modrinth } from "@aude/core/minecraft";
 import { logActivity } from "@aude/core/activity";
@@ -14,7 +14,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
   if (a.server.category !== "MINECRAFT") throw bad("마인크래프트 서버만 쓸 수 있어요.");
   if (!icons || Date.now() - icons.at > 86_400_000) { const v = await modrinth.icons(STARTERS.map((x) => x.slug)).catch(() => ({})); if (Object.keys(v).length) icons = { at: Date.now(), v }; }
   const [installed, version] = await Promise.all([installedStarters(a.server), gameVersionOf(a.server)]);
-  return { version, installed, sets: STARTER_SETS, items: STARTERS.filter((x) => !x.hidden).map(({ slug, name, why }) => ({ slug, name, why, icon: icons?.v[slug] ?? null })) };
+  return { version, installed, sets: STARTER_SETS, items: STARTERS.filter((x) => !x.hidden).map(({ slug, name, why }) => ({ slug, name, why, usedBy: STARTERS.filter((y) => y.needs?.includes(slug)).map((y) => y.slug), icon: icons?.v[slug] ?? null })) };
 });
 
 /** 설치 + (서버가 켜지면) 한국어 · 권한 자동 세팅 */
@@ -25,4 +25,14 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   const results = await installStarters(a.server, b.slugs, b.version);
   await logActivity({ serverId: id, userId: a.user.id, action: "plugin.install_recommended", meta: { ok: results.filter((r) => r.ok).map((r) => r.slug), failed: results.filter((r) => !r.ok).map((r) => r.slug) } });
   return { results };
+});
+
+/** 끄면 삭제 */
+export const DELETE = route<{ id: string }>(async (req, { id }) => {
+  const a = await requireServer(id, "plugins");
+  if (a.server.category !== "MINECRAFT") throw bad("마인크래프트 서버만 쓸 수 있어요.");
+  const b = await body(req, z.object({ slug: z.string().max(40) }));
+  const removed = await removeStarter(a.server, b.slug);
+  await logActivity({ serverId: id, userId: a.user.id, action: "plugin.remove_recommended", meta: { removed } });
+  return { removed };
 });

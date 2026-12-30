@@ -63,15 +63,55 @@ const ISSUES: Rule[] = [
     cause: "같은 오류로 계속 멈춰서 자동으로 다시 켜기를 멈췄어요.",
     fixes: [askAi("서버가 켜지자마자 계속 멈춰. 로그를 보고 원인을 찾아서 고쳐 줘.", "AI 로 원인 찾기"), { kind: "power", label: "다시 켜 보기", action: "start" }],
   })],
+  [/Cannot find module '(\/home\/container\/[^']+)'|can't open file '([^']+)'|Module not found "([^"]+\.[jt]s)"|Unable to access jarfile (\S+)/i, (m) => {
+    const f = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? "").split("/").pop();
+    return { id: "entry", tone: "bad", title: `시작 파일이 없어요: ${f}`, cause: "서버가 켜려는 파일이 없거나 이름이 달라요. 봇 관리의 자동 설정이 맞는 파일로 바꿔 줘요.", fixes: [{ kind: "goto", label: "자동 설정 열기", main: "bot" }, askAi(`시작 파일 ${f} 이 없다고 나와. 맞는 파일로 고쳐 줘.`)] };
+  }],
+  [/Cannot use import statement outside a module|ERR_REQUIRE_ESM|require is not defined in ES module scope/i, () => ({
+    id: "esm", tone: "bad", title: "코드 불러오는 방식이 섞여 있어요",
+    cause: "import 와 require 중 하나로 맞춰야 해요. package.json 의 type 값에 따라 쓸 수 있는 방식이 달라요.",
+    fixes: [askAi("import 와 require 방식이 맞지 않는 오류가 나. 코드에 맞게 고쳐 줘.")],
+  })],
+  [/SyntaxError: (.+)|IndentationError: (.+)|TabError: (.+)/, (m) => ({
+    id: "syntax", tone: "bad", title: m[1] ? "코드에 잘못 쓴 곳이 있어요" : "들여쓰기가 맞지 않아요",
+    cause: m[1] ? "괄호나 따옴표가 빠졌거나 오타가 있어요. 표시된 줄과 바로 윗줄을 확인해 주세요." : "파이썬은 줄 앞의 빈칸 수가 같아야 해요. 표시된 줄의 빈칸을 윗줄과 맞춰 주세요.",
+    fixes: [askAi(`코드 문법 오류가 나: ${m[1] ?? m[2] ?? m[3]}. 파일을 보고 고쳐 줘.`)],
+  })],
+  [/ReferenceError: (\w+) is not defined|NameError: name '(\w+)' is not defined/, (m) => ({
+    id: `name-${m[1] ?? m[2]}`, tone: "bad", title: `${m[1] ?? m[2]} 을(를) 찾을 수 없어요`,
+    cause: "만들지 않은 변수나 불러오지 않은 기능을 쓰고 있어요. 이름의 오타나 빠진 import 를 확인해 주세요.",
+    fixes: [askAi(`${m[1] ?? m[2]} 이 정의되지 않았다는 오류가 나. 고쳐 줘.`)],
+  })],
+  [/TypeError: Cannot read propert(?:y|ies) (?:'\w+' )?of (undefined|null)(?: \(reading '(\w+)'\))?|AttributeError: 'NoneType' object has no attribute '(\w+)'/, (m) => ({
+    id: "nullish", tone: "bad", title: `비어 있는 값에서 ${m[2] ?? m[3] ?? "내용"} 을(를) 읽으려고 했어요`,
+    cause: "값이 있을 거라고 생각한 곳이 비어 있어요. 채널이나 멤버를 찾지 못했을 때 자주 나와요.",
+    fixes: [askAi("비어 있는 값을 읽는 오류가 나. 그 줄에 값이 있는지 확인하는 코드를 넣어 줘.")],
+  })],
+  [/KeyError: '([A-Z][A-Z0-9_]+)'/, (m) => ({
+    id: `env-${m[1]}`, tone: "bad", title: `환경변수 ${m[1]} 이(가) 없어요`, cause: "코드가 읽는 값이 아직 들어 있지 않아요. 넣고 다시 켜면 돼요.",
+    fixes: [{ kind: "goto", label: "환경변수 넣기", main: "bot", sub: "env" }],
+  })],
+  [/Missing Permissions|50013/, () => ({
+    id: "perm", tone: "warn", title: "봇에게 권한이 없어요", cause: "디스코드 서버에서 봇 역할에 필요한 권한을 주거나, 봇 역할을 더 위로 올려 주세요.",
+    fixes: [{ kind: "goto", label: "초대 링크 다시 만들기", main: "bot", sub: "invite" }],
+  })],
+  [/Unknown interaction|10062/, () => ({
+    id: "interaction", tone: "warn", title: "명령어에 답하는 데 너무 오래 걸렸어요", cause: "디스코드는 3초 안에 답해야 해요. 오래 걸리는 일은 먼저 defer 로 답해 두어야 해요.",
+    fixes: [askAi("Unknown interaction 오류가 나. 오래 걸리는 명령어에 defer 를 넣어 줘.")],
+  })],
+  [/(?:connect )?ECONNREFUSED ([\d.:a-z]+)|Can't connect to (?:MySQL|local MySQL) server/i, () => ({
+    id: "conn", tone: "bad", title: "데이터베이스에 연결하지 못했어요", cause: "주소나 포트가 다르거나 데이터베이스가 꺼져 있어요.",
+    fixes: [{ kind: "goto", label: "환경변수 확인", main: "bot", sub: "env" }, askAi("데이터베이스에 연결하지 못했다는 오류가 나. 원인을 찾아 줘.")],
+  })],
   [/Cannot find module '([^']+)'/i, (m) => ({
     id: `npm-${m[1]}`, tone: "bad", title: `${m[1]} 모듈이 없어요`,
     cause: "필요한 패키지가 아직 설치되지 않았어요.",
-    fixes: [askAi(`Cannot find module '${m[1]}' 오류가 나. 패키지를 설치하고 다시 켜 줘.`, "AI 로 설치하기")],
+    fixes: [{ kind: "goto", label: "패키지 자동 추가", main: "bot" }, askAi(`Cannot find module '${m[1]}' 오류가 나. 패키지를 설치하고 다시 켜 줘.`, "AI 로 설치하기")],
   })],
   [/ModuleNotFoundError: No module named '([^']+)'/i, (m) => ({
     id: `pip-${m[1]}`, tone: "bad", title: `${m[1]} 모듈이 없어요`,
     cause: "필요한 파이썬 패키지가 아직 설치되지 않았어요.",
-    fixes: [askAi(`No module named '${m[1]}' 오류가 나. 패키지를 설치하고 다시 켜 줘.`, "AI 로 설치하기")],
+    fixes: [{ kind: "goto", label: "패키지 자동 추가", main: "bot" }, askAi(`No module named '${m[1]}' 오류가 나. 패키지를 설치하고 다시 켜 줘.`, "AI 로 설치하기")],
   })],
   [/TokenInvalid|An invalid token was provided|Improper token has been passed|LoginFailure/i, () => ({
     id: "token", tone: "bad", title: "디스코드 봇 토큰이 틀렸어요",
@@ -116,6 +156,32 @@ export function findIssue(line: string): Issue | null {
   const l = plain(line);
   for (const [re, make] of ISSUES) { const m = l.match(re); if (m) return { ...make(m), line: l.trim().slice(0, 300) }; }
   return null;
+}
+
+/** 오류가 난 내 파일과 줄 (설치한 패키지 안쪽은 뺀다) */
+const PLACE = /(?:\/home\/container\/|file:\/\/\/home\/container\/)((?!node_modules|\.local|\.venv|venv)[^\s:"'()]+\.(?:[mc]?[jt]s|py|java))(?:"?, line |:)(\d+)/;
+const inner = /node_modules|site-packages|\/\.local\//;
+export type Trouble = Issue & { place: { file: string; line: number } | null };
+
+/** 마지막으로 켠 뒤의 로그에서 오류를 모은다. 새 것이 위로, 같은 오류는 한 번만 */
+export function findTroubles(all: string[]): Trouble[] {
+  const lines = all.map(plain);
+  const from = lines.reduce((k, l, i) => (/Server marked as starting/i.test(l) ? i : k), 0);
+  const log = lines.slice(from), out = new Map<string, Trouble>();
+  const at = (i: number) => { const l = log[i]; const m = l && !inner.test(l) ? PLACE.exec(l) : null; return m ? { file: m[1]!, line: Number(m[2]) } : null; };
+  for (let i = 0; i < log.length; i++) {
+    if (/^Traceback \(most recent/.test(log[i]!.trim())) continue; // 진짜 오류는 맨 끝 줄에 있다
+    const x = findIssue(log[i]!);
+    if (!x) continue;
+    // 파이썬은 오류 위에, 노드는 오류 바로 위나 아래에 위치가 나온다
+    let place: Trouble["place"] = null;
+    for (let k = i; k >= Math.max(0, i - 14) && !place; k--) { if (k < i && /^\s+at /.test(log[k]!)) break; /* 앞 오류의 위치 */ place = at(k); if (k < i && /^Traceback/.test(log[k]!.trim())) break; }
+    for (let k = i + 1; k <= Math.min(log.length - 1, i + 12) && !place; k++) { if (findIssue(log[k]!)) break; place = at(k); }
+    const id = x.id === "error" ? `error-${x.line.slice(0, 80)}` : x.id;
+    out.delete(id);
+    out.set(id, { ...x, id, place, ...(x.id === "error" ? { title: x.line.replace(/^\s*(Uncaught )?/, "").slice(0, 120), cause: "규칙으로는 원인을 알 수 없는 오류예요. AI 설명을 눌러 보세요." } : {}) });
+  }
+  return [...out.values()].reverse().slice(0, 10);
 }
 
 export function findEvent(line: string): Event | null {

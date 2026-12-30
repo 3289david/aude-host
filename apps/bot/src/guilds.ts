@@ -143,7 +143,7 @@ export async function handleGuildCommand(i: ChatInputCommandInteraction): Promis
         if (!access || !can(access.role, "players")) { await i.reply(eph(note("화이트리스트 링크가 꺼져 있어요.", "warn"))); return true; }
         j = await joinLink(s, true);
       }
-      await i.reply(card({ title: `${s.name} 들어오기`, body: "닉네임만 넣으면 바로 화이트리스트에 등록돼요.", thumb: kindImg(s.category), buttons: [linkBtn("등록하기", linkUrl(j.token))] }));
+      await i.reply(card({ title: `${s.name} 들어오기`, body: "링크를 열면 바로 화이트리스트에 등록할 수 있어요.", thumb: kindImg(s.category), buttons: [linkBtn("등록하기", linkUrl(j.token))] }));
       return true;
     }
   }

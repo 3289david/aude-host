@@ -11,7 +11,7 @@ export class PteroError extends Error {
 
 type Json = Record<string, unknown>;
 
-async function call<T>(kind: "application" | "client", method: string, path: string, body?: unknown, raw = false): Promise<T> {
+async function call<T>(kind: "application" | "client", method: string, path: string, body?: unknown, raw = false, asText = false): Promise<T> {
   const base = env("PTERO_URL").replace(/\/$/, "");
   const key = kind === "application" ? env("PTERO_APP_KEY") : env("PTERO_CLIENT_KEY");
   const res = await fetch(`${base}/api/${kind}${path}`, {
@@ -26,6 +26,8 @@ async function call<T>(kind: "application" | "client", method: string, path: str
   });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
+  // 파일 내용은 글자 그대로 (.json 파일이 데이터로 바뀌면 화면이 비고 저장도 안 된다)
+  if (asText && res.ok) return text as T;
   let parsed: unknown = text;
   try { parsed = text ? JSON.parse(text) : undefined; } catch { /* plain text */ }
   if (!res.ok) {
@@ -179,7 +181,7 @@ export const pteroClient = {
   // 파일
   listFiles: async (ident: string, dir: string) =>
     (await client<List<FileObject>>("GET", `/servers/${ident}/files/list?directory=${enc(dir)}`)).data.map((d) => d.attributes),
-  readFile: (ident: string, file: string) => call<string>("client", "GET", `/servers/${ident}/files/contents?file=${enc(file)}`),
+  readFile: (ident: string, file: string) => call<string>("client", "GET", `/servers/${ident}/files/contents?file=${enc(file)}`, undefined, false, true),
   writeFile: (ident: string, file: string, content: string) => call<void>("client", "POST", `/servers/${ident}/files/write?file=${enc(file)}`, content, true),
   downloadUrl: async (ident: string, file: string) => (await client<Attr<{ url: string }>>("GET", `/servers/${ident}/files/download?file=${enc(file)}`)).attributes.url,
   uploadUrl: async (ident: string) => (await client<Attr<{ url: string }>>("GET", `/servers/${ident}/files/upload`)).attributes.url,

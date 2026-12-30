@@ -44,7 +44,14 @@ function describe(c: Sch["cron"]): string | null {
 function taskLabel(t: { action: string; payload: string }) {
   if (t.action === "backup") return "백업";
   if (t.action === "power") return ({ restart: "재시작", start: "켜기", stop: "끄기", kill: "강제 종료" } as Record<string, string>)[t.payload] ?? t.payload;
-  return `명령어 ${t.payload}`;
+  return t.payload;
+}
+/** 여러 단계를 한마디로: "재시작 · 1분 전 알림" */
+function summary(tasks: { action: string; payload: string }[]) {
+  const main = tasks.filter((t) => t.action !== "command").map(taskLabel), cmds = tasks.filter((t) => t.action === "command").map((t) => t.payload);
+  if (!main.length) return cmds.length > 1 ? `명령어 ${cmds.length}개` : cmds[0] ?? "";
+  if (cmds.some((c) => /^say /.test(c))) main.push("1분 전 알림");
+  return main.join(" · ");
 }
 
 const chip = (on: boolean) => cx("rounded-full border px-4 py-2 text-sm transition", on ? "border-accent bg-accent/15 text-white ring-2 ring-accent/30" : "border-line text-muted hover:border-white/30 hover:text-white");
@@ -138,7 +145,7 @@ export function Schedules({ s }: TabProps) {
             return (
               <div key={sc.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white/[0.02] px-5 py-4">
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold">{describe(sc.cron) ?? sc.name}{tasks.length > 0 && <span className="text-muted"> · {tasks.map(taskLabel).join(" → ")}</span>}{!sc.is_active && <span className="ml-2 text-xs text-warn">꺼짐</span>}</div>
+                  <div className="font-semibold">{describe(sc.cron) ?? sc.name}{tasks.length > 0 && <span className="text-muted"> · {summary(tasks)}</span>}{!sc.is_active && <span className="ml-2 text-xs text-warn">꺼짐</span>}</div>
                   <div className="mt-0.5 text-xs text-muted">다음 {dt(sc.next_run_at)}</div>
                 </div>
                 <button onClick={() => void run("x", () => api(`/api/servers/${s.id}/schedules/${sc.id}`, { method: "POST" }), "실행했어요.")} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-white/30 hover:text-white">지금 실행</button>

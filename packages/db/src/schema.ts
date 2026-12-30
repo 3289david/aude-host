@@ -57,6 +57,8 @@ export const users = pgTable("users", {
   discordNotify: boolean("discord_notify").notNull().default(true),
   /** 마크 닉네임 (디스코드 관리자 → OP 동기화, 채팅 연동 이름) */
   mcName: text("mc_name"),
+  /** 마이크로소프트 로그인으로 확인한 마크 계정 (직접 적은 이름이면 비어 있다) */
+  mcUuid: text("mc_uuid"),
   githubId: text("github_id").unique(),
   googleId: text("google_id").unique(),
   kakaoId: text("kakao_id"),
@@ -275,6 +277,8 @@ export type ServerFeatures = {
   aiAuto?: boolean;
   /** Audefend: 게임 서버(Paper)가 PROXY protocol 을 받게 설정됨 → 게이트웨이 mc-shield 가 진짜 접속자 IP 를 붙여 보낸다 */
   proxyProtocol?: boolean;
+  /** 관리형 MySQL 서버의 접속 계정 (비밀번호는 암호화) */
+  dbAccess?: { user: string; database: string; pass: string };
   /** 서버 둘러보기(/showcase)에 올리기: 소개 · 태그 */
   showcase?: { on: boolean; description: string; tags: string[]; at: string };
 };

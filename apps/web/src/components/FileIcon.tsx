@@ -18,6 +18,60 @@ const FOLDERS: Record<string, Kind> = {
   ".git": { color: "#f97316", mark: <><circle cx="11" cy="13" r="1.3" /><circle cx="11" cy="19" r="1.3" /><circle cx="16" cy="15" r="1.3" /><path d="M11 14.3v3.4M11 16.5c2.5 0 4-.2 5-1.5" fill="none" strokeWidth="1.2" stroke="currentColor" /></> },
 };
 
+/** 하위 폴더: 색과 24칸 선 그림 (폴더 안쪽에 작게) */
+const SUB: [RegExp, string, string][] = [
+  [/^region$/i, "#22c55e", "M3 19 9 8l4 7 2.5-4L21 19z"],
+  [/^(DIM-1|the_nether)$/i, "#ef4444", "M12 3c4 4 6 6.5 6 10a6 6 0 0 1-12 0c0-2 1-3.5 2.5-5 .3 2 1.5 3 2.5 3 .5-3-.5-5 1-8z"],
+  [/^(DIM1|the_end)$/i, "#a855f7", "M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"],
+  [/^playerdata$/i, "#38bdf8", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"],
+  [/^entities$/i, "#f97316", "M5 5h14v14H5zM9 10h.01M15 10h.01M9 15h6"],
+  [/^stats$/i, "#0ea5e9", "M5 20V12M12 20V5M19 20v-6"],
+  [/^advancements$/i, "#eab308", "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v6M8 20h8"],
+  [/^poi$/i, "#14b8a6", "M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
+  [/^data$/i, "#64748b", "M4 6c0-2 16-2 16 0v12c0 2-16 2-16 0zM4 6c0 2 16 2 16 0M4 12c0 2 16 2 16 0"],
+  [/^dimensions$/i, "#a855f7", "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"],
+  [/^datapacks$/i, "#22c55e", "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"],
+  [/^(resourcepacks|textures|images?|img|assets)$/i, "#ec4899", "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"],
+  [/^crash-reports$/i, "#ef4444", "M12 3 2 20h20zM12 10v4M12 17h.01"],
+  [/^(versions|bundler)$/i, "#475569", "M4 8l8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4"],
+  [/^\.?paper(-remapped)?$/i, "#475569", "M3 11 21 3l-6 18-4-7z"],
+  [/^\.fabric$/i, "#b45309", "M4 8h16M4 12h16M4 16h16M8 4v16M12 4v16M16 4v16"],
+  [/^(update|updates)$/i, "#0ea5e9", "M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"],
+  [/^(public|www|static|web)$/i, "#3b82f6", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"],
+  [/^(dist|build|out|target|\.next)$/i, "#a855f7", "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"],
+  [/^(venv|\.venv|__pycache__|\.local|site-packages)$/i, "#3b82f6", "M8 8V5h8v6H8v6h8v3M12 8H5v6M19 11v5h-7"],
+  [/^(\.npm|\.cache|\.bun|tmp|temp)$/i, "#475569", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"],
+  [/^(commands|cmds|cogs|handlers)$/i, "#5865f2", "m5 8 4 4-4 4M12 17h7"],
+  [/^events$/i, "#eab308", "M13 3 5 14h6l-1 7 8-11h-6z"],
+  [/^(database|db|sql|storage)$/i, "#14b8a6", "M4 6c0-2 16-2 16 0v12c0 2-16 2-16 0zM4 6c0 2 16 2 16 0M4 12c0 2 16 2 16 0"],
+  [/^(lang|languages?|locales?|messages)$/i, "#ec4899", "M4 5h16v11H9l-5 4z"],
+  [/^(sounds?|music|audio)$/i, "#ec4899", "M9 18V5l10-2v13M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"],
+  [/^(schematics|structures|generated)$/i, "#22c55e", "M4 20V9l8-5 8 5v11zM10 20v-6h4v6"],
+  [/^(userdata|users|players)$/i, "#38bdf8", "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.5M17.5 14a6 6 0 0 1 3.5 5"],
+  [/^(scripts?|bin)$/i, "#22c55e", "m5 8 4 4-4 4M12 17h7"],
+  [/^aude-setup$/i, "#8b6bff", "M12 20V9m0 0 4 4m-4-4-4 4M5 5h14"],
+  // 플러그인 폴더
+  [/^Essentials(X)?$/i, "#f59e0b", "M12 3l2.700 5.600 6.300.9-4.5 4.300 1 6.200-5.5-3-5.5 3 1-6.200L3 9.5l6.300-.9z"],
+  [/^LuckPerms$/i, "#22c55e", "M7.5 16a4 4 0 1 1 3.800-5.200H21v3h-2v2h-2.5v-2h-5.200A4 4 0 0 1 7.5 16z"],
+  [/^(BlueMap|dynmap|squaremap|Pl3xMap)$/i, "#0ea5e9", "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"],
+  [/^(voicechat|simple-voice-chat|PlasmoVoice)$/i, "#ec4899", "M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4"],
+  [/^(Geyser(-Spigot|-Fabric)?|floodgate|ViaVersion|ViaBackwards|ViaRewind)$/i, "#14b8a6", "M8 3h8v18H8zM11 18h2"],
+  [/^(CoreProtect|WorldGuard|GriefPrevention|Lands|Towny)$/i, "#ef4444", "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"],
+  [/^(WorldEdit|FastAsyncWorldEdit)$/i, "#f97316", "M4 20 14 10M12 4c4 0 7 2 8 8-3-2-5-2-7-1z"],
+  [/^(Vault|ShopGUIPlus|QuickShop.*|.*Shop.*|.*Economy.*)$/i, "#eab308", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 9l2 6 2-5 2 5 2-6"],
+  [/^(Citizens|MythicMobs|ZNPCs?.*|FancyNpcs)$/i, "#f97316", "M5 5h14v14H5zM9 10h.01M15 10h.01M9 15h6"],
+  [/^(spark|bStats|Chunky)$/i, "#eab308", "M13 3 5 14h6l-1 7 8-11h-6z"],
+  [/^DiscordSRV$/i, "#5865f2", "M4 5h16v11H9l-5 4zM9 10h.01M15 10h.01"],
+];
+const PLUG = "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4";
+const subOf = (name: string, dir: string): [string, string] | null => {
+  const m = SUB.find(([re]) => re.test(name));
+  if (m) return [m[1], m[2]];
+  if (/^\/plugins$/i.test(dir)) return ["#8b6bff", PLUG];
+  if (/^\/(mods|config)$/i.test(dir)) return ["#0ea5e9", "M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M16 5v4M10 10v4M18 15v4"];
+  return null;
+};
+
 /** 파일 종류: 확장자 → 색 · 짧은 글자 */
 const FILES: [RegExp, string, string][] = [
   [/\.jar$/i, "#f59e0b", "JAR"],
@@ -51,14 +105,16 @@ function fileKind(name: string): [string, string] {
 }
 
 /** 폴더 아이콘 */
-export function FolderIcon({ name = "", size = 28, open = false }: { name?: string; size?: number; open?: boolean }) {
-  const k = FOLDERS[name.toLowerCase()] ?? FOLDERS[name.toLowerCase().replace(/^world.*nether.*/, "world_nether")];
-  const color = k?.color ?? "#e2b33a";
+export function FolderIcon({ name = "", size = 28, open = false, dir = "/" }: { name?: string; size?: number; open?: boolean; dir?: string }) {
+  const k = FOLDERS[name.toLowerCase()] ?? FOLDERS[name.toLowerCase().replace(/^.+_nether$/, "world_nether").replace(/^.+_the_end$/, "world_the_end")];
+  const sub = k ? null : subOf(name, dir);
+  const color = k?.color ?? sub?.[0] ?? "#e2b33a";
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden className="shrink-0">
       <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h5.2l2.3 2.5h9.5A2.5 2.5 0 0 1 25 10v1H3z" fill={color} opacity=".75" />
       <path d={open ? "M2.2 11.5A1.5 1.5 0 0 1 3.7 10h21.6a1.4 1.4 0 0 1 1.4 1.7l-1.9 10A2.5 2.5 0 0 1 22.3 24H5.5A2.5 2.5 0 0 1 3 21.6z" : "M3 10h22v11.5A2.5 2.5 0 0 1 22.5 24h-17A2.5 2.5 0 0 1 3 21.5z"} fill={color} />
       {k && <g fill="rgba(0,0,0,.42)" color="rgba(0,0,0,.42)">{k.mark}</g>}
+      {sub && <path d={sub[1]} transform="translate(8.8 11.8) scale(.43)" fill="none" stroke="rgba(0,0,0,.5)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
   );
 }
@@ -87,6 +143,23 @@ const MEANING: [RegExp, string, string][] = [
   [/^latest\.log$/i, "#94a3b8", "M6 4h12v16H6zM9 9h6M9 12h6M9 15h4"],
   // 환경변수: 열쇠
   [/^\.env(\..+)?$/i, "#eab308", "M7.5 16a4 4 0 1 1 3.8-5.2H21v3h-2v2h-2.5v-2h-5.2A4 4 0 0 1 7.5 16zM7.5 12h.01"],
+  // 플러그인 안쪽 설정: 톱니 달린 문서
+  [/^(config|settings|options)\.(ya?ml|json5?|toml|conf)$/i, "#a78bfa", "M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M16 5v4M10 10v4M18 15v4"],
+  // 문구 · 언어 파일: 말풍선
+  [/^(messages?|lang(uage)?|locale|ko|ko_kr|en|en_us)([_-].*)?\.(ya?ml|json|properties)$/i, "#ec4899", "M4 5h16v11H9l-5 4zM8 9h8M8 12h5"],
+  // 월드 정보 · 사용 중 표시
+  [/^level\.dat(_old)?$/i, "#22c55e", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"],
+  [/^(session\.lock|uid\.dat)$/i, "#64748b", "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"],
+  [/^r\.-?\d+\.-?\d+\.mca$/i, "#22c55e", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
+  // 플레이어 데이터 (UUID.dat · .json)
+  [/^[0-9a-f]{8}-[0-9a-f-]{27}\.(dat|dat_old|json|ya?ml)$/i, "#38bdf8", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"],
+  // 봇 · 앱: 패키지 목록, 실행 코드
+  [/^(package\.json|requirements\.txt|pyproject\.toml|Pipfile|pom\.xml|build\.gradle(\.kts)?)$/i, "#16a34a", "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"],
+  [/^(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|poetry\.lock|Pipfile\.lock)$/i, "#64748b", "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"],
+  [/^(index|main|bot|app|server|start)\.(js|mjs|cjs|ts|py|java|jar)$/i, "#5865f2", "M8 5v14l11-7z"],
+  [/^tsconfig(\..+)?\.json$/i, "#3b82f6", "M4 4h16v16H4zM8 10h5M10.5 10v6M17 10.5c-2-1-3 1.5-1 2.5s1 3.5-1.5 2.5"],
+  [/^(README|LICENSE)(\..+)?$/i, "#94a3b8", "M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14"],
+  [/^\.gitignore$/i, "#f97316", "M6 4v10M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8c0 5-12 3-12 8"],
 ];
 export function hasMeaning(name: string) { return MEANING.some(([re]) => re.test(name)); }
 
@@ -111,8 +184,8 @@ export function FileIcon({ name, size = 28 }: { name: string; size?: number }) {
 }
 
 /** 파일이든 폴더든 이름으로 */
-export function EntryIcon({ name, folder, size }: { name: string; folder: boolean; size?: number }) {
-  return folder ? <FolderIcon name={name} size={size} /> : <FileIcon name={name} size={size} />;
+export function EntryIcon({ name, folder, size, dir }: { name: string; folder: boolean; size?: number; /** 이 항목이 들어 있는 폴더 */ dir?: string }) {
+  return folder ? <FolderIcon name={name} size={size} dir={dir} /> : <FileIcon name={name} size={size} />;
 }
 
 /** 작은 동작 아이콘 (버튼 안) */

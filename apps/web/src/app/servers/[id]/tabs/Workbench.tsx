@@ -13,7 +13,7 @@ type Msg =
   | { role: "assistant"; content: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] }
   | { role: "tool"; tool_call_id: string; content: string };
 type Action = { id: string; chatId: string | null; tool: string; label?: string; input: unknown; risk: string; status: string };
-type Usage = { pct: number; resetAt: string | null; windowHours: number; /** AI 를 쓸 준비가 됐는지 */ ready?: boolean };
+type Usage = { pct: number; resetAt: string | null; windowHours: number; paid?: boolean; /** AI 를 쓸 준비가 됐는지 */ ready?: boolean };
 type Chat = { messages: Msg[]; running: boolean; error: string | null; labels: Record<string, string> };
 /** 승인한 뒤 이어서 하게 할 때 보내는 말 (@aude/core/ai 의 RESUME_MESSAGE 와 같다) */
 const RESUME = "[승인 결과] 방금 승인한 작업의 결과를 확인하고 남은 일을 이어서 해 주세요.";
@@ -214,6 +214,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
                     </div>
                   )}
                   {u && <div className="flex gap-3"><span className="w-12 shrink-0">초기화</span><span className="min-w-0">{full && resetAt ? `${resetAt}에 다시 쓸 수 있어요` : `${u.windowHours}시간 단위`}</span></div>}
+                  {u && u.paid === false && <div className="flex gap-3"><span className="w-12 shrink-0">한도</span><span className="min-w-0">무료 · <a href="/order?mode=pool" className="text-accent hover:underline">유료 서버는 3배</a></span></div>}
                 </div>
                 {notReady && <div className="text-warn">! AI 가 아직 연결되지 않았어요. 연결되면 바로 쓸 수 있어요.</div>}
               </div>

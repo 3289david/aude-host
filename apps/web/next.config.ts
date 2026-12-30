@@ -6,7 +6,7 @@ const lanIps = Object.values(networkInterfaces()).flat().filter((i) => i && i.fa
 
 const config: NextConfig = {
   transpilePackages: ["@aude/core", "@aude/db"],
-  serverExternalPackages: ["postgres", "ws", "nodemailer"],
+  serverExternalPackages: ["postgres", "mysql2", "ws", "nodemailer"],
   poweredByHeader: false,
   // 메일 첨부 파일(20MB)이 proxy.ts 를 지나며 잘리지 않게
   experimental: { proxyClientMaxBodySize: "26mb" },

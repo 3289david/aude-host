@@ -4,17 +4,17 @@ import { api } from "@/lib/api";
 import { Loading, useAction, cx } from "@/components/ui";
 import type { TabProps } from "../types";
 
-type Row = { k: string; v: string; show?: boolean };
+type Row = { k: string; v: string; show?: boolean; /** 코드에서 찾은 이름. 값을 넣기 전에는 저장하지 않는다 */ ghost?: boolean };
 const FILE = "/.env";
 const KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const secret = (k: string) => /TOKEN|SECRET|PASSWORD|KEY/i.test(k);
 
 const parse = (t: string): Row[] => t.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && l.includes("="))
   .map((l) => { const i = l.indexOf("="); return { k: l.slice(0, i).trim(), v: l.slice(i + 1).trim().replace(/^"(.*)"$/, "$1") }; });
-const dump = (rows: Row[]) => rows.filter((r) => r.k.trim()).map((r) => `${r.k.trim()}=${/[\s#"']/.test(r.v) ? JSON.stringify(r.v) : r.v}`).join("\n") + "\n";
+const dump = (rows: Row[]) => rows.filter((r) => r.k.trim() && !(r.ghost && !r.v)).map((r) => `${r.k.trim()}=${/[\s#"']/.test(r.v) ? JSON.stringify(r.v) : r.v}`).join("\n") + "\n";
 
 /** 이 서버의 환경변수 (서버마다 하나, 서버 폴더의 .env 파일) */
-export function Env({ s }: TabProps) {
+export function Env({ s, uses = [] }: TabProps & { /** 코드에서 읽는 이름: 아직 없으면 빈 줄로 미리 넣어 준다 */ uses?: { name: string; optional: boolean; file: string }[] }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [saved, setSaved] = useState("");
   const [bulk, setBulk] = useState(false);
@@ -22,12 +22,14 @@ export function Env({ s }: TabProps) {
   const { busy, run } = useAction();
   const canWrite = s.permissions["files.write"];
 
+  const withUses = (p: Row[]): Row[] => { const all = [...p, ...uses.filter((u) => !p.some((r) => r.k === u.name)).map((u) => ({ k: u.name, v: "", ghost: true }))]; return all.length ? all : [{ k: "", v: "" }]; };
   useEffect(() => {
     api<{ content: string }>(`/api/servers/${s.id}/files/content?file=${encodeURIComponent(FILE)}`)
-      .then((r) => { const p = parse(r.content); setRows(p.length ? p : [{ k: "", v: "" }]); setSaved(dump(p)); })
-      .catch(() => { setRows([{ k: "", v: "" }]); setSaved(dump([])); });
+      .then((r) => { const p = parse(r.content); setRows(withUses(p)); setSaved(dump(p)); })
+      .catch(() => { setRows(withUses([])); setSaved(dump([])); });
   }, [s.id]);
 
+  const hint = (k: string) => { const u = uses.find((x) => x.name === k); return u ? (u.optional ? "값 (비워도 돼요)" : `${u.file} 에서 써요`) : "값"; };
   if (!rows) return <Loading />;
   const bad = rows.filter((r) => r.k.trim() && !KEY.test(r.k.trim()));
   const dupe = rows.map((r) => r.k.trim()).filter((k, i, a) => k && a.indexOf(k) !== i);
@@ -45,8 +47,7 @@ export function Env({ s }: TabProps) {
     <div className="rounded-3xl border border-line bg-white/[0.02] p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">환경변수</h2>
-          <p className="mt-1 text-sm text-muted">토큰 · 비밀번호는 여기에. <span className="font-mono">.env</span> 로 저장돼요.</p>
+          <p className="py-2 text-sm text-muted">넣은 값은 <span className="font-mono">.env</span> 파일에 저장돼요.</p>
         </div>
         <button onClick={() => { if (!bulk) setText(dump(rows)); else setRows(parse(text).length ? parse(text) : [{ k: "", v: "" }]); setBulk(!bulk); }} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-white/30 hover:text-white">
           {bulk ? "한 줄씩 보기" : ".env 붙여넣기"}
@@ -59,11 +60,11 @@ export function Env({ s }: TabProps) {
       ) : (
         <div className="mt-5 space-y-2">
           {rows.map((r, i) => (
-            <div key={i} className="grid grid-cols-[1fr_1.4fr_auto] gap-2">
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
               <input value={r.k} disabled={!canWrite} onChange={(e) => set(i, { k: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_") })} placeholder="이름 (예: DISCORD_TOKEN)" spellCheck={false}
                 className={cx("rounded-2xl border bg-white/[0.03] px-4 py-3 font-mono text-sm outline-none focus:border-accent", bad.includes(r) || dupe.includes(r.k.trim()) ? "border-bad" : "border-line")} />
-              <div className="relative">
-                <input value={r.v} disabled={!canWrite} type={secret(r.k) && !r.show ? "password" : "text"} onChange={(e) => set(i, { v: e.target.value })} placeholder="값" spellCheck={false}
+              <div className="relative order-3 col-span-2 sm:order-none sm:col-span-1">
+                <input value={r.v} disabled={!canWrite} type={secret(r.k) && !r.show ? "password" : "text"} onChange={(e) => set(i, { v: e.target.value })} placeholder={hint(r.k)} spellCheck={false}
                   className="w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 pr-14 font-mono text-sm outline-none focus:border-accent" />
                 {secret(r.k) && r.v && <button onClick={() => set(i, { show: !r.show })} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted hover:text-white">{r.show ? "숨기기" : "보기"}</button>}
               </div>

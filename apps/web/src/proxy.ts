@@ -61,7 +61,7 @@ const products = (): Product[] => [
   { id: "business", url: () => process.env.BUSINESS_DASH_URL, own: WS, more: /^\/(servers|domains)\/[^/]+/, start: "/workspaces", only: true },
 ];
 /** 소셜 로그인은 쿠키를 심은 주소로 돌아와야 해서 늘 accounts 에서 한다 */
-const SOCIAL = /^\/api\/auth\/(discord|google|github|kakao|naver|sso\/callback|sso\/saml)(\/|$)/;
+const SOCIAL = /^\/api\/auth\/(discord|google|github|kakao|naver|minecraft|sso\/callback|sso\/saml)(\/|$)/;
 
 export function proxy(req: NextRequest) {
   const full = (req.headers.get("host") ?? "").toLowerCase();

@@ -84,7 +84,7 @@ export const GLOBAL_COMMANDS = [
   serverOpt(new SlashCommandBuilder().setName("op역할").setDescription("관리자: 이 역할이 있는 사람만 마크 OP").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild))
     .addRoleOption((o) => o.setName("역할").setDescription("OP 를 줄 역할 (안 고르면 끄기)")),
   new SlashCommandBuilder().setName("닉네임").setDescription("내 마크 닉네임 정하기 (OP · 채팅 연동용)").addStringOption((o) => o.setName("이름").setDescription("마인크래프트 닉네임").setRequired(true).setMaxLength(16)),
-  serverOpt(new SlashCommandBuilder().setName("화이트리스트링크").setDescription("닉네임만 넣으면 등록되는 링크")),
+  serverOpt(new SlashCommandBuilder().setName("화이트리스트링크").setDescription("화이트리스트에 등록하는 링크")),
   serverOpt(new SlashCommandBuilder().setName("지도").setDescription("실시간 월드 지도 링크")),
 ];
 
