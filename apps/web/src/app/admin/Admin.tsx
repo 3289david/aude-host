@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { cx, useApi } from "@/components/ui";
+import { cx, useApi, Select } from "@/components/ui";
+import { AdminSearch, QuickActions, SwitchBoard } from "./Tools";
 import { Resource, type FieldDef } from "./Resource";
 import { AdminDashboard } from "./AdminDashboard";
 import { Domains } from "./Domains";
@@ -32,13 +33,13 @@ const F: Record<string, FieldDef[]> = {
 };
 
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
-  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "business", label: "기업 · 로그인" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }] },
-  { group: "고객 관리", items: [{ id: "users", label: "회원" }, { id: "tickets", label: "고객지원" }, { id: "mails", label: "받은 메일" }, { id: "broadcasts", label: "안내 보내기" }, { id: "announcements", label: "공지 배너" }] },
+  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "broadcasts", label: "공지 보내기" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "business", label: "기업 · 로그인" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }] },
+  { group: "고객 관리", items: [{ id: "users", label: "회원" }, { id: "tickets", label: "고객지원" }, { id: "mails", label: "받은 메일" }, { id: "announcements", label: "사이트 배너" }] },
   { group: "인프라", items: [{ id: "shield", label: "Audefend" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "ipv6", label: "IPv6" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }, { id: "domains", label: "도메인" }, { id: "backups", label: "백업" }] },
   { group: "결제", items: [{ id: "taxDocs", label: "세금 증빙" }, { id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
   { group: "콘텐츠", items: [{ id: "reviews", label: "후기 · 홍보" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
-  { group: "설정", items: [{ id: "discordConfig", label: "디스코드 설정" }, { id: "linktreeLinks", label: "링크트리" }, { id: "siteSettings", label: "사이트 설정 · 약관" }, { id: "adminRoles", label: "관리자 권한" }, { id: "logs", label: "로그" }] },
+  { group: "설정", items: [{ id: "switches", label: "기능 켜고 끄기" }, { id: "discordConfig", label: "디스코드 설정" }, { id: "linktreeLinks", label: "링크트리" }, { id: "siteSettings", label: "사이트 설정 · 약관" }, { id: "adminRoles", label: "관리자 권한" }, { id: "logs", label: "로그" }] },
 ];
 const LABEL = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.id, i.label])));
 
@@ -56,10 +57,13 @@ export function Admin() {
     return () => window.removeEventListener("hashchange", read);
   }, []);
   // 메뉴를 옮길 때마다 처리 대기 수를 새로 (방금 처리한 건 숫자에서 빠지게)
-  const setSec = (id: string) => { setSecState(id); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); void stats.reload(); };
+  const [start, setStart] = useState<string>(), [find, setFind] = useState("");
+  const setSec = (id: string, begin?: string, q = "") => { setStart(begin); setFind(q); setSecState(id); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); void stats.reload(); };
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[200px_1fr]">
-      <aside className="no-bar flex gap-1 overflow-x-auto lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:space-y-5 lg:self-start lg:overflow-y-auto lg:pb-6">
+      {/* 휴대폰: 메뉴가 많아서 목록에서 고른다 */}
+      <div className="lg:hidden"><Select value={sec} onChange={(e) => setSec(e.target.value)} aria-label="관리자 메뉴" className="!px-5 !py-3.5 !text-base font-bold">{NAV.flatMap((g) => g.items.map((i) => { const n = QUEUE[i.id] ? stats.data?.queues[QUEUE[i.id]!] ?? 0 : 0; return <option key={i.id} value={i.id}>{`${i.label}${n ? ` (${n})` : ""}`}</option>; }))}</Select></div>
+      <aside className="no-bar hidden gap-1 overflow-x-auto lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:space-y-5 lg:self-start lg:overflow-y-auto lg:pb-6">
         {NAV.map((g) => (
           <div key={g.group} className="flex gap-1 lg:block lg:space-y-0.5">
             <div className="hidden px-4 pb-1 text-xs font-semibold text-muted/70 lg:block">{g.group}</div>
@@ -74,18 +78,21 @@ export function Admin() {
           </div>
         ))}
       </aside>
-      <div key={sec} className="sub-in min-w-0 space-y-5">
-        {sec === "stats" && <><AdminDashboard go={setSec} /><MailTest /></>}
-        {sec === "orders" && <Orders />}
+      <div className="min-w-0 space-y-5">
+      <AdminSearch open={(s, q) => setSec(s, undefined, q)} />
+      <div key={`${sec}${find}`} className="sub-in min-w-0 space-y-5">
+        {sec === "stats" && <><QuickActions go={setSec} /><AdminDashboard go={setSec} /><MailTest /></>}
+        {sec === "orders" && <Orders find={find} />}
         {sec === "crypto" && <CryptoReview />}
         {sec === "preorders" && <Preorders />}
-        {sec === "servers" && <Servers />}
-        {sec === "users" && <Users />}
+        {sec === "servers" && <Servers find={find} />}
+        {sec === "users" && <Users find={find} />}
         {sec === "business" && <Business />}
         {sec === "grants" && <Grants />}
         {sec === "tickets" && <Tickets />}
         {sec === "mails" && <Inbox />}
-        {sec === "broadcasts" && <Broadcasts />}
+        {sec === "broadcasts" && <Broadcasts start={start} />}
+        {sec === "switches" && <SwitchBoard />}
         {sec === "storage" && <StorageRequests />}
         {sec === "taxDocs" && <TaxDocs />}
         {sec === "reviews" && <><PromoSettings /><Reviews /></>}
@@ -97,6 +104,7 @@ export function Admin() {
         {sec === "ipv6" && <Ipv6 />}
         {sec === "backups" && <Backups />}
         {F[sec] && !["nodes", "eggs"].includes(sec) && <Resource key={sec} res={sec} title={LABEL[sec]!} fields={F[sec]!} columns={sec === "plans" ? ["name", "category", "memoryMb", "diskMb", "cpuPercent", "priceKrw", "isFree", "active"] : undefined} pk={sec === "discordConfig" || sec === "siteSettings" ? "key" : "id"} />}
+      </div>
       </div>
     </div>
   );

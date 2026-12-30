@@ -1644,7 +1644,8 @@ export const ddnsHosts = pgTable("ddns_hosts", {
 }, (tb) => [index("ddns_hosts_zone").on(tb.zoneId)]);
 
 /** 관리자가 보내는 안내 (알림함 · 이메일 · 문자 · 디스코드 공지 · 사이트 배너). 사람마다 가는 것은 워커가 조금씩 나눠 보낸다 */
-export type BroadcastAudience = { kind: "all" | "servers" | "paid" | "emails"; emails?: string[] };
+export type BroadcastAudience = { kind: "all" | "servers" | "paid" | "emails"; emails?: string[]; /** servers 일 때: 이 노드 · 이 종류의 서버가 있는 회원만 */ nodeId?: string; category?: string };
+export type BroadcastBanner = { level: "info" | "warning" | "danger"; days: number };
 export type BroadcastChannel = "inbox" | "email" | "sms" | "discord" | "banner";
 export const broadcasts = pgTable("broadcasts", {
   id: id(), createdBy: text("created_by"), title: text("title").notNull(), body: text("body").notNull(),
@@ -1655,7 +1656,7 @@ export const broadcasts = pgTable("broadcasts", {
   /** SENDING | DONE | CANCELED */
   status: text("status").$type<"SENDING" | "DONE" | "CANCELED">().notNull().default("SENDING"),
   /** 마지막으로 보낸 회원 ID (이어 보내기) */
-  cursor: text("cursor"), total: integer("total").notNull().default(0), done: integer("done").notNull().default(0),
+  cursor: text("cursor"), banner: jsonb("banner").$type<BroadcastBanner>(), total: integer("total").notNull().default(0), done: integer("done").notNull().default(0),
   /** 채널마다 보낸 수 · 건너뛴 수 · 실패 수 */
   counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
   /** 이 시각까지는 한 곳(웹 또는 워커)만 보낸다. 두 곳이 같은 사람에게 두 번 보내지 않게 */

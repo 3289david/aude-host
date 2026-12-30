@@ -4,6 +4,7 @@ import { logActivity } from "@aude/core/activity";
 import { isFullAdmin } from "@aude/core/permissions";
 import { sendMail, escapeHtml } from "@aude/core/mail";
 import { sendSms, openPhone, smsReady } from "@aude/core/sms";
+import { sendResetEmail } from "@/lib/auth";
 import { route, requireAdminArea, body, notFound, forbidden, bad, rateLimit } from "@/lib/http";
 
 export const GET = route<{ uid: string }>(async (_req, { uid }) => {
@@ -33,6 +34,8 @@ const S = z.discriminatedUnion("action", [
   z.object({ action: z.literal("grant"), kind: z.enum(["SERVER_DAYS", "EXTRA_RESOURCE"]), payload: z.record(z.union([z.string(), z.number()])), reason: z.string().min(2).max(300) }),
   z.object({ action: z.literal("setRole"), role: z.enum(["USER", "ADMIN"]) }),
   z.object({ action: z.literal("verifyEmail") }),
+  z.object({ action: z.literal("logoutAll") }),
+  z.object({ action: z.literal("resetPassword") }),
   z.object({ action: z.literal("note"), note: z.string().max(5000) }),
   z.object({ action: z.literal("email"), subject: z.string().min(1).max(150), body: z.string().min(1).max(10_000) }),
   z.object({ action: z.literal("sms"), body: z.string().min(1).max(900) }),
@@ -52,6 +55,12 @@ export const POST = route<{ uid: string }>(async (req, { uid }) => {
     case "grant": await db.insert(t.pendingGrants).values({ userId: uid, kind: b.kind, payload: b.payload, reason: b.reason, requestedBy: admin.id }); break;
     case "setRole": await db.update(t.users).set({ role: b.role }).where(eq(t.users.id, uid)); break;
     case "verifyEmail": await db.update(t.users).set({ emailVerifiedAt: new Date() }).where(eq(t.users.id, uid)); break;
+    case "logoutAll": await db.delete(t.sessions).where(eq(t.sessions.userId, uid)); break;
+    case "resetPassword":
+      if (target.deletedAt) throw bad("탈퇴한 회원이에요.");
+      await rateLimit(`admin-reset:${uid}`, 5, 3600);
+      try { await sendResetEmail({ id: uid, email: target.email }); } catch (e) { throw bad(`메일을 보내지 못했어요: ${e instanceof Error ? e.message : e}`); }
+      break;
     case "note": await db.update(t.users).set({ adminNote: b.note.trim() || null }).where(eq(t.users.id, uid)); break;
     case "email":
       if (target.deletedAt) throw bad("탈퇴한 회원이에요.");

@@ -1,4 +1,5 @@
 // AI 서버 어시스턴트: OpenRouter (OpenAI 호환) + 도구 사용 + 위험도 기반 승인 대기열 + 무료 (사용량 제한)
+import { assertOn } from "./switches";
 import { db, t, eq, and, sql, gte } from "@aude/db";
 import { chat as orChat, defaultModel, llmReady, visionModel, type OrMessage, type OrTool } from "./llm";
 import { ops, type ServerRow } from "./serverOps";
@@ -214,6 +215,7 @@ export async function aiUsage(userId: string): Promise<AiUsage> {
 
 /** 사용량을 다 썼으면 막는다 */
 export async function assertAiQuota(userId: string) {
+  await assertOn("ai");
   const u = await aiUsage(userId);
   if (u.used < u.budget) return;
   const at = u.resetAt ? new Date(u.resetAt).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" }) : "";

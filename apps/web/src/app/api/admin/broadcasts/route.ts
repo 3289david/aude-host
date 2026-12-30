@@ -3,8 +3,8 @@ import { createBroadcast, testBroadcast, cancelBroadcast, listBroadcasts, previe
 import { logActivity } from "@aude/core/activity";
 import { route, requireAdminArea, body, bad, rateLimit } from "@/lib/http";
 
-const Audience = z.object({ kind: z.enum(["all", "servers", "paid", "emails"]), emails: z.array(z.string().max(320)).max(5000).optional() });
-const Draft = z.object({ title: z.string().max(120), body: z.string().max(5000), channels: z.array(z.enum(["inbox", "email", "sms", "discord", "banner"])).min(1).max(5), audience: Audience, ad: z.boolean(), sendAt: z.string().datetime({ offset: true }).nullable().optional() });
+const Audience = z.object({ kind: z.enum(["all", "servers", "paid", "emails"]), emails: z.array(z.string().max(320)).max(5000).optional(), nodeId: z.string().max(60).optional(), category: z.string().max(30).optional() });
+const Draft = z.object({ title: z.string().max(120), body: z.string().max(5000), channels: z.array(z.enum(["inbox", "email", "sms", "discord", "banner"])).min(1).max(5), audience: Audience, ad: z.boolean(), banner: z.object({ level: z.enum(["info", "warning", "danger"]), days: z.number().int().min(1).max(60) }).nullable().optional(), sendAt: z.string().datetime({ offset: true }).nullable().optional() });
 const wrap = async <T,>(fn: () => Promise<T>) => { try { return await fn(); } catch (e) { throw bad(e instanceof Error ? e.message : "실패했어요."); } };
 
 /** 보낸 안내 목록 */

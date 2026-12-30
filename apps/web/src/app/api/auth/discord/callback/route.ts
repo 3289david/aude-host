@@ -1,3 +1,4 @@
+import { switchedOff } from "@aude/core/switches";
 import { attachReferralFromCookie } from "@/lib/referral";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -71,6 +72,8 @@ export const GET = route(async (req) => {
   }
   if (!user) {
     if (!du.email || !du.verified) return NextResponse.redirect(accountsUrl("/register?error=discord_no_email"));
+    const off = await switchedOff("signup");
+    if (off) return NextResponse.redirect(accountsUrl(`/login?error=${encodeURIComponent(off)}`));
     const [created] = await db
       .insert(t.users)
       .values({ email: du.email.toLowerCase(), name: (du.global_name ?? du.username).slice(0, 30), discordId: du.id, discordUsername: du.username, emailVerifiedAt: new Date() })

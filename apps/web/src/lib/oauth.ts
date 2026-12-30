@@ -1,3 +1,4 @@
+import { switchedOff } from "@aude/core/switches";
 import { attachReferralFromCookie } from "@/lib/referral";
 import "server-only";
 import { NextResponse } from "next/server";
@@ -62,6 +63,8 @@ export async function finishOAuthLogin(id: Ident, next: string) {
   }
   if (!user) {
     if (!id.email || !id.emailVerified) return NextResponse.redirect(accountsUrl("/register?error=oauth_no_email"));
+    const off = await switchedOff("signup");
+    if (off) return NextResponse.redirect(accountsUrl(`/login?error=${encodeURIComponent(off)}`));
     const [created] = await db.insert(t.users).values({ email: id.email.toLowerCase(), name: id.name.slice(0, 30) || "사용자", emailVerifiedAt: new Date(), ...link }).returning();
     user = created!;
     await attachReferralFromCookie(user.id);

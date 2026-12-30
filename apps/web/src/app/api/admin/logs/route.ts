@@ -9,7 +9,7 @@ export const GET = route(async (req) => {
     return db.select().from(t.systemLogs).where(q ? or(ilike(t.systemLogs.message, `%${q}%`), ilike(t.systemLogs.source, `%${q}%`)) : undefined).orderBy(desc(t.systemLogs.createdAt)).limit(300);
   }
   if (type === "mod") return db.select().from(t.modLogs).orderBy(desc(t.modLogs.createdAt)).limit(300);
-  const conds: SQL[] = [];
+  const conds: SQL[] = type === "admin" ? [ilike(t.activityLogs.action, "admin.%")] : [];
   if (q) conds.push(or(ilike(t.activityLogs.action, `%${q}%`), ilike(t.users.email, `%${q}%`))!);
   const sid = req.nextUrl.searchParams.get("serverId");
   if (sid) conds.push(eq(t.activityLogs.serverId, sid));

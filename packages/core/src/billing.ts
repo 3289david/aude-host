@@ -3,6 +3,7 @@ import { db, t, eq, and, sql, count } from "@aude/db";
 import type { OrderPayload } from "@aude/db/schema";
 import { provisionServer, extendServer, changePlan, CapacityError, hasCapacity, PAID_PERIOD_DAYS } from "./provisioning";
 import { changePoints } from "./points";
+import { assertOn } from "./switches";
 import { quotePool, createPool, createPoolServer, extendPool, poolAccess, poolCategory, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
 import { notify } from "./discord";
@@ -113,6 +114,8 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
   const user = await db.query.users.findFirst({ where: eq(t.users.id, input.userId) });
   if (!user) throw new Error("사용자 없음");
   if (user.banned) throw new Error("이용이 제한된 계정이에요.");
+  // 새 서버 · 새 도메인만 막는다. 연장이나 포인트 충전까지 막으면 쓰던 서버가 멈춘다
+  if (["NEW_SERVER", "POOL", "DOMAIN"].includes(input.type) && !input.payload.renewZoneId) await assertOn("order");
   if (input.method === "POINTS" && input.type === "POINT_CHARGE") throw new Error("포인트로 포인트를 충전할 수 없어요.");
   // 데모는 실제 돈을 받지 않는다. 가입할 때 받은 체험 포인트로만 산다
   if (isDemo() && (input.method !== "POINTS" || input.type === "POINT_CHARGE")) throw new Error("데모에서는 실제 결제를 받지 않아요. 체험 포인트로 결제해 주세요.");

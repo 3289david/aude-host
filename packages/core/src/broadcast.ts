@@ -3,7 +3,7 @@
 // 만들면 바로 SENDING 이 되고, 워커가 30초마다 회원 100명씩 이어서 보낸다 (cursor 에 마지막 회원 ID).
 // 광고 · 이벤트(ad)는 광고 받기에 동의한 회원에게만 보내고, 제목 앞에 (광고) 와 수신 거부 방법을 붙인다.
 import { db, t, eq, and, or, gt, lt, inArray, isNull, sql, desc, count, type SQL } from "@aude/db";
-import type { BroadcastAudience, BroadcastChannel } from "@aude/db/schema";
+import type { BroadcastAudience, BroadcastBanner, BroadcastChannel } from "@aude/db/schema";
 import { sendMail, escapeHtml as esc } from "./mail";
 import { sendSms, openPhone, smsReady } from "./sms";
 import { accountsUrl, APP_NAME } from "./env";
@@ -14,13 +14,13 @@ export const CHANNELS: BroadcastChannel[] = ["inbox", "email", "sms", "discord",
 const ONCE = new Set<BroadcastChannel>(["discord", "banner"]);
 const perUser = (chs: BroadcastChannel[]) => chs.filter((c) => !ONCE.has(c));
 const BATCH = 100;
-type Draft = { title: string; body: string; channels: BroadcastChannel[]; audience: BroadcastAudience; ad: boolean; /** 예약: 이 시각에 보낸다 */ sendAt?: Date | null };
+type Draft = { title: string; body: string; channels: BroadcastChannel[]; audience: BroadcastAudience; ad: boolean; banner?: BroadcastBanner | null; /** 예약: 이 시각에 보낸다 */ sendAt?: Date | null };
 type Who = { id: string; email: string; phoneEnc: string | null };
 
 /** 받을 회원 조건 */
 function audienceWhere(a: BroadcastAudience, ad: boolean): SQL {
   const u = t.users, parts: (SQL | undefined)[] = [isNull(u.deletedAt), eq(u.banned, false), sql`${u.email} not like '%@deleted.invalid'`];
-  if (a.kind === "servers") parts.push(sql`exists (select 1 from servers s where s.owner_id = ${u.id} and s.status = 'ACTIVE')`);
+  if (a.kind === "servers") parts.push(sql`exists (select 1 from servers s where s.owner_id = ${u.id} and s.status = 'ACTIVE'${a.nodeId ? sql` and s.node_id = ${a.nodeId}` : sql``}${a.category ? sql` and s.category::text = ${a.category}` : sql``})`);
   if (a.kind === "paid") parts.push(sql`exists (select 1 from orders o where o.user_id = ${u.id} and o.status in ('PAID', 'FULFILLED'))`);
   if (a.kind === "emails") { const list = cleanEmails(a.emails ?? []); parts.push(list.length ? inArray(sql`lower(${u.email})`, list) : sql`false`); }
   // 광고는 받기로 한 사람에게만 (기본 꺼짐)
@@ -47,7 +47,11 @@ async function postOnce(d: Draft, tally: Record<string, number>) {
   for (const ch of d.channels.filter((c) => ONCE.has(c))) {
     try {
       if (ch === "discord") await discord.sendMessage(await announceChannel(), { embeds: [{ title: `📢 ${subjectOf(d)}`, description: d.body.slice(0, 4000), color: 0x8b6bff, timestamp: new Date().toISOString() }] });
-      else await db.insert(t.announcements).values({ message: `${d.title} · ${d.body.replace(/\s+/g, " ")}`.slice(0, 300), level: "info", active: true, endsAt: new Date(Date.now() + 7 * 86400_000) });
+      else {
+        // 배너는 한 줄이라 긴 내용은 빼고 제목만
+        const line = d.body.trim().replace(/\s+/g, " ");
+        await db.insert(t.announcements).values({ message: line.length <= 100 ? `${d.title} · ${line}` : d.title, level: d.banner?.level ?? "info", active: true, endsAt: new Date(Date.now() + (d.banner?.days ?? 7) * 86400_000) });
+      }
       tally[`${ch}.sent`] = 1;
     } catch (e) { tally[`${ch}.fail`] = 1; console.error("[broadcast]", ch, e instanceof Error ? e.message : e); }
   }
@@ -85,7 +89,7 @@ async function deliver(d: Draft, u: Who, tally: Record<string, number>) {
 export async function createBroadcast(adminId: string, d: Draft) {
   check(d);
   if (d.channels.includes("discord")) await announceChannel();
-  const audience: BroadcastAudience = d.audience.kind === "emails" ? { kind: "emails", emails: cleanEmails(d.audience.emails ?? []) } : { kind: d.audience.kind };
+  const audience: BroadcastAudience = d.audience.kind === "emails" ? { kind: "emails", emails: cleanEmails(d.audience.emails ?? []) } : d.audience.kind === "servers" ? { kind: "servers", ...(d.audience.nodeId ? { nodeId: d.audience.nodeId } : {}), ...(d.audience.category ? { category: d.audience.category } : {}) } : { kind: d.audience.kind };
   const people = perUser(d.channels).length > 0;
   const [r] = people ? await db.select({ n: count() }).from(t.users).where(audienceWhere(audience, d.ad)) : [{ n: 0 }];
   if (people && !r?.n) throw new Error("받을 회원이 없어요.");
@@ -95,7 +99,7 @@ export async function createBroadcast(adminId: string, d: Draft) {
   const counts: Record<string, number> = {};
   // 예약이면 그 시각에 워커가 올린다
   if (!later) await postOnce(draft, counts);
-  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: draft.title, body: draft.body, channels: d.channels, audience, ad: d.ad, total: r?.n ?? 0, counts, sendAt: later,
+  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: draft.title, body: draft.body, channels: d.channels, audience, ad: d.ad, banner: d.channels.includes("banner") ? d.banner ?? null : null, total: r?.n ?? 0, counts, sendAt: later,
     ...(people || later ? {} : { status: "DONE" as const, finishedAt: new Date() }) }).returning();
   return row!;
 }

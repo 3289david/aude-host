@@ -1,3 +1,4 @@
+import { assertOn } from "@aude/core/switches";
 import { z } from "zod";
 import { db, t, eq } from "@aude/db";
 import { hashPassword } from "@aude/core/security";
@@ -20,6 +21,7 @@ const Schema = z.object({
 
 export const POST = route(async (req) => {
   await rateLimit(`register:${await clientIp()}`, 5, 3600);
+  await assertOn("signup");
   const b = await body(req, Schema);
   await requireCaptcha(b.altcha);
   const email = b.email.toLowerCase().trim();

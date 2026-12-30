@@ -3,15 +3,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, dt, krw, mb } from "@/lib/api";
 import { ko } from "./ko";
+import { BulkBar, ExportButton } from "./Tools";
 import { Button, Card, Input, Select, Textarea, Field, Table, Loading, useApi, useAction, StatusBadge, STATUS_KO, Badge, Modal, Empty, Sparkline, ask } from "@/components/ui";
 
 type OrderRow = { o: { id: string; type: string; status: string; method: string; amountKrw: number; depositorName: string | null; createdAt: string; adminNote: string | null; failReason: string | null }; email: string };
 type Dep = { id: string; depositorName: string; amountKrw: number; depositedAt: string };
 
-export function Orders() {
-  const [status, setStatus] = useState("PENDING");
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+export function Orders({ find = "" }: { find?: string }) {
+  const [status, setStatus] = useState(find ? "" : "PENDING");
+  const [q, setQ] = useState(find);
+  const [query, setQuery] = useState(find);
   const list = useApi<OrderRow[]>(`/api/admin/orders?status=${status}&q=${encodeURIComponent(query)}`, [status, query]);
   const deps = useApi<Dep[]>("/api/admin/deposits");
   const { run } = useAction();
@@ -19,7 +20,7 @@ export function Orders() {
   const act = (id: string, action: string, msg: string) => run(action, async () => { await api(`/api/admin/orders/${id}`, { body: { action } }); await list.reload(); }, msg);
   return (
     <>
-      <Card title="주문" actions={<><Select value={status} onChange={(e) => setStatus(e.target.value)} className="!w-32 !py-1 text-xs">{["", "PENDING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED"].map((s) => <option key={s} value={s}>{s ? STATUS_KO[s] ?? s : "전체"}</option>)}</Select><form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이메일/입금자/ID" className="!py-1 text-xs" /></form></>}>
+      <Card title="주문" actions={<><ExportButton kind="orders" /><Select value={status} onChange={(e) => setStatus(e.target.value)} className="!w-32 !py-1 text-xs">{["", "PENDING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED"].map((s) => <option key={s} value={s}>{s ? STATUS_KO[s] ?? s : "전체"}</option>)}</Select><form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이메일/입금자/ID" className="!py-1 text-xs" /></form></>}>
         {!list.data ? <Loading error={list.error} /> : <Table head={["ID", "회원", "종류", "금액", "방법/입금자", "상태", "일시", ""]} rows={list.data.map(({ o, email }) => [
           <span key="i" className="font-mono text-xs">{o.id.slice(0, 8)}</span>, email, ko(o.type), krw(o.amountKrw), `${ko(o.method)}${o.depositorName ? ` / ${o.depositorName}` : ""}`, <span key="s" title={o.failReason ?? ""}><StatusBadge s={o.status} /></span>, dt(o.createdAt),
           <span key="a" className="flex gap-2 text-xs">{o.status === "PENDING" && <><button className="text-ok" onClick={async () => { if (await ask.confirm(`${krw(o.amountKrw)} 입금을 확인했나요?`)) void act(o.id, "markPaid", "결제 확인 처리했어요."); }}>입금 확인</button><button className="text-bad" onClick={async () => act(o.id, "cancel", "취소했어요.")}>취소</button></>}{o.status === "PAID" && <button className="text-brand2" onClick={async () => act(o.id, "fulfill", "이행을 다시 시도했어요.")}>이행 재시도</button>}</span>,
@@ -52,18 +53,27 @@ export function Preorders() {
 }
 
 type SrvRow = { id: string; name: string; status: string; category: string; backend: string; expiresAt: string; owner: string; plan: string; node: string | null };
-export function Servers() {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  const d = useApi<SrvRow[]>(`/api/admin/servers?q=${encodeURIComponent(query)}`, [query]);
+export function Servers({ find = "" }: { find?: string }) {
+  const [q, setQ] = useState(find);
+  const [query, setQuery] = useState(find);
+  const [f, setF] = useState({ status: "", node: "", category: "" }), [picked, setPicked] = useState<Set<string>>(new Set());
+  const url = `/api/admin/servers?q=${encodeURIComponent(query)}&status=${f.status}&node=${f.node}&category=${f.category}`;
+  const refine = (v: Partial<typeof f>) => { setPicked(new Set()); setF({ ...f, ...v }); };
+  const d = useApi<SrvRow[]>(url, [url]);
   const nodes = useApi<{ id: string; name: string; backend: string }[]>("/api/admin/r/nodes");
   const [sel, setSel] = useState<SrvRow | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
   const { busy, run } = useAction();
   const act = (body: Record<string, unknown>, msg: string) => run(String(body.action), async () => { const r = await api<{ logs: string[] }>(`/api/admin/servers/${sel!.id}`, { body }); setLogs(r.logs ?? []); await d.reload(); }, msg);
   return (
-    <Card title="전체 서버" actions={<form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름/이메일/ID" className="!py-1 text-xs" /></form>}>
-      {!d.data ? <Loading error={d.error} /> : <Table head={["이름", "소유자", "종류", "플랜", "노드", "상태", "만료", ""]} rows={d.data.map((s) => [<Link key="l" href={`/servers/${s.id}`} className="text-brand2">{s.name}</Link>, s.owner, ko(s.category), s.plan, s.node ?? "-", <StatusBadge key="s" s={s.status} />, dt(s.expiresAt), <button key="m" className="text-xs text-brand2" onClick={() => { setSel(s); setLogs([]); }}>관리</button>])} />}
+    <Card title="전체 서버" actions={<><ExportButton kind="servers" /><form onSubmit={(e) => { e.preventDefault(); setPicked(new Set()); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름/이메일/ID" className="!py-1 text-xs" /></form></>}>
+      <div className="mb-4 grid gap-2 sm:grid-cols-3">
+        <Select aria-label="상태" value={f.status} onChange={(e) => refine({ status: e.target.value })}><option value="">모든 상태</option>{["ACTIVE", "EXPIRED", "SUSPENDED", "INSTALL_FAILED", "PROVISIONING"].map((x) => <option key={x} value={x}>{STATUS_KO[x] ?? x}</option>)}</Select>
+        <Select aria-label="종류" value={f.category} onChange={(e) => refine({ category: e.target.value })}><option value="">모든 종류</option>{["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"].map((x) => <option key={x} value={x}>{ko(x)}</option>)}</Select>
+        <Select aria-label="노드" value={f.node} onChange={(e) => refine({ node: e.target.value })}><option value="">모든 노드</option>{nodes.data?.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</Select>
+      </div>
+      <BulkBar ids={[...picked]} clear={() => setPicked(new Set())} done={() => void d.reload()} />
+      {!d.data ? <Loading error={d.error} /> : <Table head={[<input key="all" type="checkbox" aria-label="모두 선택" className="accent-[#8b6bff]" checked={d.data.length > 0 && picked.size === d.data.length} onChange={(e) => setPicked(new Set(e.target.checked ? d.data!.map((x) => x.id) : []))} />, "이름", "소유자", "종류", "플랜", "노드", "상태", "만료", ""]} rows={d.data.map((s) => [<input key="c" type="checkbox" aria-label={`${s.name} 선택`} className="accent-[#8b6bff]" checked={picked.has(s.id)} onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(s.id); else n.delete(s.id); setPicked(n); }} />, <Link key="l" href={`/servers/${s.id}`} className="text-brand2">{s.name}</Link>, s.owner, ko(s.category), s.plan, s.node ?? "-", <StatusBadge key="s" s={s.status} />, dt(s.expiresAt), <button key="m" className="text-xs text-brand2" onClick={() => { setSel(s); setLogs([]); }}>관리</button>])} />}
       <Modal open={!!sel} onClose={() => setSel(null)} title={sel?.name ?? ""}>
         {sel && <div className="space-y-4">
           <div className="flex flex-wrap gap-2">{["start", "restart", "stop", "kill"].map((x) => <Button key={x} size="sm" variant="subtle" onClick={() => act({ action: "power", signal: x }, `${ko(x)} 보냈어요.`)}>{ko(x)}</Button>)}</div>
@@ -85,10 +95,10 @@ export function Servers() {
 
 type UserRow = { id: string; email: string; name: string; role: string; points: number; banned: boolean; discordUsername: string | null; phoneVerifiedAt: string | null; createdAt: string };
 type UserDetail = { canSms: boolean; tickets: { id: string; subject: string; status: string; createdAt: string }[]; user: UserRow & { banReason: string | null; adminNote: string | null; phoneLast4: string | null }; servers: { id: string; name: string; status: string }[]; orders: { id: string; type: string; status: string; amountKrw: number; createdAt: string }[]; points: { delta: number; reason: string; createdAt: string }[]; logins: { ip: string; userAgent: string | null; createdAt: string }[]; alts: { id: string; email: string; banned: boolean }[] };
-export function Users() {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  const d = useApi<UserRow[]>(`/api/admin/users?q=${encodeURIComponent(query)}`, [query]);
+export function Users({ find = "" }: { find?: string }) {
+  const [q, setQ] = useState(find);
+  const [query, setQuery] = useState(find), [filter, setFilter] = useState("");
+  const d = useApi<UserRow[]>(`/api/admin/users?q=${encodeURIComponent(query)}&filter=${filter}`, [query, filter]);
   const [sel, setSel] = useState<string | null>(null);
   const det = useApi<UserDetail>(sel ? `/api/admin/users/${sel}` : null, [sel]);
   const { run } = useAction();
@@ -97,13 +107,15 @@ export function Users() {
   const [note, setNote] = useState<string | null>(null);
   const act = (body: Record<string, unknown>, m: string) => run(String(body.action), async () => { await api(`/api/admin/users/${sel}`, { body }); await det.reload(); await d.reload(); }, m);
   return (
-    <Card title="유저" actions={<form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이메일/이름/디스코드 ID" className="!py-1 text-xs" /></form>}>
+    <Card title="회원" actions={<><ExportButton kind="users" /><Select aria-label="회원 고르기" value={filter} onChange={(e) => setFilter(e.target.value)} className="!w-36 !py-1 text-xs"><option value="">모든 회원</option><option value="banned">제재한 회원</option><option value="admin">관리자</option><option value="unverified">메일 인증 전</option></Select><form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이메일/이름/디스코드 ID" className="!py-1 text-xs" /></form></>}>
       {!d.data ? <Loading error={d.error} /> : <Table head={["이메일", "이름", "포인트", "디스코드", "본인인증", "가입", ""]} rows={d.data.map((u) => [<span key="e">{u.email} {u.role === "ADMIN" && <Badge tone="warn">ADMIN</Badge>} {u.banned && <Badge tone="bad">BAN</Badge>}</span>, u.name, u.points.toLocaleString(), u.discordUsername ?? "-", u.phoneVerifiedAt ? "O" : "-", dt(u.createdAt), <button key="d" className="text-xs text-brand2" onClick={() => setSel(u.id)}>상세</button>])} />}
       <Modal open={!!sel} onClose={() => { setSel(null); setNote(null); }} title={det.data?.user.email ?? ""}>
         {!det.data ? <Loading error={det.error} /> : <div className="space-y-4 text-sm">
           <div className="flex flex-wrap gap-2">
             {det.data.user.banned ? <Button size="sm" onClick={async () => act({ action: "unban" }, "해제했어요.")}>제재 해제</Button> : <Button size="sm" variant="danger" onClick={async () => { const r = await ask.prompt("제재 사유"); if (r) void act({ action: "ban", reason: r }, "제재했어요."); }}>제재</Button>}
             <Button size="sm" variant="subtle" onClick={() => act({ action: "verifyEmail" }, "이메일 인증 처리")}>이메일 인증 처리</Button>
+            <Button size="sm" variant="subtle" onClick={async () => { if (await ask.confirm("이 회원에게 비밀번호 재설정 메일을 보낼까요?")) void act({ action: "resetPassword" }, "재설정 메일을 보냈어요."); }}>비밀번호 재설정 메일</Button>
+            <Button size="sm" variant="subtle" onClick={async () => { if (await ask.confirm("이 회원을 모든 기기에서 로그아웃할까요?")) void act({ action: "logoutAll" }, "모든 기기에서 로그아웃했어요."); }}>모든 기기 로그아웃</Button>
             <Button size="sm" variant="subtle" onClick={async () => { if (await ask.confirm("역할을 바꿀까요?")) void act({ action: "setRole", role: det.data!.user.role === "ADMIN" ? "USER" : "ADMIN" }, "역할을 바꿨어요."); }}>{det.data.user.role === "ADMIN" ? "관리자 해제" : "관리자 지정"}</Button>
           </div>
           {det.data.alts.length > 0 && <div className="rounded-lg bg-warn/10 p-3 text-warn">같은 IP/브라우저 계정: {det.data.alts.map((a) => `${a.email}${a.banned ? "(BAN)" : ""}`).join(", ")}</div>}
@@ -187,8 +199,8 @@ export function Logs() {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const d = useApi<Record<string, unknown>[]>(`/api/admin/logs?type=${type}&q=${encodeURIComponent(query)}`, [type, query]);
-  return <Card title="로그" actions={<><Select value={type} onChange={(e) => setType(e.target.value)} className="!w-32 !py-1 text-xs"><option value="activity">감사/활동</option><option value="system">시스템</option><option value="mod">모더레이션</option></Select><form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색" className="!py-1 text-xs" /></form></>}>
-    {!d.data ? <Loading error={d.error} /> : <Table head={["시각", "내용"]} rows={d.data.map((r, i) => [<span key={i} className="whitespace-nowrap text-xs">{dt((r.at ?? r.createdAt) as string)}</span>, <span key="c" className="font-mono text-xs">{type === "activity" ? `${r.user ?? "시스템"} · ${r.action} ${r.meta ? JSON.stringify(r.meta) : ""}` : type === "system" ? `[${r.level}] ${r.source}: ${r.message} ${r.meta ? JSON.stringify(r.meta) : ""}` : `${r.action} target=${r.targetId} by=${r.moderatorId ?? "AI"} ${r.reason ?? ""}`}</span>])} />}
+  return <Card title="로그" actions={<><Select value={type} onChange={(e) => setType(e.target.value)} className="!w-32 !py-1 text-xs"><option value="activity">활동</option><option value="admin">관리자가 한 일</option><option value="system">시스템</option><option value="mod">모더레이션</option></Select><form onSubmit={(e) => { e.preventDefault(); setQuery(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색" className="!py-1 text-xs" /></form></>}>
+    {!d.data ? <Loading error={d.error} /> : <Table head={["시각", "내용"]} rows={d.data.map((r, i) => [<span key={i} className="whitespace-nowrap text-xs">{dt((r.at ?? r.createdAt) as string)}</span>, <span key="c" className="font-mono text-xs">{type === "activity" || type === "admin" ? `${r.user ?? "시스템"} · ${r.action} ${r.meta ? JSON.stringify(r.meta) : ""}` : type === "system" ? `[${r.level}] ${r.source}: ${r.message} ${r.meta ? JSON.stringify(r.meta) : ""}` : `${r.action} target=${r.targetId} by=${r.moderatorId ?? "AI"} ${r.reason ?? ""}`}</span>])} />}
   </Card>;
 }
 

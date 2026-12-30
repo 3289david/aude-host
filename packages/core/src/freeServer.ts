@@ -1,5 +1,6 @@
 // 무료 서버 만들기: 웹 주문 화면 · AI 채팅 · 디스코드가 같이 쓴다.
 // 무료 서버는 마크 1개, 또는 봇 · 앱 · 웹사이트 · DB 같은 작은 서버 2개 중 하나
+import { assertOn } from "./switches";
 import { db, t, eq, and, ne } from "@aude/db";
 import { provisionServer } from "./provisioning";
 
@@ -15,6 +16,7 @@ export async function freeUsage(userId: string) {
 }
 
 export async function createFreeServer(u: User, b: { planId: string; name: string; eggId?: string; presetId?: string }, workspaceId: string | null) {
+  await assertOn("free");
   const plan = await db.query.plans.findFirst({ where: eq(t.plans.id, b.planId) });
   if (!plan || !plan.active) throw new Error("플랜을 찾을 수 없어요.");
   if (!plan.isFree) throw new Error("유료 플랜은 주문으로 생성해요.");
