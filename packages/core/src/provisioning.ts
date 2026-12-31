@@ -12,6 +12,7 @@ import { randomToken } from "./security";
 import { cloudflare } from "./cloudflare";
 import { assignMain, releaseServer, syncAaaa } from "./ipv6";
 import { autoSubdomain } from "./domains";
+import { freshPasswords } from "./dbAdmin";
 
 const DAY = 86_400_000;
 export const FREE_PERIOD_DAYS = 7;
@@ -128,6 +129,7 @@ export async function provisionServer(input: { userId: string; planId: string; n
       Object.assign(environment, egg.environment ?? {}, preset?.environment ?? {});
       // 코드는 손님이 직접 올린다. 저장소 주소가 없는데 내려받으려다 설치가 실패하지 않게
       if (environment.USER_UPLOAD !== undefined && !environment.GIT_ADDRESS) environment.USER_UPLOAD = "1";
+      if (plan.category === "DATABASE") freshPasswords(environment);
       const ps = await ptero.createServer({
         name: server.name,
         user: pteroUserId,

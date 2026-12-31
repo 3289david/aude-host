@@ -57,9 +57,9 @@ export function Shield({ s }: TabProps) {
             <p className="mt-0.5 text-sm text-muted">{x.label}</p>
           </div>
           <div className="w-full sm:w-auto sm:text-right">
-            <div className={cx("flex items-center gap-2 font-semibold sm:justify-end", attack ? "text-bad" : x.protected ? "text-ok" : "text-warn")}>
-              <i className={cx("h-2.5 w-2.5 rounded-full", attack ? "animate-pulse bg-bad" : x.protected ? "bg-ok" : "animate-pulse bg-warn")} />
-              {attack ? "공격 방어 중" : x.protected ? (x.mode === "AGENT" ? "공격받을 입구 없음" : "보호 중") : "방어막 준비 중"}
+            <div className={cx("flex items-center gap-2 font-semibold sm:justify-end", attack ? "text-bad" : x.protected ? "text-ok" : priv ? "text-muted" : "text-warn")}>
+              <i className={cx("h-2.5 w-2.5 rounded-full", attack ? "animate-pulse bg-bad" : x.protected ? "bg-ok" : priv ? "bg-white/40" : "animate-pulse bg-warn")} />
+              {attack ? "공격 방어 중" : x.protected ? (x.mode === "AGENT" ? "공격받을 입구 없음" : "보호 중") : priv ? "IP 제한 꺼짐" : "방어막 준비 중"}
             </div>
             <div className="text-xs text-muted">{x.gateways.total > 0 && `방어 서버 ${x.gateways.online}/${x.gateways.total} · `}24시간 {x.blocked24h.toLocaleString()}번 막음</div>
           </div>
@@ -142,6 +142,7 @@ export function Shield({ s }: TabProps) {
       {net && !(s.category === "MINECRAFT" && !priv) && (
         <section className={box}>
           <h2 className="text-lg font-bold">{priv ? "접속 허용 IP" : "IP 차단"}</h2>
+          {priv && <p className="mt-1 text-sm text-muted">{x.protected ? "여기에 있는 곳에서만 연결할 수 있어요." : "지금은 IP 제한이 꺼져 있어서 비밀번호를 아는 사람은 연결할 수 있어요."}</p>}
           {can && (
             <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (ip.trim()) void addRule(priv ? "allow" : "block"); }}>
               <input value={ip} onChange={(e) => setIp(e.target.value)} placeholder="1.2.3.4 또는 1.2.3.0/24" className="min-w-0 flex-1 rounded-full border border-line bg-white/[0.03] px-5 py-2.5 font-mono text-sm outline-none focus:border-accent" />

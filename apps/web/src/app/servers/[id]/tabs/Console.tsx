@@ -34,10 +34,10 @@ export function Console({ serverId, server, state, canWrite, onStats, hideInput,
   const lastEvent = useRef(""), lastState = useRef("");
   /** 켜지는 중 월드 준비 % */
   const [progress, setProgress] = useState<number | null>(null);
-  const bot = server.category === "DISCORD_BOT";
+  const bot = server.category === "DISCORD_BOT", isDb = server.category === "DATABASE";
   const note = (x: Event | null) => {
     if (!x) return;
-    const e = bot ? { ...x, text: x.text.replace(/^서버(가|를)/, (_, j: string) => (j === "가" ? "봇이" : "봇을")) } : x;
+    const e = bot ? { ...x, text: x.text.replace(/^서버(가|를)/, (_, j: string) => (j === "가" ? "봇이" : "봇을")) } : isDb ? { ...x, text: x.text.replace(/^서버(?=가|를)/, "데이터베이스") } : x;
     const key = e.id;
     if (lastEvent.current === key) return;
     // 켜짐 · 꺼짐은 로그와 연결 상태가 따로 알려 줘서, 상태가 그대로면 한 번만
@@ -98,7 +98,7 @@ export function Console({ serverId, server, state, canWrite, onStats, hideInput,
               else if (m.event === "status") {
                 const st = m.args?.[0] ?? ""; setStatus(st); onStats?.({ state: st }); window.dispatchEvent(new CustomEvent("aude:state", { detail: st }));
                 // 꺼진 봇은 콘솔이 비어 있다. 왜 꺼졌는지 오류 탭과 같은 기록에서 가져온다
-                if (st === "offline" && bot) void api<{ errors: Issue[] }>(`/api/servers/${serverId}/bot/errors`).then((r) => { if (!disposed) setIssues((v) => (v.length ? v : r.errors.slice(0, 2))); }, () => undefined);
+                if (st === "offline" && (bot || isDb)) void api<{ errors: Issue[] }>(`/api/servers/${serverId}/bot/errors`).then((r) => { if (!disposed) setIssues((v) => { const known = r.errors.filter((x) => !x.id.startsWith("error-")); return v.length ? v : (known.length ? known : r.errors).slice(0, 2); }); }, () => undefined);
                 note(st === "running" ? { id: "up", text: "서버가 켜졌어요", tone: "ok" } : st === "offline" ? { id: "down", text: "서버가 꺼졌어요", tone: "info" } : st === "starting" ? { id: "starting", text: "서버를 켜는 중이에요", tone: "info" } : null);
               }
               else if (m.event === "stats") {

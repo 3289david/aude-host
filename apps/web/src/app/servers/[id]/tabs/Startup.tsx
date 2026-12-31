@@ -38,7 +38,7 @@ function Box({ title, sub, children, right }: { title: string; sub?: string; chi
 }
 
 export function Startup({ s }: TabProps) {
-  const mc = s.category === "MINECRAFT";
+  const mc = s.category === "MINECRAFT", isDb = s.category === "DATABASE";
   const st = useApi<St>(`/api/servers/${s.id}/startup`);
   const paper = useApi<{ versions: string[] }>(mc ? `/api/servers/${s.id}/mc/paper` : null);
   const [vals, setVals] = useState<Record<string, string>>({});
@@ -83,7 +83,7 @@ export function Startup({ s }: TabProps) {
         </section>
       )}
 
-      <Box title={mc ? "Java 버전" : "런타임 버전"} sub={mc ? (isPaper ? "버전을 바꾸면 자동으로 맞춰요." : "맞지 않으면 서버가 켜지지 않아요.") : undefined}>
+      <Box title={mc ? "Java 버전" : isDb ? "데이터베이스 버전" : "런타임 버전"} sub={mc ? (isPaper ? "버전을 바꾸면 자동으로 맞춰요." : "맞지 않으면 서버가 켜지지 않아요.") : isDb ? "저장된 데이터가 있으면 바꾸지 마세요. 켜지지 않을 수 있어요." : undefined}>
         {list.length === 0 ? <p className="text-sm text-muted">고를 수 있는 버전이 하나예요.</p> : (
           <Select value={current ?? ""} onChange={(e) => void setImage(e.target.value)} disabled={offline || !!busy?.startsWith("img:")} aria-label={mc ? "Java 버전" : "런타임 버전"} placeholder="버전 고르기" className="rounded-3xl border-2 !px-6 !py-4 !text-xl font-bold">
             {list.map(([label, img]) => <option key={img} value={img}>{label}</option>)}
@@ -91,7 +91,7 @@ export function Startup({ s }: TabProps) {
         )}
       </Box>
 
-      {st.data && (
+      {st.data && (!isDb || st.data.variables.length > 0) && (
         <Box title="고급" right={<button onClick={() => setAdv(!adv)} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:text-white">{adv ? "접기" : "펼치기"}</button>}>
           {adv ? (
             <div className="space-y-5">

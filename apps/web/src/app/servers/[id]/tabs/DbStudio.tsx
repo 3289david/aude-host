@@ -2,7 +2,7 @@
 // 관리형 데이터베이스 화면: 연결 정보 / 표(Redis 는 데이터) / SQL 을 한 번에 하나씩
 import { useCallback, useEffect, useState } from "react";
 import { api, bytes } from "@/lib/api";
-import { Loading, Select, Copy, useApi, useAction, cx, toast, ask } from "@/components/ui";
+import { Loading, Select, Copy, Modal, useApi, useAction, cx, toast, ask } from "@/components/ui";
 import type { DbInfo } from "@aude/core/dbAdmin";
 import type { DbTable, Grid } from "@aude/core/dbClient";
 import type { TabProps } from "../types";
@@ -14,7 +14,7 @@ const LABEL = { mysql: "MySQL", postgresql: "PostgreSQL", redis: "Redis" } as co
 export type DbView = "connect" | "data" | "sql";
 type Src = { source?: string };
 
-const uri = (d: DbInfo, pass: string) => {
+export const uri = (d: DbInfo, pass: string) => {
   const u = encodeURIComponent(d.user), at = `${d.host}:${d.port}`;
   if (d.kind === "redis") return `redis://${d.user ? u : ""}:${pass}@${at}`;
   return `${d.kind === "mysql" ? "mysql" : "postgresql"}://${u}:${pass}@${at}/${d.database}`;
@@ -60,8 +60,24 @@ function Connect({ s, d, source, reload }: { s: TabProps["s"]; d: DbInfo; source
   const [show, setShow] = useState(false), [lang, setLang] = useState("Node.js");
   const code = snippets(d), full = uri(d, encodeURIComponent(d.password));
   const rows = ([["주소", d.host], ["포트", String(d.port)], ["데이터베이스", d.database], ["사용자", d.user]] as [string, string][]).filter(([, v]) => v);
+  const rotate = async () => {
+    if (await ask.confirm(`비밀번호를 새로 만들까요? 연결해 둔 프로그램에도 새 비밀번호를 넣어야 해요.${d.kind === "redis" && d.running ? " 바꾸면 잠깐 꺼졌다가 다시 켜져요." : ""}`)) void run("rot", async () => {
+      const r = await post<{ restart?: boolean }>(s.id, { action: "rotate", source });
+      if (r.sqlError) throw new Error(r.sqlError);
+      if (r.restart && s.permissions.power) { await api(`/api/servers/${s.id}/power`, { body: { action: "restart" } }); toast.ok("비밀번호를 바꾸고 다시 켜는 중이에요."); }
+      else toast.ok(r.restart ? "바꿨어요. 서버를 다시 켜면 적용돼요." : "비밀번호를 바꿨어요.");
+      await reload();
+    });
+  };
   return (
     <div className="space-y-4">
+      {d.weak && (
+        <section className="flex flex-wrap items-center gap-4 rounded-3xl border border-warn/50 bg-warn/10 p-5">
+          <div className="min-w-0 flex-1 basis-60"><div className="font-bold text-warn">비밀번호를 바꿔 주세요</div><p className="mt-1 text-sm text-white/80">처음에 정해진 비밀번호라 다른 사람이 알아낼 수 있어요.</p></div>
+          <button disabled={busy === "rot"} onClick={() => void rotate()} className={primary}>{busy === "rot" ? "바꾸는 중…" : "새 비밀번호 만들기"}</button>
+        </section>
+      )}
+      {source === "self" && <Access s={s} />}
       <section className={cx(card, "p-5 md:p-6")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold">연결 주소</h3>
@@ -75,9 +91,7 @@ function Connect({ s, d, source, reload }: { s: TabProps["s"]; d: DbInfo; source
           {rows.map(([k, v]) => <div key={k} className="flex items-center gap-3 border-b border-line/60 py-2.5"><dt className="w-24 shrink-0 text-sm text-muted">{k}</dt><dd className="min-w-0 flex-1 break-all font-mono text-sm">{v}</dd><Copy text={v} /></div>)}
           <div className="flex items-center gap-3 border-b border-line/60 py-2.5"><dt className="w-24 shrink-0 text-sm text-muted">비밀번호</dt><dd className="min-w-0 flex-1 break-all font-mono text-sm">{d.password ? (show ? d.password : "••••••••") : "없음"}</dd>{d.password && <Copy text={d.password} />}</div>
         </dl>
-        {d.canRotate && <button disabled={busy === "rot"} className={cx(ghost, "mt-5")} onClick={async () => {
-          if (await ask.confirm("비밀번호를 새로 만들까요? 연결해 둔 프로그램에도 새 비밀번호를 넣어야 해요.")) void run("rot", async () => { const r = await post<{ restart?: boolean }>(s.id, { action: "rotate", source }); if (r.sqlError) throw new Error(r.sqlError); await reload(); toast.ok(r.restart ? "바꿨어요. 서버를 다시 켜면 적용돼요." : "비밀번호를 바꿨어요."); });
-        }}>{busy === "rot" ? "바꾸는 중…" : "비밀번호 새로 만들기"}</button>}
+        {d.canRotate && !d.weak && <button disabled={busy === "rot"} className={cx(ghost, "mt-5")} onClick={() => void rotate()}>{busy === "rot" ? "바꾸는 중…" : "비밀번호 새로 만들기"}</button>}
       </section>
       <section className={cx(card, "p-5 md:p-6")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -91,14 +105,38 @@ function Connect({ s, d, source, reload }: { s: TabProps["s"]; d: DbInfo; source
   );
 }
 
+/** IP 제한이 켜져 있을 때: 허용한 곳이 없으면 아무도 연결하지 못하니 여기서 바로 허용한다 */
+function Access({ s }: { s: TabProps["s"] }) {
+  const d = useApi<{ mode: string; protected: boolean; rules: { action: string }[] }>(s.permissions.settings ? `/api/servers/${s.id}/shield` : null);
+  const { busy, run } = useAction();
+  if (!d.data || d.data.mode !== "PRIVATE" || !d.data.protected) return null;
+  const n = d.data.rules.filter((r) => r.action === "allow").length;
+  const allow = (from: "me" | "servers") => void run(from, async () => { await api(`/api/servers/${s.id}/shield`, { body: { from } }); await d.reload(); }, "허용했어요. 1분 안에 적용돼요.");
+  return (
+    <section className={cx("flex flex-wrap items-center gap-4 rounded-3xl border p-5", n ? "border-line bg-white/[0.02]" : "border-warn/50 bg-warn/10")}>
+      <div className="min-w-0 flex-1 basis-60"><div className="font-bold">{n ? `허용한 곳 ${n}개에서만 연결할 수 있어요` : "아직 연결할 수 있는 곳이 없어요"}</div><p className="mt-1 text-sm text-muted">연결할 컴퓨터나 서버를 허용해 주세요.</p></div>
+      <div className="flex flex-wrap gap-2">
+        <button disabled={!!busy} onClick={() => allow("servers")} className={ghost}>내 Audest 서버 허용</button>
+        <button disabled={!!busy} onClick={() => allow("me")} className={ghost}>이 컴퓨터 허용</button>
+        <button onClick={() => window.dispatchEvent(new CustomEvent("aude:goto", { detail: { main: "settings", sub: "shield" } }))} className={ghost}>IP 관리</button>
+      </div>
+    </section>
+  );
+}
+
 /* ───────── 결과 표 ───────── */
 function GridView({ g, height = "max-h-[60vh]" }: { g: Grid; height?: string }) {
+  // 칸이 좁아 잘린 값은 줄을 눌러서 전부 본다
+  const [row, setRow] = useState<(string | null)[] | null>(null);
   if (!g.columns.length) return <p className="p-6 text-center text-sm text-muted">{g.info ?? "보여 줄 내용이 없어요."}</p>;
   return (
     <div className={cx("overflow-auto", height)}>
+      <Modal open={!!row} onClose={() => setRow(null)} title="한 줄 자세히">
+        <dl className="divide-y divide-line">{row?.map((v, i) => <div key={i} className="py-3"><dt className="flex items-center justify-between gap-3 text-sm text-muted">{g.columns[i]}{v !== null && <Copy text={v} />}</dt><dd className="mt-1 whitespace-pre-wrap break-all font-mono text-sm">{v === null ? <span className="text-muted/60">NULL</span> : v}</dd></div>)}</dl>
+      </Modal>
       <table className="w-full border-collapse text-left font-mono text-[13px]">
         <thead className="sticky top-0 bg-[#12141c]"><tr>{g.columns.map((c, i) => <th key={i} className="whitespace-nowrap border-b border-line px-4 py-2.5 font-semibold text-white/80">{c}</th>)}</tr></thead>
-        <tbody>{g.rows.map((r, i) => <tr key={i} className="border-b border-line/50 last:border-0 hover:bg-white/[0.03]">{r.map((v, j) => <td key={j} className="max-w-xs truncate px-4 py-2 align-top" title={v ?? undefined}>{v === null ? <span className="text-muted/60">NULL</span> : v}</td>)}</tr>)}</tbody>
+        <tbody>{g.rows.map((r, i) => <tr key={i} onClick={() => setRow(r)} className="cursor-pointer border-b border-line/50 last:border-0 hover:bg-white/[0.03]">{r.map((v, j) => <td key={j} className="max-w-xs truncate px-4 py-2 align-top" title={v ?? undefined}>{v === null ? <span className="text-muted/60">NULL</span> : v}</td>)}</tr>)}</tbody>
       </table>
       {g.rows.length === 0 && <p className="p-6 text-center text-sm text-muted">비어 있어요.</p>}
     </div>
@@ -137,7 +175,7 @@ function Tables({ id, source }: { id: string; source: string }) {
   );
   if (err) return <Blank title="표를 불러오지 못했어요" text={err}><button onClick={() => void load()} className={primary}>다시 시도</button></Blank>;
   if (!list) return <Loading />;
-  if (!list.length) return <Blank title="아직 표가 없어요" text="SQL 에서 만들거나, 연결한 프로그램이 만들면 여기에 나와요."><button onClick={() => void load()} className={ghost}>새로고침</button></Blank>;
+  if (!list.length) return <Blank title="아직 표가 없어요" text="SQL 메뉴에서 만들거나 연결한 프로그램이 만들면 여기에 나와요."><button onClick={() => void load()} className={ghost}>새로고침</button></Blank>;
   const shown = list.filter((x) => x.name.toLowerCase().includes(find.toLowerCase()));
   return (
     <section className={cx(card, "overflow-hidden")}>
@@ -158,6 +196,7 @@ function Tables({ id, source }: { id: string; source: string }) {
 }
 
 /* ───────── Redis 데이터 ───────── */
+const left = (n: number) => (n >= 172_800 ? `${Math.round(n / 86_400)}일` : n >= 3600 ? `${Math.round(n / 3600)}시간` : n >= 60 ? `${Math.round(n / 60)}분` : `${n}초`);
 function Keys({ id, source }: { id: string; source: string }) {
   type K = { total: number; keys: { key: string; type: string; ttl: number }[]; more: boolean };
   const TYPE: Record<string, string> = { string: "글자", hash: "묶음", list: "목록", set: "집합", zset: "순위", stream: "스트림" };
@@ -182,7 +221,7 @@ function Keys({ id, source }: { id: string; source: string }) {
       </form>
       {d.keys.map((x) => (
         <button key={x.key} onClick={() => void open(x.key)} className="flex w-full items-center gap-3 border-b border-line/60 px-5 py-3 text-left last:border-0 hover:bg-white/[0.04]">
-          <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">{x.key}</span>{x.ttl > 0 && <span className="text-xs text-muted">{x.ttl}초 뒤 삭제</span>}<span className="rounded-lg bg-white/[0.07] px-2 py-0.5 text-xs text-muted">{TYPE[x.type] ?? x.type}</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">{x.key}</span>{x.ttl > 0 && <span className="text-xs text-muted">{left(x.ttl)} 뒤 삭제</span>}<span className="rounded-lg bg-white/[0.07] px-2 py-0.5 text-xs text-muted">{TYPE[x.type] ?? x.type}</span>
         </button>
       ))}
       {!d.keys.length && <p className="p-8 text-center text-sm text-muted">{find ? "찾는 키가 없어요." : "아직 저장된 데이터가 없어요."}</p>}

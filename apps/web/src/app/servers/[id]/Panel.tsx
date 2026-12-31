@@ -111,13 +111,16 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
     setMain(mm);
     if (xx) setSub((v) => ({ ...v, [mm]: xx }));
   }, []);
+  // 데이터베이스는 연결 정보부터 보여 준다
+  const isDb = s?.category === "DATABASE";
   // 주소의 ?tab= 은 서버 종류를 안 뒤에 연다 (봇 관리 · 게임 메뉴는 종류마다 다르다)
   const loaded = !!s;
   useEffect(() => {
     if (!loaded) return;
     const q = new URLSearchParams(location.search), t = q.get("tab");
     if (t) go(t, q.get("sub") ?? undefined);
-  }, [go, loaded]);
+    else if (isDb && q.get("ai") !== "1") go("db");
+  }, [go, loaded, isDb]);
   useEffect(() => {
     const on = (e: Event) => { const d = (e as CustomEvent<{ main: string; sub?: string }>).detail; go(d.main, d.sub); window.scrollTo({ top: 0, behavior: "smooth" }); };
     window.addEventListener("aude:goto", on);
@@ -158,7 +161,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
     { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"], el: (x) => <Sftp {...x} /> },
     { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
     { id: "plugins", label: modded ? "모드" : "플러그인", icon: "plugins", show: mc && p.plugins, el: (x) => <Plugins {...x} /> },
-    { id: "deploy", label: "배포", icon: "deploy", show: !mc && (p.deploy || (s.category === "TELEGRAM_BOT" && p.settings)), subs: [
+    { id: "deploy", label: "배포", icon: "deploy", show: !mc && s.category !== "DATABASE" && (p.deploy || (s.category === "TELEGRAM_BOT" && p.settings)), subs: [
       { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
       { id: "telegram", label: "텔레그램", show: s.category === "TELEGRAM_BOT" && p.settings, el: (x) => <Telegram {...x} /> },
     ] },
@@ -178,13 +181,13 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
         <div className="space-y-8">
           <General {...x} />
           <Section title="홍보 · 상태 페이지"><StatusPage {...x} /></Section>
-          <Section title="처음 설치"><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4"><span className="text-sm text-muted">{s.category === "DISCORD_BOT" ? "코드와 토큰을 단계별로 다시 넣어요." : mc ? "주소 · 플러그인 · 기본 구성을 단계별로 다시 맞춰요." : "주소와 파일을 단계별로 다시 맞춰요."}</span><Link href={`/servers/${s.id}/setup`} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50">설치 화면 열기</Link></div></Section>
+          <Section title="처음 설치"><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4"><span className="text-sm text-muted">{s.category === "DISCORD_BOT" ? "코드와 토큰을 단계별로 다시 넣어요." : mc ? "주소 · 플러그인 · 기본 구성을 단계별로 다시 맞춰요." : s.category === "DATABASE" ? "주소와 비밀번호를 단계별로 다시 맞춰요." : "주소와 파일을 단계별로 다시 맞춰요."}</span><Link href={`/servers/${s.id}/setup`} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50">설치 화면 열기</Link></div></Section>
         </div>
       ) },
       { id: "network", label: "주소", show: p.network && s.category !== "DISCORD_BOT", el: (x) => <Network {...x} buyDomain={buyDomain} /> },
       { id: "discord", label: "디스코드", show: !mc && p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
       { id: "startup", label: "시작 설정", show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
-      { id: "env", label: "환경변수", show: !mc && p["files.read"] && s.category !== "DISCORD_BOT", el: (x) => <Env {...x} /> },
+      { id: "env", label: "환경변수", show: !mc && p["files.read"] && s.category !== "DISCORD_BOT" && s.category !== "DATABASE", el: (x) => <Env {...x} /> },
       { id: "databases", label: "데이터베이스", show: !mc && p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => (
         <div className="space-y-8">
@@ -310,9 +313,9 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
                     x.id === "danger" && curSub?.id !== x.id && "text-bad")}>{x.label}</button>
               ))}
             </div>
-            <div key={curSub?.id} className="page-body sub-in min-w-0"><PageHead id={cur.id} sub={curSub?.id} bot={s.category === "DISCORD_BOT"} />{curSub?.el(props)}</div>
+            <div key={curSub?.id} className="page-body sub-in min-w-0"><PageHead id={cur.id} sub={curSub?.id} kind={s.category} />{curSub?.el(props)}</div>
           </div>
-        ) : cur.id === "console" || cur.id === "ai" ? null : <div key={curSub?.id ?? cur.id} className="page-body sub-in"><PageHead id={cur.id} sub={curSub?.id} bot={s.category === "DISCORD_BOT"} />{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
+        ) : cur.id === "console" || cur.id === "ai" ? null : <div key={curSub?.id ?? cur.id} className="page-body sub-in"><PageHead id={cur.id} sub={curSub?.id} kind={s.category} />{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
       </Slide>
     </div>
   );
@@ -353,18 +356,24 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   "settings.team": ["ai/confirm", "함께 관리", "다른 사람에게 서버 권한을 나눠요."],
   "settings.billing": ["order/pay", "기간 · 삭제", "사용 기간을 늘리거나 서버를 지워요."],
 };
+/** 데이터베이스에서 다르게 보일 설명 */
+const DB_SUB: Record<string, string> = {
+  files: "데이터가 담긴 파일이에요. 직접 지우거나 고치면 데이터가 망가질 수 있어요.", backups: "데이터를 저장해 두고 필요할 때 되돌려요.",
+  shield: "누가 연결할 수 있는지 정해요.", "settings.startup": "버전과 시작 변수를 정해요.", "settings.team": "다른 사람에게 데이터베이스 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 데이터베이스를 지워요.",
+};
 /** 디스코드 봇에서 다르게 보일 설명 */
 const BOT_SUB: Record<string, string> = {
   files: "봇 코드를 올리고 고쳐요.", backups: "봇 코드와 데이터를 저장해 두고 되돌려요.", deploy: "GitHub 저장소의 코드를 봇에 올려요.",
   databases: "봇이 쓰는 MySQL 이에요.", "settings.startup": "언어 버전과 시작 파일을 정해요.", "settings.team": "다른 사람에게 봇 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 봇을 지워요.",
 };
-function PageHead({ id, sub, bot }: { id: string; sub?: string; bot?: boolean }) {
+function PageHead({ id, sub, kind }: { id: string; sub?: string; kind: string }) {
+  const own = kind === "DISCORD_BOT" ? BOT_SUB : kind === "DATABASE" ? DB_SUB : {};
   const h = HEADS[`${id}.${sub}`] ?? HEADS[sub ?? ""] ?? (sub && id !== "bot" ? undefined : HEADS[id]);
   if (!h) return null;
   return (
     <div className="mb-4 flex items-center gap-3 md:mb-5 md:gap-4">
       <FloatArt src={`/img/${h[0]}.webp`} className="h-14 w-14 md:h-20 md:w-20" />
-      <div className="min-w-0"><h2 className="text-xl font-extrabold md:text-2xl">{h[1]}</h2><p className="mt-0.5 text-sm text-muted">{(bot && (BOT_SUB[`${id}.${sub}`] ?? BOT_SUB[sub ?? ""] ?? BOT_SUB[id])) || h[2]}</p></div>
+      <div className="min-w-0"><h2 className="text-xl font-extrabold md:text-2xl">{h[1]}</h2><p className="mt-0.5 text-sm text-muted">{own[`${id}.${sub}`] ?? own[sub ?? ""] ?? own[id] ?? h[2]}</p></div>
     </div>
   );
 }

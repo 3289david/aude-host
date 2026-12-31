@@ -4,14 +4,16 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, mb } from "@/lib/api";
-import { Loading, Select, useApi, cx, toast } from "@/components/ui";
+import { Loading, Select, Copy, useApi, cx, toast } from "@/components/ui";
 import { FileIcon, ActIcon } from "@/components/FileIcon";
 import { FloatArt, Blocks, Confetti } from "@/components/Motion";
 import type { ServerInfo } from "../types";
 import { SEEN, REINSTALLED } from "../AutoSetup";
 import { StarterPick, PickCard, type StarterData, type StarterResult } from "../tabs/Starter";
 import { javaFor, JAVA_IMAGES } from "../tabs/Startup";
-import { Head, BigChoice, TaskList, Progress, waitInstall, retry, useKeepOpen, type Task } from "./parts";
+import { Head, BigChoice, TaskList, Progress, waitInstall, retry, sleep, useKeepOpen, type Task } from "./parts";
+import { uri } from "../tabs/DbStudio";
+import type { DbInfo } from "@aude/core/dbAdmin";
 import { BotSetup } from "./BotSetup";
 
 // 첫 화면의 움직이는 3D 섬 (무거워서 브라우저에서만, 필요할 때)
@@ -48,6 +50,8 @@ function ServerSetup({ id }: { id: string }) {
   const router = useRouter();
   const { data: s, error } = useApi<ServerInfo>(`/api/servers/${id}`);
   const loader = (s?.mcLoader ?? s?.egg?.variant ?? "").toLowerCase();
+  const isDb = s?.category === "DATABASE", dbReady = isDb && !!s?.permissions.settings && !!s?.permissions.power && s?.backend === "PTERODACTYL";
+  const [conn, setConn] = useState<DbInfo | null>(null);
   const mc = s?.category === "MINECRAFT", mod = MOD_LOADERS.includes(loader);
   const plug = !!s && mc && s.backend === "PTERODACTYL" && PLUGIN_LOADERS.includes(loader) && s.permissions.plugins;
   const canVersion = !!s && mc && loader === "paper" && s.backend === "PTERODACTYL" && s.permissions.startup;
@@ -88,7 +92,7 @@ function ServerSetup({ id }: { id: string }) {
   useKeepOpen(tasks.length > 0 && tasks.some((t) => t.state === "run") && !late);
 
   if (!s) return <Loading error={error} />;
-  const canFiles = s.permissions["files.write"];
+  const canFiles = s.permissions["files.write"] && !isDb;
   // 비워 두면: 처음 만드는 서버는 랜덤, 이미 쓰던 서버는 지금 주소 그대로
   const finalAddr = addr || (main && !first ? sub : random);
   // 지도 · 음성 채팅은 포트를 하나씩 쓴다. 남는 포트가 하나면 둘 중 하나만
@@ -130,6 +134,7 @@ function ServerSetup({ id }: { id: string }) {
       ...t("starter", `플러그인 ${todo.length}개 설치`, todo.length > 0),
       ...t("files", `내 파일 ${files.length}개 올리기`, files.length > 0),
       ...t("auto", `기본 구성 ${chosen.length}개 설치`, plug),
+      ...t("db", "데이터베이스 켜고 비밀번호 만들기", dbReady),
     ];
   };
 
@@ -188,9 +193,19 @@ function ServerSetup({ id }: { id: string }) {
           if (r.failed?.length) { set(t.id, "fail", `${r.failed.join(", ")} 을(를) 받지 못했어요. 나머지는 설치했어요.`); continue; }
           note = "서버를 켜면 설정을 마무리해요";
         }
+        if (t.id === "db") {
+          await retry(() => put("/power", { action: "start" }));
+          let ok = false, why = "";
+          for (const from = Date.now(); !ok && Date.now() - from < 3 * 60_000; ) {
+            await sleep(4000);
+            try { ok = (await put("/db", { action: "setup" })).ok === true; } catch (e) { why = e instanceof Error ? e.message : String(e); }
+          }
+          if (!ok) throw new Error(why || "아직 켜지는 중이에요. 잠시 뒤 DB 메뉴에서 확인해 주세요.");
+        }
         set(t.id, "ok", note);
       } catch (e) { set(t.id, "fail", e instanceof Error ? e.message : String(e)); }
     }
+    if (isDb) await api<DbInfo>(`/api/servers/${s.id}/db`).then((x) => setConn(x.ready ? x : null), () => undefined);
     finish();
     await Promise.all([net.reload(), starter.reload()]).catch(() => undefined);
     setStep(steps.findIndex((x) => x.id === "done"));
@@ -205,7 +220,7 @@ function ServerSetup({ id }: { id: string }) {
   return (
     <div className="easy-ui mx-auto max-w-5xl">
       <div className="mb-4 flex items-center justify-between text-sm">
-        <Link href={`/servers/${s.id}`} onClick={(e) => { if (cur.id === "install") e.preventDefault(); else { e.preventDefault(); skip(); } }} className="text-muted hover:text-white">← 서버 화면으로</Link>
+        <Link href={`/servers/${s.id}`} onClick={(e) => { if (cur.id === "install") e.preventDefault(); else { e.preventDefault(); skip(); } }} className="text-muted hover:text-white">← {isDb ? "데이터베이스 화면으로" : "서버 화면으로"}</Link>
         {cur.id !== "install" && cur.id !== "done" && <button onClick={skip} className="text-muted hover:text-white">건너뛰기</button>}
       </div>
       <Progress steps={steps} step={step} />
@@ -215,18 +230,18 @@ function ServerSetup({ id }: { id: string }) {
           <div className="text-center">
             {mc ? <VoxelStage preset="island" className="mx-auto h-72 w-full max-w-xl md:h-80" /> : <FloatArt src={`/img/${THUMB[s.category] === "vps" ? "apps" : THUMB[s.category]}.webp`} cubes className="mx-auto h-64 w-80" />}
             <h1 className="text-3xl font-extrabold md:text-4xl">{s.name}</h1>
-            <p className="mt-3 text-lg text-muted">몇 가지만 선택하면 나머지는 자동으로 설치해요.</p>
+            <p className="mt-3 text-lg text-muted">{isDb ? "주소만 정하면 켜고 비밀번호까지 만들어요." : "몇 가지만 선택하면 나머지는 자동으로 설치해요."}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-2 text-sm">{[s.egg?.name ?? KIND[s.category] ?? s.line, `메모리 ${mb(s.limits.memoryMb)}`, `저장공간 ${mb(s.limits.diskMb)}`].map((x) => <span key={x} className="rounded-full bg-white/[0.07] px-4 py-2 font-semibold">{x}</span>)}</div>
           </div>
         )}
 
         {cur.id === "addr" && (
           <div>
-            <Head art="/img/order/name.webp" title="서버 주소를 정해 주세요" sub="이 주소로 서버에 접속해요." />
+            <Head art="/img/order/name.webp" title={isDb ? "데이터베이스 주소를 정해 주세요" : "서버 주소를 정해 주세요"} sub={isDb ? "봇이나 프로그램이 이 주소로 연결해요." : "이 주소로 서버에 접속해요."} />
             <div className={cx("flex items-center overflow-hidden rounded-3xl border-2 bg-black/30 transition", addrBad ? "border-bad" : "border-white/20 focus-within:border-accent")}>
               <input autoFocus value={addr} onChange={(e) => setAddr(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} onKeyDown={(e) => { if (e.key === "Enter" && !addrBad) next(); }} maxLength={32} placeholder={main && !first ? sub : random}
-                className="min-w-0 flex-1 bg-transparent py-6 pl-6 font-mono text-2xl font-extrabold outline-none placeholder:text-white/30 md:text-4xl" aria-label="주소 이름" />
-              <span className="shrink-0 pr-6 font-mono text-lg text-muted md:text-3xl">.{base}</span>
+                className="min-w-0 flex-1 bg-transparent py-6 pl-5 font-mono text-base font-extrabold sm:text-2xl md:pl-6 outline-none placeholder:text-white/30 md:text-4xl" aria-label="주소 이름" />
+              <span className="shrink-0 pr-5 font-mono text-sm text-muted sm:text-lg md:pr-6 md:text-3xl">.{base}</span>
             </div>
             <div className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-3 text-base" aria-live="polite">
               {!addr ? <span className="text-muted">{main && !first ? "입력하지 않으면 현재 주소를 유지해요." : <>입력하지 않으면 <b className="font-mono text-white">{random}</b> 로 만들어요.</>}</span>
@@ -300,14 +315,19 @@ function ServerSetup({ id }: { id: string }) {
         {cur.id === "done" && (
           <div className="mx-auto max-w-2xl text-center">
             {!failed.length && !late && <Confetti />}
-            <FloatArt src={failed.length ? "/img/servers/empty.webp" : "/img/landing/start.webp"} cubes={!failed.length && !late} className="mx-auto h-60 w-60" />
-            <h1 className="text-3xl font-extrabold md:text-4xl">{late === "slow" ? "아직 설치하고 있어요" : late ? "서버를 만들지 못했어요" : failed.length ? "일부를 설치하지 못했어요" : "설치 완료"}</h1>
+            <FloatArt src={failed.length ? "/img/servers/empty.webp" : isDb ? "/img/database.webp" : "/img/landing/start.webp"} cubes={!failed.length && !late} className="mx-auto h-60 w-60" />
+            <h1 className="text-3xl font-extrabold md:text-4xl">{late === "slow" ? "아직 설치하고 있어요" : late ? "서버를 만들지 못했어요" : failed.length ? "일부를 설치하지 못했어요" : isDb ? "데이터베이스가 준비됐어요" : "설치 완료"}</h1>
             {late === "slow" && <p className="mt-3 text-lg text-muted">끝날 때까지 이 창을 닫아도 돼요.</p>}
-            {main && <p className="mt-3 font-mono text-xl font-bold text-accent">{main.hostname}</p>}
+            {isDb && conn ? (
+              <div className="mt-6 rounded-3xl border border-line bg-black/30 p-5 text-left">
+                <div className="flex items-center justify-between gap-3"><span className="font-bold">연결 주소</span><Copy text={uri(conn, encodeURIComponent(conn.password))} /></div>
+                <div className="mt-2 break-all font-mono text-sm leading-6 text-white/80">{uri(conn, "••••••••")}</div>
+              </div>
+            ) : main && <p className="mt-3 font-mono text-xl font-bold text-accent">{main.hostname}</p>}
             {tasks.length > 0 && <TaskList tasks={tasks.filter((t) => !late || t.state !== "wait")} />}
             <div className="mt-8 grid gap-3">
-              {late ? <button onClick={toPanel} className="rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a]">서버 화면으로 이동</button> : s.permissions.power && <button onClick={async () => { if (!s.needsEula) try { await api(`/api/servers/${s.id}/power`, { body: { action: "start" } }); toast.ok("서버를 켜는 중이에요."); } catch (e) { toast.err(e); } toPanel(); }} className={cx("rounded-3xl py-5 text-xl font-bold", "bg-ok text-[#05060a]")}>{s.needsEula ? "서버 화면으로 이동" : "서버 켜기"}</button>}
-              {!late && !s.needsEula && <button onClick={toPanel} className="py-3 text-base font-semibold text-muted hover:text-white">나중에 켜기</button>}
+              {late ? <button onClick={toPanel} className="rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a]">{isDb ? "데이터베이스 화면으로 이동" : "서버 화면으로 이동"}</button> : isDb ? <button onClick={toPanel} className="rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a]">연결 정보 보기</button> : s.permissions.power && <button onClick={async () => { if (!s.needsEula) try { await api(`/api/servers/${s.id}/power`, { body: { action: "start" } }); toast.ok("서버를 켜는 중이에요."); } catch (e) { toast.err(e); } toPanel(); }} className={cx("rounded-3xl py-5 text-xl font-bold", "bg-ok text-[#05060a]")}>{s.needsEula ? "서버 화면으로 이동" : "서버 켜기"}</button>}
+              {!late && !isDb && !s.needsEula && <button onClick={toPanel} className="py-3 text-base font-semibold text-muted hover:text-white">나중에 켜기</button>}
             </div>
           </div>
         )}

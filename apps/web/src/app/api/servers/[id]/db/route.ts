@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dbSource, prepareMysql, rotatePassword } from "@aude/core/dbAdmin";
+import { dbSource, prepareMysql, rotatePassword, finishDbSetup } from "@aude/core/dbAdmin";
 import { listTables, readTable, runSql, listKeys, readKey, SqlError } from "@aude/core/dbClient";
 import { logActivity } from "@aude/core/activity";
 import { route, requireServer, body, rateLimit } from "@/lib/http";
@@ -15,6 +15,7 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("prepare") }),
+  z.object({ action: z.literal("setup") }),
   z.object({ action: z.literal("rotate"), source }),
   z.object({ action: z.literal("tables"), source }),
   z.object({ action: z.literal("rows"), source, table: z.string().min(1).max(128), schema: z.string().max(128).nullable().default(null), page: z.number().int().min(0).default(0) }),
@@ -28,6 +29,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   const b = await body(req, Body);
   await rateLimit(`db:${a.user.id}`, 120, 60);
   if (b.action === "prepare") { await prepareMysql(a.server, a.user.id); return { ok: true }; }
+  if (b.action === "setup") return { ok: await finishDbSetup(a.server, a.user.id) };
   if (b.action === "rotate") return rotatePassword(a.server, b.source, a.user.id);
   const { conn } = await dbSource(a.server, b.source);
   try {

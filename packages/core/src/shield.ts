@@ -294,7 +294,7 @@ export async function serverShield(s: ServerRow) {
     : p.mode === "CLOUDFLARE" ? !!(process.env.CF_API_TOKEN && process.env.CF_TUNNEL_ID)
     : online.length > 0;
   return {
-    mode: p.mode, profile: p.profile, label: info.label, settings: { blockCountries: p.settings.blockCountries, allowCountries: p.settings.allowCountries }, ports: p.ports,
+    mode: p.mode, profile: p.profile, label: p.mode === "PRIVATE" && !protectedNow ? "비밀번호로 보호하고 있어요" : info.label, settings: { blockCountries: p.settings.blockCountries, allowCountries: p.settings.allowCountries }, ports: p.ports,
     autoAttackUntil: autoAttackActive(p.settings) ? p.settings.autoAttackUntil : null,
     gateways: { total: gws.length, online: online.length },
     protected: protectedNow, blocked24h: blocked?.n ?? 0, events, rules, emergency: await emergency(),

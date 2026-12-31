@@ -211,8 +211,9 @@ function troublesIn(log: string[]): Trouble[] {
   }
   // 오류 글 없이 꺼졌으면 종료 코드라도 알려 준다
   const code = out.size ? null : log.map((l) => /Exit code: (\d+)/i.exec(l)?.[1]).find((c) => c && c !== "0");
-  if (code) out.set("exit", { id: "exit", tone: "bad", title: `봇이 멈췄어요 (종료 코드 ${code})`, cause: "코드가 끝까지 실행됐거나 오류 글 없이 멈췄어요.", line: `Exit code: ${code}`, fixes: [askAi("봇이 켜지자마자 멈춰. 코드와 로그를 보고 고쳐 줘.")], place: null });
-  return [...out.values()].reverse().slice(0, 10);
+  if (code) out.set("exit", { id: "exit", tone: "bad", title: `프로그램이 멈췄어요 (종료 코드 ${code})`, cause: "코드가 끝까지 실행됐거나 오류 글 없이 멈췄어요.", line: `Exit code: ${code}`, fixes: [askAi("봇이 켜지자마자 멈춰. 코드와 로그를 보고 고쳐 줘.")], place: null });
+  // 원인을 아는 오류를 먼저
+  return [...out.values()].reverse().sort((a, b) => Number(a.id.startsWith("error-")) - Number(b.id.startsWith("error-"))).slice(0, 10);
 }
 
 export function findEvent(line: string): Event | null {
