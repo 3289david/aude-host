@@ -124,8 +124,9 @@ export function OrderFlow() {
   const disc = pv && pv.amount === amount && pv.discount > 0 ? pv : null;
   const total = disc ? disc.total : amount;
   const previewPayload: Record<string, unknown> | null = mode !== "pool" ? null : up ? { poolId: mine!.id, ...target(spec) } : eggId ? { memoryMb: spec.memoryMb, diskMb: spec.diskMb, cpuPercent: spec.cpuPercent, eggId } : null;
-  const lack = method === "POINTS" && (me.data?.points ?? 0) < total;
-  const canPay = !lack && !smaller(spec) && (method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (!!name.trim() && !!eggId));
+  const gift = mode === "pool" && !up && !!disc && total === 0;
+  const lack = !gift && method === "POINTS" && (me.data?.points ?? 0) < total;
+  const canPay = !lack && !smaller(spec) && (gift || method !== "BANK_TRANSFER" || !!depositor.trim()) && (up || (!!name.trim() && !!eggId));
   const canFree = verified && !!name.trim() && !!freePlan && !!eggId;
   // 가장 싼 유료 서버 (모든 종류 중)
   const cheapest = Math.min(...[...paidLines.map((l) => l.category), "MINECRAFT", "DISCORD_BOT", "DATABASE"].map((c) => tiersFor(c)[0]?.priceKrw ?? Infinity)); // 가장 싼 요금제 (봇 · DB 500원부터)
@@ -341,7 +342,8 @@ export function OrderFlow() {
         )}
 
         {/* 결제 수단 */}
-        {cur === "pay" && (
+        {cur === "pay" && gift && <p className="break-keep text-lg">첫 30일은 돈을 내지 않아요. 더 쓰고 싶을 때만 30일에 {krw(amount)}으로 연장하면 돼요.</p>}
+        {cur === "pay" && !gift && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
               {METHODS.map(([id, label]) => (
@@ -366,7 +368,7 @@ export function OrderFlow() {
             <span className="text-sm text-muted">{at + 1} / {STEPS.length}</span>
             {last ? (
               <button type="button" onClick={go} disabled={busy || (mode === "free" ? !canFree : !canPay)} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">
-                {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "업그레이드하기" : `${krw(total)} 결제하기`}
+                {busy ? "처리 중…" : mode === "free" ? "무료로 만들기" : up ? "업그레이드하기" : gift ? "무료로 받기" : `${krw(total)} 결제하기`}
               </button>
             ) : (
               <button type="button" onClick={next} disabled={!canNext} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">다음</button>

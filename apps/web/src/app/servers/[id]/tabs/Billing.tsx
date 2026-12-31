@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, krw, mb, dt } from "@/lib/api";
 import { Button, Card, Input, Select, Field, useAction } from "@/components/ui";
+import { OpenPromo } from "@/components/OpenPromo";
 import type { TabProps } from "../types";
 
 type Voucher = { id: string; memoryMb: number; diskMb: number; cpuPercent: number; days: number; appliedTo: string | null; expiresAt: string | null };
@@ -43,6 +44,7 @@ export function Billing({ s, reload }: TabProps) {
 
   return (
     <div className="space-y-5">
+      {s.plan.isFree && <OpenPromo category={s.category} />}
       <Card title="이용 기간">
         {s.status === "EXPIRED" && <p className="mb-3 rounded-lg bg-warn/10 p-3 text-sm text-warn">갱신하면 서버가 기존 데이터 그대로 복구되고 다시 켜져요. 보관 기한: {dt(s.deleteAt)}</p>}
         <p className="text-sm">만료 <b>{dt(s.expiresAt)}</b> ({left > 0 ? `${left}일 남음` : "만료됨"}) · 플랜 {s.plan.name} {s.plan.isFree ? "(무료)" : `(${krw(s.plan.priceKrw)}/30일)`}</p>

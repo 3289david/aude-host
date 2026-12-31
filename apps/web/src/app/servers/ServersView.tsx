@@ -24,9 +24,9 @@ const STATUS: Record<string, [string, string]> = {
 };
 
 /** 서버 카드 하나 (무료 · 유료 · 설치 전 모두 같은 모양) */
-function ServerCard({ href, img, contain, badge, title, sub, warn, quick, main, extra, foot }: {
+function ServerCard({ href, img, contain, badge, title, sub, warn, quick, main, foot }: {
   href?: string; img: string; contain?: boolean; badge?: [string, string]; title: string; sub: string; warn?: boolean;
-  quick?: { id: string; status: string; address?: string | null }; main?: React.ReactNode; extra?: React.ReactNode; foot?: React.ReactNode;
+  quick?: { id: string; status: string; address?: string | null }; main?: React.ReactNode; foot?: React.ReactNode;
 }) {
   // 설치가 끝난 서버는 "실행 중" 대신 지금 실제 상태를 보여 준다
   const live = useLive(quick?.id, quick?.status === "ACTIVE");
@@ -52,7 +52,6 @@ function ServerCard({ href, img, contain, badge, title, sub, warn, quick, main, 
           {quick && <Quick address={quick.address} />}
           <span className="ml-auto flex gap-2">{main}</span>
         </div>
-        {extra && <div className="flex flex-wrap gap-2 text-xs">{extra}</div>}
         {foot}
       </div>
     </div>
@@ -110,7 +109,6 @@ export function ServersView() {
   const empty = pools.data.length === 0 && solos.length === 0;
   const reload = async () => { await Promise.all([pools.reload(), all.reload()]); };
 
-  const small = "rounded-full border border-line px-3 py-1.5 font-semibold transition hover:border-white/40";
   const primary = "rounded-full bg-white px-5 py-2 text-sm font-bold text-[#05060a] transition hover:-translate-y-px";
   const statusOf = (st: string, ok = true): [string, string] => STATUS[st] ? [STATUS[st]![0], cx(STATUS[st]![1], st === "ACTIVE" && ok && "animate-pulse")] : [st, "bg-muted"];
 
@@ -178,11 +176,7 @@ export function ServersView() {
             <ServerCard key={s.id} href={`/servers/${s.id}`} img={`/img/thumb/${kind?.img ?? "vps"}.webp`} badge={statusOf(s.status)}
               title={s.name} sub={`${kind?.name ?? s.category} · ${s.plan.isFree ? "무료" : planName(s.plan.memoryMb, s.category)} · ${mb(s.plan.memoryMb)} · ${left > 0 ? `${left}일 남음` : "만료됨"}`} warn={left <= 2}
               quick={{ id: s.id, status: s.status, address: s.address }}
-              main={<Link href={`/servers/${s.id}`} className={primary}>관리하기</Link>}
-              extra={s.plan.isFree && s.owner && left <= 2 && (
-                <button disabled={busy === `f${s.id}`} onClick={() => run(`f${s.id}`, async () => { await api(`/api/servers/${s.id}/renew-free`, { method: "POST" }); await reload(); }, "7일 연장했어요.")}
-                  className={cx(small, "border-accent bg-accent text-white")}>무료 연장</button>
-              )} />
+              main={<Link href={`/servers/${s.id}`} className={primary}>관리하기</Link>} />
           );
         })}
       </div>

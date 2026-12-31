@@ -249,7 +249,6 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
                 <span className="shrink-0 text-xs text-muted">휴대폰 포트</span><span className="font-mono font-bold">{def.port}</span><Copy text={String(def.port)} />
               </div>
             )}
-            {address && <button onClick={() => pick("settings", "network")} className="hidden rounded-full px-3 py-2 text-xs text-muted hover:text-white sm:block">주소 바꾸기</button>}
           </div>
         )}
       </header>

@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { DISCORD_URL } from "@/components/Discord";
 import { InviteFriends } from "./InviteFriends";
 import { useEffect, useState } from "react";
+import { OpenPromo } from "@/components/OpenPromo";
 import { ReviewBox } from "@/components/ReviewBox";
 
 type Ev = {
@@ -62,6 +63,8 @@ export function Events() {
           <Link href="/order?mode=pool" className={cx(btn, "mt-5")}>유료 서버 보기</Link>
         </section>
       )}
+
+      <OpenPromo />
 
       <section className="stagger space-y-3">
         <Card title={`첫 유료 서버 ${d.firstServer.percent}% 할인`} percent={d.firstServer.percent} done={d.firstServer.state === "used"}

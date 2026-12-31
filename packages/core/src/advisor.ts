@@ -2,7 +2,7 @@
 // AI 는 종류와 크기만 고르고, 가격과 링크는 우리 요금표에서 다시 계산한다 (AI 가 가격을 지어내지 못하게). OpenRouter 만 쓴다.
 import { chat, llmReady } from "./llm";
 import { tiersFor } from "./tiers";
-import { xmasUntil, XMAS_PERCENT, FIRST_SERVER_PERCENT } from "./events";
+import { xmasUntil, XMAS_PERCENT, FIRST_SERVER_PERCENT, openUntil, OPEN_MAX_KRW } from "./events";
 
 const KINDS = [
   { category: "MINECRAFT", name: "마인크래프트 서버" },
@@ -24,7 +24,7 @@ function system() {
 - 모드팩은 무거워: 모드 수와 인원에 따라 6~12GB. 플러그인 서버는 인원 5명당 약 1GB 에 기본 2GB.
 - 디스코드 봇은 대부분 256MB~1GB 로 충분해. 음악 봇은 1.5GB 이상.
 - 데이터베이스가 필요하면 따로 하나 더 골라 (봇 + DB 처럼 두 개).
-- 처음 사는 유료 서버는 휴대폰 인증하면 ${FIRST_SERVER_PERCENT}% 할인돼요. ${sale}
+- 처음 사는 유료 서버는 휴대폰 인증하면 ${FIRST_SERVER_PERCENT}% 할인돼요. ${sale}${openUntil() ? ` 오픈 기념으로 2027년 1월 31일까지는 30일 ${OPEN_MAX_KRW.toLocaleString()}원 이하 서버를 첫 유료 서버로 사면 첫 30일이 무료예요 (휴대폰 인증 필요, 한 번만).` : ""}
 - 가격 숫자는 적지 마. 가격은 화면이 요금표로 계산해서 보여 줘.
 한국어 해요체로, 쉬운 말로. 도치법이나 명사로 끊는 문장 말고 평범한 완전한 문장으로 써.
 JSON 하나로만 답해:

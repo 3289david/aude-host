@@ -11,7 +11,7 @@ import { fulfillDomain, orderDomains } from "./registrar";
 import { wsAccess } from "./workspaces";
 import { cardReady } from "./cardPay";
 import { isDemo } from "./demo";
-import { bestDiscount, couponUsedOn, couponsInPendingOrders, SERVER_ORDER_TYPES } from "./events";
+import { claimOpen, releaseOpen, OPEN_LABEL, bestDiscount, couponUsedOn, couponsInPendingOrders, SERVER_ORDER_TYPES } from "./events";
 
 /** 결제 전에 보여 줄 금액: 원래 가격 · 할인 · 낼 돈 */
 export async function previewOrder(userId: string, type: OrderType, payload: OrderPayload) {
@@ -128,9 +128,13 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
   const couponId = best.couponId;
   if (best.label) input.payload = { ...input.payload, discountLabel: best.label };
   const total = amount - discount;
-  if (input.method === "BANK_TRANSFER" && !input.depositorName?.trim()) throw new Error("입금자명을 입력하세요.");
+  if (total > 0 && input.method === "BANK_TRANSFER" && !input.depositorName?.trim()) throw new Error("입금자명을 입력하세요.");
   // "카드"는 카드 결제창(토스페이먼츠)이 설정돼 있으면 그쪽, 아니면 예전 결제 링크로
   if (input.method === "GROBLE" || input.method === "CARD") input.method = cardReady() ? "CARD" : "GROBLE";
+
+  // 오픈 기념 무료는 한 사람에 한 번: 주문을 만들기 전에 자리를 먼저 잡는다
+  const claim = best.label === OPEN_LABEL ? await claimOpen(input.userId) : null;
+  if (best.label === OPEN_LABEL && !claim) throw new Error("첫 서버 무료는 한 번만 받을 수 있어요.");
 
   const [order] = await db
     .insert(t.orders)
@@ -145,7 +149,7 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
       couponId,
       expiresAt: new Date(Date.now() + ORDER_TTL_HOURS * 3600_000),
     })
-    .returning();
+    .returning().catch(async (e) => { if (claim) await releaseOpen(claim).catch(() => undefined); throw e; });
   if (!order) throw new Error("주문 생성 실패");
 
   // 선주문: 신규 서버인데 수용량이 없으면 대기열에 등록 (결제는 그대로 받음)
