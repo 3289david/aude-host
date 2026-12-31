@@ -5,6 +5,7 @@ import { useApi, useAction, cx, toast } from "@/components/ui";
 import { Console, type LiveStats, type Usage as Load } from "./Console";
 import { UsageCards } from "./UsageCards";
 import type { ServerInfo } from "../types";
+import { AI_SCREENS } from "@aude/core/aiScreens";
 import { McCommandMenu, InlineCommand, type Cmd } from "./McCommands";
 
 /** AI 대화 기록 (OpenRouter · OpenAI 형식) */
@@ -94,7 +95,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
         miss = 0;
         setLabels(c.labels); setSending(c.running);
         if (c.messages.length) setMsgs((v) => (c.running && c.messages.length < v.length ? v : c.messages)); // 방금 보낸 말이 잠깐 사라지지 않게
-        if (!c.running) { if (c.error) setFailed({ text: c.error, ask }); void usage.reload(); void actions.reload(); return; }
+        if (!c.running) { if (c.error) setFailed({ text: c.error, ask }); void usage.reload(); void actions.reload(); window.dispatchEvent(new Event("aude:changed")); return; }
       }
       await new Promise((r) => setTimeout(r, 1200));
     }
@@ -114,6 +115,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
   // 다른 대화의 승인은 그 대화에서 묻는다
   const pending = (actions.data ?? []).filter((a) => a.status === "PENDING_APPROVAL" && (!a.chatId || a.chatId === chatId));
   const notReady = usage.data?.ready === false;
+  const buttons = sending ? null : nextButtons(msgs);
   const ai = mode === "ai";
 
   const runCmd = (c: string) => {
@@ -161,6 +163,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
   const decide = (a: Action, approve: boolean) => run(a.id, async () => {
     await api(`/api/servers/${s.id}/ai/actions/${a.id}`, { body: { approve } });
     await actions.reload();
+    window.dispatchEvent(new Event("aude:changed"));
     // 마지막 승인이면 AI 가 결과를 보고 이어서 한다
     if (approve && a.chatId && a.chatId === chatId && pending.length === 1) void askAi(RESUME);
   }, approve ? "실행했어요." : "취소했어요.");
@@ -222,7 +225,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
               {/* 이렇게 부탁해 보세요 */}
               <div>
                 <div className="text-muted"># 이렇게 부탁해 보세요</div>
-                {(mc ? ["렉 원인 찾아줘", "플러그인 추천해줘", "최근 오류 정리해줘"] : ["최근 오류 정리해줘", "메모리 사용량 확인해줘", "재시작해줘"]).map((q) => (
+                {asks(s).map((q) => (
                   <button key={q} disabled={full || notReady} onClick={() => void askAi(q)} className="group block w-full py-1 text-left text-white/70 hover:text-white disabled:opacity-40">
                     <span className="text-accent/60 group-hover:text-accent">$ </span>{q}
                   </button>
@@ -250,6 +253,16 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
           {failed && !sending && (
             <div className="border-l-2 border-bad pl-3 text-bad">{failed.text}
               {failed.ask && <button onClick={() => void askAi(failed.ask)} className="ml-3 py-1 text-white hover:underline">[다시 보내기]</button>}
+            </div>
+          )}
+          {buttons && !failed && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {buttons.screens.map((k) => { const x = AI_SCREENS[k]!; return (
+                <button key={k} onClick={() => window.dispatchEvent(new CustomEvent("aude:goto", { detail: { main: x.main, sub: x.sub } }))} className="rounded-lg bg-accent px-3.5 py-2 text-left font-bold text-white transition hover:-translate-y-px">{x.label.endsWith("기") ? x.label : `${x.label} 열기`}</button>
+              ); })}
+              {pending.length === 0 && buttons.options.map((q) => (
+                <button key={q} disabled={full || notReady} onClick={() => void askAi(q)} className="rounded-lg border border-white/20 px-3.5 py-2 text-left text-white/85 transition hover:border-accent hover:text-white disabled:opacity-40">{q}</button>
+              ))}
             </div>
           )}
           {pending.map((a) => (
@@ -287,7 +300,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
             )}
             <span className="font-mono text-sm font-bold text-accent">&gt;</span>
             <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" spellCheck={false} maxLength={mode === "cmd" ? 1000 : 4000}
-              placeholder={mode === "cmd" ? "명령어 입력 후 Enter" : full ? `AI 사용량을 다 썼어요. ${resetAt}부터 다시 쓸 수 있어요.` : notReady ? "AI 가 아직 연결되지 않았어요" : "AI 에게 부탁하기"}
+              placeholder={mode === "cmd" ? "명령어 입력 후 Enter" : full ? `AI 사용량을 다 썼어요. ${resetAt}부터 다시 쓸 수 있어요.` : notReady ? "AI 가 아직 연결되지 않았어요" : "무엇을 해 드릴까요?"}
               className="min-w-0 flex-1 bg-transparent py-2 font-mono text-sm outline-none placeholder:text-white/25" />
             <button disabled={!text.trim() || (mode === "ai" && (sending || full || notReady))} aria-label="보내기" className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg font-bold transition hover:-translate-y-px disabled:opacity-30", mode === "ai" ? "bg-accent text-white" : "bg-white text-[#05060a]")}>↑</button>
           </form>
@@ -297,6 +310,31 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
     </div>
     </div>
   );
+}
+
+const SHOWN = '{"shown":true}';
+type Args = { screen?: unknown; options?: unknown } | null;
+/** 마지막 질문에 AI 가 보여 주라고 한 단추: 열 화면과 고를 답 */
+function nextButtons(msgs: Msg[]) {
+  const screens = new Set<string>(); let options: string[] = [];
+  for (const m of msgs.slice(msgs.map((x) => x.role).lastIndexOf("user") + 1)) {
+    if (m.role !== "assistant") continue;
+    for (const c of m.tool_calls ?? []) {
+      let a: Args = null;
+      try { a = JSON.parse(c.function.arguments) as Args; } catch { continue; }
+      if (c.function.name === "open_screen" && typeof a?.screen === "string" && Object.hasOwn(AI_SCREENS, a.screen)) screens.add(a.screen);
+      if (c.function.name === "offer_choices" && Array.isArray(a?.options)) options = [...new Set(a.options.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim().slice(0, 80)))].slice(0, 4);
+    }
+  }
+  return screens.size || options.length ? { screens: [...screens].slice(0, 3), options } : null;
+}
+
+/** 처음 보는 사람도 바로 누를 수 있는 부탁 */
+function asks(s: ServerInfo): string[] {
+  if (s.category === "MINECRAFT") return ["서버가 잘 돌아가는지 봐줘", "다른 사람이 내 집을 못 부수게 해줘", "친구가 못 들어온대. 고쳐줘", "점검 모드 켜줘", "플러그인이 뭐야?"];
+  if (s.category === "DISCORD_BOT") return ["봇을 처음부터 만들어줘", "봇이 안 켜져. 고쳐줘", "출석 체크 명령어 넣어줘", "토큰이 뭐야? 어디서 받아?", ".env가 뭐야?"];
+  if (s.category === "DATABASE") return /redis|valkey|keydb/i.test(s.egg?.variant ?? "") ? ["Redis가 뭐야?", "내 봇에 연결해줘", "지금 뭐가 저장돼 있어?", "점수 순위를 저장하고 싶어"] : ["데이터베이스가 뭐야?", "내 봇에 연결해줘", "회원 목록을 저장할 곳 만들어줘", "지금 뭐가 저장돼 있어?"];
+  return ["잘 돌아가는지 봐줘", "안 켜져. 고쳐줘", "내 코드 확인해줘", ".env가 뭐야?"];
 }
 
 /** "3시간 전" 같은 짧은 시간 */
@@ -338,6 +376,7 @@ function Line({ m, labels }: { m: Msg; labels: Record<string, string> }) {
     return <div className="flex gap-2 pt-1 text-white"><span className="shrink-0 font-bold text-accent">&gt;</span><span className="min-w-0 whitespace-pre-wrap">{m.content}</span></div>;
   }
   if (m.role === "tool") {
+    if (m.content === SHOWN || /^\{"shown":"[^"]*"\}$/.test(m.content)) return null; // 단추로 보여 준다
     const bad = m.content.startsWith("오류");
     return (
       <details className="!mt-0 pl-4 text-xs text-muted"><summary className={cx("w-fit cursor-pointer select-none py-1 hover:text-white", bad && "text-bad")}>{bad ? "실패 · 자세히" : "결과 · 자세히"}</summary>
@@ -347,7 +386,7 @@ function Line({ m, labels }: { m: Msg; labels: Record<string, string> }) {
   return (
     <div className="space-y-1">
       {m.content?.trim() && <div className="text-white/85"><Rich text={m.content} /></div>}
-      {m.tool_calls?.map((c) => <div key={c.id} className="flex gap-2 pl-4 text-xs leading-5 text-muted"><span className="shrink-0 text-accent">●</span><span className="min-w-0">{labels[c.function.name] ?? c.function.name}</span></div>)}
+      {m.tool_calls?.filter((c) => c.function.name !== "open_screen" && c.function.name !== "offer_choices").map((c) => <div key={c.id} className="flex gap-2 pl-4 text-xs leading-5 text-muted"><span className="shrink-0 text-accent">●</span><span className="min-w-0">{labels[c.function.name] ?? c.function.name}</span></div>)}
     </div>
   );
 }

@@ -13,7 +13,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
     warn: z.object({ ingame: z.boolean().optional(), discord: z.boolean().optional(), kick: z.boolean().optional() }).optional(),
   }));
   if (b.action === "cancel") { if (!cancelPending(id)) throw bad("기다리는 재시작 · 끄기가 없어요."); await logActivity({ serverId: id, userId: a.user.id, action: "power.cancelled" }); return { ok: true }; }
-  if (a.server.maintenance && b.action === "start" && a.role !== "OWNER" && a.role !== "ADMIN") throw forbidden("유지보수 모드예요.");
+  if (a.server.maintenance && b.action === "start" && a.role !== "OWNER" && a.role !== "ADMIN") throw forbidden("점검 중이라 관리자만 켤 수 있어요.");
   if (b.action === "start" || b.action === "restart") {
     if (await needsEula(a.server)) throw bad("먼저 마인크래프트 EULA 에 동의해 주세요.");
     await ensureEulaFile(a.server);

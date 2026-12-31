@@ -8,7 +8,7 @@ export type ServerInfo = {
   extra: { memoryMb: number; diskMb: number; cpuPercent: number; expiresAt: string | null };
   egg: { id: string; name: string; variant: string | null; allowCustomImage: boolean } | null;
   node: { name: string; location: string; publicIp: string | null } | null;
-  line: string; maintenance: boolean; maintenanceMsg: string | null; statusSlug: string | null; statusUrl: string | null; statusPublic: boolean; discordInvite: string | null;
+  line: string; maintenance: boolean; /** AI 를 지금 쓸 수 있는지 */ aiReady: boolean; maintenanceMsg: string | null; statusSlug: string | null; statusUrl: string | null; statusPublic: boolean; discordInvite: string | null;
   staticMode: boolean; autoRestartCrash: boolean; crashExplain: boolean; aiAuto: boolean;
   healthcheck: { type: string | null; target: string | null; autoRestart: boolean; lastOk: boolean | null; lastAt: string | null };
   mcLoader: string | null; bedrock: string | null; needsEula: boolean; botMode: string | null; lxcIp: string | null; sshUser: string | null;

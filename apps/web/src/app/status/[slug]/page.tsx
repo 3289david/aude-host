@@ -11,7 +11,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const s: S | null = await publicStatus(slug);
   if (!s) notFound();
   const tone = s.state === "running" ? "ok" : s.state === "maintenance" || s.state === "starting" ? "warn" : "bad";
-  const label = { running: "정상 운영 중", maintenance: "유지보수 중", starting: "시작 중", offline: "오프라인", suspended: "중지됨", stopping: "정지 중", unknown: "확인 불가" }[s.state] ?? s.state;
+  const label = { running: "정상 운영 중", maintenance: "점검 중", starting: "시작 중", offline: "오프라인", suspended: "중지됨", stopping: "정지 중", unknown: "확인 불가" }[s.state] ?? s.state;
   return (
     <div className="mx-auto max-w-3xl px-4 py-16">
       <div className="text-sm text-muted">Audest 상태 페이지</div>

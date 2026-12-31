@@ -67,6 +67,9 @@ const LIVE: Record<string, [string, string]> = {
 };
 const day = (d: string) => new Date(d).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 
+/** 일시정지와 점검 모드는 같은 칸을 쓰고 안내 문구로 나뉜다 */
+const paused = (s: ServerInfo) => s.maintenance && s.maintenanceMsg === "일시정지됨";
+
 /** 지금 켜져 있는지: 15초마다 + 전원 버튼을 누른 직후엔 자주. 콘솔이 알려 주는 상태("aude:state")도 듣는다 */
 function useLiveState(id: string, on: boolean) {
   const [state, setState] = useState<string | null>(null);
@@ -88,10 +91,11 @@ function useLiveState(id: string, on: boolean) {
 export function Panel({ id, back, buyDomain }: { id: string; back: { href: string; label: string }; /** 도메인 사는 화면 주소 */ buyDomain: string }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
-  const [main, setMain] = useState(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1" ? "ai" : "console"));
+  // 고르기 전에는 AI 부터. AI 를 못 쓰면 데이터베이스는 연결 정보, 나머지는 콘솔
+  const [picked, setMain] = useState(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1" ? "ai" : ""));
+  const main = picked || (!s ? "" : s.permissions.ai && s.aiReady ? "ai" : s.category === "DATABASE" ? "db" : "console");
   const mcRef = useRef(false), botRef = useRef(false);
   const [sub, setSub] = useState<Record<string, string>>({});
-  const [startAi] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1");
 
   // 메뉴 이동: ?tab=… 주소와 "aude:goto" 이벤트. 예전 이름도 받는다
   const go = useCallback((m: string, x?: string) => {
@@ -102,6 +106,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
     if (m === "settings" && x === "env" && botRef.current) { setMain("bot"); setSub((v) => ({ ...v, bot: "env" })); return; }
+    if (m === "eula") { window.dispatchEvent(new Event("aude:eula")); return; }
     if (m === "bot" && !botRef.current) { setMain("settings"); setSub((v) => ({ ...v, settings: x === "env" ? "env" : "startup" })); return; }
     if (m === "settings" && x === "sftp") { setMain("sftp"); return; }
     if (m === "settings" && x === "danger") { setMain("settings"); setSub((v) => ({ ...v, settings: "billing" })); return; }
@@ -111,16 +116,13 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
     setMain(mm);
     if (xx) setSub((v) => ({ ...v, [mm]: xx }));
   }, []);
-  // 데이터베이스는 연결 정보부터 보여 준다
-  const isDb = s?.category === "DATABASE";
   // 주소의 ?tab= 은 서버 종류를 안 뒤에 연다 (봇 관리 · 게임 메뉴는 종류마다 다르다)
   const loaded = !!s;
   useEffect(() => {
     if (!loaded) return;
     const q = new URLSearchParams(location.search), t = q.get("tab");
     if (t) go(t, q.get("sub") ?? undefined);
-    else if (isDb && q.get("ai") !== "1") go("db");
-  }, [go, loaded, isDb]);
+  }, [go, loaded]);
   useEffect(() => {
     const on = (e: Event) => { const d = (e as CustomEvent<{ main: string; sub?: string }>).detail; go(d.main, d.sub); window.scrollTo({ top: 0, behavior: "smooth" }); };
     window.addEventListener("aude:goto", on);
@@ -131,6 +133,9 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
   useEffect(() => { if (ready && (main === "ai" || main === "console")) window.dispatchEvent(new CustomEvent("aude:mode", { detail: main === "ai" ? "ai" : "cmd" })); }, [main, ready]);
   useEffect(() => { const on = () => { if (s?.permissions.ai) setMain("ai"); }; window.addEventListener("aude:askai", on); return () => window.removeEventListener("aude:askai", on); }, [s?.permissions.ai]);
   const live = useLiveState(id, s?.status === "ACTIVE");
+  // AI 가 일을 마치면 이름 · 점검 모드 · 전원 상태를 다시 읽는다
+  const soon = live.soon;
+  useEffect(() => { const on = () => { void reload(); soon(); }; window.addEventListener("aude:changed", on); return () => window.removeEventListener("aude:changed", on); }, [reload, soon]);
   if (!s) return <Loading error={error} />;
 
   const p = s.permissions;
@@ -142,9 +147,9 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
 
   // 메뉴: 자주 쓰는 것만 위에, 나머지는 설정 안에
   const items: Item[] = ([
-    { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={startAi} /> },
     // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
     { id: "ai", label: "AI", icon: "ai", show: p.ai },
+    { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={main === "ai"} /> },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, subs: [
       { id: "status", label: "상태", show: true, el: (x) => <BotStatus {...x} /> },
       { id: "env", label: "환경변수", show: p["files.read"], el: (x) => <BotEnv {...x} /> },
@@ -239,7 +244,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="truncate text-xl font-extrabold tracking-tight md:text-2xl">{s.name}</h1>
               <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold"><i className={cx("h-2 w-2 rounded-full", dot, running && "animate-pulse")} />{label}</span>
-              {s.maintenance && <span className="shrink-0 whitespace-nowrap rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn">일시정지됨</span>}
+              {s.maintenance && <span className="shrink-0 whitespace-nowrap rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn">{paused(s) ? "일시정지됨" : "점검 중"}</span>}
               {s.isStaff && <span className="hidden shrink-0 rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn sm:inline">관리자 보기</span>}
             </div>
             <div className="mt-0.5 truncate text-xs text-muted md:text-sm">
@@ -448,7 +453,7 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
             {inMore.start && <button disabled={off || !!busy} onClick={() => { setMore(false); start(); }} className={item}>켜기</button>}
             {inMore.stop && <button disabled={off || !!busy} onClick={() => { setMore(false); setAsk1("stop"); }} className={item}>정지</button>}
             {inMore.kill && <button disabled={off || !!busy} onClick={() => { setMore(false); void kill(); }} className={cx(item, "text-bad")}>강제 종료</button>}
-            <button onClick={() => { setMore(false); void run("pause", () => api(`/api/servers/${s.id}/pause`, { body: { paused: !s.maintenance } }), s.maintenance ? "다시 열었어요." : "일시정지했어요."); }} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-white/[0.05]">{s.maintenance ? "일시정지 풀기" : "일시정지"}</button>
+            <button onClick={() => { setMore(false); void run("pause", () => api(`/api/servers/${s.id}/pause`, { body: { paused: !paused(s) } }), paused(s) ? "다시 열었어요." : "일시정지했어요."); }} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-white/[0.05]">{paused(s) ? "일시정지 풀기" : "일시정지"}</button>
           </div>
         )}
       </div>

@@ -27,7 +27,7 @@ async function discord<T>(token: string, path: string): Promise<T> {
 }
 
 /** .env 읽기. 파일이 없을 때만 빈 글자다. 읽지 못했는데 빈 것으로 보면 저장할 때 다른 값이 모두 사라진다 */
-async function readEnv(s: ServerRow): Promise<string> {
+export async function readEnv(s: ServerRow): Promise<string> {
   return (await ops.files.list(s, "/")).some((f) => f.name === ".env") ? ops.files.read(s, ENV_FILE) : "";
 }
 

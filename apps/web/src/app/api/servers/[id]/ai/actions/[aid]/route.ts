@@ -10,5 +10,5 @@ export const POST = route<{ id: string; aid: string }>(async (req, { id, aid }) 
   if (!act) throw notFound();
   if (!(a.role === "OWNER" || a.role === "ADMIN" || can(a.role, "danger"))) throw forbidden("승인은 소유자/관리자만 할 수 있어요.");
   const { approve } = await body(req, z.object({ approve: z.boolean() }));
-  return decideAiAction(aid, a.user.id, approve);
+  return decideAiAction(aid, { id: a.user.id, role: a.role }, approve);
 });

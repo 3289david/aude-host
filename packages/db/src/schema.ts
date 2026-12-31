@@ -275,6 +275,8 @@ export type ServerFeatures = {
   tune?: { slugs: string[]; at: string };
   /** AI 자동 모드: 켜면 위험한 작업도 묻지 않고 바로 한다 */
   aiAuto?: boolean;
+  /** 점검 모드를 켜면서 우리가 화이트리스트를 켰다 (끄면 되돌린다) */
+  maintLock?: boolean;
   /** Audefend: 게임 서버(Paper)가 PROXY protocol 을 받게 설정됨 → 게이트웨이 mc-shield 가 진짜 접속자 IP 를 붙여 보낸다 */
   proxyProtocol?: boolean;
   /** 관리형 MySQL 서버의 접속 계정 (비밀번호는 암호화) */
