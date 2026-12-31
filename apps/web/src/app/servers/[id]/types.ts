@@ -14,4 +14,7 @@ export type ServerInfo = {
   mcLoader: string | null; bedrock: string | null; needsEula: boolean; botMode: string | null; lxcIp: string | null; sshUser: string | null;
   permissions: Perms;
 };
+/** 화면에서 이 서버를 부르는 말. josa("봇", "이/가") → "봇이" */
+export const noun = (s: { category: string }) => (s.category === "DISCORD_BOT" || s.category === "TELEGRAM_BOT" ? "봇" : s.category === "DATABASE" ? "데이터베이스" : "서버");
+export const josa = (w: string, pair: "이/가" | "을/를") => w + pair.split("/")[(w.charCodeAt(w.length - 1) - 0xac00) % 28 ? 0 : 1]!;
 export type TabProps = { s: ServerInfo; reload: () => Promise<void> };

@@ -207,7 +207,7 @@ function troublesIn(log: string[]): Trouble[] {
     for (let k = i + 1; k <= Math.min(log.length - 1, i + 12) && !place; k++) { if (findIssue(log[k]!)) break; place = at(k); }
     const id = x.id === "error" ? `error-${x.line.slice(0, 80)}` : x.id;
     out.delete(id);
-    out.set(id, { ...x, id, place, ...(x.id === "error" ? { title: x.line.replace(/^\s*(Uncaught )?/, "").slice(0, 120), cause: "규칙으로는 원인을 알 수 없는 오류예요. AI 설명을 눌러 보세요." } : {}) });
+    out.set(id, { ...x, id, place, ...(x.id === "error" ? { title: x.line.replace(/^[\s\[]*\d{4}-\d\d-\d\d[T ]+[\d:.,]+(Z|[+-]\d\d:?\d\d)?\]?\s*(\d+\s+)?/, "").replace(/^\s*(Uncaught )?/, "").slice(0, 120) || "오류", cause: "원인을 자동으로 찾지 못했어요. AI에게 물어보면 알려 드려요." } : {}) });
   }
   // 오류 글 없이 꺼졌으면 종료 코드라도 알려 준다
   const code = out.size ? null : log.map((l) => /Exit code: (\d+)/i.exec(l)?.[1]).find((c) => c && c !== "0");

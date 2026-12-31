@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Input, Select, Loading, useApi, useAction, cx, ask } from "@/components/ui";
+import { Input, Modal, Select, Loading, useApi, useAction, cx, ask } from "@/components/ui";
 import type { TabProps } from "../types";
 
 type Task = { id: number; sequence_id: number; action: string; payload: string; time_offset: number };
@@ -69,6 +69,7 @@ export function Schedules({ s }: TabProps) {
   const [warn, setWarn] = useState(true);
   const [kick, setKick] = useState(true);
   const mc = s.category === "MINECRAFT";
+  const [open, setOpen] = useState(false);
 
   const whenText = when === "daily" ? `매일 ${timeLabel(hour, minute)}` : when === "weekly" ? `매주 ${[...days].sort().map((d) => DAYS[d]).join("·")} ${timeLabel(hour, minute)}` : when === "hourly" ? `매시간 ${minute}분` : `${gap}시간마다`;
   const whatText = what === "command" ? `명령어 ${cmd || "…"}` : WHAT.find((w) => w.id === what)!.label;
@@ -94,17 +95,17 @@ export function Schedules({ s }: TabProps) {
       ]
       : [{ ...task, time_offset: 0 }];
     await api(`/api/servers/${s.id}/schedules`, { body: { name: `${whenText} ${whatText}`, ...cron, is_active: true, only_when_online: what === "restart" || what === "command" || what === "stop", tasks } });
-    setCmd("");
+    setCmd(""); setOpen(false);
     await list.reload();
   }, "만들었어요.");
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-3xl border border-line bg-white/[0.02] p-6">
+    <div className="space-y-3">
+      <Modal open={open} onClose={() => setOpen(false)} title="예약 추가하기">
         <div className="space-y-5">
           <div>
             <div className="mb-2 text-sm text-muted">무엇을</div>
-            <div className="flex flex-wrap gap-2">{WHAT.map((w) => <button key={w.id} onClick={() => setWhat(w.id)} className={chip(what === w.id)}>{w.label}</button>)}</div>
+            <div className="flex flex-wrap gap-2">{WHAT.filter((w) => w.id !== "command" || s.category !== "DATABASE").map((w) => <button key={w.id} onClick={() => setWhat(w.id)} className={chip(what === w.id)}>{w.label}</button>)}</div>
             {mc && (what === "restart" || what === "stop") && (
               <div className="mt-3 space-y-1.5 text-sm text-muted">
                 <label className="flex items-center gap-2"><input type="checkbox" checked={warn} onChange={(e) => setWarn(e.target.checked)} className="accent-[#8b6bff]" />1분 전에 게임 안 · 디스코드에 알리고 저장하기</label>
@@ -136,9 +137,13 @@ export function Schedules({ s }: TabProps) {
             <button disabled={!ready || busy === "c"} onClick={() => void create()} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">{busy === "c" ? "만드는 중…" : "만들기"}</button>
           </div>
         </div>
-      </section>
+      </Modal>
+      <button onClick={() => setOpen(true)} className="flex w-full items-center gap-4 rounded-3xl border border-line bg-white/[0.02] px-5 py-4 text-left transition hover:border-white/30 sm:px-6">
+        <span className="min-w-0 flex-1"><span className="block font-bold">예약 추가하기</span><span className="mt-0.5 block text-sm text-muted">정한 시간에 재시작이나 백업을 대신 해요.</span></span>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-[#05060a]" aria-hidden>+</span>
+      </button>
 
-      {!list.data ? <Loading error={list.error} /> : list.data.length === 0 ? <p className="px-1 text-sm text-muted">아직 없어요.</p> : (
+      {!list.data ? <Loading error={list.error} /> : list.data.length === 0 ? null : (
         <div className="space-y-2">
           {list.data.map((sc) => {
             const tasks = [...sc.tasks].sort((a, b) => a.sequence_id - b.sequence_id);

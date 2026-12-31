@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { dbSource, prepareMysql, rotatePassword, finishDbSetup } from "@aude/core/dbAdmin";
 import { listTables, readTable, readRow, writeRow, runSql, listKeys, readKey, readText, writeKey, SqlError } from "@aude/core/dbClient";
+import { linkDb, myServers } from "@aude/core/dbLink";
 import { logActivity } from "@aude/core/activity";
 import { route, requireServer, body, rateLimit } from "@/lib/http";
 
@@ -20,6 +21,8 @@ const Values = z.record(z.string().max(128), z.string().max(100_000).nullable())
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("prepare") }),
   z.object({ action: z.literal("setup") }),
+  z.object({ action: z.literal("targets") }),
+  z.object({ action: z.literal("link"), target: z.string().min(1).max(64), replace: z.boolean().default(false) }),
   z.object({ action: z.literal("rotate"), source }),
   z.object({ action: z.literal("tables"), source }),
   z.object({ action: z.literal("rows"), source, table: z.string().min(1).max(128), schema: z.string().max(128).nullable().default(null), page: z.number().int().min(0).default(0) }),
@@ -42,6 +45,9 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   if (b.action === "prepare") { await prepareMysql(a.server, a.user.id); return { ok: true }; }
   if (b.action === "setup") return { ok: await finishDbSetup(a.server, a.user.id) };
   if (b.action === "rotate") return rotatePassword(a.server, b.source, a.user.id);
+  // 내 봇 · 앱에 연결: 고를 수 있는 서버와, 그 서버의 환경변수에 접속 정보 넣기
+  if (b.action === "targets") return { servers: (await myServers(a.user.id)).filter((x) => ["DISCORD_BOT", "TELEGRAM_BOT", "APP"].includes(x.category)) };
+  if (b.action === "link") return linkDb(id, b.target, a.user.id, b.replace);
   const { conn } = await dbSource(a.server, b.source);
   try {
     if (b.action === "tables") return { tables: await listTables(conn) };

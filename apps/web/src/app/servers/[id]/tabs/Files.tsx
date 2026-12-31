@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { api, bytes, dt } from "@/lib/api";
+import { api, bytes } from "@/lib/api";
 import { Button, Card, Modal, Textarea, Loading, useApi, useAction, toast, ask, cx } from "@/components/ui";
 import { EntryIcon, FolderIcon, RowButton, ActIcon } from "@/components/FileIcon";
 import type { TabProps } from "../types";
@@ -113,13 +113,13 @@ export function Files({ s }: TabProps) {
                 {w && <input type="checkbox" className="accent-[#8b6bff]" checked={sel.has(f.name)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(f.name); else n.delete(f.name); setSel(n); }} aria-label={`${f.name} 고르기`} />}
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => void open(f)}>
                   <EntryIcon name={f.name} folder={!f.is_file} size={36} dir={dir} />
-                  {(() => { const n = displayName(f.name, !f.is_file, dir); return (
+                  {(() => { const k = displayName(f.name, !f.is_file, dir); /* 마크가 아니면 설명서에 나오는 진짜 파일 이름을 앞에 */ const n = mc || !f.is_file ? k : { title: f.name, ext: "", hint: k.ext || k.title === f.name ? k.hint : k.title }; return (
                     <span className="min-w-0"><span className="flex items-center gap-2"><span className="truncate font-semibold">{n.title}</span>{n.ext && <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-muted">{n.ext}</span>}</span>
                       <span className="block truncate text-xs text-muted">{n.hint}{f.is_file === true && <span className="md:hidden"> · {bytes(f.size)}</span>}</span></span>
                   ); })()}
                 </button>
                 <span className="hidden w-20 text-right text-xs text-muted md:inline">{f.is_file ? bytes(f.size) : ""}</span>
-                <span className="hidden w-36 text-right text-xs text-muted lg:inline">{dt(f.modified_at)}</span>
+                <span className="hidden whitespace-nowrap px-2 text-right text-xs text-muted lg:inline">{new Date(f.modified_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
                 <span className="flex shrink-0 justify-end gap-1.5">
                   {f.is_file && TEXT.test(f.name) && <span className="hidden sm:inline"><RowButton compact icon="edit" onClick={() => void open(f)}>{w ? "편집" : "보기"}</RowButton></span>}
                   {f.is_file && <RowButton compact icon="download" onClick={() => void download(f.name)}>받기</RowButton>}
@@ -133,7 +133,7 @@ export function Files({ s }: TabProps) {
           </div>
         )}
       </div>
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit ? displayName(edit.path.split("/").pop()!, false).title : ""}>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit ? (mc ? displayName(edit.path.split("/").pop()!, false).title : edit.path.split("/").pop()!) : ""}>
         {edit && <div className="space-y-3">
           {(mc && hasFriendly(edit.path)) && (
             <div className="flex justify-end"><button onClick={() => void flip()} className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:text-white">{edit.raw ? "쉬운 화면으로" : "파일 원문 보기"}</button></div>

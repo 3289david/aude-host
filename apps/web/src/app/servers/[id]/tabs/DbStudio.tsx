@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, bytes } from "@/lib/api";
 import { Loading, Select, Copy, Modal, useApi, useAction, cx, toast, ask } from "@/components/ui";
+import { Fold, Folds } from "@/components/Fold";
 import type { DbInfo } from "@aude/core/dbAdmin";
 import type { DbColumn, DbTable, Grid, RowValues, TablePage } from "@aude/core/dbClient";
 import type { TabProps } from "../types";
@@ -39,8 +40,18 @@ export function DbStudio({ s, view, source = "self" }: TabProps & Src & { view: 
     </Blank>
   );
   if (view === "connect") return <Connect s={s} d={x} source={source} reload={d.reload} />;
-  if (view === "data") return x.kind === "redis" ? <Keys id={s.id} source={source} /> : <Tables id={s.id} source={source} />;
-  return <Sql id={s.id} source={source} kind={x.kind} />;
+  if (view === "data") return x.kind === "redis" ? <Keys id={s.id} source={source} /> : <Tables id={s.id} source={source} kind={x.kind} />;
+  return (
+    <div className="space-y-4">
+      {source === "self" && s.permissions.ai && s.aiReady && (
+        <section className={cx(card, "flex flex-wrap items-center gap-3 px-5 py-4")}>
+          <p className="min-w-0 flex-1 basis-52 text-sm text-white/80">{x.kind === "redis" ? "명령어를 몰라도 AI에게 말로 부탁할 수 있어요." : "SQL을 몰라도 AI에게 말로 부탁할 수 있어요."}</p>
+          <button onClick={() => window.dispatchEvent(new CustomEvent("aude:goto", { detail: { main: "ai" } }))} className={ghost}>AI에게 부탁하기</button>
+        </section>
+      )}
+      <Sql id={s.id} source={source} kind={x.kind} />
+    </div>
+  );
 }
 
 function Blank({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
@@ -78,6 +89,7 @@ function Connect({ s, d, source, reload }: { s: TabProps["s"]; d: DbInfo; source
         </section>
       )}
       {source === "self" && <Access s={s} />}
+      {source === "self" && <LinkBot id={s.id} />}
       <section className={cx(card, "p-5 md:p-6")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold">연결 주소</h3>
@@ -93,15 +105,56 @@ function Connect({ s, d, source, reload }: { s: TabProps["s"]; d: DbInfo; source
         </dl>
         {d.canRotate && !d.weak && <button disabled={busy === "rot"} className={cx(ghost, "mt-5")} onClick={() => void rotate()}>{busy === "rot" ? "바꾸는 중…" : "비밀번호 새로 만들기"}</button>}
       </section>
-      <section className={cx(card, "p-5 md:p-6")}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-lg font-bold">코드에서 연결하기</h3>
+      <Folds><Fold title="코드에서 연결하기" sub="연결하는 코드를 복사할 수 있어요." button="보기">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="flex items-center gap-2"><Select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="언어" className="!py-2">{Object.keys(code).map((k) => <option key={k} value={k}>{k}</option>)}</Select><Copy text={code[lang]!} /></div>
         </div>
         <pre className="mt-4 overflow-x-auto rounded-2xl bg-black/30 p-4 font-mono text-[13px] leading-6">{code[lang]}</pre>
         {code[lang]!.includes("_URL") && <p className="mt-3 text-sm text-muted">연결 주소를 환경변수 <span className="font-mono text-white/80">{d.kind === "redis" ? "REDIS_URL" : "DATABASE_URL"}</span> 에 넣어 주세요.</p>}
-      </section>
+      </Fold></Folds>
     </div>
+  );
+}
+
+/** 봇 · 앱을 고르면 그 서버의 환경변수에 접속 정보를 넣어 준다 */
+function LinkBot({ id }: { id: string }) {
+  type T = { id: string; name: string; category: string };
+  const [open, setOpen] = useState(false), [list, setList] = useState<T[] | null>(null), [done, setDone] = useState<{ t: T; names: string[] } | null>(null);
+  const { busy, run } = useAction();
+  const start = () => { setOpen(true); setDone(null); setList(null); post<{ servers: T[] }>(id, { action: "targets" }).then((r) => setList(r.servers)).catch((e) => { toast.err(e); setOpen(false); }); };
+  const link = (t: T) => run(t.id, async () => {
+    const go = (replace: boolean) => post<{ envNames: string[] }>(id, { action: "link", target: t.id, replace });
+    let r: { envNames: string[] };
+    try { r = await go(false); } catch (e) {
+      if (!(e instanceof Error) || !e.message.includes("이미 다른 데이터베이스")) throw e;
+      if (!(await ask.confirm(`${t.name}에 이미 다른 데이터베이스가 연결되어 있어요. 이 데이터베이스로 바꿀까요?`))) return;
+      r = await go(true);
+    }
+    setDone({ t, names: r.envNames });
+  });
+  return (
+    <section className={cx(card, "flex flex-wrap items-center gap-4 p-5 md:p-6")}>
+      <div className="min-w-0 flex-1 basis-60"><h3 className="text-lg font-bold">내 봇에 연결하기</h3><p className="mt-1 text-sm text-muted">봇을 고르면 주소와 비밀번호를 대신 넣어 드려요.</p></div>
+      <button onClick={start} className={primary}>봇 고르기</button>
+      <Modal open={open} onClose={() => setOpen(false)} title={done ? "연결했어요" : "어디에 연결할까요?"}>
+        {done ? (
+          <div className="space-y-4 text-sm">
+            <p>{done.t.name}의 환경변수에 접속 정보를 넣었어요. 다시 켜면 적용돼요.</p>
+            <p className="text-muted">봇 코드에서 <span className="font-mono text-white/80">{done.names[0]}</span> 을(를) 읽으면 연결돼요.</p>
+            <button disabled={!!busy} onClick={() => void run("re", async () => { await api(`/api/servers/${done.t.id}/power`, { body: { action: "restart" } }); setOpen(false); }, "다시 켜는 중이에요.")} className={cx(primary, "w-full !py-3")}>{busy === "re" ? "켜는 중…" : "지금 다시 켜기"}</button>
+          </div>
+        ) : !list ? <Loading /> : list.length === 0 ? (
+          <div className="space-y-4 text-center text-sm"><p className="text-muted">연결할 봇이나 앱 서버가 아직 없어요.</p><a href="/order" className={cx(primary, "inline-block")}>서버 만들기</a></div>
+        ) : (
+          <div className="space-y-2">{list.map((t) => (
+            <button key={t.id} disabled={!!busy} onClick={() => void link(t)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white/[0.02] px-5 py-4 text-left transition hover:border-white/40 disabled:opacity-50">
+              <span className="min-w-0 flex-1"><span className="block truncate font-bold">{t.name}</span><span className="text-xs text-muted">{t.category === "APP" ? "앱" : t.category === "DISCORD_BOT" ? "디스코드 봇" : "텔레그램 봇"}</span></span>
+              <span className="text-sm font-semibold text-accent">{busy === t.id ? "연결하는 중…" : "연결"}</span>
+            </button>
+          ))}</div>
+        )}
+      </Modal>
+    </section>
   );
 }
 
@@ -144,7 +197,57 @@ function GridView({ g, height = "max-h-[60vh]", onRow }: { g: Grid; height?: str
 }
 
 /* ───────── 표 ───────── */
-function Tables({ id, source }: { id: string; source: string }) {
+type Kind = DbInfo["kind"];
+const quote = (kind: Kind, n: string) => (kind === "mysql" ? `\`${n.replaceAll("`", "``")}\`` : `"${n.replaceAll('"', '""')}"`);
+const TYPES: Record<string, { label: string; mysql: string; pg: string }> = {
+  text: { label: "글자", mysql: "text", pg: "text" }, int: { label: "숫자", mysql: "bigint", pg: "bigint" }, float: { label: "소수", mysql: "double", pg: "double precision" },
+  bool: { label: "참 · 거짓", mysql: "boolean", pg: "boolean" }, time: { label: "날짜 · 시간", mysql: "datetime", pg: "timestamptz" },
+};
+// 대문자는 SQL 에서 헷갈리기 쉬워 소문자로 맞춘다. PostgreSQL 이름은 63바이트까지
+const clean = (v: string) => v.replace(/\s/g, "_").toLowerCase();
+const nameOk = (n: string) => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(n) && new TextEncoder().encode(n).length <= 63;
+
+/** SQL 없이 표 만들기. 번호(id) 칸은 자동으로 붙어서 만든 뒤 바로 고치고 지울 수 있다 */
+function NewTable({ id, source, kind, onClose, onDone }: { id: string; source: string; kind: Kind; onClose: () => void; onDone: () => void }) {
+  const { busy, run } = useAction();
+  const [name, setName] = useState(""), [err, setErr] = useState("");
+  const [cols, setCols] = useState([{ name: "", type: "text" }]);
+  const put = (i: number, x: Partial<{ name: string; type: string }>) => setCols(cols.map((c, j) => (j === i ? { ...c, ...x } : c)));
+  const names = cols.map((c) => c.name).filter(Boolean);
+  const wrong = (name && !nameOk(name)) || names.some((n) => !nameOk(n)) ? "이름에는 글자, 숫자, _ 만 쓸 수 있어요." : names.includes("id") ? "id 칸은 자동으로 들어가요." : new Set(names).size !== names.length ? "이름이 같은 칸이 있어요." : "";
+  const save = () => run("new", async () => {
+    setErr("");
+    const q = (n: string) => quote(kind, n), my = kind === "mysql";
+    const list = [my ? "`id` bigint auto_increment primary key" : '"id" bigint generated always as identity primary key', ...cols.filter((c) => c.name).map((c) => `${q(c.name)} ${TYPES[c.type]![my ? "mysql" : "pg"]}`)];
+    const r = await post(id, { action: "run", source, text: `create table ${q(name)} (${list.join(", ")})` });
+    if (r.sqlError) { setErr(/already exists/i.test(r.sqlError) ? "같은 이름의 표가 이미 있어요." : r.sqlError); return; }
+    toast.ok("표를 만들었어요."); onDone();
+  });
+  return (
+    <Modal open onClose={onClose} title="표 만들기">
+      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <div><label htmlFor="t-name" className="mb-1.5 block text-sm font-bold">표 이름</label><input id="t-name" value={name} onChange={(e) => setName(clean(e.target.value))} placeholder="users" autoComplete="off" spellCheck={false} className={field} /></div>
+        <div>
+          <div className="mb-1.5 text-sm font-bold">저장할 것</div>
+          <div className="space-y-2">{cols.map((c, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input value={c.name} onChange={(e) => put(i, { name: clean(e.target.value) })} placeholder={["nickname", "point", "joined_at"][i] ?? "이름"} aria-label={`${i + 1}번째 칸 이름`} autoComplete="off" spellCheck={false} className={cx(field, "min-w-0 flex-1")} />
+              <div className="w-32 shrink-0"><Select value={c.type} onChange={(e) => put(i, { type: e.target.value })} aria-label={`${i + 1}번째 칸 종류`}>{Object.entries(TYPES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</Select></div>
+              <button type="button" disabled={cols.length === 1} onClick={() => setCols(cols.filter((_, j) => j !== i))} aria-label={`${i + 1}번째 칸 빼기`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:text-white disabled:opacity-30">×</button>
+            </div>
+          ))}</div>
+          {cols.length < 30 && <button type="button" onClick={() => setCols([...cols, { name: "", type: "text" }])} className={cx(ghost, "mt-3")}>칸 추가</button>}
+        </div>
+        {(wrong || err) && <p className="break-words text-sm text-bad" role="alert">{wrong || err}</p>}
+        <button disabled={!!busy || !name || !names.length || !!wrong} className={cx(primary, "w-full !py-3")}>{busy ? "만드는 중…" : "만들기"}</button>
+      </form>
+    </Modal>
+  );
+}
+
+function Tables({ id, source, kind }: { id: string; source: string; kind: Kind }) {
+  const [make, setMake] = useState(false);
+  const { busy, run } = useAction();
   const [list, setList] = useState<DbTable[] | null>(null), [err, setErr] = useState("");
   const [cur, setCur] = useState<DbTable | null>(null), [page, setPage] = useState(0);
   const [grid, setGrid] = useState<TablePage | null>(null), [find, setFind] = useState("");
@@ -161,6 +264,16 @@ function Tables({ id, source }: { id: string; source: string }) {
     return () => { live = false; };
   }, [id, source, cur, page, tick]);
 
+  const maker = make && <NewTable id={id} source={source} kind={kind} onClose={() => setMake(false)} onDone={() => { setMake(false); void load(); }} />;
+  const drop = async () => {
+    if (!cur || !(await ask.confirm(`${cur.name} 표를 지울까요? 안에 있는 데이터도 모두 사라지고 되돌릴 수 없어요.`))) return;
+    void run("drop", async () => {
+      const r = await post(id, { action: "run", source, text: `drop table ${cur.schema ? `${quote(kind, cur.schema)}.` : ""}${quote(kind, cur.name)}` });
+      if (r.sqlError) throw new Error(/depend|foreign key/i.test(r.sqlError) ? "다른 표와 연결되어 있어서 지울 수 없어요." : r.sqlError);
+      toast.ok("표를 지웠어요."); setCur(null); setGrid(null); await load();
+    });
+  };
+
   if (cur) return (
     <section className={cx(card, "overflow-hidden")}>
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
@@ -173,20 +286,23 @@ function Tables({ id, source }: { id: string; source: string }) {
       </div>
       {grid?.canAdd && !grid.keys && grid.rows.length > 0 && <p className="border-b border-line px-5 py-3 text-sm text-muted">기본 키가 없는 표라서 고치거나 지우려면 SQL 메뉴를 써야 해요.</p>}
       {grid ? <GridView g={grid} onRow={grid.keys ? (i) => setOpen(grid.keys![i]!) : undefined} /> : <Loading />}
+      {grid?.canAdd && <div className="border-t border-line px-5 py-3 text-right"><button disabled={!!busy} onClick={() => void drop()} className="py-1 text-sm text-muted transition hover:text-bad disabled:opacity-40">{busy === "drop" ? "지우는 중…" : "이 표 지우기"}</button></div>}
       {grid && open && <RowEditor id={id} source={source} table={cur} cols={grid.cols} rowKey={open === "new" ? null : open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); setTick((n) => n + 1); }} />}
     </section>
   );
   if (err) return <Blank title="표를 불러오지 못했어요" text={err}><button onClick={() => void load()} className={primary}>다시 시도</button></Blank>;
   if (!list) return <Loading />;
-  if (!list.length) return <Blank title="아직 표가 없어요" text="SQL 메뉴에서 만들거나 연결한 프로그램이 만들면 여기에 나와요."><button onClick={() => void load()} className={ghost}>새로고침</button></Blank>;
+  if (!list.length) return <><Blank title="아직 표가 없어요" text="표는 회원이나 점수 같은 데이터를 줄마다 저장하는 곳이에요."><button onClick={() => setMake(true)} className={primary}>표 만들기</button><button onClick={() => void load()} className={ghost}>새로고침</button></Blank>{maker}</>;
   const shown = list.filter((x) => x.name.toLowerCase().includes(find.toLowerCase()));
   return (
     <section className={cx(card, "overflow-hidden")}>
       <div className="flex items-center gap-3 border-b border-line px-5 py-3">
         <h3 className="flex-1 font-bold">표 {list.length}개</h3>
         {list.length > 8 && <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="이름 찾기" className="w-40 rounded-full border border-white/15 bg-black/30 px-4 py-2 text-sm outline-none focus:border-accent" />}
-        <button onClick={() => void load()} className={ghost}>새로고침</button>
+        <button onClick={() => void load()} className={cx(ghost, "max-sm:hidden")}>새로고침</button>
+        <button onClick={() => setMake(true)} className={cx(primary, "whitespace-nowrap !py-2")}>표 만들기</button>
       </div>
+      {maker}
       {shown.map((x) => (
         <button key={`${x.schema}.${x.name}`} onClick={() => { setPage(0); setCur(x); }} className="flex w-full items-center gap-4 border-b border-line/60 px-5 py-3.5 text-left transition last:border-0 hover:bg-white/[0.04]">
           <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg>

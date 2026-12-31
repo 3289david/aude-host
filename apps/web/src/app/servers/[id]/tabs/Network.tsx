@@ -72,7 +72,7 @@ export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
             </form>
           )
         ) : <p className="mt-3 text-sm text-muted">주소를 만드는 중이에요. 잠시 뒤 새로고침해 주세요.</p>}
-        <p className="mt-3 text-sm text-muted">이 주소로 서버에 접속해요.</p>
+        <p className="mt-3 text-sm text-muted">{s.category === "DATABASE" ? "이 주소로 데이터베이스에 연결해요." : "이 주소로 서버에 접속해요."}</p>
       </section>
 
       {/* 접속 주소 더 만들기 (서버마다 10개까지) */}
@@ -116,7 +116,7 @@ export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
         </div>
         {s.permissions.network && (
           <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (custom.includes(".")) void addCustom(); }}>
-            <input value={custom} onChange={(e) => setCustom(e.target.value.trim())} placeholder="play.mycraft.kr"
+            <input value={custom} onChange={(e) => setCustom(e.target.value.trim())} placeholder={s.category === "MINECRAFT" ? "play.mycraft.kr" : s.category === "DATABASE" ? "db.example.kr" : "app.example.kr"}
               className="min-w-0 flex-1 rounded-2xl border border-white/15 bg-black/30 px-4 py-3 font-mono outline-none focus:border-accent" />
             <button disabled={!custom.includes(".") || busy === "custom"} className="rounded-full bg-white px-5 py-3 text-sm font-bold text-[#05060a] disabled:opacity-40">{busy === "custom" ? "추가하는 중…" : "연결하기"}</button>
           </form>

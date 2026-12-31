@@ -185,7 +185,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
       { id: "general", label: "기본", show: p.settings, el: (x) => (
         <div className="space-y-8">
           <General {...x} />
-          <Section title="홍보 · 상태 페이지"><StatusPage {...x} /></Section>
+          <Section title={mc ? "홍보 · 상태 페이지" : "상태 페이지"}><StatusPage {...x} /></Section>
           <Section title="처음 설치"><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4"><span className="text-sm text-muted">{s.category === "DISCORD_BOT" ? "코드와 토큰을 단계별로 다시 넣어요." : mc ? "주소 · 플러그인 · 기본 구성을 단계별로 다시 맞춰요." : s.category === "DATABASE" ? "주소와 비밀번호를 단계별로 다시 맞춰요." : "주소와 파일을 단계별로 다시 맞춰요."}</span><Link href={`/servers/${s.id}/setup`} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50">설치 화면 열기</Link></div></Section>
         </div>
       ) },
@@ -248,7 +248,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
               {s.isStaff && <span className="hidden shrink-0 rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn sm:inline">관리자 보기</span>}
             </div>
             <div className="mt-0.5 truncate text-xs text-muted md:text-sm">
-              {s.egg?.name ?? KIND[s.category] ?? s.line} · {mb(s.limits.memoryMb)} · <button onClick={() => pick("settings", "billing")} className="-my-2 py-2 underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
+              {s.egg?.name ?? KIND[s.category] ?? s.line}<span className="max-[420px]:hidden"> · {mb(s.limits.memoryMb)}</span> · <button onClick={() => pick("settings", "billing")} className="-my-2 py-2 underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
             </div>
           </div>
           {(p.power || (canRenew && !showAddress)) && (
@@ -332,9 +332,9 @@ function Notice({ children }: { children: React.ReactNode }) {
 
 /** 메뉴마다 맨 위: 큰 그림 · 제목 · 한 줄 설명. 버전 화면은 자기 머리가 따로 있다 */
 const HEADS: Record<string, [art: string, title: string, sub: string]> = {
-  files: ["thumb/c-attach", "파일", "서버에 있는 파일을 올리고 고쳐요."],
+  files: ["c-attach", "파일", "서버에 있는 파일을 올리고 고쳐요."],
   sftp: ["ipv6/anywhere", "SFTP", "컴퓨터 프로그램으로 파일을 옮겨요."],
-  backups: ["thumb/c-backup", "백업", "서버를 저장해 두고 필요할 때 되돌려요."],
+  backups: ["c-backup", "백업", "서버를 저장해 두고 필요할 때 되돌려요."],
   bot: ["discord-bot", "봇 관리", "봇을 켜는 데 필요한 것을 한눈에 봐요."],
   "bot.env": ["domains/dns", "환경변수", "토큰과 비밀번호처럼 코드에 적지 않는 값을 넣어요."],
   "bot.errors": ["ai/confirm", "오류", "어디에서 왜 오류가 났는지 알려 줘요."],

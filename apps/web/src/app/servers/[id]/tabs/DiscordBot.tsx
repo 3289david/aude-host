@@ -43,7 +43,7 @@ export function BotStatus({ s, reload }: TabProps) {
   const todo = d ? [!d.lang, wrongLang, wrongEntry, miss.length > 0, empty.length > 0].filter(Boolean).length : 0;
 
   const setup = () => run("auto", async () => { const r = await api<{ done: string[]; left: string[] }>(`/api/servers/${s.id}/bot`, { body: { action: "auto" } }); setRes(r); await again(); });
-  const swap = async () => { if (d?.lang && await ask.confirm(`서버를 ${NAME[d.lang]} 로 바꿀까요? 파일은 그대로 있어요.`)) void run("swap", async () => { await api(`/api/servers/${s.id}/bot`, { body: { action: "switch", lang: d.lang } }); await Promise.all([again(), reload()]); }, "바꿨어요. 자동 설정을 누른 뒤 다시 켜 주세요."); };
+  const swap = async () => { if (d?.lang && await ask.confirm(`봇을 ${NAME[d.lang]} 로 바꿀까요? 파일은 그대로 있어요.`)) void run("swap", async () => { await api(`/api/servers/${s.id}/bot`, { body: { action: "switch", lang: d.lang } }); await Promise.all([again(), reload()]); }, "바꿨어요. 자동 설정을 누른 뒤 다시 켜 주세요."); };
   const starter = (id: "node" | "python") => run(`st${id}`, async () => { await api(`/api/servers/${s.id}/discord-bot`, { body: { starter: id } }); await again(); }, "시작 코드를 넣었어요.");
 
   return (
@@ -53,7 +53,7 @@ export function BotStatus({ s, reload }: TabProps) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {x.bot ? <img src={x.bot.avatar} alt="" className="h-14 w-14 rounded-2xl" /> : <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/[0.06] text-muted"><Mark d={MARK.bot} /></span>}
         <div className="min-w-0 flex-1 basis-40">
-          <div className="truncate text-xl font-extrabold">{x.bot?.username ?? "연결된 봇이 없어요"}</div>
+          <div className="truncate text-xl font-extrabold">{x.bot?.username ?? (x.error ? "봇 토큰을 확인해 주세요" : "연결된 봇이 없어요")}</div>
           <div className="mt-0.5 text-sm text-muted">{x.bot ? `디스코드 서버 ${x.guilds ?? 0}${x.guildsMore ? "+" : ""}곳` : x.error ?? "봇 토큰을 넣으면 연결돼요."}</div>
         </div>
         {x.crashes7d > 0 && <button onClick={() => go("bot", "errors")} className="text-sm font-semibold text-warn hover:underline">7일 동안 {x.crashes7d}번 멈췄어요</button>}
@@ -65,9 +65,10 @@ export function BotStatus({ s, reload }: TabProps) {
       {!s.permissions["files.read"] ? null : !d ? <Loading error={scan.error} /> : d.empty ? (
         <section className={cx(card, "p-6")}>
           <h3 className="text-lg font-bold">봇 코드가 아직 없어요</h3>
-          <p className="mt-1 text-sm text-muted">코드를 올리면 언어와 패키지, 환경변수를 자동으로 찾아요.</p>
+          <p className="mt-1 text-sm text-muted">{s.permissions.ai && s.aiReady ? "코드가 없어도 AI에게 말하면 만들어 드려요." : "코드를 올리면 언어와 패키지, 환경변수를 자동으로 찾아요."}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button onClick={() => go("files")} className={primary}>파일 올리기</button>
+            {s.permissions.ai && s.aiReady && <button onClick={() => window.dispatchEvent(new CustomEvent("aude:askai", { detail: "봇을 처음부터 만들어줘" }))} className={primary}>AI로 만들기</button>}
+            <button onClick={() => go("files")} className={s.permissions.ai && s.aiReady ? ghost : primary}>파일 올리기</button>
             {s.permissions.deploy && <button onClick={() => go("deploy", "deploy")} className={ghost}>GitHub에서 가져오기</button>}
             {w && d.current !== "java" && d.current !== "rust" && <button disabled={!!busy} onClick={() => void starter(d.current === "python" ? "python" : "node")} className={ghost}>{busy?.startsWith("st") ? "넣는 중…" : `${d.current === "python" ? "discord.py" : "discord.js"} 시작 코드 넣기`}</button>}
           </div>
@@ -85,12 +86,12 @@ export function BotStatus({ s, reload }: TabProps) {
             <div className="space-y-1.5 border-b border-line bg-accent/[0.06] px-5 py-4 text-sm">
               {res.done.map((t) => <div key={t} className="flex gap-2"><b className="text-ok">✓</b>{t}</div>)}
               {res.left.map((t) => <div key={t} className="flex gap-2 text-white/80"><b className="text-warn">!</b>{t}</div>)}
-              {res.done.length > 0 && <div className="pt-1 text-muted">서버를 다시 켜면 적용돼요.</div>}
+              {res.done.length > 0 && <div className="pt-1 text-muted">봇을 다시 켜면 적용돼요.</div>}
             </div>
           )}
-          <Step mark="code" ok={!wrongLang} title="언어" value={NAME[d.lang!]} note={wrongLang ? `지금 서버는 ${NAME[d.current!]} 용이에요.` : undefined}
+          <Step mark="code" ok={!wrongLang} title="언어" value={NAME[d.lang!]} note={wrongLang ? `지금은 ${NAME[d.current!]} 용으로 만들어져 있어요.` : undefined}
             action={wrongLang && d.canSwitch && s.permissions.startup ? <button disabled={!!busy} onClick={() => void swap()} className={ghost}>{busy === "swap" ? "바꾸는 중…" : `${NAME[d.lang!]} 로 바꾸기`}</button> : undefined} />
-          <Step mark="play" ok={!!d.entry && !wrongEntry} title="시작 파일" value={d.entry ?? "찾지 못했어요"} mono note={wrongEntry ? `서버는 ${d.startup!.value || "빈 값"} 을(를) 켜려고 해요.` : undefined} />
+          <Step mark="play" ok={!!d.entry && !wrongEntry} title="시작 파일" value={d.entry ?? "찾지 못했어요"} mono note={wrongEntry ? `지금은 ${d.startup!.value || "빈 값"} 을(를) 켜도록 되어 있어요.` : undefined} />
           {d.lang !== "java" && <Step mark="box" ok={!miss.length} title="패키지" value={d.packages.have.length ? `${d.packages.have.slice(0, 3).join(", ")}${d.packages.have.length > 3 ? ` 외 ${d.packages.have.length - 3}개` : ""}` : "아직 없어요"} note={miss.length ? `${miss.join(", ")} 이(가) 빠졌어요.` : undefined}
             action={<button onClick={() => setWin("packages")} className={ghost}>보기</button>} />}
           <Step mark="key" ok={!empty.length} title="환경변수" value={d.env.length ? `${d.env.length}개 중 ${filled}개 입력됨` : "쓰지 않아요"} note={empty.length ? `${empty.map((e) => e.name).join(", ")} 값이 비어 있어요.` : undefined}
@@ -197,7 +198,7 @@ export function BotErrors({ s }: TabProps) {
               </div>
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2 p-5 pt-4">
+          <div className={cx("flex flex-wrap items-center gap-2 p-5", e.code && e.place ? "pt-4" : "pt-0")}>
             {e.fixes.filter((f) => f.kind !== "ai" || s.permissions.ai).map((f, i) => <button key={f.label} disabled={!!busy} onClick={() => fix(f)} className={i === 0 ? cx(primary, "!py-2") : ghost}>{f.label}</button>)}
             <details className="w-full text-xs text-muted"><summary className="cursor-pointer py-1">원래 로그</summary><div className="mt-1 break-all rounded-xl bg-black/30 p-3 font-mono">{e.line}</div></details>
           </div>

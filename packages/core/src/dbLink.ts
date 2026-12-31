@@ -24,7 +24,7 @@ async function access(id: string, userId: string, perm: "settings" | "files.writ
 export async function saveDbEnv(target: ServerRow, values: Record<string, string>, replace: boolean) {
   const text = await readEnv(target), cur = parseEnv(text);
   const clash = Object.keys(values).filter((k) => cur.get(k) && cur.get(k) !== values[k]);
-  if (clash.length && !replace) throw new Error(`${target.name}에 이미 다른 데이터베이스가 연결되어 있어요 (${clash.join(", ")}). 바꾸려면 다시 확인해 주세요.`);
+  if (clash.length && !replace) throw new Error(`${target.name}에 이미 다른 데이터베이스가 연결되어 있어요 (${clash.join(", ")}).`);
   await ops.files.write(target, "/.env", setEnv(text, values));
 }
 

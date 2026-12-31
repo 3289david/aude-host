@@ -280,7 +280,7 @@ export function Workbench({ s, onStats, startAi, state, load }: { s: ServerInfo;
       )}
 
       {/* 입력 */}
-      {(canCmd || canAi) && (
+      {(canCmd || canAi) && !(mode === "cmd" && s.category === "DATABASE") && (
         <div className={cx("relative p-2.5", ai ? "mx-3 mb-3 rounded-2xl border border-white/10" : "border-t border-line bg-black/30")}>
           {/* 위로 열리는 명령어 목록 */}
           {menu && (

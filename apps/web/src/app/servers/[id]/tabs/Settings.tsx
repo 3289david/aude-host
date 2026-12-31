@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { Fold, Folds } from "@/components/Fold";
 import { Button, Input, Toggle, useApi, useAction, Copy, cx } from "@/components/ui";
-import type { TabProps } from "../types";
+import { noun, josa, type TabProps } from "../types";
 import { Schedules } from "./Schedules";
 import { ShowcaseCard } from "./ShowcaseCard";
 
@@ -25,13 +25,14 @@ export function General(p: TabProps) {
   const [mmsg, setMmsg] = useState(s.maintenanceMsg ?? "");
   return (
     <Folds>
-      <Fold title="서버 이름" value={s.name} button="바꾸기">
+      <Fold title={`${noun(s)} 이름`} value={s.name} button="바꾸기">
         <div className="flex gap-2"><Input value={name} onChange={(e) => setName(e.target.value)} /><Button disabled={!name.trim() || name === s.name} onClick={() => patch({ name })}>저장</Button></div>
       </Fold>
-      <Fold title="점검 모드" sub={mc ? "허락한 사람만 들어올 수 있어요." : "상태 페이지에 안내를 띄워요."} value={s.maintenance ? "켜짐" : "꺼짐"}>
+      {/* 데이터베이스에는 들어올 사람이 없어서, 켜 둔 때에만 끌 수 있게 보인다 */}
+      {(s.category !== "DATABASE" || s.maintenance) && <Fold title="점검 모드" sub={mc ? "허락한 사람만 들어올 수 있어요." : "상태 페이지에 안내를 띄워요."} value={s.maintenance ? "켜짐" : "꺼짐"}>
         <Toggle checked={s.maintenance} onChange={(v) => patch({ maintenance: v }, v ? "점검 모드를 켰어요." : "점검 모드를 껐어요.")} label={mc ? "켜면 OP와 화이트리스트에 있는 사람만 들어와요" : "켜면 상태 페이지에 안내가 떠요"} />
         <div className="mt-4 flex gap-2"><Input value={mmsg} onChange={(e) => setMmsg(e.target.value)} placeholder="안내 문구 (예: 업데이트 중)" /><Button variant="subtle" onClick={() => patch({ maintenanceMsg: mmsg || null })}>저장</Button></div>
-      </Fold>
+      </Fold>}
       {(s.category === "APP" || s.category === "GENERAL") && (
         <Fold title="정적 파일 서버" sub="HTML 파일을 그대로 보여 줘요." value={s.staticMode ? "켜짐" : "꺼짐"}>
           <Toggle checked={s.staticMode} onChange={(v) => patch({ staticMode: v })} label="HTML 파일을 그대로 보여 줘요" />
@@ -48,8 +49,8 @@ export function Automation(p: TabProps) {
   return (
     <Folds>
       {/* 멈추면 다시 켜기: 갑자기 꺼짐 + 1분마다 응답 확인, 둘 다 한 스위치로 */}
-      <Fold title="서버가 멈췄을 때" sub="다시 켜고 이유를 메일로 알려 드려요." value={s.autoRestartCrash || s.healthcheck.autoRestart ? "자동으로 켜기" : "꺼짐"}>
-        <p className="mb-4 text-sm text-muted">서버가 멈추면 다시 켜고, 이유를 메일로 알려 드려요.</p>
+      <Fold title={`${josa(noun(s), "이/가")} 멈췄을 때`} sub="다시 켜고 이유를 메일로 알려 드려요." value={s.autoRestartCrash || s.healthcheck.autoRestart ? "자동으로 켜기" : "꺼짐"}>
+        <p className="mb-4 text-sm text-muted">{josa(noun(s), "이/가")} 멈추면 다시 켜고, 이유를 메일로 알려 드려요.</p>
         <div className="flex flex-col gap-3">
         <Toggle checked={s.autoRestartCrash || s.healthcheck.autoRestart} onChange={(v) => patch({ autoRestartCrash: v, healthcheck: { autoRestart: v } }, v ? "멈추면 자동으로 다시 켜요." : "자동으로 다시 켜기를 껐어요.")} label="멈추면 자동으로 다시 켜기" />
         <Toggle checked={s.crashExplain} onChange={(v) => patch({ crashExplain: v }, v ? "멈추면 AI 가 이유를 메일로 알려 드려요." : "멈춤 이유 메일을 껐어요.")} label="멈추면 AI 가 이유를 메일로 알려 주기" />
@@ -71,7 +72,7 @@ export function StatusPage(p: TabProps) {
   return (
     <Folds>
       {s.category === "MINECRAFT" && <ShowcaseCard serverId={s.id} />}
-      <Fold title="공개 상태 페이지" sub="서버가 켜져 있는지 누구나 볼 수 있어요." value={s.statusPublic ? "공개" : "비공개"}>
+      <Fold title="공개 상태 페이지" sub={`${josa(noun(s), "이/가")} 켜져 있는지 누구나 볼 수 있어요.`} value={s.statusPublic ? "공개" : "비공개"}>
         <Toggle checked={s.statusPublic} onChange={(v) => patch({ statusPublic: v }, v ? "상태 페이지를 공개했어요." : "상태 페이지를 닫았어요.")} label="누구나 볼 수 있게 공개" />
         {s.statusPublic && s.statusSlug && (
           <div className="mt-5 space-y-3 text-sm">
@@ -84,9 +85,9 @@ export function StatusPage(p: TabProps) {
           </div>
         )}
       </Fold>
-      <Fold title="디스코드 참여 버튼" sub="상태 페이지에 초대 링크를 달아요." value={s.discordInvite ? "있음" : "없음"}>
+      {(s.category !== "DATABASE" || s.discordInvite) && <Fold title="디스코드 참여 버튼" sub="상태 페이지에 초대 링크를 달아요." value={s.discordInvite ? "있음" : "없음"}>
         <div className="flex gap-2"><Input value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="https://discord.gg/xxxx" /><Button onClick={() => patch({ discordInvite: invite || null })}>저장</Button></div>
-      </Fold>
+      </Fold>}
     </Folds>
   );
 }
