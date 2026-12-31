@@ -6,7 +6,7 @@ import { ensurePolicy, syncPorts, endAutoAttacks, gatewaysActive } from "@aude/c
 import { syncWebDns, syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setProxyProtocol } from "@aude/core/shieldEdge";
 import { syncTunnel } from "@aude/core/cloudflareShield";
 import {
-  scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep,
+  scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep, healInstall,
   processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash, wantsMail, runZoneMonitors, dmUser,
 } from "@aude/core";
 
@@ -169,6 +169,17 @@ async function resourceAlert(s: typeof t.servers.$inferSelect, r: { cpuPercent: 
     void dmUser(s.ownerId, { title: `${s.name} · ${kind === "cpu" ? "CPU" : kind === "ram" ? "RAM" : "저장공간"} 부족`, body: `${text}\n자주 그러면 더 큰 요금제로 올려 보세요.`, link: `/servers/${s.id}`, linkLabel: "서버 열기", tone: "warn" });
   }
 }
+
+// ── 새 서버 설치 확인: 실패했으면 알아서 다시 설치한다 ──
+const installed = new Set<string>();
+every("install", 60_000, async () => {
+  const list = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), eq(t.servers.backend, "PTERODACTYL"), gt(t.servers.createdAt, new Date(Date.now() - DAY))));
+  for (const s of list) {
+    if (installed.has(s.id)) continue;
+    const st = await healInstall(s).catch((e) => { void systemLog("warn", "install", String(e), { serverId: s.id }); return "unknown"; });
+    if (st === "ready") installed.add(s.id);
+  }
+});
 
 // ── Bedrock 접속(Geyser) 준비: 설치 끝 → 플러그인 받기 → 첫 실행 뒤 설정 고치기 ──
 every("bedrock", 60_000, async () => {

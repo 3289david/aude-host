@@ -126,6 +126,8 @@ export async function provisionServer(input: { userId: string; planId: string; n
       const environment: Record<string, string> = {};
       for (const v of pEgg.relationships?.variables?.data ?? []) environment[v.attributes.env_variable] = v.attributes.default_value ?? "";
       Object.assign(environment, egg.environment ?? {}, preset?.environment ?? {});
+      // 코드는 손님이 직접 올린다. 저장소 주소가 없는데 내려받으려다 설치가 실패하지 않게
+      if (environment.USER_UPLOAD !== undefined && !environment.GIT_ADDRESS) environment.USER_UPLOAD = "1";
       const ps = await ptero.createServer({
         name: server.name,
         user: pteroUserId,

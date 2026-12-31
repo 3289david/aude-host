@@ -6,9 +6,10 @@ import { ops, type ServerRow } from "./serverOps";
 import { pteroClient, ptero } from "./pterodactyl";
 import { logActivity } from "./activity";
 
-export type Lang = "node" | "bun" | "python" | "java";
-export const LANG_NAME: Record<Lang, string> = { node: "Node.js", bun: "Bun", python: "Python", java: "Java" };
-const VARIANT: Record<Lang, string> = { node: "nodejs", bun: "bun", python: "python", java: "java" };
+// bun 은 예전에 만든 서버를 위해서만 남겨 둔다. 새로 고를 수 있는 것은 BOT_VARIANTS (catalog.ts)
+export type Lang = "node" | "bun" | "python" | "java" | "rust";
+export const LANG_NAME: Record<Lang, string> = { node: "Node.js", bun: "Bun", python: "Python", java: "Java", rust: "Rust" };
+const VARIANT: Record<Lang, string> = { node: "nodejs", bun: "bun", python: "python", java: "java", rust: "rust" };
 export const langOfVariant = (v?: string | null): Lang | null => (Object.entries(VARIANT).find(([, x]) => x === v?.toLowerCase())?.[0] as Lang) ?? null;
 
 export type SourceFile = { path: string; text: string };
@@ -64,6 +65,8 @@ export function envNames(text: string, lang: Lang): { name: string; optional: bo
     for (const m of src.matchAll(/\b(?:os\.)?environ\[\s*["'](\w+)["']\s*\]/g)) put(m[1]!, false);
   } else if (lang === "java") {
     for (const m of src.matchAll(/\bSystem\.getenv\(\s*"(\w+)"\s*\)/g)) put(m[1]!, false);
+  } else if (lang === "rust") {
+    for (const m of src.matchAll(/\b(?:env|dotenvy|dotenv)::var(?:_os)?\(\s*"(\w+)"\s*\)\s*(\.unwrap_or|\.ok\(\))?/g)) put(m[1]!, !!m[2]);
   } else {
     for (const m of src.matchAll(/\b(?:process\.env|Bun\.env|import\.meta\.env)(?:\.([A-Za-z_]\w*)|\[\s*["'](\w+)["']\s*\])\s*(\|\||\?\?)?/g)) put((m[1] ?? m[2])!, !!m[3]);
     for (const m of src.matchAll(/\{([^{}]+)\}\s*=\s*(?:process|Bun)\.env\b/g)) for (const x of m[1]!.split(",")) { const [k, d] = x.split("="); put(k!.split(":")[0]!.trim(), d !== undefined); }
@@ -75,6 +78,18 @@ export function parseEnv(text: string): Map<string, string> {
   return new Map(text.split(/\r?\n/).map((l) => l.trim().replace(/^export\s+/, "")).filter((l) => l && !l.startsWith("#") && l.includes("=")).map((l) => { const i = l.indexOf("="); return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^(["'])(.*)\1$/, "$2")] as [string, string]; }));
 }
 const reqNames = (text: string) => text.split(/\r?\n/).map((l) => l.replace(/#.*/, "").trim()).filter((l) => l && !l.startsWith("-")).map((l) => l.split(/[\s<>=!~;[@]/)[0]!).filter(Boolean);
+/** Cargo.toml 의 [dependencies] 에 적힌 이름 */
+export function cargoDeps(text: string): string[] {
+  const out: string[] = [];
+  let on = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const l = raw.trim(), h = l.match(/^\[([^\]]+)\]/)?.[1];
+    if (h) { const one = h.match(/^dependencies\.([\w-]+)$/)?.[1]; if (one) out.push(one); on = h === "dependencies"; continue; }
+    const k = on ? l.match(/^([\w-]+)(?:\.\w+)?\s*=/)?.[1] : null;
+    if (k) out.push(k);
+  }
+  return uniq(out);
+}
 const norm = (x: string) => x.toLowerCase().replace(/[-_.]+/g, "-");
 const json = <T,>(x: string | undefined): T | null => { try { return x ? (JSON.parse(x) as T) : null; } catch { return null; } };
 type Pkg = { main?: string; scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; optionalDependencies?: Record<string, string> };
@@ -86,14 +101,14 @@ export function detect(names: { path: string; size: number }[], files: SourceFil
   const by = (re: RegExp) => names.filter((x) => re.test(x.path));
   const js = by(/\.(js|mjs|cjs|ts|mts)$/i), py = by(/\.py$/i), jar = by(/^\/[^/]+\.jar$/i).filter((x) => !/(sources|javadoc)\.jar$/i.test(x.path));
   const pkg = json<Pkg>(text("/package.json"));
-  const bunish = has("/bun.lockb") || has("/bun.lock") || has("/bunfig.toml") || /\bbun\b/.test(Object.values(pkg?.scripts ?? {}).join(" ")) || files.some((f) => /\bBun\.|from ["']bun(:|["'])/.test(f.text) && /\.[mc]?[jt]s$/.test(f.path));
 
   let lang: Lang | null = null;
-  if (js.length && (!py.length || has("/package.json") || js.length > py.length)) lang = bunish || current === "bun" ? "bun" : "node";
+  if (has("/Cargo.toml") && !has("/package.json") && !has("/requirements.txt")) lang = "rust";
+  else if (js.length && (!py.length || has("/package.json") || js.length > py.length)) lang = current === "bun" ? "bun" : "node";
   else if (py.length) lang = "python";
   else if (jar.length || has("/pom.xml") || has("/build.gradle") || has("/build.gradle.kts")) lang = "java";
   // 둘 다 있으면 지금 서버 언어를 믿는다
-  if (js.length && py.length && !has("/package.json")) lang = current === "python" || current === "node" || current === "bun" ? current : lang;
+  if (lang !== "rust" && js.length && py.length && !has("/package.json")) lang = current === "python" || current === "node" || current === "bun" ? current : lang;
 
   let entry: string | null = null;
   if (lang === "node" || lang === "bun") {
@@ -105,8 +120,9 @@ export function detect(names: { path: string; size: number }[], files: SourceFil
     const pick = ["app.py", "main.py", "bot.py", "run.py", "__main__.py", "index.py", "src/main.py", "src/bot.py"];
     entry = pick.find((x) => runs.includes(x)) ?? runs[0] ?? pick.find((x) => has(`/${x}`)) ?? null;
   } else if (lang === "java") entry = [...jar].sort((a, b) => b.size - a.size)[0]?.path.slice(1) ?? null;
+  else if (lang === "rust") entry = ["src/main.rs", ...by(/^\/src\/bin\/[^/]+\.rs$/i).map((x) => x.path.slice(1))].find((x) => has(`/${x}`)) ?? null;
 
-  const code = files.filter((f) => (lang === "python" ? /\.py$/ : lang === "java" ? /\.java$/ : /\.[mc]?[jt]s$/).test(f.path));
+  const code = files.filter((f) => (lang === "python" ? /\.py$/ : lang === "java" ? /\.java$/ : lang === "rust" ? /\.rs$/ : /\.[mc]?[jt]s$/).test(f.path));
   const packages: Detected["packages"] = { file: null, have: [], missing: [], unknown: [] };
   if (lang === "node" || lang === "bun") {
     const deps = Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies, ...pkg?.optionalDependencies });
@@ -129,6 +145,8 @@ export function detect(names: { path: string; size: number }[], files: SourceFil
     if (packages.missing.includes("discord.py")) packages.missing = packages.missing.filter((x) => x !== "aiohttp");
   }
 
+  if (lang === "rust") { packages.file = "Cargo.toml"; packages.have = cargoDeps(text("/Cargo.toml") ?? ""); }
+
   const values = parseEnv(text("/.env") ?? ""), uses = new Map<string, EnvUse>();
   if (lang) for (const f of code) for (const e of envNames(f.text, lang)) {
     const cur = uses.get(e.name);
@@ -140,8 +158,8 @@ export function detect(names: { path: string; size: number }[], files: SourceFil
   return { lang, entry, packages, env: [...uses.values()], loadsEnv };
 }
 
-const CODE = /\.(js|mjs|cjs|ts|mts|py|java)$/i, META = /^(package\.json|requirements\.txt|\.env|\.env\.(example|sample|template))$/;
-const SKIP = /^(node_modules|\.git|venv|\.venv|__pycache__|\.local|\.npm|\.cache|dist|build|logs?|tmp|public|assets)$/i;
+const CODE = /\.(js|mjs|cjs|ts|mts|py|java|rs)$/i, META = /^(package\.json|Cargo\.toml|requirements\.txt|\.env|\.env\.(example|sample|template))$/;
+const SKIP = /^(node_modules|\.git|venv|\.venv|__pycache__|\.local|\.npm|\.cache|dist|build|target|\.cargo|logs?|tmp|public|assets)$/i;
 const MAX_FILES = 40, MAX_SIZE = 200_000;
 
 /** 서버 파일을 읽어 온다: 맨 위 폴더 + 안쪽 두 단계까지 */
@@ -170,7 +188,8 @@ export async function scanBot(s: ServerRow) {
   const current = langOfVariant(egg?.variant);
   const [{ names, files }, st] = await Promise.all([collect(s), s.backend === "PTERODACTYL" && s.pteroIdentifier ? pteroClient.startup(s.pteroIdentifier).catch(() => null) : null]);
   const d = detect(names, files, current);
-  const v = st?.variables.find((x) => ENTRY_VAR.test(x.env_variable));
+  // Rust 는 Cargo.toml 을 보고 켜서 시작 파일을 따로 정하지 않는다
+  const v = current === "rust" ? undefined : st?.variables.find((x) => ENTRY_VAR.test(x.env_variable));
   const other = d.lang && current && d.lang !== current ? await db.query.eggs.findFirst({ where: and(eq(t.eggs.category, s.category), eq(t.eggs.variant, VARIANT[d.lang]), eq(t.eggs.enabled, true)) }) : null;
   return {
     ...d, current, empty: !d.lang, tokenVar: tokenVarOf(d.env.map((x) => x.name)),
@@ -228,7 +247,11 @@ export async function autoSetupBot(s: ServerRow, actorId: string, canStartup: bo
   }
   if (canStartup && s.pteroIdentifier) {
     if (x.entry && x.startup && x.startup.value !== x.entry && x.current === x.lang) {
-      if (x.startup.editable) { await pteroClient.setVariable(s.pteroIdentifier, x.startup.name, x.entry); done.push(`시작 파일을 ${x.entry} 로 바꿨어요.`); }
+      if (x.startup.editable) {
+        const ok = await pteroClient.setVariable(s.pteroIdentifier, x.startup.name, x.entry).then(() => true, () => false);
+        if (ok) done.push(`시작 파일을 ${x.entry} 로 바꿨어요.`);
+        else left.push(`시작 파일 이름이 길어서 넣지 못했어요. ${x.entry} 파일의 이름을 줄여 주세요.`);
+      }
       else left.push(`시작 파일이 ${x.startup.value} 로 되어 있어요. ${x.entry} 파일 이름을 바꿔 주세요.`);
     }
     if (x.lang === "node" && x.current === "node" && x.env.length && !x.loadsEnv && x.nodeArgs && !/--env-file/.test(x.nodeArgs.value)) {
@@ -240,6 +263,18 @@ export async function autoSetupBot(s: ServerRow, actorId: string, canStartup: bo
   if (empty.length) left.push(`${empty.join(", ")} 값을 넣어 주세요.`);
   await logActivity({ serverId: s.id, userId: actorId, action: "bot.auto_setup", meta: { lang: x.lang, done: done.length } });
   return { done, left };
+}
+/** 올린 zip 을 푼다. 폴더 하나에 다 들어 있으면 (GitHub 에서 받은 zip) 맨 위로 꺼낸다 */
+export async function unpackBot(s: ServerRow, file: string) {
+  if (!/^[^/\\]+\.(zip|tar\.gz|tgz)$/i.test(file)) throw new Error("zip 파일만 풀 수 있어요.");
+  const before = new Set((await ops.files.list(s, "/")).map((f) => f.name));
+  await ops.files.decompress(s, "/", file);
+  await ops.files.remove(s, "/", [file]).catch(() => undefined);
+  const added = (await ops.files.list(s, "/")).filter((f) => !before.has(f.name) && f.name !== "__MACOSX");
+  const only = added.length === 1 && !added[0]!.is_file ? added[0]!.name : null;
+  if (!only || /^(src|lib|bot|commands|cogs)$/i.test(only)) return;
+  for (const f of await ops.files.list(s, `/${only}`)) if (!before.has(f.name)) await ops.files.rename(s, "/", `${only}/${f.name}`, f.name);
+  if (!(await ops.files.list(s, `/${only}`)).length) await ops.files.remove(s, "/", [only]);
 }
 /** import 문법을 쓰는 .js 면 package.json 에 type: module 이 있어야 켜진다 */
 async function usesEsm(s: ServerRow, entry: string | null): Promise<{ type?: "module" }> {

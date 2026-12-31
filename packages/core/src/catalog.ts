@@ -1,4 +1,6 @@
 // 상품 라인 정의 (가격은 DB plans 에서 관리자가 설정)
+/** 디스코드 봇에서 고를 수 있는 언어는 이 네 가지뿐 */
+export const BOT_VARIANTS = ["java", "nodejs", "python", "rust"];
 export type Category = "MINECRAFT" | "DISCORD_BOT" | "TELEGRAM_BOT" | "GAME" | "APP" | "DATABASE" | "LAVALINK" | "VOICE" | "GENERAL";
 
 export type ProductLine = {
@@ -22,8 +24,8 @@ export const PRODUCT_LINES: ProductLine[] = [
   },
   {
     category: "DISCORD_BOT", slug: "discord-bot", title: "Discord Bot Hosting", tagline: "24시간 실행",
-    features: ["Node.js / Python / Bun", "24시간 실행", "GitHub 연동", "자동 재시작", "콘솔 및 로그"],
-    variants: [{ id: "nodejs", label: "Node.js" }, { id: "python", label: "Python" }, { id: "bun", label: "Bun" }],
+    features: ["Java / Node.js / Python / Rust", "24시간 실행", "GitHub 연동", "자동 재시작", "콘솔 및 로그"],
+    variants: [{ id: "java", label: "Java" }, { id: "nodejs", label: "Node.js" }, { id: "python", label: "Python" }, { id: "rust", label: "Rust" }],
   },
   {
     category: "TELEGRAM_BOT", slug: "telegram-bot", title: "Telegram Bot Hosting", tagline: "Webhook / Polling",

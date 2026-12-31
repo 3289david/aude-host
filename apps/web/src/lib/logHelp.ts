@@ -128,8 +128,27 @@ const ISSUES: Rule[] = [
     cause: "자주 나오면 시야 거리를 줄이거나 메모리를 늘려 주세요.",
     fixes: [askAi("서버가 렉이 걸려. 가볍게 설정을 맞춰 줘.", "AI 로 가볍게 맞추기")],
   })],
+  [/^error(?:\[E\d+\])?: (.+)/, (m) => ({
+    id: `build-${m[1]!.slice(0, 40)}`, tone: "bad", title: /could not compile/.test(m[1]!) ? "코드를 빌드하지 못했어요" : m[1]!.slice(0, 120),
+    cause: /could not find `Cargo\.toml`/.test(m[1]!) ? "Cargo.toml 이 맨 위 폴더에 있어야 해요." : "표시된 줄을 고치고 다시 켜 주세요.",
+    fixes: [askAi(`Rust 빌드 오류가 나: ${m[1]}. 파일을 보고 고쳐 줘.`)],
+  })],
+  [/no main manifest attribute/i, () => ({
+    id: "manifest", tone: "bad", title: "실행할 수 없는 .jar 파일이에요",
+    cause: "시작할 클래스가 적혀 있지 않아요. 라이브러리까지 담은 실행용 .jar 로 빌드해서 올려 주세요.",
+    fixes: [{ kind: "goto", label: "파일 열기", main: "files" }],
+  })],
+  [/npm (?:ERR!|error) (?!A complete log|code|errno|syscall|path|\s*$)(.+)|^ERROR: (?:Could not (?:find|install)|No matching distribution)(.*)/, () => ({
+    id: "install", tone: "bad", title: "패키지를 설치하지 못했어요",
+    cause: "패키지 이름이나 버전이 틀렸거나, 지금 언어 버전과 맞지 않아요.",
+    fixes: [{ kind: "goto", label: "패키지 확인", main: "bot" }, askAi("패키지 설치 오류가 나. 로그를 보고 고쳐 줘.")],
+  })],
+  [/Missing Access|50001/, () => ({
+    id: "access", tone: "warn", title: "봇이 볼 수 없는 채널이에요", cause: "채널 권한에서 봇에게 채널 보기를 허용해 주세요.",
+    fixes: [{ kind: "goto", label: "초대 링크 다시 만들기", main: "bot", sub: "invite" }],
+  })],
   // 위 규칙에 없는 오류: AI 개요로 원인을 알려 준다
-  [/\b(ERROR|SEVERE|FATAL)\]|Exception in thread|^\s*(Uncaught )?\w*Error: |Traceback \(most recent call last\)/, () => ({
+  [/\b(ERROR|SEVERE|FATAL|CRITICAL)\b(?!=|_|\.)|Exception in thread|^\s*(Uncaught )?[\w.]*(Error|Exception)(?: ?\[[\w-]+\])?(?:: |$)|Traceback \(most recent call last\)|panicked at|UnhandledPromiseRejection|: command not found$|^Unhandled exception/, () => ({
     id: "error", tone: "bad", title: "오류가 났어요",
     cause: "로그에 오류가 있어요. 아래 AI 개요에서 원인을 확인해 보세요.",
     fixes: [askAi("콘솔에 오류가 났어. 최근 로그를 보고 원인을 찾아서 고쳐 줘.", "AI 로 고치기")],
@@ -159,16 +178,25 @@ export function findIssue(line: string): Issue | null {
 }
 
 /** 오류가 난 내 파일과 줄 (설치한 패키지 안쪽은 뺀다) */
-const PLACE = /(?:\/home\/container\/|file:\/\/\/home\/container\/)((?!node_modules|\.local|\.venv|venv)[^\s:"'()]+\.(?:[mc]?[jt]s|py|java))(?:"?, line |:)(\d+)/;
+const PLACE = /(?:\/home\/container\/|file:\/\/\/home\/container\/)((?!node_modules|\.local|\.venv|venv)[^\s:"'()]+\.(?:[mc]?[jt]s|py|java|rs))(?:"?, line |:)(\d+)/;
 const inner = /node_modules|site-packages|\/\.local\//;
 export type Trouble = Issue & { place: { file: string; line: number } | null };
 
 /** 마지막으로 켠 뒤의 로그에서 오류를 모은다. 새 것이 위로, 같은 오류는 한 번만 */
 export function findTroubles(all: string[]): Trouble[] {
   const lines = all.map(plain);
-  const from = lines.reduce((k, l, i) => (/Server marked as starting/i.test(l) ? i : k), 0);
-  const log = lines.slice(from), out = new Map<string, Trouble>();
-  const at = (i: number) => { const l = log[i]; const m = l && !inner.test(l) ? PLACE.exec(l) : null; return m ? { file: m[1]!, line: Number(m[2]) } : null; };
+  const starts = [0, ...lines.flatMap((l, i) => (/Server marked as starting/i.test(l) ? [i] : []))];
+  // 다시 켜자마자 또 멈췄거나 아직 아무 말이 없으면 바로 앞에 켰을 때의 오류를 보여 준다
+  for (const [n, from] of [...starts.entries()].reverse().slice(0, 3)) {
+    const got = troublesIn(lines.slice(from, starts[n + 1]));
+    if (got.length) return got;
+    if (/logged in as|로그인했어요|bot is ready/i.test(lines.slice(from, starts[n + 1]).join("\n"))) return [];
+  }
+  return [];
+}
+function troublesIn(log: string[]): Trouble[] {
+  const out = new Map<string, Trouble>();
+  const at = (i: number) => { const l = log[i]; const m = l && !inner.test(l) ? PLACE.exec(l) ?? /(?:-->\s+|panicked at )(src\/[\w/.-]+\.rs):(\d+)/.exec(l) : null; return m ? { file: m[1]!, line: Number(m[2]) } : null; };
   for (let i = 0; i < log.length; i++) {
     if (/^Traceback \(most recent/.test(log[i]!.trim())) continue; // 진짜 오류는 맨 끝 줄에 있다
     const x = findIssue(log[i]!);
@@ -181,6 +209,9 @@ export function findTroubles(all: string[]): Trouble[] {
     out.delete(id);
     out.set(id, { ...x, id, place, ...(x.id === "error" ? { title: x.line.replace(/^\s*(Uncaught )?/, "").slice(0, 120), cause: "규칙으로는 원인을 알 수 없는 오류예요. AI 설명을 눌러 보세요." } : {}) });
   }
+  // 오류 글 없이 꺼졌으면 종료 코드라도 알려 준다
+  const code = out.size ? null : log.map((l) => /Exit code: (\d+)/i.exec(l)?.[1]).find((c) => c && c !== "0");
+  if (code) out.set("exit", { id: "exit", tone: "bad", title: `봇이 멈췄어요 (종료 코드 ${code})`, cause: "코드가 끝까지 실행됐거나 오류 글 없이 멈췄어요.", line: `Exit code: ${code}`, fixes: [askAi("봇이 켜지자마자 멈춰. 코드와 로그를 보고 고쳐 줘.")], place: null });
   return [...out.values()].reverse().slice(0, 10);
 }
 

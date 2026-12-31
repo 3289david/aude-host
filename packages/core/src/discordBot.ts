@@ -40,6 +40,14 @@ export async function setDiscordToken(s: ServerRow, token: string, actorId: stri
   return { username: me.username };
 }
 
+/** 저장하기 전에 어떤 봇의 토큰인지만 확인한다 */
+export async function checkDiscordToken(token: string) {
+  const tk = token.trim();
+  if (!TOKEN_RE.test(tk)) throw new Error("봇 토큰 형식이 아니에요.");
+  const me = await discord<{ id: string; username: string; avatar: string | null }>(tk, "/users/@me");
+  return { username: me.username, avatar: me.avatar ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=128` : null };
+}
+
 export async function clearDiscordToken(s: ServerRow, actorId: string) {
   const env = await readEnv(s);
   await ops.files.write(s, ENV_FILE, env.replace(new RegExp(`^${tokenVarOf([...parseEnv(env).keys()])}=.*\\n?`, "m"), ""));

@@ -484,6 +484,13 @@
       "when": 1798470000000,
       "tag": "0068_broadcast_banner",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798473600000,
+      "tag": "0069_bot_languages",
+      "breakpoints": true
     }
   ]
 }

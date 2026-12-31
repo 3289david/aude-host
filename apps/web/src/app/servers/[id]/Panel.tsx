@@ -111,9 +111,14 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
     setMain(mm);
     if (xx) setSub((v) => ({ ...v, [mm]: xx }));
   }, []);
+  // 주소의 ?tab= 은 서버 종류를 안 뒤에 연다 (봇 관리 · 게임 메뉴는 종류마다 다르다)
+  const loaded = !!s;
   useEffect(() => {
+    if (!loaded) return;
     const q = new URLSearchParams(location.search), t = q.get("tab");
     if (t) go(t, q.get("sub") ?? undefined);
+  }, [go, loaded]);
+  useEffect(() => {
     const on = (e: Event) => { const d = (e as CustomEvent<{ main: string; sub?: string }>).detail; go(d.main, d.sub); window.scrollTo({ top: 0, behavior: "smooth" }); };
     window.addEventListener("aude:goto", on);
     return () => window.removeEventListener("aude:goto", on);
@@ -173,10 +178,10 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
         <div className="space-y-8">
           <General {...x} />
           <Section title="홍보 · 상태 페이지"><StatusPage {...x} /></Section>
-          <Section title="처음 설치"><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4"><span className="text-sm text-muted">주소 · 플러그인 · 자동 세팅을 단계별로 다시 맞춰요.</span><Link href={`/servers/${s.id}/setup`} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50">설치 화면 열기</Link></div></Section>
+          <Section title="처음 설치"><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4"><span className="text-sm text-muted">{s.category === "DISCORD_BOT" ? "코드와 토큰을 단계별로 다시 넣어요." : mc ? "주소 · 플러그인 · 기본 구성을 단계별로 다시 맞춰요." : "주소와 파일을 단계별로 다시 맞춰요."}</span><Link href={`/servers/${s.id}/setup`} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50">설치 화면 열기</Link></div></Section>
         </div>
       ) },
-      { id: "network", label: "주소", show: p.network, el: (x) => <Network {...x} buyDomain={buyDomain} /> },
+      { id: "network", label: "주소", show: p.network && s.category !== "DISCORD_BOT", el: (x) => <Network {...x} buyDomain={buyDomain} /> },
       { id: "discord", label: "디스코드", show: !mc && p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
       { id: "startup", label: "시작 설정", show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"] && s.category !== "DISCORD_BOT", el: (x) => <Env {...x} /> },
@@ -187,7 +192,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
           {p.schedules && ptero && <Section title="예약 작업"><ScheduleTab {...x} /></Section>}
         </div>
       ) },
-      { id: "shield", label: "보안", show: !mc, el: (x) => <Shield {...x} /> },
+      { id: "shield", label: "보안", show: !mc && s.category !== "DISCORD_BOT", el: (x) => <Shield {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       // 기간 · 연장과 삭제 · 재설치를 한 곳에
       { id: "billing", label: "기간 · 삭제", show: p.billing || p.danger, el: (x) => (
@@ -238,11 +243,17 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
               {s.egg?.name ?? KIND[s.category] ?? s.line} · {mb(s.limits.memoryMb)} · <button onClick={() => pick("settings", "billing")} className="-my-2 py-2 underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
             </div>
           </div>
-          {p.power && <div className="w-full sm:w-auto"><Power s={s} state={live.state} onDone={live.soon} /></div>}
+          {(p.power || (canRenew && !showAddress)) && (
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              {/* 주소가 없는 봇은 연장을 전원 버튼 옆에 */}
+              {canRenew && !showAddress && <Renew s={s} reload={reload} openBilling={() => pick("settings", "billing")} />}
+              {p.power && <div className="min-w-0 flex-1"><Power s={s} state={live.state} onDone={live.soon} /></div>}
+            </div>
+          )}
         </div>
-        {(showAddress || canRenew) && (
+        {showAddress && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {showAddress && <div className="flex min-w-0 max-w-full flex-1 items-center gap-3 rounded-2xl border border-white/15 bg-black/30 py-1.5 pl-4 pr-1.5 sm:flex-none">
+            {<div className="flex min-w-0 max-w-full flex-1 items-center gap-3 rounded-2xl border border-white/15 bg-black/30 py-1.5 pl-4 pr-1.5 sm:flex-none">
               <span className="shrink-0 text-xs text-muted">주소</span>
               {address ? <><span className="min-w-0 flex-1 truncate font-mono text-sm font-bold md:text-base">{address}</span><Copy text={address} /></> : <span className="py-1.5 pr-2 text-sm text-muted">만드는 중이에요</span>}
             </div>}
@@ -299,9 +310,9 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
                     x.id === "danger" && curSub?.id !== x.id && "text-bad")}>{x.label}</button>
               ))}
             </div>
-            <div key={curSub?.id} className="page-body sub-in min-w-0"><PageHead id={cur.id} sub={curSub?.id} />{curSub?.el(props)}</div>
+            <div key={curSub?.id} className="page-body sub-in min-w-0"><PageHead id={cur.id} sub={curSub?.id} bot={s.category === "DISCORD_BOT"} />{curSub?.el(props)}</div>
           </div>
-        ) : cur.id === "console" || cur.id === "ai" ? null : <div key={curSub?.id ?? cur.id} className="page-body sub-in"><PageHead id={cur.id} sub={curSub?.id} />{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
+        ) : cur.id === "console" || cur.id === "ai" ? null : <div key={curSub?.id ?? cur.id} className="page-body sub-in"><PageHead id={cur.id} sub={curSub?.id} bot={s.category === "DISCORD_BOT"} />{curSub ? curSub.el(props) : cur.el?.(props)}</div>}
       </Slide>
     </div>
   );
@@ -342,13 +353,18 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   "settings.team": ["ai/confirm", "함께 관리", "다른 사람에게 서버 권한을 나눠요."],
   "settings.billing": ["order/pay", "기간 · 삭제", "사용 기간을 늘리거나 서버를 지워요."],
 };
-function PageHead({ id, sub }: { id: string; sub?: string }) {
+/** 디스코드 봇에서 다르게 보일 설명 */
+const BOT_SUB: Record<string, string> = {
+  files: "봇 코드를 올리고 고쳐요.", backups: "봇 코드와 데이터를 저장해 두고 되돌려요.", deploy: "GitHub 저장소의 코드를 봇에 올려요.",
+  databases: "봇이 쓰는 MySQL 이에요.", "settings.startup": "언어 버전과 시작 파일을 정해요.", "settings.team": "다른 사람에게 봇 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 봇을 지워요.",
+};
+function PageHead({ id, sub, bot }: { id: string; sub?: string; bot?: boolean }) {
   const h = HEADS[`${id}.${sub}`] ?? HEADS[sub ?? ""] ?? (sub && id !== "bot" ? undefined : HEADS[id]);
   if (!h) return null;
   return (
     <div className="mb-4 flex items-center gap-3 md:mb-5 md:gap-4">
       <FloatArt src={`/img/${h[0]}.webp`} className="h-14 w-14 md:h-20 md:w-20" />
-      <div className="min-w-0"><h2 className="text-xl font-extrabold md:text-2xl">{h[1]}</h2><p className="mt-0.5 text-sm text-muted">{h[2]}</p></div>
+      <div className="min-w-0"><h2 className="text-xl font-extrabold md:text-2xl">{h[1]}</h2><p className="mt-0.5 text-sm text-muted">{(bot && (BOT_SUB[`${id}.${sub}`] ?? BOT_SUB[sub ?? ""] ?? BOT_SUB[id])) || h[2]}</p></div>
     </div>
   );
 }

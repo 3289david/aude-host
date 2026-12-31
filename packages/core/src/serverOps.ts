@@ -127,7 +127,7 @@ export const ops = {
       return r.stdout.split("\n");
     }
     const { token, socket } = await pteroClient.websocket(ident(s));
-    return new Promise((resolve, reject) => {
+    const live = await new Promise<string[]>((resolve, reject) => {
       const lines: string[] = [];
       const ws = new WebSocket(socket, { headers: { Origin: env("PTERO_URL").replace(/\/$/, "") } });
       const finish = () => { try { ws.close(); } catch { /* ignore */ } resolve(lines); };
@@ -141,7 +141,11 @@ export const ops = {
         } else if (msg.event === "console output" && msg.args?.[0]) lines.push(stripAnsi(msg.args[0]));
       });
       ws.on("error", (e) => { clearTimeout(timer); reject(e); });
-    });
+    }).catch((e) => { if (!s.pteroServerId) throw e; return [] as string[]; });
+    if (live.some((l) => l.trim()) || !s.pteroServerId) return live;
+    // 오류로 꺼진 서버는 콘솔 연결이 로그를 주지 않는다. 노드에 남은 기록을 읽는다
+    const p = await ptero.getServer(s.pteroServerId);
+    return (await ptero.nodeLogs(p.node, p.uuid)).map(stripAnsi);
   },
 
   async resources(s: ServerRow): Promise<Resources> {
@@ -149,7 +153,8 @@ export const ops = {
     if (s.backend === "PTERODACTYL") {
       const r = await pteroClient.resources(ident(s));
       return {
-        state: r.current_state,
+        // 봇 · 앱은 "다 켜졌다" 는 신호가 없어 계속 켜는 중으로 남는다. 20초 넘게 돌고 있으면 켜진 것으로 본다
+        state: r.current_state === "starting" && s.category !== "MINECRAFT" && r.resources.uptime > 20_000 ? "running" : r.current_state,
         cpuPercent: r.resources.cpu_absolute,
         memoryMb: r.resources.memory_bytes / 1048576,
         memoryLimitMb: lim.memoryMb,
@@ -315,7 +320,13 @@ export const ops = {
     if (s.backend === "PTERODACTYL" && s.pteroServerId) return ptero.unsuspend(s.pteroServerId);
   },
   async reinstall(s: ServerRow) {
-    if (s.backend === "PTERODACTYL" && s.pteroServerId) return ptero.reinstall(s.pteroServerId);
+    if (s.backend === "PTERODACTYL" && s.pteroServerId) {
+      // 봇 · 앱: 파일이 있으면 설치가 실패로 끝나는 템플릿이 있어, 내 파일을 쓰는 서버라고 먼저 알려 준다
+      const p = await ptero.getServer(s.pteroServerId), env = p.container.environment;
+      if (env.USER_UPLOAD !== undefined && !["1", "true"].includes(String(env.USER_UPLOAD)) && !env.GIT_ADDRESS)
+        await ptero.updateStartup(p.id, { startup: p.container.startup_command, environment: { ...env, USER_UPLOAD: "1" }, egg: p.egg, image: p.container.image, skip_scripts: false });
+      return ptero.reinstall(p.id);
+    }
     const egg = s.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, s.eggId) }) : null;
     const { node, name } = await lxcNode(s);
     return lxc.reinstall(node, name, egg?.lxcImage ?? "ubuntu:24.04");

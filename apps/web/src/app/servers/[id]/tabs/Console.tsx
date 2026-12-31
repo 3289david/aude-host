@@ -34,8 +34,10 @@ export function Console({ serverId, server, state, canWrite, onStats, hideInput,
   const lastEvent = useRef(""), lastState = useRef("");
   /** 켜지는 중 월드 준비 % */
   const [progress, setProgress] = useState<number | null>(null);
-  const note = (e: Event | null) => {
-    if (!e) return;
+  const bot = server.category === "DISCORD_BOT";
+  const note = (x: Event | null) => {
+    if (!x) return;
+    const e = bot ? { ...x, text: x.text.replace(/^서버(가|를)/, (_, j: string) => (j === "가" ? "봇이" : "봇을")) } : x;
     const key = e.id;
     if (lastEvent.current === key) return;
     // 켜짐 · 꺼짐은 로그와 연결 상태가 따로 알려 줘서, 상태가 그대로면 한 번만
@@ -95,10 +97,17 @@ export function Console({ serverId, server, state, canWrite, onStats, hideInput,
               else if (m.event === "daemon message") { const l = m.args?.[0] ?? ""; term.writeln(l); inspect(l); }
               else if (m.event === "status") {
                 const st = m.args?.[0] ?? ""; setStatus(st); onStats?.({ state: st }); window.dispatchEvent(new CustomEvent("aude:state", { detail: st }));
+                // 꺼진 봇은 콘솔이 비어 있다. 왜 꺼졌는지 오류 탭과 같은 기록에서 가져온다
+                if (st === "offline" && bot) void api<{ errors: Issue[] }>(`/api/servers/${serverId}/bot/errors`).then((r) => { if (!disposed) setIssues((v) => (v.length ? v : r.errors.slice(0, 2))); }, () => undefined);
                 note(st === "running" ? { id: "up", text: "서버가 켜졌어요", tone: "ok" } : st === "offline" ? { id: "down", text: "서버가 꺼졌어요", tone: "info" } : st === "starting" ? { id: "starting", text: "서버를 켜는 중이에요", tone: "info" } : null);
               }
               else if (m.event === "stats") {
                 const s = JSON.parse(m.args?.[0] ?? "{}") as { state: string; cpu_absolute: number; memory_bytes: number; disk_bytes: number; network: { rx_bytes: number; tx_bytes: number }; uptime: number };
+                // 봇 · 앱은 "다 켜졌다" 는 신호가 없다. 20초 넘게 돌고 있으면 켜진 것으로 본다
+                if (s.state === "starting" && server.category !== "MINECRAFT" && s.uptime > 20_000) {
+                  s.state = "running"; setStatus("running"); note({ id: "up", text: "서버가 켜졌어요", tone: "ok" });
+                  window.dispatchEvent(new CustomEvent("aude:state", { detail: "running" }));
+                }
                 onStats?.({ state: s.state, cpu: s.cpu_absolute, memoryMb: s.memory_bytes / 1048576, diskMb: s.disk_bytes / 1048576, netRx: s.network?.rx_bytes, netTx: s.network?.tx_bytes, uptimeMs: s.uptime });
               } else if (m.event === "token expiring" || m.event === "token expired") {
                 const n = await api<Conn>(`/api/servers/${serverId}/console`);

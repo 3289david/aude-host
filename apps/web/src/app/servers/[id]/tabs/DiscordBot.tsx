@@ -14,7 +14,7 @@ type Info = {
   bot?: { id: string; username: string; avatar: string }; appId?: string; guilds?: number; guildsMore?: boolean;
 };
 type Hook = { id: string; url: string; events: string[] };
-const NAME: Record<Lang, string> = { node: "Node.js", bun: "Bun", python: "Python", java: "Java" };
+const NAME: Record<Lang, string> = { node: "Node.js", bun: "Bun", python: "Python", java: "Java", rust: "Rust" };
 
 const card = "rounded-3xl border border-line bg-white/[0.02]";
 const primary = "rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40";
@@ -39,7 +39,7 @@ export function BotStatus({ s, reload }: TabProps) {
   const wrongEntry = !!d?.entry && !!d.startup && !wrongLang && d.startup.value !== d.entry;
   const unread = !!d && d.lang === "node" && d.env.length > 0 && !d.loadsEnv && !!d.nodeArgs && !d.nodeArgs.value.includes("--env-file");
   // 자동 설정이 할 일이 있을 때만 버튼을 보인다
-  const auto = w && !!d?.lang && !wrongLang && (miss.length > 0 || wrongEntry || unread || (d.lang !== "java" && d.lang !== "python" && !d.packages.file));
+  const auto = w && !!d?.lang && !wrongLang && (miss.length > 0 || wrongEntry || unread || ((d.lang === "node" || d.lang === "bun") && !d.packages.file));
   const todo = d ? [!d.lang, wrongLang, wrongEntry, miss.length > 0, empty.length > 0].filter(Boolean).length : 0;
 
   const setup = () => run("auto", async () => { const r = await api<{ done: string[]; left: string[] }>(`/api/servers/${s.id}/bot`, { body: { action: "auto" } }); setRes(r); await again(); });
@@ -69,7 +69,7 @@ export function BotStatus({ s, reload }: TabProps) {
           <div className="mt-4 flex flex-wrap gap-2">
             <button onClick={() => go("files")} className={primary}>파일 올리기</button>
             {s.permissions.deploy && <button onClick={() => go("deploy", "deploy")} className={ghost}>GitHub에서 가져오기</button>}
-            {w && d.current !== "java" && <button disabled={!!busy} onClick={() => void starter(d.current === "python" ? "python" : "node")} className={ghost}>{busy?.startsWith("st") ? "넣는 중…" : `${d.current === "python" ? "discord.py" : "discord.js"} 시작 코드 넣기`}</button>}
+            {w && d.current !== "java" && d.current !== "rust" && <button disabled={!!busy} onClick={() => void starter(d.current === "python" ? "python" : "node")} className={ghost}>{busy?.startsWith("st") ? "넣는 중…" : `${d.current === "python" ? "discord.py" : "discord.js"} 시작 코드 넣기`}</button>}
           </div>
         </section>
       ) : (

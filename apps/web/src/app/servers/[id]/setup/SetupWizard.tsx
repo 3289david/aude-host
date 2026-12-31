@@ -11,39 +11,40 @@ import type { ServerInfo } from "../types";
 import { SEEN, REINSTALLED } from "../AutoSetup";
 import { StarterPick, PickCard, type StarterData, type StarterResult } from "../tabs/Starter";
 import { javaFor, JAVA_IMAGES } from "../tabs/Startup";
+import { Head, BigChoice, TaskList, Progress, waitInstall, retry, useKeepOpen, type Task } from "./parts";
+import { BotSetup } from "./BotSetup";
 
 // 첫 화면의 움직이는 3D 섬 (무거워서 브라우저에서만, 필요할 때)
 const VoxelStage = dynamic(() => import("@/components/VoxelStage").then((m) => m.VoxelStage), { ssr: false });
 
 type Net = { domains: { id: string; type: string; hostname: string }[] };
 type McAuto = { auto: { state: string; until?: string; items?: string[] } | null; items: { id: string; name: string; why: string; port: boolean }[] };
-type Task = { id: string; label: string; state: "wait" | "run" | "ok" | "fail"; note?: string };
 
 const MOD_LOADERS = ["fabric", "forge", "neoforge", "quilt"], PLUGIN_LOADERS = ["paper", "purpur", "spigot", "folia"];
 const THUMB: Record<string, string> = { MINECRAFT: "minecraft", DISCORD_BOT: "discord-bot", TELEGRAM_BOT: "telegram-bot", APP: "apps", DATABASE: "database", GENERAL: "vps" };
 const KIND: Record<string, string> = { MINECRAFT: "마인크래프트 서버", DISCORD_BOT: "디스코드 봇", TELEGRAM_BOT: "텔레그램 봇", APP: "웹 · 앱", DATABASE: "데이터베이스", GENERAL: "리눅스 서버" };
-const EXAMPLES: Record<string, string[]> = {
-  MINECRAFT: ["20명이 함께하는 야생 서버", "경제 · 땅 보호가 있는 20명 서버", "미니게임 서버, 로비와 스폰 보호"],
-  DISCORD_BOT: ["Node.js 디스코드 봇, 24시간 켜 두기", "Python 음악 봇"],
-  TELEGRAM_BOT: ["Python 텔레그램 알림 봇"],
-  APP: ["Next.js 웹사이트", "Express API 서버"],
-};
 const ITEM_ART: Record<string, string> = { geyser: "/img/variant/bedrock.webp", bluemap: "/img/landing/domain.webp", "simple-voice-chat": "/img/ai/hero.webp", spark: "/img/servers/install.webp", korean: "/img/order/name.webp" };
 const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** 아무것도 안 적었을 때 쓸 주소 이름: brave-fox-42 */
 const A = ["brave", "happy", "sunny", "lucky", "tiny", "swift", "cozy", "magic", "crazy", "shiny", "jolly", "super"], B = ["fox", "panda", "whale", "tiger", "bunny", "otter", "koala", "dragon", "penguin", "hamster", "turtle", "cookie"];
 const randomName = () => { const r = crypto.getRandomValues(new Uint32Array(3)); return `${A[r[0]! % A.length]}-${B[r[1]! % B.length]}-${10 + (r[2]! % 90)}`; };
 
-/** 파일이 들어갈 폴더: 마크 .jar → plugins (모드 로더면 mods), 나머지 마크 파일 → aude-setup (AI 가 읽고 맞춘다) */
+/** 파일이 들어갈 폴더: 마크 .jar → plugins (모드 로더면 mods), 다른 서버는 맨 위 폴더 */
 function folderOf(s: ServerInfo, f: File) {
   if (s.category !== "MINECRAFT") return "";
-  return /\.jar$/i.test(f.name) ? (MOD_LOADERS.includes((s.mcLoader ?? s.egg?.variant ?? "").toLowerCase()) ? "mods" : "plugins") : "aude-setup";
+  return MOD_LOADERS.includes((s.mcLoader ?? s.egg?.variant ?? "").toLowerCase()) ? "mods" : "plugins";
+}
+
+/** 디스코드 봇은 봇 전용 설치 화면으로 */
+export function SetupWizard({ id }: { id: string }) {
+  const { data: s, error } = useApi<ServerInfo>(`/api/servers/${id}`);
+  if (!s) return <Loading error={error} />;
+  return s.category === "DISCORD_BOT" ? <BotSetup s={s} /> : <ServerSetup id={id} />;
 }
 
 /** 설치 화면: 한 화면에 하나씩 크게 묻고, 고른 것을 순서대로 설치한다 */
-export function SetupWizard({ id }: { id: string }) {
+function ServerSetup({ id }: { id: string }) {
   const router = useRouter();
   const { data: s, error } = useApi<ServerInfo>(`/api/servers/${id}`);
   const loader = (s?.mcLoader ?? s?.egg?.variant ?? "").toLowerCase();
@@ -66,9 +67,9 @@ export function SetupWizard({ id }: { id: string }) {
   const [items, setItems] = useState<string[] | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [drag, setDrag] = useState(false);
-  const [goal, setGoal] = useState("");
-  const [full, setFull] = useState(true);
   const [tasks, setTasks] = useState<Task[]>([]);
+  /** 설치가 오래 걸리거나 안 돼서 여기서 멈춤 */
+  const [late, setLate] = useState<"slow" | "failed" | null>(null);
   const pick = useRef<HTMLInputElement>(null);
 
   useEffect(() => { setRandom(randomName()); }, []);
@@ -84,8 +85,10 @@ export function SetupWizard({ id }: { id: string }) {
   }, [addr, sub, base, id]);
   useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [step]);
 
+  useKeepOpen(tasks.length > 0 && tasks.some((t) => t.state === "run") && !late);
+
   if (!s) return <Loading error={error} />;
-  const canAi = s.permissions.ai, canFiles = s.permissions["files.write"];
+  const canFiles = s.permissions["files.write"];
   // 비워 두면: 처음 만드는 서버는 랜덤, 이미 쓰던 서버는 지금 주소 그대로
   const finalAddr = addr || (main && !first ? sub : random);
   // 지도 · 음성 채팅은 포트를 하나씩 쓴다. 남는 포트가 하나면 둘 중 하나만
@@ -107,19 +110,17 @@ export function SetupWizard({ id }: { id: string }) {
     ...(canVersion ? [{ id: "version", label: "버전" }] : []),
     ...(plug || canFiles ? [{ id: "files", label: mc ? (mod ? "모드" : "플러그인") : "파일" }] : []),
     ...(plug ? [{ id: "auto", label: "기본 구성" }] : []),
-    ...(canAi ? [{ id: "goal", label: "AI" }] : []),
     { id: "install", label: "설치" },
     { id: "done", label: "완료" },
   ];
   const cur = steps[step]!;
   const finish = () => { try { localStorage.setItem(SEEN(s.id), "1"); localStorage.removeItem(REINSTALLED(s.id)); } catch { /* 무시 */ } };
-  const toPanel = () => { finish(); router.push(`/servers/${s.id}${tasks.some((t) => t.id === "ai" && t.state === "ok") ? "?ai=1" : ""}`); };
+  const toPanel = () => { finish(); router.push(`/servers/${s.id}`); };
   // 고르지 않고 나가면 기본 세팅은 기다리지 않고 바로 시작한다
   const skip = () => { const a = mcAuto.data?.auto; if (a?.state === "PENDING" && a.until) void api(`/api/servers/${s.id}/mc/auto`, { body: { items: chosen } }).catch(() => undefined); toPanel(); };
-  const add = (list: FileList | null) => { if (list) setFiles((v) => [...v, ...Array.from(list).filter((f) => !v.some((x) => x.name === f.name && x.size === f.size))].slice(0, 100)); };
+  const add = (list: FileList | null) => { if (!list) return; const got = Array.from(list); /* 입력칸을 비우면 목록도 비워져서 먼저 옮겨 담는다 */ setFiles((v) => [...v, ...got.filter((f) => !mc || /\.jar$/i.test(f.name)).filter((f) => !v.some((x) => x.name === f.name && x.size === f.size))].slice(0, 100)); };
 
   const todo = picks.filter((x) => !starter.data?.installed.includes(x));
-  const staged = files.filter((f) => folderOf(s, f) === "aude-setup");
   const plan = (): Task[] => {
     const t = (tid: string, label: string, on: boolean): Task[] => (on ? [{ id: tid, label, state: "wait" }] : []);
     return [
@@ -129,7 +130,6 @@ export function SetupWizard({ id }: { id: string }) {
       ...t("starter", `플러그인 ${todo.length}개 설치`, todo.length > 0),
       ...t("files", `내 파일 ${files.length}개 올리기`, files.length > 0),
       ...t("auto", `기본 구성 ${chosen.length}개 설치`, plug),
-      ...t("ai", "AI 자동 설정", canAi && (goal.trim().length >= 5 || staged.length > 0)),
     ];
   };
 
@@ -138,20 +138,13 @@ export function SetupWizard({ id }: { id: string }) {
     setStep(steps.findIndex((x) => x.id === "install"));
     const set = (tid: string, state: Task["state"], note?: string) => setTasks((v) => v.map((t) => (t.id === tid ? { ...t, state, note } : t)));
     const put = (path: string, body: unknown, method = "POST") => api<Record<string, unknown>>(`/api/servers/${s.id}${path}`, { method, body });
-    const paths = files.map((f) => (folderOf(s, f) ? `${folderOf(s, f)}/${f.name}` : f.name));
-    let stop = "";
     for (const t of list) {
-      if (t.state === "ok") continue;
-      if (stop) { set(t.id, "fail", stop); continue; }
       set(t.id, "run");
       let note: string | undefined;
       try {
         if (t.id === "ready") {
-          // 처음 만든 서버는 프로그램을 받는 데 몇 분 걸린다. 상태를 물어서 답이 올 때까지 (최대 5분)
-          for (let i = 0; ; i++) {
-            try { await api(`/api/servers/${s.id}/resources`); break; }
-            catch (e) { if (i >= 50) { stop = "서버가 준비된 뒤에 할 수 있어요."; throw e; } if (i === 2) set(t.id, "run", "처음에는 몇 분 걸릴 수 있어요"); await sleep(6000); }
-          }
+          const r = await waitInstall(s.id, (x) => set(t.id, "run", x));
+          if (r !== "ready") { setLate(r); set(t.id, r === "slow" ? "run" : "fail", r === "slow" ? "아직 설치하고 있어요" : "서버를 만들지 못했어요. 저희가 확인하고 있어요."); break; }
         }
         if (t.id === "addr") {
           // 랜덤 이름이 마침 겹치면 다른 이름으로 다시
@@ -161,7 +154,7 @@ export function SetupWizard({ id }: { id: string }) {
           }
         }
         if (t.id === "version") {
-          await put("/mc/paper", { version: ver });
+          await retry(() => put("/mc/paper", { version: ver }));
           const img = JAVA_IMAGES[`Java ${javaFor(ver)}`];
           if (img) await put("/startup", { dockerImage: img }, "PUT");
           note = `Java ${javaFor(ver)} 로 맞췄어요`;
@@ -170,7 +163,9 @@ export function SetupWizard({ id }: { id: string }) {
           const bad: StarterResult[] = [];
           for (const [i, slug] of todo.entries()) {
             set(t.id, "run", `${i + 1} / ${todo.length} · ${starter.data?.items.find((x) => x.slug === slug)?.name ?? slug}`);
-            const r = (await put("/mc/starter", { slugs: [slug], ...(ver ? { version: ver } : {}) })) as { results: StarterResult[] };
+            const get = async () => (await put("/mc/starter", { slugs: [slug], ...(ver ? { version: ver } : {}) })) as { results: StarterResult[] };
+            let r = await retry(get);
+            if (r.results.some((x) => !x.ok)) r = await get();
             bad.push(...r.results.filter((x) => !x.ok));
           }
           if (bad.length) { set(t.id, "fail", bad.map((x) => `${x.name}: ${x.reason ?? "받지 못했어요."}`).join(" ")); continue; }
@@ -183,27 +178,15 @@ export function SetupWizard({ id }: { id: string }) {
             const u = await api<{ url: string }>(`/api/servers/${s.id}/files/upload?dir=${encodeURIComponent(`/${dir}`)}`);
             const form = new FormData();
             for (const f of l) form.append("files", f);
-            const res = await fetch(u.url, { method: "POST", body: form });
-            if (!res.ok) throw new Error(`올리지 못했어요 (${res.status})`);
+            await retry(async () => { const res = await fetch(u.url, { method: "POST", body: form }); if (!res.ok) throw new Error(`올리지 못했어요 (${res.status})`); });
           }
         }
         if (t.id === "auto") {
-          const r = (await put("/mc/auto", { items: chosen })) as { failed: string[] };
+          const get = async () => (await put("/mc/auto", { items: chosen })) as { failed: string[] };
+          let r = await retry(get);
+          if (r.failed?.length) r = await get();
           if (r.failed?.length) { set(t.id, "fail", `${r.failed.join(", ")} 을(를) 받지 못했어요. 나머지는 설치했어요.`); continue; }
           note = "서버를 켜면 설정을 마무리해요";
-        }
-        if (t.id === "ai") {
-          if (full && s.permissions.settings) await put("", { aiAuto: true }, "PATCH");
-          set(t.id, "run", "몇 분 걸려요");
-          const { chatId } = (await put("/ai/setup", { goal: goal.trim(), files: files.length ? paths : [] })) as { chatId: string };
-          // AI 는 뒤에서 일한다. 다 끝날 때까지 기다리되, 너무 오래 걸리면 넘어간다 (작업은 계속된다)
-          for (const until = Date.now() + 8 * 60_000; Date.now() < until; ) {
-            await new Promise((r) => setTimeout(r, 2500));
-            const st = await api<{ running: boolean; error: string | null }>(`/api/servers/${s.id}/ai/chat?chatId=${chatId}`).catch(() => null);
-            if (st?.error) throw new Error(st.error);
-            if (st && !st.running) break;
-          }
-          note = "AI 메뉴에서 내용을 확인할 수 있어요";
         }
         set(t.id, "ok", note);
       } catch (e) { set(t.id, "fail", e instanceof Error ? e.message : String(e)); }
@@ -225,15 +208,7 @@ export function SetupWizard({ id }: { id: string }) {
         <Link href={`/servers/${s.id}`} onClick={(e) => { if (cur.id === "install") e.preventDefault(); else { e.preventDefault(); skip(); } }} className="text-muted hover:text-white">← 서버 화면으로</Link>
         {cur.id !== "install" && cur.id !== "done" && <button onClick={skip} className="text-muted hover:text-white">건너뛰기</button>}
       </div>
-      {/* 어디까지 왔는지 */}
-      <ol className="mb-6 flex gap-1.5" aria-label="설치 단계">
-        {steps.map((x, i) => (
-          <li key={x.id} className="flex-1" aria-current={i === step ? "step" : undefined}>
-            <div className={cx("h-2.5 rounded-full transition-colors duration-500", i <= step ? "bg-accent" : "bg-white/10")} />
-            <div className={cx("mt-1.5 hidden text-center text-xs sm:block", i === step ? "font-bold text-white" : "text-muted")}>{x.label}</div>
-          </li>
-        ))}
-      </ol>
+      <Progress steps={steps} step={step} />
 
       <section key={cur.id} className="sub-in relative">
         {cur.id === "hello" && (
@@ -287,14 +262,14 @@ export function SetupWizard({ id }: { id: string }) {
               <div onClick={() => pick.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}
                 className={cx("mt-5 flex cursor-pointer items-center gap-4 rounded-3xl border-2 border-dashed p-6 transition", drag ? "border-accent bg-accent/10" : "border-white/20 hover:border-white/40")}>
                 <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/[0.07]"><ActIcon name="upload" size={26} /></span>
-                <span><span className="block text-lg font-bold">파일 올리기</span><span className="block text-sm text-muted">끌어다 놓거나 눌러서 고르세요{mc ? " (.jar · .yml · .zip)" : ""}</span></span>
-                <input ref={pick} type="file" multiple hidden onClick={(e) => e.stopPropagation()} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+                <span><span className="block text-lg font-bold">파일 올리기</span><span className="block text-sm text-muted">끌어다 놓거나 눌러서 고르세요{mc ? " (.jar)" : ""}</span></span>
+                <input ref={pick} type="file" multiple hidden accept={mc ? ".jar" : undefined} onClick={(e) => e.stopPropagation()} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
               </div>
             )}
             {files.map((f) => (
               <div key={f.name + f.size} className="mt-2 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 text-base">
                 <FileIcon name={f.name} size={30} /><span className="min-w-0 flex-1 truncate font-semibold">{f.name}</span>
-                <span className="shrink-0 text-sm text-muted">{folderOf(s, f) === "aude-setup" ? "AI 가 적용" : folderOf(s, f) ? `${folderOf(s, f)} 폴더` : ""} {size(f.size)}</span>
+                <span className="shrink-0 text-sm text-muted">{folderOf(s, f) ? `${folderOf(s, f)} 폴더` : ""} {size(f.size)}</span>
                 <button onClick={() => setFiles((v) => v.filter((x) => x !== f))} aria-label={`${f.name} 빼기`} className="shrink-0 text-muted hover:text-white"><ActIcon name="x" size={18} /></button>
               </div>
             ))}
@@ -313,18 +288,6 @@ export function SetupWizard({ id }: { id: string }) {
           </div>
         )}
 
-        {cur.id === "goal" && (
-          <div>
-            <Head art="/img/ai/hero.webp" title="AI 자동 설정" sub="원하는 서버를 적으면 필요한 것을 설치하고 설정해요. 필요 없으면 비워 두세요." />
-            <textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={3} maxLength={2000} aria-label="AI 에게 부탁할 것" placeholder={(EXAMPLES[s.category] ?? ["원하는 서버를 적어 주세요"])[0]}
-              className="w-full resize-none rounded-3xl border-2 border-white/20 bg-black/30 px-6 py-5 text-xl font-semibold outline-none placeholder:text-white/30 focus:border-accent" />
-            <div className="mt-3 flex flex-wrap gap-2">{(EXAMPLES[s.category] ?? []).map((x) => <button key={x} onClick={() => setGoal(x)} className={cx("rounded-full border-2 px-5 py-2.5 text-sm font-semibold transition", goal === x ? "border-accent bg-accent/15 text-white" : "border-line text-white/75 hover:border-white/30")}>{x}</button>)}</div>
-            {s.permissions.settings && (goal.trim().length >= 5 || staged.length > 0) && (
-              <div className="mt-6"><PickCard on={full} onClick={() => setFull(!full)} name="AI 에게 모든 권한 주기" why="다운로드 · 설치 · 설정 · 재시작을 확인 없이 진행해요. 파일을 지우거나 버전을 바꾸기 전에는 백업해요. AI 메뉴에서 끌 수 있어요." icon={<FloatArt src="/img/thumb/ai.webp" className="h-20 w-24" />} /></div>
-            )}
-          </div>
-        )}
-
         {cur.id === "install" && (
           <div className="mx-auto max-w-2xl text-center">
             <Blocks className="mx-auto mt-6 h-20 scale-150" />
@@ -336,15 +299,15 @@ export function SetupWizard({ id }: { id: string }) {
 
         {cur.id === "done" && (
           <div className="mx-auto max-w-2xl text-center">
-            {!failed.length && <Confetti />}
-            <FloatArt src={failed.length ? "/img/servers/empty.webp" : "/img/landing/start.webp"} cubes={!failed.length} className="mx-auto h-60 w-60" />
-            <h1 className="text-3xl font-extrabold md:text-4xl">{failed.length ? "일부를 설치하지 못했어요" : "설치 완료"}</h1>
+            {!failed.length && !late && <Confetti />}
+            <FloatArt src={failed.length ? "/img/servers/empty.webp" : "/img/landing/start.webp"} cubes={!failed.length && !late} className="mx-auto h-60 w-60" />
+            <h1 className="text-3xl font-extrabold md:text-4xl">{late === "slow" ? "아직 설치하고 있어요" : late ? "서버를 만들지 못했어요" : failed.length ? "일부를 설치하지 못했어요" : "설치 완료"}</h1>
+            {late === "slow" && <p className="mt-3 text-lg text-muted">끝날 때까지 이 창을 닫아도 돼요.</p>}
             {main && <p className="mt-3 font-mono text-xl font-bold text-accent">{main.hostname}</p>}
-            {tasks.length > 0 && <TaskList tasks={tasks} />}
+            {tasks.length > 0 && <TaskList tasks={tasks.filter((t) => !late || t.state !== "wait")} />}
             <div className="mt-8 grid gap-3">
-              {failed.length > 0 && <button onClick={() => void run(tasks.map((t) => (t.state === "ok" ? t : { ...t, state: "wait", note: undefined })))} className="rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a]">실패한 항목 다시 설치</button>}
-              {s.permissions.power && <button onClick={async () => { if (!s.needsEula) try { await api(`/api/servers/${s.id}/power`, { body: { action: "start" } }); toast.ok("서버를 켜는 중이에요."); } catch (e) { toast.err(e); } toPanel(); }} className={cx("rounded-3xl py-5 text-xl font-bold", failed.length ? "border-2 border-white/20" : "bg-ok text-[#05060a]")}>{s.needsEula ? "서버 화면으로 이동" : "서버 켜기"}</button>}
-              {!s.needsEula && <button onClick={toPanel} className="py-3 text-base font-semibold text-muted hover:text-white">나중에 켜기</button>}
+              {late ? <button onClick={toPanel} className="rounded-3xl bg-white py-5 text-xl font-bold text-[#05060a]">서버 화면으로 이동</button> : s.permissions.power && <button onClick={async () => { if (!s.needsEula) try { await api(`/api/servers/${s.id}/power`, { body: { action: "start" } }); toast.ok("서버를 켜는 중이에요."); } catch (e) { toast.err(e); } toPanel(); }} className={cx("rounded-3xl py-5 text-xl font-bold", "bg-ok text-[#05060a]")}>{s.needsEula ? "서버 화면으로 이동" : "서버 켜기"}</button>}
+              {!late && !s.needsEula && <button onClick={toPanel} className="py-3 text-base font-semibold text-muted hover:text-white">나중에 켜기</button>}
             </div>
           </div>
         )}
@@ -360,33 +323,5 @@ export function SetupWizard({ id }: { id: string }) {
         </div>
       )}
     </div>
-  );
-}
-
-function Head({ art, title, sub }: { art: string; title: string; sub: string }) {
-  return (
-    <div className="mb-6 flex items-center gap-5">
-      <FloatArt src={art} className="h-28 w-28 md:h-40 md:w-40" />
-      <div className="min-w-0"><h1 className="text-2xl font-extrabold md:text-4xl">{title}</h1><p className="mt-2 text-base text-muted md:text-lg">{sub}</p></div>
-    </div>
-  );
-}
-function BigChoice({ on, onClick, title, sub, disabled }: { on: boolean; onClick: () => void; title: string; sub: string; disabled?: boolean }) {
-  return (
-    <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick} className={cx("rounded-3xl border-2 p-6 text-left transition disabled:opacity-50", on ? "border-accent bg-accent/10" : "border-line bg-white/[0.02] hover:border-white/30")}>
-      <span className="block text-2xl font-extrabold">{title}</span><span className="mt-1 block text-base text-muted">{sub}</span>
-    </button>
-  );
-}
-function TaskList({ tasks }: { tasks: Task[] }) {
-  return (
-    <ol className="mt-8 space-y-2.5 text-left">
-      {tasks.map((t) => (
-        <li key={t.id} className={cx("flex items-start gap-4 rounded-3xl border-2 px-5 py-4", t.state === "fail" ? "border-bad/60 bg-bad/10" : t.state === "run" ? "border-accent bg-accent/10" : "border-line")}>
-          <span className={cx("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-base font-bold", t.state === "ok" ? "bg-ok text-[#05060a]" : t.state === "fail" ? "bg-bad text-white" : t.state === "run" ? "animate-spin border-4 border-accent border-t-transparent" : "bg-white/10")}>{t.state === "ok" ? "✓" : t.state === "fail" ? "!" : ""}</span>
-          <span className="min-w-0"><span className={cx("block text-lg font-bold", t.state === "wait" && "text-muted")}>{t.label}</span>{t.note && <span className={cx("block text-sm", t.state === "fail" ? "text-bad" : "text-muted")}>{t.note}</span>}</span>
-        </li>
-      ))}
-    </ol>
   );
 }

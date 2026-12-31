@@ -16,7 +16,7 @@ export const GET = route(async () => {
 });
 
 /** "nodejs generic" → "Node.js" */
-const NICE: Record<string, string> = { nodejs: "Node.js", "node.js": "Node.js", node: "Node.js", python: "Python", bun: "Bun", java: "Java" };
+const NICE: Record<string, string> = { nodejs: "Node.js", "node.js": "Node.js", node: "Node.js", python: "Python", bun: "Bun", java: "Java", rust: "Rust" };
 const eggName = (n: string) => { const v = n.replace(/[\s_(-]+generic\)?\s*$/i, "").trim() || n; return NICE[v.toLowerCase()] ?? v; };
 
 /** egg 를 상품 템플릿으로 가져오기 */

@@ -26,7 +26,7 @@ export const KINDS: { id: string; name: string; img: string; desc: string }[] = 
   { id: "VOICE", name: "TeamSpeak", img: "teamspeak", desc: "음성 채팅 서버" },
 ];
 /** 버전 · 언어마다 그림 (public/img/variant/<variant>.webp). 없으면 종류 그림 */
-const VARIANT_IMG = ["paper", "purpur", "spigot", "vanilla", "forge", "fabric", "neoforge", "bedrock", "modpack", "nodejs", "python", "java", "bun", "mysql", "postgresql", "redis"];
+const VARIANT_IMG = ["paper", "purpur", "spigot", "vanilla", "forge", "fabric", "neoforge", "bedrock", "modpack", "nodejs", "python", "java", "rust", "bun", "mysql", "postgresql", "redis"];
 export const eggImg = (variant: string | null | undefined, category: string) =>
   variant && VARIANT_IMG.includes(variant.toLowerCase()) ? `/img/variant/${variant.toLowerCase()}.webp` : `/img/thumb/${KINDS.find((k) => k.id === category)?.img ?? "vps"}.webp`;
 

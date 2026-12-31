@@ -23,6 +23,7 @@ export * from "./telegram";
 export * from "./pluginMaker";
 export * from "./notices";
 export * from "./autoRenew";
+export * from "./install";
 export * from "./crashExplain";
 export { runZoneMonitors } from "./zones";
 

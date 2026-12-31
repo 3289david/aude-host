@@ -41,7 +41,7 @@ export function EasyView({ s, state, events, progress, height }: { s: ServerInfo
   const mc = s.category === "MINECRAFT";
   const people = useMemo(() => online(events), [events]);
   const on = state === "running", moving = state === "starting" || state === "stopping";
-  const [title, sub] = on ? ["실행 중", mc ? (people.length ? `접속 ${people.length}명` : "접속한 플레이어가 없어요.") : "정상적으로 실행되고 있어요."]
+  const [title, sub] = on ? ["실행 중", mc ? (people.length ? `접속 ${people.length}명` : "접속한 플레이어가 없어요.") : s.category === "DISCORD_BOT" ? "봇이 켜져 있어요." : "정상적으로 실행되고 있어요."]
     : state === "starting" ? [progress !== null ? `시작하는 중 ${progress}%` : "시작하는 중", mc ? "월드를 불러오고 있어요. 처음에는 몇 분 걸려요." : "잠시만 기다려 주세요."]
     : state === "stopping" ? ["종료하는 중", "데이터를 저장하고 있어요."]
     : state === "offline" ? ["꺼져 있음", "켜기를 누르면 시작해요."]

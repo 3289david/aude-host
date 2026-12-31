@@ -67,6 +67,7 @@ async function allPages<T>(path: string): Promise<T[]> {
 export type PteroUser = { id: number; uuid: string; username: string; email: string };
 export type PteroServer = {
   id: number; uuid: string; identifier: string; name: string; suspended: boolean; user: number;
+  /** installing · install_failed · reinstall_failed · suspended · null(정상) */ status?: string | null;
   limits: { memory: number; disk: number; cpu: number; swap: number; io: number };
   feature_limits: { databases: number | null; allocations: number; backups: number };
   allocation: number; node: number; egg: number; container: { startup_command: string; image: string; environment: Record<string, string> };
@@ -142,6 +143,14 @@ export const ptero = {
   },
   async updateStartup(id: number, input: { startup: string; environment: Record<string, string>; egg: number; image: string; skip_scripts: boolean }) {
     return app("PATCH", `/servers/${id}/startup`, input);
+  },
+  /** 꺼진 서버의 마지막 로그 (콘솔 연결은 켜져 있을 때만 로그를 준다) */
+  async nodeLogs(nodeId: number, uuid: string): Promise<string[]> {
+    const node = (await app<Attr<PteroNode & { fqdn: string; scheme: string; daemon_listen: number }>>("GET", `/nodes/${nodeId}`)).attributes;
+    const { token } = await app<{ token: string }>("GET", `/nodes/${nodeId}/configuration`);
+    const res = await fetch(`${node.scheme}://${node.fqdn}:${node.daemon_listen}/api/servers/${uuid}/logs?size=100`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error(`로그를 읽지 못했어요 (${res.status})`);
+    return ((await res.json()) as { data?: string[] }).data ?? [];
   },
   suspend: (id: number) => app("POST", `/servers/${id}/suspend`),
   unsuspend: (id: number) => app("POST", `/servers/${id}/unsuspend`),
