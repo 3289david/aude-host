@@ -28,6 +28,7 @@ import { Danger } from "./tabs/Danger";
 import { SetupRedirect } from "./AutoSetup";
 import { FloatArt } from "@/components/Motion";
 import { AdBanner } from "@/components/AdBanner";
+import { Renew } from "./Renew";
 
 type Props = { s: ServerInfo; reload: () => Promise<void> };
 type Item = { id: string; label: string; icon: keyof typeof ICONS; show: boolean; el?: (p: Props) => React.ReactNode; subs?: { id: string; label: string; show: boolean; el: (p: Props) => React.ReactNode }[] };
@@ -213,6 +214,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
   const def = net.data?.allocations.find((a) => a.is_default);
   const port = host && net.data?.needsPort ? def?.port ?? net.data?.portStart ?? undefined : undefined;
   const address = host ? (port ? `${host}:${port}` : host) : null;
+  const showAddress = p.network && s.category !== "DISCORD_BOT" && s.category !== "TELEGRAM_BOT", canRenew = p.billing && s.status !== "SUSPENDED";
 
   return (
     <div className="easy-ui -mt-5 space-y-2.5 sm:mt-0 md:space-y-3">
@@ -238,13 +240,14 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
           </div>
           {p.power && <div className="w-full sm:w-auto"><Power s={s} state={live.state} onDone={live.soon} /></div>}
         </div>
-        {s.permissions.network && s.category !== "DISCORD_BOT" && s.category !== "TELEGRAM_BOT" && (
+        {(showAddress || canRenew) && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <div className="flex min-w-0 max-w-full flex-1 items-center gap-3 rounded-2xl border border-white/15 bg-black/30 py-1.5 pl-4 pr-1.5 sm:flex-none">
+            {showAddress && <div className="flex min-w-0 max-w-full flex-1 items-center gap-3 rounded-2xl border border-white/15 bg-black/30 py-1.5 pl-4 pr-1.5 sm:flex-none">
               <span className="shrink-0 text-xs text-muted">주소</span>
-              {address ? <><span className="min-w-0 flex-1 truncate font-mono text-sm font-bold md:text-base">{address}</span><Copy text={address} /></> : <span className="text-sm text-muted">만드는 중이에요</span>}
-            </div>
-            {s.bedrock && host && def && (
+              {address ? <><span className="min-w-0 flex-1 truncate font-mono text-sm font-bold md:text-base">{address}</span><Copy text={address} /></> : <span className="py-1.5 pr-2 text-sm text-muted">만드는 중이에요</span>}
+            </div>}
+            {canRenew && <Renew s={s} reload={reload} openBilling={() => pick("settings", "billing")} />}
+            {showAddress && s.bedrock && host && def && (
               <div className="flex min-w-0 max-w-full items-center gap-2 rounded-2xl border border-white/10 bg-black/20 py-1.5 pl-4 pr-1.5 text-sm">
                 <span className="shrink-0 text-xs text-muted">휴대폰 포트</span><span className="font-mono font-bold">{def.port}</span><Copy text={String(def.port)} />
               </div>

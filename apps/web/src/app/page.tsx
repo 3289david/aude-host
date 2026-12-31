@@ -1,3 +1,4 @@
+import { openUntil, OPEN_MAX_KRW } from "@aude/core/events";
 import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -52,6 +53,7 @@ export default async function Home() {
       <section className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
         <div className="earth-wrap"><div className="earth" /><div className="sunrise" /></div>
         <div className="relative mx-auto max-w-7xl px-5 pb-[26vh] pt-12 text-center md:pt-20">
+          {openUntil() && <Link href="/order?mode=pool" className="fade-up mb-6 inline-block break-keep rounded-full border border-accent/60 bg-accent/20 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent/35 md:text-base"><b>오픈 기념으로 첫 유료 서버가 한 달 무료예요.</b> <span className="text-white/75 max-sm:block">30일 {OPEN_MAX_KRW.toLocaleString()}원 이하, 1월 31일까지</span></Link>}
           <h1 className="fade-up fp-h-xl font-extrabold tracking-tight">
             <span className="text-grad block">누구나 가능한</span>
             <span className="mt-1 block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>

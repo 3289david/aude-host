@@ -11,7 +11,6 @@ type Ver = { id: string; name: string; version: string; gameVersions: string[]; 
 
 /** 지원하는 로더 7가지: 플러그인 3 + 모드 4 */
 const MOD_LOADERS = ["fabric", "forge", "neoforge", "quilt"];
-const LOADER_NAME: Record<string, string> = { paper: "Paper", purpur: "Purpur", spigot: "Spigot", fabric: "Fabric", forge: "Forge", neoforge: "NeoForge", quilt: "Quilt" };
 
 /** 마크 버전 순서 (1.21.4 > 1.21 > 1.20.6) */
 const cmpMc = (a: string, b: string) => {
@@ -32,7 +31,6 @@ export function Plugins({ s }: TabProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Tabs value={sub} onChange={setSub} tabs={tabs} />
-        {LOADER_NAME[loader] && <span className="ml-auto rounded-full bg-white/[0.06] px-3 py-1 text-xs text-muted">이 서버: {LOADER_NAME[loader]}</span>}
       </div>
       {sub === "starter" && <Starter s={s} reload={async () => undefined} />}
       {sub !== "starter" && s.permissions["files.write"] && <JarUpload s={s} mod={mod} word={word} onDone={() => setSub("installed")} />}

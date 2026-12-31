@@ -1,4 +1,5 @@
 "use client";
+import { OpenPromo } from "@/components/OpenPromo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApi, cx, toast } from "@/components/ui";
@@ -183,6 +184,7 @@ export function Assistant({ name }: { name?: string } = {}) {
   if (!msgs.length) return (
     <div className={frame}>
       {top}
+      <OpenPromo />
       <div className="flex min-h-0 flex-1 flex-col justify-center">
         <h1 className="text-center text-xl font-bold tracking-tight md:text-2xl">{name ? `${name}님, ` : ""}무엇을 해 드릴까요?</h1>
         <div className="mt-5">{box}</div>
