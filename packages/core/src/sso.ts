@@ -171,7 +171,7 @@ async function joinBySso(s: SsoRow, p: { email: string; name?: string; groups: s
   let u = await db.query.users.findFirst({ where: eq(t.users.email, email) });
   if (u?.banned) throw new Error("이용이 제한된 계정이에요.");
   if (!u) [u] = await db.insert(t.users).values({ email, name: (p.name || email.split("@")[0]!).slice(0, 30), emailVerifiedAt: new Date() }).returning();
-  else if (!u.emailVerifiedAt) await db.update(t.users).set({ emailVerifiedAt: new Date() }).where(eq(t.users.id, u.id));
+  else await (await import("./accountClaim")).claimUnverified(u.id); // 인증 안 된 계정이면 먼저 만든 사람의 로그인 방법을 지운다
   // SCIM 으로 꺼진 사람은 SSO 로도 다시 들어오지 못한다
   const scim = await db.query.workspaceScimUsers.findFirst({ where: and(eq(t.workspaceScimUsers.workspaceId, s.workspaceId), eq(t.workspaceScimUsers.userId, u!.id)) });
   if (scim && !scim.active) throw new Error("회사에서 이 계정을 사용 중지했어요. 회사 관리자에게 문의해 주세요.");

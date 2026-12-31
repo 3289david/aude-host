@@ -44,5 +44,21 @@ export const redisRisk = (text: string): Risk => { const c = text.trim().split(/
 /** 설정 · 계정 명령: 비밀번호가 보이거나 연결이 끊긴다 */
 export const redisBlocked = (text: string) => /^["']?(config|acl|auth|hello|reset|quit)\b/i.test(text.trim());
 
-/** 서버 주인에게 물어봐야 하는 콘솔 명령. 앞에 / 나 minecraft: 를 붙이거나 execute … run 으로 감싸도 알아본다 */
-export const dangerousCommand = (text: string) => /(^|\brun\s+)\/?([a-z0-9_-]+:)?(stop|op|deop|ban|ban-ip|pardon|pardon-ip|kill|whitelist\s+off|rm|shutdown|reboot|halt|lp|luckperms)\b/i.test(text.trim());
+/** 서버 주인에게 물어봐야 하는 콘솔 명령. 앞에 / 나 minecraft: 를 붙이거나 execute … run 으로 감싸도, 여러 줄이나 && ; | 로 이어 붙여도 알아본다 */
+const DANGER = /(^|\brun\s+)\/?([a-z0-9_-]+:)?(stop|op|deop|ban|ban-ip|pardon|pardon-ip|kill|whitelist\s+off|rm|shutdown|reboot|halt|lp|luckperms|pex|sudo)(?![\w-])/i;
+export const dangerousCommand = (text: string) => text.split(/[\r\n\u2028\u2029;&|]+/).some((x) => DANGER.test(x.trim()));
+
+/** 리눅스 셸 명령: 막을 것을 다 적을 수는 없으니, 보기만 하는 명령 하나가 아니면 모두 물어본다 */
+export const shellReadOnly = (text: string) => /^(ls|cat|head|tail|pwd|df|du|free|uptime|ps|whoami|uname|wc|which|journalctl|systemctl\s+status)(\s[^;&|`$<>()\\\r\n]*)?$/.test(text.trim())
+  && !/\.env|shadow|id_[a-z0-9]+|\.ssh|\.pem|\.key|--(vacuum|rotate|flush|relinquish|setup|update)/i.test(text);
+
+/** 고치면 권한이 생기거나 막아 둔 것이 풀리는 파일 */
+const GUARDED = /^(ops\.json|whitelist\.json|banned-(players|ips)\.json|ops\.txt|server\.properties|permissions\.ya?ml|eula\.txt|authorized_keys)$/i;
+export const isGuardedPath = (path: string) => GUARDED.test(path.split(/[\\/]/).filter((x) => x && x !== ".").pop()?.trim() ?? "");
+
+export type ScheduleTaskLike = { action?: unknown; payload?: unknown };
+/** 예약 작업이 하는 일: 바로 시키면 물어볼 일은 예약으로 시켜도 물어본다 */
+export const scheduleRisk = (tasks: unknown): Risk => !Array.isArray(tasks) || (tasks as ScheduleTaskLike[]).some((x) => {
+  const p = String(x?.payload ?? "").trim();
+  return x?.action === "command" ? dangerousCommand(p) : x?.action === "power" ? !/^(start|restart)$/.test(p) : x?.action !== "backup";
+}) ? "HIGH" : "MEDIUM";

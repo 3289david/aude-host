@@ -51,6 +51,8 @@ every("zoneMonitors", 5 * 60_000, () => runZoneMonitors());
 
 // ── 포인트로 자동 연장 (만료 하루 전부터) ──
 every("autoRenew", 30 * 60_000, () => runAutoRenew());
+// 업그레이드 · 저장공간 늘리기가 서버에 덜 들어갔으면 다시 맞추기
+every("poolSync", 15 * 60_000, async () => { await (await import("@aude/core/pools")).syncPoolServers(); });
 // 기업 무료 체험이 끝난 워크스페이스를 팀으로
 every("trials", 30 * 60_000, async () => { await (await import("@aude/core/workspaces")).endTrials(); });
 // 감사 기록 웹훅 다시 보내기 · 오래 지난 회사 토큰 정리

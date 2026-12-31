@@ -4,6 +4,7 @@ import { db, t, eq, and, sql, gte } from "@aude/db";
 import { chat as orChat, defaultModel, llmReady, visionModel, type OrMessage, type OrTool } from "./llm";
 import { ops, type ServerRow } from "./serverOps";
 import { TOOLS, toolsFor, toolFits, aiKind, type ToolDef, type AiCtx } from "./aiTools";
+import { checkInput } from "./aiInput";
 import type { AiKind } from "./aiScreens";
 import { findDiscordToken, maskText, type Risk } from "./aiSafe";
 import { setDiscordToken } from "./discordBot";
@@ -39,8 +40,8 @@ const safeJson = (out: unknown) => maskText(JSON.stringify(out ?? { ok: true }))
 /** 기록에 남길 값: 환경변수에 넣은 값은 적지 않는다 */
 const logged = (tool: string, args: Record<string, unknown>) => (tool === "set_env" ? { ...args, value: "(기록하지 않음)" } : (JSON.parse(maskText(JSON.stringify(args))) as Record<string, unknown>));
 
-function riskOf(tool: ToolDef, input: Record<string, unknown>): Risk {
-  return typeof tool.risk === "function" ? tool.risk(input) : tool.risk;
+function riskOf(tool: ToolDef, input: Record<string, unknown>, s: ServerRow): Risk {
+  return typeof tool.risk === "function" ? tool.risk(input, s) : tool.risk;
 }
 
 /** 대화 기록은 OpenAI 형식으로 저장한다 */
@@ -197,9 +198,11 @@ export const RESUME_MESSAGE = "[승인 결과] 방금 승인한 작업의 결과
 export { AI_TOOL_LABELS } from "./aiLabels";
 
 // 지금 답을 만들고 있는 대화. 긴 작업은 몇 분씩 걸려서 요청 하나로 기다리지 않고, 화면이 기록을 주기적으로 읽어 간다
-type Job = { running: boolean; error: string | null };
+type Job = { running: boolean; error: string | null; userId: string };
+/** 한 사람이 한꺼번에 시킬 수 있는 일. 사용량은 한 단계가 끝나야 적히므로, 여러 개를 동시에 보내 한도를 넘지 못하게 */
+const MAX_JOBS = 2;
 const jobs: Map<string, Job> = ((globalThis as { __audeAiJobs?: Map<string, Job> }).__audeAiJobs ??= new Map());
-export const aiChatState = (chatId: string): Job => jobs.get(chatId) ?? { running: false, error: null };
+export const aiChatState = (chatId: string) => { const j = jobs.get(chatId); return { running: !!j?.running, error: j?.error ?? null }; };
 
 /** 봇 토큰을 대화창에 붙여 넣으면 AI 에게 보내지 않고 바로 서버에 저장한다 */
 async function keepToken(input: { serverId: string; userId: string; role: MemberRole; message: string }): Promise<string> {
@@ -216,12 +219,19 @@ async function keepToken(input: { serverId: string; userId: string; role: Member
 /** 답 만들기를 시작만 하고 바로 돌아온다 */
 export async function startAiChat(input: { serverId: string; userId: string; role: MemberRole; chatId?: string; tier: AiTier; message: string }): Promise<{ chatId: string }> {
   if (!llmReady()) throw new Error("지금은 AI 를 쓸 수 없어요. 고객지원에 알려 주세요.");
-  await assertAiQuota(input.userId);
-  if (input.chatId && jobs.get(input.chatId)?.running) throw new Error("앞에 부탁한 일을 아직 하고 있어요.");
-  const found = input.chatId ? await db.query.aiChats.findFirst({ where: and(eq(t.aiChats.id, input.chatId), eq(t.aiChats.serverId, input.serverId), eq(t.aiChats.userId, input.userId)) }) : undefined;
-  const chatId = found?.id ?? (await db.insert(t.aiChats).values({ serverId: input.serverId, userId: input.userId, model: input.tier, messages: [] }).returning())[0]!.id;
-  const job: Job = { running: true, error: null };
-  jobs.set(chatId, job);
+  // 자리를 먼저 잡고 나서 확인한다 (기다리는 사이에 같은 요청이 또 들어와도 하나만 돌게)
+  const hold = `start:${input.userId}:${input.chatId ?? crypto.randomUUID()}`;
+  if (jobs.has(hold) || (input.chatId && jobs.get(input.chatId)?.running)) throw new Error("앞에 부탁한 일을 아직 하고 있어요.");
+  if ([...jobs.values()].filter((j) => j.running && j.userId === input.userId).length >= MAX_JOBS) throw new Error("AI 가 다른 일을 하고 있어요. 그 일이 끝나면 다시 보내 주세요.");
+  const job: Job = { running: true, error: null, userId: input.userId };
+  jobs.set(hold, job);
+  let chatId: string;
+  try {
+    await assertAiQuota(input.userId);
+    const found = input.chatId ? await db.query.aiChats.findFirst({ where: and(eq(t.aiChats.id, input.chatId), eq(t.aiChats.serverId, input.serverId), eq(t.aiChats.userId, input.userId)) }) : undefined;
+    chatId = found?.id ?? (await db.insert(t.aiChats).values({ serverId: input.serverId, userId: input.userId, model: input.tier, messages: [] }).returning())[0]!.id;
+    jobs.set(chatId, job);
+  } catch (e) { job.running = false; throw e; } finally { jobs.delete(hold); }
   void keepToken(input).then((message) => aiChatTurn({ ...input, message, chatId }))
     .catch((e) => { console.error("[ai]", chatId, e); const m = e instanceof Error ? e.message : ""; job.error = /[가-힣]/.test(m) && m.length < 120 ? m : "AI 가 답하지 못했어요. 잠시 뒤 다시 보내 주세요."; })
     .finally(() => { job.running = false; setTimeout(() => { if (jobs.get(chatId) === job) jobs.delete(chatId); }, 10 * 60_000).unref?.(); });
@@ -256,53 +266,54 @@ export async function aiChatTurn(input: { serverId: string; userId: string; role
   let creditsUsed = 0;
   let reply = "";
   let finished = false;
-  try {
-    for (let step = 0; step < (autoMode ? 30 : 12); step++) {
-      const r = await orChat({ model: AI_TIERS[input.tier].model(), messages: [{ role: "system", content: system }, ...forModel(messages)], tools: asTools(tools), maxTokens: 4096 });
-      creditsUsed += usageUnits(input.tier, r.usage);
-      if (r.toolCalls.length === 0) {
-        // 빈 답을 그대로 남기면 화면이 비고 다음 질문도 실패한다
-        reply = r.text.trim() || "답을 만들지 못했어요. 다시 한 번 말해 주세요.";
-        messages.push({ role: "assistant", content: reply });
-        finished = true;
-        break;
-      }
-      messages.push({ role: "assistant", content: r.text || null, tool_calls: r.toolCalls, ...(r.reasoning?.length ? { reasoning_details: r.reasoning } : {}) });
-      if (r.text) reply = r.text;
-
-      for (const call of r.toolCalls) {
-        let args: Record<string, unknown> | null = {};
-        try { args = call.function.arguments ? (JSON.parse(call.function.arguments) as Record<string, unknown>) : {}; } catch { args = null; }
-        const tool = tools.find((x) => x.name === call.function.name);
-        const result = (content: string) => messages.push({ role: "tool", tool_call_id: call.id, content });
-        if (!tool) { result("권한이 없거나 존재하지 않는 도구입니다."); continue; }
-        // 인자가 깨졌으면 빈 값으로 실행하지 않는다
-        if (!args || typeof args !== "object") { result("오류: 도구 인자가 올바른 JSON 이 아닙니다. 다시 불러 주세요."); continue; }
-        const risk = riskOf(tool, args);
-        // 자동 모드면 위험한 작업도 묻지 않고 바로 한다
-        const ask = autoMode ? ALWAYS_ASK.has(tool.name) || (needsBackup(tool.name, risk) && !(await safetyBackup(server))) : RANK[risk] > RANK[AUTO_MAX];
-        if (ask) {
-          const [a] = await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: args, risk, status: "PENDING_APPROVAL" }).returning();
-          pending.push({ id: a!.id, tool: tool.name, input: args, risk });
-          result(`위험도 ${risk} 작업이라 사용자 승인 대기열에 등록했습니다(ID ${a!.id}). 승인 후 실행됩니다.`);
-          continue;
-        }
-        try {
-          const out = await tool.run(server, args, ctx);
-          await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: logged(tool.name, args), risk, status: "EXECUTED", output: (out === undefined || out === null ? null : JSON.parse(safeJson(out))) as never });
-          result(safeJson(out).slice(0, 20_000));
-        } catch (e) {
-          await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: logged(tool.name, args), risk, status: "FAILED", output: { error: maskText(String(e)) } });
-          result(`오류: ${maskText(e instanceof Error ? e.message : String(e))}`);
-        }
-      }
-      await save(); // 한 단계 끝날 때마다 저장: 화면에 바로 보이고, 중간에 실패해도 남는다
+  for (let step = 0; step < (autoMode ? 30 : 12); step++) {
+    // 일하는 도중에 한도를 다 쓰면 거기서 멈춘다
+    if (step > 0) { const u = await aiUsage(user.id); if (u.used >= u.budget) { reply = "AI 사용량을 다 써서 여기까지 했어요. 사용량이 다시 차면 '계속' 이라고 보내 주세요."; messages.push({ role: "assistant", content: reply }); finished = true; break; } }
+    const r = await orChat({ model: AI_TIERS[input.tier].model(), messages: [{ role: "system", content: system }, ...forModel(messages)], tools: asTools(tools), maxTokens: 4096 });
+    const units = usageUnits(input.tier, r.usage);
+    creditsUsed += units;
+    await recordAiUse(user.id, server.id, units).catch(() => undefined); // 단계마다 적어야 다른 대화에서도 바로 반영된다
+    if (r.toolCalls.length === 0) {
+      // 빈 답을 그대로 남기면 화면이 비고 다음 질문도 실패한다
+      reply = r.text.trim() || "답을 만들지 못했어요. 다시 한 번 말해 주세요.";
+      messages.push({ role: "assistant", content: reply });
+      finished = true;
+      break;
     }
-    if (!finished) { reply = "여기까지 했어요. 이어서 하려면 '계속' 이라고 보내 주세요."; messages.push({ role: "assistant", content: reply }); }
-    await save();
-  } finally {
-    await recordAiUse(user.id, server.id, creditsUsed).catch(() => undefined);
+    messages.push({ role: "assistant", content: r.text || null, tool_calls: r.toolCalls, ...(r.reasoning?.length ? { reasoning_details: r.reasoning } : {}) });
+    if (r.text) reply = r.text;
+
+    for (const call of r.toolCalls) {
+      let args: Record<string, unknown> | null = {};
+      try { args = call.function.arguments ? (JSON.parse(call.function.arguments) as Record<string, unknown>) : {}; } catch { args = null; }
+      const tool = tools.find((x) => x.name === call.function.name);
+      const result = (content: string) => messages.push({ role: "tool", tool_call_id: call.id, content });
+      if (!tool) { result("권한이 없거나 존재하지 않는 도구입니다."); continue; }
+      // 인자가 깨졌으면 빈 값으로 실행하지 않는다
+      if (!args || typeof args !== "object") { result("오류: 도구 인자가 올바른 JSON 이 아닙니다. 다시 불러 주세요."); continue; }
+      try { args = checkInput(tool.input_schema, args); } catch (e) { result(`오류: ${(e as Error).message}`); continue; }
+      const risk = riskOf(tool, args, server);
+      // 자동 모드면 위험한 작업도 묻지 않고 바로 한다
+      const ask = autoMode ? ALWAYS_ASK.has(tool.name) || (needsBackup(tool.name, risk) && !(await safetyBackup(server))) : RANK[risk] > RANK[AUTO_MAX];
+      if (ask) {
+        const [a] = await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: args, risk, status: "PENDING_APPROVAL" }).returning();
+        pending.push({ id: a!.id, tool: tool.name, input: args, risk });
+        result(`위험도 ${risk} 작업이라 사용자 승인 대기열에 등록했습니다(ID ${a!.id}). 승인 후 실행됩니다.`);
+        continue;
+      }
+      try {
+        const out = await tool.run(server, args, ctx);
+        await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: logged(tool.name, args), risk, status: "EXECUTED", output: (out === undefined || out === null ? null : JSON.parse(safeJson(out))) as never });
+        result(safeJson(out).slice(0, 20_000));
+      } catch (e) {
+        await db.insert(t.aiActions).values({ serverId: server.id, userId: user.id, chatId: chat.id, tool: tool.name, input: logged(tool.name, args), risk, status: "FAILED", output: { error: maskText(String(e)) } });
+        result(`오류: ${maskText(e instanceof Error ? e.message : String(e))}`);
+      }
+    }
+    await save(); // 한 단계 끝날 때마다 저장: 화면에 바로 보이고, 중간에 실패해도 남는다
   }
+  if (!finished) { reply = "여기까지 했어요. 이어서 하려면 '계속' 이라고 보내 주세요."; messages.push({ role: "assistant", content: reply }); }
+  await save();
   await logActivity({ serverId: server.id, userId: user.id, action: "ai.chat", meta: { creditsUsed, pending: pending.length } });
   return { chatId: chat.id, reply, pending, creditsUsed };
 }
@@ -322,7 +333,8 @@ export async function decideAiAction(actionId: string, approver: { id: string; r
   if (!a || a.status !== "PENDING_APPROVAL") throw new Error("대기 중인 작업이 아니에요.");
   if (a.chatId && jobs.get(a.chatId)?.running) throw new Error("AI 가 답을 마친 뒤에 눌러 주세요.");
   if (!approve) {
-    await db.update(t.aiActions).set({ status: "REJECTED", decidedAt: new Date() }).where(eq(t.aiActions.id, actionId));
+    const [no] = await db.update(t.aiActions).set({ status: "REJECTED", decidedAt: new Date() }).where(and(eq(t.aiActions.id, actionId), eq(t.aiActions.status, "PENDING_APPROVAL"))).returning({ id: t.aiActions.id });
+    if (!no) throw new Error("대기 중인 작업이 아니에요.");
     await noteDecision(a, "사용자가 이 작업을 취소했습니다. 실행하지 않았습니다.");
     return { status: "REJECTED" as const };
   }
@@ -330,14 +342,18 @@ export async function decideAiAction(actionId: string, approver: { id: string; r
   const tool = TOOLS.find((x) => x.name === a.tool);
   if (!server || !tool || !toolFits(tool, await aiKind(server))) throw new Error("지금은 할 수 없는 작업이에요. AI 에게 다시 부탁해 주세요.");
   if (!can(approver.role, tool.perm)) throw new Error("이 작업을 허락할 권한이 없어요.");
+  const args = checkInput(tool.input_schema, a.input as Record<string, unknown>);
+  // 먼저 내 것으로 바꾼 요청만 실행한다 (두 번 눌러도 한 번만)
+  const [mine] = await db.update(t.aiActions).set({ status: "APPROVED", decidedAt: new Date() }).where(and(eq(t.aiActions.id, actionId), eq(t.aiActions.status, "PENDING_APPROVAL"))).returning({ id: t.aiActions.id });
+  if (!mine) throw new Error("대기 중인 작업이 아니에요.");
   try {
-    const out = await tool.run(server, a.input as Record<string, unknown>, { userId: approverId, role: approver.role, charge: (units) => recordAiUse(approverId, server.id, units) });
-    await db.update(t.aiActions).set({ status: "APPROVED", output: (out === undefined || out === null ? null : JSON.parse(safeJson(out))) as never, decidedAt: new Date() }).where(eq(t.aiActions.id, actionId));
+    const out = await tool.run(server, args, { userId: approverId, role: approver.role, charge: (units) => recordAiUse(approverId, server.id, units) });
+    await db.update(t.aiActions).set({ output: (out === undefined || out === null ? null : JSON.parse(safeJson(out))) as never }).where(eq(t.aiActions.id, actionId));
     await logActivity({ serverId: server.id, userId: approverId, action: "ai.action_approved", meta: { tool: a.tool } });
     await noteDecision(a, safeJson(out));
     return { status: "APPROVED" as const, output: out };
   } catch (e) {
-    await db.update(t.aiActions).set({ status: "FAILED", output: { error: String(e) }, decidedAt: new Date() }).where(eq(t.aiActions.id, actionId));
+    await db.update(t.aiActions).set({ status: "FAILED", output: { error: maskText(String(e)) }, decidedAt: new Date() }).where(eq(t.aiActions.id, actionId));
     await noteDecision(a, `오류: ${String(e)}`).catch(() => undefined);
     throw e;
   }

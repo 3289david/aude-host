@@ -11,6 +11,7 @@ import { getUser, createSession } from "@/lib/session";
 import { SSO_ONLY } from "@/lib/session";
 import { ssoRequiredFor } from "@aude/core/sso";
 import { recordLogin } from "@/lib/auth";
+import { claimUnverified } from "@aude/core/accountClaim";
 import { rememberAvatar } from "@/lib/oauth";
 import { guildCallback } from "@/lib/discordGuild";
 
@@ -66,8 +67,8 @@ export const GET = route(async (req) => {
   if (!user && du.email && du.verified) {
     const byEmail = await db.query.users.findFirst({ where: eq(t.users.email, du.email.toLowerCase()) });
     if (byEmail) {
-      await db.update(t.users).set({ discordId: du.id, discordUsername: du.username }).where(eq(t.users.id, byEmail.id));
-      user = byEmail;
+      await claimUnverified(byEmail.id); // 인증 안 된 계정이면 먼저 만든 사람의 로그인 방법을 지운다
+      [user] = await db.update(t.users).set({ discordId: du.id, discordUsername: du.username }).where(eq(t.users.id, byEmail.id)).returning();
     }
   }
   if (!user) {

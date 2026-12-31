@@ -3,7 +3,7 @@ import { db, t, eq, and, ne, sql, desc, inArray, gt } from "@aude/db";
 import { provisionServer, extendServer, applyLimits } from "./provisioning";
 import { ops } from "./serverOps";
 import { notify } from "./discord";
-import { logActivity } from "./activity";
+import { logActivity, systemLog } from "./activity";
 import { randomToken } from "./security";
 
 const DAY = 86_400_000;
@@ -36,14 +36,9 @@ export function poolPrices() {
 export type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
 
 export function validatePoolSpec(s: Spec, category?: string | null) {
-  // 이 서버 종류의 요금제 표에 있는 크기면 그대로 OK
+  // 요금제 표에 있는 크기만 판다. CPU 도 그 요금제만큼만 (가격은 RAM 으로 정해지니, 더 크게 적어 보내면 공짜로 받게 된다)
   const tier = tierFor(category, s.memoryMb);
-  if (tier && s.diskMb === tier.diskMb && Number.isInteger(s.cpuPercent) && s.cpuPercent > 0 && s.cpuPercent <= POOL_LIMITS.pool.cpuPercent.max) return;
-  const L = POOL_LIMITS.pool;
-  for (const k of ["memoryMb", "diskMb", "cpuPercent"] as const) {
-    const v = s[k], l = L[k];
-    if (!Number.isInteger(v) || v < l.min || v > l.max || v % l.step !== 0) throw new Error(`${k === "memoryMb" ? "RAM" : k === "diskMb" ? "디스크" : "CPU"} 값이 올바르지 않아요.`);
-  }
+  if (!tier || s.diskMb !== tier.diskMb || !Number.isInteger(s.cpuPercent) || s.cpuPercent <= 0 || s.cpuPercent > tier.cpuPercent) throw new Error("고를 수 없는 크기예요. 화면을 새로고침하고 다시 골라 주세요.");
 }
 
 export function quotePool(s: Spec, opts: { renewal?: boolean; category?: string | null } = {}): number {
@@ -87,9 +82,8 @@ async function purchasedCategory(poolId: string): Promise<string | null | undefi
 }
 
 export async function createPool(userId: string, input: Spec, category?: string | null) {
-  validatePoolSpec(input, category);
-  const tier = tierFor(category, input.memoryMb);
-  const s = { ...input, cpuPercent: Math.max(input.cpuPercent, tier?.cpuPercent ?? cpuForRam(input.memoryMb)) };
+  // 크기는 주문할 때 확인했다. CPU 는 보낸 값이 아니라 늘 요금제 값
+  const s = { ...input, cpuPercent: tierFor(category, input.memoryMb)?.cpuPercent ?? cpuForRam(input.memoryMb) };
   const [pool] = await db.insert(t.resourcePools).values({ ownerId: userId, ...s, expiresAt: new Date(Date.now() + POOL_PERIOD_DAYS * DAY) }).returning();
   if (!pool) throw new Error("사양 생성 실패");
   await logActivity({ userId, action: "pool.created", meta: { poolId: pool.id, ...s } });
@@ -212,30 +206,73 @@ export async function extendPool(poolId: string, days: number, actorId: string |
 
 // ───── 사양 늘리기 (추가금 결제) ─────
 /**
- * 지금 사양에서 RAM · CPU 를 늘릴 때 낼 돈: (새 사양 월 요금 - 지금 월 요금) × 남은 날 / 30.
+ * 지금 사양에서 RAM 을 늘릴 때 낼 돈: (새 사양 월 요금 - 지금 월 요금) × 남은 날 / 30. CPU 는 RAM 을 따라간다.
  * 만료일은 그대로, 저장공간도 그대로 둔다. 사양 주인만 늘릴 수 있다.
  */
-export async function quotePoolUpgrade(userId: string, poolId: string, want: { memoryMb: number; cpuPercent: number }) {
+export async function quotePoolUpgrade(userId: string, poolId: string, want: { memoryMb: number }) {
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
   if (!pool || pool.ownerId !== userId) throw new Error("내 서버만 늘릴 수 있어요.");
   if (pool.expiresAt < new Date()) throw new Error("만료된 사양은 먼저 연장해 주세요.");
   const category = await poolCategory(poolId);
-  if (!tierFor(category, want.memoryMb) || !Number.isInteger(want.cpuPercent) || want.cpuPercent <= 0 || want.cpuPercent > POOL_LIMITS.pool.cpuPercent.max) throw new Error("고를 수 없는 크기예요.");
-  if (want.memoryMb < pool.memoryMb || want.cpuPercent < pool.cpuPercent) throw new Error("줄이기는 할 수 없어요.");
-  if (want.memoryMb === pool.memoryMb && want.cpuPercent === pool.cpuPercent) throw new Error("늘릴 만큼 골라 주세요.");
-  const monthly = (m: number, c: number) => monthlyKrw(m, c, category);
+  if (!tierFor(category, want.memoryMb)) throw new Error("고를 수 없는 크기예요.");
+  if (want.memoryMb < pool.memoryMb) throw new Error("줄이기는 할 수 없어요.");
+  if (want.memoryMb === pool.memoryMb) throw new Error("늘릴 만큼 골라 주세요.");
+  const monthly = (m: number) => monthlyKrw(m, pool.cpuPercent, category);
   const days = Math.max(1, Math.ceil((pool.expiresAt.getTime() - Date.now()) / DAY));
-  const raw = ((monthly(want.memoryMb, want.cpuPercent) - monthly(pool.memoryMb, pool.cpuPercent)) * Math.min(days, POOL_PERIOD_DAYS)) / POOL_PERIOD_DAYS;
+  const raw = ((monthly(want.memoryMb) - monthly(pool.memoryMb)) * days) / POOL_PERIOD_DAYS;
   return { krw: raw <= 0 ? 0 : Math.max(10, Math.ceil(raw / 10) * 10), days };
 }
 
-export async function upgradePool(poolId: string, want: { memoryMb: number; cpuPercent: number }, actorId: string | null, reason: string) {
+export async function upgradePool(poolId: string, want: { memoryMb: number }, actorId: string | null, reason: string) {
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
   if (!pool) throw new Error("사양을 찾을 수 없어요.");
   // 결제 사이에 다른 결제로 이미 더 커졌으면 큰 쪽을 남긴다
-  const memoryMb = Math.max(pool.memoryMb, want.memoryMb), cpuPercent = Math.max(pool.cpuPercent, want.cpuPercent, cpuForRam(memoryMb));
+  const memoryMb = Math.max(pool.memoryMb, want.memoryMb);
+  const cpuPercent = Math.max(pool.cpuPercent, tierFor(await poolCategory(poolId), memoryMb)?.cpuPercent ?? cpuForRam(memoryMb));
   await db.update(t.resourcePools).set({ memoryMb, cpuPercent }).where(eq(t.resourcePools.id, poolId));
   await logActivity({ userId: actorId, action: "pool.upgraded", meta: { poolId, from: { memoryMb: pool.memoryMb, cpuPercent: pool.cpuPercent }, to: { memoryMb, cpuPercent }, reason } });
+  await growPoolServer(poolId);
+}
+
+/**
+ * 늘어난 사양을 서버에 실제로 넣는다: 남은 만큼을 가장 큰 서버(같으면 먼저 만든 것)에 준다.
+ * 게임 패널에 닿지 않으면 원래대로 두고 false. 워커(syncPoolServers)가 다시 한다.
+ */
+export async function growPoolServer(poolId: string): Promise<boolean> {
+  const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
+  if (!pool) return false;
+  const rows = await db.select({ server: t.servers, plan: t.plans }).from(t.servers).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
+    .where(and(eq(t.servers.poolId, poolId), ne(t.servers.status, "DELETED"))).orderBy(desc(t.plans.memoryMb), t.servers.createdAt);
+  const top = rows[0];
+  if (!top) return true; // 아직 서버가 없으면 만들 때 다 쓴다
+  const used = await poolUsage(poolId), cur = top.plan;
+  const next: Spec = {
+    memoryMb: cur.memoryMb + Math.max(0, pool.memoryMb - used.memoryMb),
+    diskMb: cur.diskMb + Math.max(0, pool.diskMb - used.diskMb),
+    cpuPercent: cur.cpuPercent + Math.max(0, pool.cpuPercent - used.cpuPercent),
+  };
+  if (next.memoryMb === cur.memoryMb && next.diskMb === cur.diskMb && next.cpuPercent === cur.cpuPercent) return true;
+  const before = { memoryMb: cur.memoryMb, diskMb: cur.diskMb, cpuPercent: cur.cpuPercent };
+  await db.update(t.plans).set({ ...next, name: `사양 서버 (${next.memoryMb}MB)` }).where(eq(t.plans.id, cur.id));
+  try { await applyLimits(top.server); }
+  catch (e) {
+    await db.update(t.plans).set({ ...before, name: cur.name }).where(eq(t.plans.id, cur.id));
+    await systemLog("error", "pools", "늘어난 사양을 서버에 넣지 못했어요. 잠시 뒤 다시 해요", { poolId, serverId: top.server.id, e: String(e) });
+    return false;
+  }
+  await logActivity({ serverId: top.server.id, action: "server.pool_resized", meta: { from: before, to: next } });
+  return true;
+}
+
+/** (워커) 산 사양보다 작은 채로 남은 서버를 맞춘다. 함께 쓰거나 서버가 여럿인 사양은 일부러 나눠 둔 것일 수 있어 건드리지 않는다 */
+export async function syncPoolServers() {
+  const rows = await db.select({ id: t.resourcePools.id }).from(t.resourcePools)
+    .innerJoin(t.servers, and(eq(t.servers.poolId, t.resourcePools.id), eq(t.servers.status, "ACTIVE"))).innerJoin(t.plans, eq(t.plans.id, t.servers.planId))
+    .where(and(gt(t.resourcePools.expiresAt, new Date()),
+      sql`(${t.plans.memoryMb} < ${t.resourcePools.memoryMb} or ${t.plans.diskMb} < ${t.resourcePools.diskMb} or ${t.plans.cpuPercent} < ${t.resourcePools.cpuPercent})`,
+      sql`(select count(*) from servers x where x.pool_id = ${t.resourcePools.id} and x.status <> 'DELETED') = 1`,
+      sql`not exists (select 1 from pool_members m where m.pool_id = ${t.resourcePools.id})`)).limit(50);
+  for (const r of rows) await growPoolServer(r.id);
 }
 
 // ───── 저장공간 무료 추가 (20GB 씩, 최대 100GB) ─────
@@ -271,6 +308,8 @@ async function measureDisk(poolId: string): Promise<number> {
 
 async function grantStorage(poolId: string) {
   await db.update(t.resourcePools).set({ diskMb: sql`least(${t.resourcePools.diskMb} + ${STORAGE_STEP_MB}, ${STORAGE_MAX_MB})` }).where(eq(t.resourcePools.id, poolId));
+  diskCache.delete(poolId);
+  await growPoolServer(poolId);
 }
 
 /** 저장공간 +20GB: 실제로 80% 넘게 쓰면 바로 늘려 준다 (그 전에는 버튼이 안 보인다) */

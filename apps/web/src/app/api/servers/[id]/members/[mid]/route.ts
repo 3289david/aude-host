@@ -12,6 +12,7 @@ export const PATCH = route<P>(async (req, { id, mid }) => {
   const m = await db.query.serverMembers.findFirst({ where: and(eq(t.serverMembers.id, mid), eq(t.serverMembers.serverId, id)) });
   if (!m) throw notFound();
   if (m.role === "OWNER") throw bad("소유자 역할은 바꿀 수 없어요.");
+  if (m.role === "ADMIN" && a.role !== "OWNER") throw bad("관리자의 역할은 소유자만 바꿀 수 있어요.");
   await db.update(t.serverMembers).set({ role }).where(eq(t.serverMembers.id, mid));
   await logActivity({ serverId: id, userId: a.user.id, action: "member.role", meta: { member: m.userId, role } });
   return { ok: true };

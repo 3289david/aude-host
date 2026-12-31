@@ -5,11 +5,11 @@ import { syncEdgeDns, migrateSubdomains, edgeHost } from "@aude/core/shieldEdge"
 import { runDoctor, moveWebToTunnel } from "@aude/core/shieldDoctor";
 import { cloudflareStatus, applyBaseline, setUnderAttack, syncTunnel, zones } from "@aude/core/cloudflareShield";
 import { logActivity } from "@aude/core/activity";
-import { route, requireAdmin, body, bad } from "@/lib/http";
+import { route, requireAdminArea, body, bad } from "@/lib/http";
 
 /** 관리자: 게이트웨이 · Cloudflare · 최근 공격 · 차단 목록 */
 export const GET = route(async (req) => {
-  await requireAdmin();
+  await requireAdminArea("nodes");
   // ?doctor=1: 방어가 실제로 작동하는지 점검 (공개 DNS 조회 등으로 몇 초 걸림)
   if (req.nextUrl.searchParams.get("doctor")) return { checks: await runDoctor() };
   const gws = await db.select().from(t.shieldGateways).orderBy(t.shieldGateways.createdAt);
@@ -41,7 +41,7 @@ const A = z.discriminatedUnion("action", [
 ]);
 
 export const POST = route(async (req) => {
-  const u = await requireAdmin();
+  const u = await requireAdminArea("nodes");
   const b = await body(req, A);
   await logActivity({ userId: u.id, action: `shield.admin.${b.action}` });
   switch (b.action) {

@@ -15,6 +15,6 @@ export const POST = route<{ serverId: string }>(async (req, { serverId }) => {
   const p = JSON.parse(raw) as { ref: string; after: string; head_commit?: { message: string }; deleted?: boolean };
   if (p.deleted || p.ref !== `refs/heads/${cfg.branch}` || !cfg.autoDeploy) return { ignored: "branch" };
   const d = await queueDeployment(serverId, "webhook", p.after, p.head_commit?.message);
-  void runDeployment(d.id);
+  void runDeployment(d.id).catch((e) => console.error("[deploy]", d.id, e));
   return { queued: d.id };
 });

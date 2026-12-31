@@ -175,7 +175,7 @@ export function OrderFlow() {
         // 새 유료 서버: 고른 크기 + 종류 · 이름. 결제가 끝나면 서버가 바로 만들어진다
         const payload = up ? { poolId: mine!.id, ...target(spec) } : { memoryMb: spec.memoryMb, diskMb: spec.diskMb, cpuPercent: spec.cpuPercent, serverName: name.trim(), eggId };
         const r = await api<{ id: string; status: string; serverId: string | null }>("/api/orders", { body: { type: up ? "POOL_UPGRADE" : "POOL", method, payload, depositorName: method === "BANK_TRANSFER" ? depositor : undefined } });
-        if (r.status === "FULFILLED") { router.refresh(); if (up) toast.ok("업그레이드했어요."); }
+        if (r.status === "FULFILLED") { router.refresh(); if (up) toast.ok("업그레이드했어요. 서버를 다시 시작하면 적용돼요."); }
         navTo(router, r.serverId ? `/servers/${r.serverId}` : r.status === "FULFILLED" ? "/servers" : `/orders/${r.id}`);
       }
     } catch (e) {

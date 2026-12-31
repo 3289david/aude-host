@@ -549,6 +549,8 @@ export type OrderPayload = {
   cpuPercent?: number;
   /** 붙은 할인 이름 (크리스마스 특가 10% 등) */
   discountLabel?: string;
+  /** 업그레이드를 이미 적용했는지 (다시 이행해도 두 번 하지 않게) */
+  applied?: boolean;
 };
 
 export const orders = pgTable("orders", {

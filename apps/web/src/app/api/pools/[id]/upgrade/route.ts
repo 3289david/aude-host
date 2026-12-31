@@ -6,7 +6,7 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
   const u = await requireUser();
   const q = req.nextUrl.searchParams;
   try {
-    const r = await quotePoolUpgrade(u.id, id, { memoryMb: Number(q.get("memoryMb")), cpuPercent: Number(q.get("cpuPercent")) });
+    const r = await quotePoolUpgrade(u.id, id, { memoryMb: Number(q.get("memoryMb")) });
     return { ...r, limits: POOL_LIMITS.pool };
   } catch (e) {
     throw bad(e instanceof Error ? e.message : String(e));

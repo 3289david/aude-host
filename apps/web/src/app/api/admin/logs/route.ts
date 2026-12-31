@@ -1,8 +1,8 @@
 import { db, t, eq, desc, ilike, or, and, type SQL } from "@aude/db";
-import { route, requireAdmin } from "@/lib/http";
+import { route, requireAdminArea } from "@/lib/http";
 
 export const GET = route(async (req) => {
-  await requireAdmin();
+  await requireAdminArea("settings");
   const type = req.nextUrl.searchParams.get("type") ?? "activity";
   const q = req.nextUrl.searchParams.get("q");
   if (type === "system") {

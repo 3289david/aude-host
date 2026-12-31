@@ -15,7 +15,7 @@ export const POST = route<{ sid: string }>(async (req, { sid }) => {
     ref = sha as string | undefined;
   }
   const d = await queueDeployment(sid, "api", ref);
-  void runDeployment(d.id);
+  void runDeployment(d.id).catch((e) => console.error("[deploy]", d.id, e));
   if (token.workspaceId) await audit(token.workspaceId, null, "server.deploy_api", { target: sid, meta: { name: a.server.name, token: token.name, commit: d.commitSha } });
   return { data: { deploymentId: d.id, commit: d.commitSha } };
 });

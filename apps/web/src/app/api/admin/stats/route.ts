@@ -1,10 +1,13 @@
 import { unreadSiteMail } from "@aude/core/adminMail";
 import { db, t, sql, eq, and, gte, lt, count, sum, inArray, desc } from "@aude/db";
+import { hasAdminArea } from "@aude/core/permissions";
 import { route, requireAdmin } from "@/lib/http";
 import { pendingReviewCount } from "@aude/core/reviews";
 
 export const GET = route(async () => {
-  await requireAdmin();
+  const me = await requireAdmin();
+  // 맡은 영역의 숫자만 보낸다
+  const [billing, people] = await Promise.all([hasAdminArea(me, "billing"), hasAdminArea(me, "users")]);
   const d30 = new Date(Date.now() - 30 * 86400_000);
   const d1 = new Date(Date.now() - 86400_000);
   const [users] = await db.select({ n: count() }).from(t.users);
@@ -28,8 +31,9 @@ export const GET = route(async () => {
   const [taxDocs] = await db.select({ n: count() }).from(t.taxDocs).where(eq(t.taxDocs.status, "REQUESTED"));
   const [storage] = await db.select({ n: count() }).from(t.storageRequests).where(eq(t.storageRequests.status, "PENDING"));
   return {
+    can: { billing, users: people },
     users: users?.n ?? 0, newUsers30d: newUsers?.n ?? 0, serversByStatus: byStatus, activeByCategory: byCat,
-    revenue30d: Number(rev30?.s ?? 0), revenuePrev30d: Number(revPrev?.s ?? 0), signups: signups as unknown as { day: string; n: number }[], recentOrders, recentUsers, revenue24h: Number(rev1?.s ?? 0), daily: daily as unknown as { day: string; krw: number; orders: number }[],
+    revenue30d: billing ? Number(rev30?.s ?? 0) : 0, revenuePrev30d: billing ? Number(revPrev?.s ?? 0) : 0, signups: signups as unknown as { day: string; n: number }[], recentOrders: billing ? recentOrders : [], recentUsers: people ? recentUsers : [], revenue24h: billing ? Number(rev1?.s ?? 0) : 0, daily: (billing ? daily : []) as unknown as { day: string; krw: number; orders: number }[],
     queues: { pendingOrders: pendingOrders?.n ?? 0, openTickets: openTickets?.n ?? 0, cryptoReview: cryptoReview?.n ?? 0, preorders: preorders?.n ?? 0, grants: grants?.n ?? 0, taxDocs: taxDocs?.n ?? 0, storage: storage?.n ?? 0, reviews: await pendingReviewCount(), mails: await unreadSiteMail() },
   };
 });

@@ -9,7 +9,7 @@ import { ActIcon } from "@/components/FileIcon";
 import { EasyView } from "./EasyView";
 import type { ServerInfo } from "../types";
 
-type Conn = { kind: "ptero"; socket: string; token: string; canWrite: boolean } | { kind: "lxc"; url: string; canWrite: boolean };
+type Conn = { kind: "ptero"; socket: string; token: string; canWrite: boolean } | { kind: "lxc"; url: string; canWrite: boolean } | /** 보기만 되는 사람: 로그 글을 주기적으로 읽는다 */ { kind: "read"; lines: string[]; state: string | null; stats: LiveStats | null; canWrite: false };
 /** 사용량 한 칸: 쉬운 말과 숫자 */
 export type Usage = { label: string; value: string; sub: string; pct: number; tone?: string };
 export type LiveStats = { state: string; cpu: number; memoryMb: number; diskMb: number; netRx: number; netTx: number; uptimeMs: number };
@@ -67,6 +67,7 @@ export function Console({ serverId, server, state, canWrite, onStats, hideInput,
     let disposed = false;
     let retry: ReturnType<typeof setTimeout>;
     let fit: { fit: () => void } | null = null;
+    let shown: string[] = [];
     const onResize = () => fit?.fit();
 
     (async () => {
@@ -86,7 +87,18 @@ export function Console({ serverId, server, state, canWrite, onStats, hideInput,
           const c = await api<Conn>(`/api/servers/${serverId}/console`);
           if (disposed) return;
           setConn(c);
-          if (c.kind === "ptero") {
+          if (c.kind === "read") {
+            // 지난번에 보여 준 마지막 줄들 뒤에 새로 생긴 줄만 덧붙인다
+            const next = c.lines.filter((l) => l.trim());
+            let from = 0;
+            for (let n = Math.min(shown.length, next.length); n > 0; n--) if (shown.slice(-n).every((l, i) => l === next[i])) { from = n; break; }
+            for (const l of next.slice(from)) { term.writeln(l); inspect(l); }
+            shown = next;
+            setStatus(c.state ?? "연결됨");
+            if (c.stats) onStats?.(c.stats);
+            if (c.state) { window.dispatchEvent(new CustomEvent("aude:state", { detail: c.state })); }
+            retry = setTimeout(connect, 8000);
+          } else if (c.kind === "ptero") {
             const ws = new WebSocket(c.socket);
             wsRef.current = ws;
             ws.onopen = () => ws.send(JSON.stringify({ event: "auth", args: [c.token] }));

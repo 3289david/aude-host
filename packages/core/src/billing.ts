@@ -2,7 +2,7 @@
 import { db, t, eq, and, sql, count } from "@aude/db";
 import type { OrderPayload } from "@aude/db/schema";
 import { provisionServer, extendServer, changePlan, CapacityError, hasCapacity, PAID_PERIOD_DAYS } from "./provisioning";
-import { changePoints } from "./points";
+import { changePoints, InsufficientPoints } from "./points";
 import { assertOn } from "./switches";
 import { quotePool, createPool, createPoolServer, extendPool, poolAccess, poolCategory, quotePoolUpgrade, upgradePool } from "./pools";
 import { logActivity, systemLog } from "./activity";
@@ -59,6 +59,8 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
       const next = await db.query.plans.findFirst({ where: eq(t.plans.id, payload.newPlanId ?? "") });
       if (!cur || !next || !next.active) throw new Error("플랜을 찾을 수 없어요.");
       const remainingDays = Math.max(0, (server.expiresAt.getTime() - Date.now()) / DAY);
+      if (next.backend !== server.backend || next.category !== server.category) throw new Error("같은 종류의 플랜으로만 변경할 수 있어요.");
+      if (next.isFree && !cur.isFree) throw new Error("무료 플랜으로는 바꿀 수 없어요.");
       const diff = next.priceKrw - cur.priceKrw;
       if (diff <= 0) return 0; // 다운그레이드는 무료 (잔여기간 환불 없음)
       if (cur.isFree) return next.priceKrw; // 무료 → 유료는 30일 신규 결제
@@ -75,7 +77,7 @@ export async function quote(userId: string, type: OrderType, payload: OrderPaylo
       return quotePool(pool, { renewal: true, category: await poolCategory(pool.id) });
     }
     case "POOL_UPGRADE":
-      return (await quotePoolUpgrade(userId, payload.poolId ?? "", { memoryMb: Number(payload.memoryMb), cpuPercent: Number(payload.cpuPercent) })).krw;
+      return (await quotePoolUpgrade(userId, payload.poolId ?? "", { memoryMb: Number(payload.memoryMb) })).krw;
     case "DOMAIN": {
       if (payload.renewZoneId) return (await import("./domainCare")).quoteRenewal(payload.renewZoneId, userId, Math.max(1, Math.min(10, Math.round(payload.years ?? 1))));
       const plan = await orderDomains(payload.domains?.length ? payload.domains : [payload.domain ?? ""], payload.years ?? 1);
@@ -128,6 +130,8 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
   const couponId = best.couponId;
   if (best.label) input.payload = { ...input.payload, discountLabel: best.label };
   const total = amount - discount;
+  // 포인트가 모자라면 주문을 만들기 전에 알린다 (대기 주문이 남아 쿠폰이 묶이지 않게)
+  if (total > 0 && input.method === "POINTS" && user.points < total) throw new InsufficientPoints();
   if (total > 0 && input.method === "BANK_TRANSFER" && !input.depositorName?.trim()) throw new Error("입금자명을 입력하세요.");
   // "카드"는 카드 결제창(토스페이먼츠)이 설정돼 있으면 그쪽, 아니면 예전 결제 링크로
   if (input.method === "GROBLE" || input.method === "CARD") input.method = cardReady() ? "CARD" : "GROBLE";
@@ -159,10 +163,42 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
 
   if (total === 0) return markPaid(order.id, "free");
   if (input.method === "POINTS") {
-    await changePoints(input.userId, -total, "order.points", order.id);
+    try { await changePoints(input.userId, -total, "order.points", order.id); }
+    catch (e) {
+      await db.update(t.orders).set({ status: "CANCELLED" }).where(eq(t.orders.id, order.id));
+      await db.update(t.preorders).set({ status: "CANCELLED" }).where(eq(t.preorders.orderId, order.id));
+      if (claim) await releaseOpen(claim).catch(() => undefined);
+      throw e;
+    }
     return markPaid(order.id, "points");
   }
   return order;
+}
+
+/**
+ * 업그레이드 주문을 만든 뒤 기간을 늘리거나 크기를 바꿔서 지금 가격이 더 비싸졌는지.
+ * 그대로 해 주면 하루치 값으로 한 달치를 받게 된다
+ */
+export async function upgradeStale(order: OrderRow): Promise<boolean> {
+  if ((order.type !== "UPGRADE" && order.type !== "POOL_UPGRADE") || order.payload.applied) return false;
+  try { return (await quote(order.userId, order.type, order.payload)) > order.amountKrw + order.discountKrw; }
+  catch (e) { if (e instanceof Error && /[가-힣]/.test(e.message)) return true; throw e; } // DB 오류 같은 것이면 돌려주지 않고 나중에 다시
+}
+
+/** 낸 돈을 포인트로 돌려주고 주문을 닫는다 (업그레이드를 해 줄 수 없을 때) */
+async function refundAsPoints(order: OrderRow): Promise<OrderRow> {
+  const [o] = await db.update(t.orders).set({ status: "CANCELLED", failReason: "주문한 뒤 기간이나 크기가 바뀌어서 포인트로 돌려드렸어요." }).where(and(eq(t.orders.id, order.id), eq(t.orders.status, "PAID"))).returning();
+  if (!o) return (await db.query.orders.findFirst({ where: eq(t.orders.id, order.id) }))!;
+  const points = Math.floor(order.amountKrw / pointPriceKrw());
+  try { if (points > 0) await changePoints(order.userId, points, "refund", order.id, { dedupe: true }); }
+  catch (e) { await db.update(t.orders).set({ status: "PAID" }).where(eq(t.orders.id, order.id)); throw e; } // 돌려주지 못했으면 워커가 다시 한다
+  if (order.couponId) {
+    const back = await db.delete(t.couponUses).where(eq(t.couponUses.orderId, order.id)).returning({ id: t.couponUses.id });
+    if (back.length) await db.update(t.coupons).set({ usedCount: sql`greatest(${t.coupons.usedCount} - 1, 0)` }).where(eq(t.coupons.id, order.couponId));
+  }
+  await db.insert(t.userMessages).values({ userId: order.userId, title: "업그레이드하지 못했어요", body: `주문한 뒤 서버의 기간이나 크기가 바뀌어서 업그레이드하지 않았어요.${points > 0 ? ` 낸 돈은 ${points.toLocaleString()} 포인트로 돌려드렸어요.` : ""} 지금 가격으로 다시 주문해 주세요.` });
+  await notify("payment", "업그레이드 주문 포인트 환불", `주문 ${order.id} / ${order.amountKrw.toLocaleString()}원`).catch(() => undefined);
+  return o;
 }
 
 /** 결제 확정 (멱등). 확정 후 이행 시도 */
@@ -192,6 +228,7 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
   if (!order) throw new Error("주문 없음");
   if (order.status !== "PAID") return order;
   const p = order.payload;
+  if (await upgradeStale(order)) return refundAsPoints(order);
   try {
     switch (order.type) {
       case "NEW_SERVER": {
@@ -206,7 +243,13 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
         await extendServer(p.serverId!, PAID_PERIOD_DAYS, order.userId, `order:${order.id}`);
         break;
       case "UPGRADE":
-        await changePlan(p.serverId!, p.newPlanId!, order.userId);
+        if (!p.applied) {
+          const old = await db.query.servers.findFirst({ where: eq(t.servers.id, p.serverId!), with: { plan: true } });
+          await changePlan(p.serverId!, p.newPlanId!, order.userId);
+          // 무료에서 유료로는 30일치를 냈으니 오늘부터 30일
+          if (old?.plan.isFree) await db.update(t.servers).set({ expiresAt: new Date(Date.now() + PAID_PERIOD_DAYS * DAY) }).where(eq(t.servers.id, p.serverId!));
+          await db.update(t.orders).set({ payload: { ...p, applied: true } }).where(eq(t.orders.id, order.id));
+        }
         break;
       case "POOL": {
         const egg = p.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, p.eggId) }) : null;
@@ -228,7 +271,10 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
         await extendPool(p.poolId!, 30, order.userId, `order:${order.id}`);
         break;
       case "POOL_UPGRADE":
-        await upgradePool(p.poolId!, { memoryMb: Number(p.memoryMb), cpuPercent: Number(p.cpuPercent) }, order.userId, `order:${order.id}`);
+        if (!p.applied) {
+          await upgradePool(p.poolId!, { memoryMb: Number(p.memoryMb) }, order.userId, `order:${order.id}`);
+          await db.update(t.orders).set({ payload: { ...p, applied: true } }).where(eq(t.orders.id, order.id));
+        }
         break;
       case "POINT_CHARGE":
         await changePoints(order.userId, p.points ?? 0, "charge", order.id, { dedupe: true });

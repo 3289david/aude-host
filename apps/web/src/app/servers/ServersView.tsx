@@ -149,7 +149,7 @@ export function ServersView() {
                 <button disabled={busy === `st${p.id}`} onClick={() => run(`st${p.id}`, async () => {
                   const r = await api<{ status: string; usagePct: number }>(`/api/pools/${p.id}/storage`, { method: "POST" });
                   await pools.reload();
-                  toast.ok(r.status === "APPROVED" ? "저장공간이 20GB 늘었어요." : `사용량 ${r.usagePct}%`);
+                  toast.ok(r.status === "APPROVED" ? "저장공간이 20GB 늘었어요. 서버를 다시 시작하면 적용돼요." : `사용량 ${r.usagePct}%`);
                 })} className="rounded-full bg-accent px-3 py-1 font-semibold text-white">{busy === `st${p.id}` ? "늘리는 중…" : "+20GB 무료로 늘리기"}</button>
               )}
             </div>

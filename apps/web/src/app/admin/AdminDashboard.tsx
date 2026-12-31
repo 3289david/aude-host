@@ -5,6 +5,7 @@ import { Loading, useApi, StatusBadge, STATUS_KO, cx } from "@/components/ui";
 import { ko } from "./ko";
 
 type Stat = {
+  /** 맡은 영역 */ can: { billing: boolean; users: boolean };
   users: number; newUsers30d: number;
   serversByStatus: { status: string; n: number }[]; activeByCategory: { category: string; n: number }[];
   revenue30d: number; revenuePrev30d: number; revenue24h: number;
@@ -102,8 +103,9 @@ export function AdminDashboard({ go }: { go: (id: string) => void }) {
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="오늘 매출" value={krw(s.revenue24h)} sub="최근 24시간" />
+        {s.can.billing && <><Tile label="오늘 매출" value={krw(s.revenue24h)} sub="최근 24시간" />
         <Tile label="30일 매출" value={krw(s.revenue30d)} sub={change === null ? "지난 30일 기록 없음" : <span className={change >= 0 ? "text-ok" : "text-bad"}>{change >= 0 ? "▲" : "▼"} {Math.abs(change)}% <span className="text-muted">지난 30일 대비</span></span>} />
+        </>}
         <Tile label="회원" value={s.users.toLocaleString()} sub={`30일 동안 +${s.newUsers30d}`} />
         <Tile label="켜진 서버" value={`${active}`} sub={`전체 ${allServers}대`} />
       </div>
@@ -119,16 +121,16 @@ export function AdminDashboard({ go }: { go: (id: string) => void }) {
       ) : <div className="w-fit rounded-full border border-ok/30 bg-ok/10 px-4 py-2 text-sm text-ok">✓ 처리할 일이 없어요</div>}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">
-        <Panel title="매출 · 30일">
+        {s.can.billing && <Panel title="매출 · 30일">
           <Bars days={days} values={revVals} fmt={(n) => `${won(n)}원`} detail={(i) => `주문 ${rev.get(days[i]!)?.orders ?? 0}건`} />
-        </Panel>
+        </Panel>}
         <Panel title="가입 · 30일">
           <Bars days={days} values={days.map((x) => sign.get(x) ?? 0)} fmt={(n) => `${n}명`} />
         </Panel>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="최근 주문" right={<button onClick={() => go("orders")} className="text-sm text-accent hover:underline">전체 →</button>}>
+        {s.can.billing && <Panel title="최근 주문" right={<button onClick={() => go("orders")} className="text-sm text-accent hover:underline">전체 →</button>}>
           {s.recentOrders.length === 0 ? <p className="text-sm text-muted">아직 없어요.</p> : (
             <div className="divide-y divide-line">
               {s.recentOrders.map((o) => (
@@ -140,8 +142,8 @@ export function AdminDashboard({ go }: { go: (id: string) => void }) {
               ))}
             </div>
           )}
-        </Panel>
-        <Panel title="최근 가입" right={<button onClick={() => go("users")} className="text-sm text-accent hover:underline">전체 →</button>}>
+        </Panel>}
+        {s.can.users && <Panel title="최근 가입" right={<button onClick={() => go("users")} className="text-sm text-accent hover:underline">전체 →</button>}>
           <div className="divide-y divide-line">
             {s.recentUsers.map((u) => (
               <div key={u.id} className="flex items-center gap-3 py-2.5 text-sm">
@@ -150,7 +152,7 @@ export function AdminDashboard({ go }: { go: (id: string) => void }) {
               </div>
             ))}
           </div>
-        </Panel>
+        </Panel>}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">

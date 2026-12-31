@@ -46,8 +46,9 @@ export const POST = route<{ uid: string }>(async (req, { uid }) => {
   const b = await body(req, S);
   if (b.action === "setRole" && !(await isFullAdmin(admin))) throw forbidden("관리자 역할은 전체 관리자만 바꿀 수 있어요.");
   if (b.action === "email" || b.action === "sms") await rateLimit(`admin-${b.action}:${admin.id}`, 100, 3600);
-  const target = await db.query.users.findFirst({ where: eq(t.users.id, uid), columns: { email: true, phoneEnc: true, deletedAt: true } });
+  const target = await db.query.users.findFirst({ where: eq(t.users.id, uid), columns: { role: true, email: true, phoneEnc: true, deletedAt: true } });
   if (!target) throw notFound();
+  if (target.role === "ADMIN" && ["ban", "unban", "verifyEmail", "logoutAll", "resetPassword"].includes(b.action) && !(await isFullAdmin(admin))) throw forbidden("다른 관리자의 계정은 전체 관리자만 다룰 수 있어요.");
   switch (b.action) {
     case "ban": await db.update(t.users).set({ banned: true, banReason: b.reason }).where(eq(t.users.id, uid)); await db.delete(t.sessions).where(eq(t.sessions.userId, uid)); break;
     case "unban": await db.update(t.users).set({ banned: false, banReason: null }).where(eq(t.users.id, uid)); break;

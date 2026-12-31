@@ -10,6 +10,7 @@ import { nextUrl } from "./hosts";
 import { createSession, getUser, SSO_ONLY } from "./session";
 import { ssoRequiredFor } from "@aude/core/sso";
 import { recordLogin } from "./auth";
+import { claimUnverified } from "@aude/core/accountClaim";
 
 /** 소셜 로그인 시작: state/next 쿠키를 심고 제공자 로그인 화면으로 보낸다 */
 export async function startOAuth(provider: string, next: string | null, buildUrl: (state: string) => string) {
@@ -59,7 +60,10 @@ export async function finishOAuthLogin(id: Ident, next: string) {
   }
   if (!user && id.email && id.emailVerified) {
     const byEmail = await db.query.users.findFirst({ where: eq(t.users.email, id.email.toLowerCase()) });
-    if (byEmail) { await db.update(t.users).set(link).where(eq(t.users.id, byEmail.id)); user = byEmail; }
+    if (byEmail) {
+      await claimUnverified(byEmail.id); // 인증 안 된 계정이면 먼저 만든 사람의 로그인 방법을 지운다
+      const [u] = await db.update(t.users).set(link).where(eq(t.users.id, byEmail.id)).returning(); user = u;
+    }
   }
   if (!user) {
     if (!id.email || !id.emailVerified) return NextResponse.redirect(accountsUrl("/register?error=oauth_no_email"));

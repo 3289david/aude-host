@@ -1,6 +1,7 @@
 import { notices } from "@aude/core/notices";
 import { z } from "zod";
 import { db, t, eq, asc } from "@aude/db";
+import { hasAdminArea } from "@aude/core/permissions";
 import { route, requireUser, body, notFound, bad } from "@/lib/http";
 
 async function load(tid: string, userId: string, isAdmin: boolean) {
@@ -11,7 +12,7 @@ async function load(tid: string, userId: string, isAdmin: boolean) {
 
 export const GET = route<{ tid: string }>(async (_req, { tid }) => {
   const u = await requireUser();
-  const tk = await load(tid, u.id, u.role === "ADMIN");
+  const tk = await load(tid, u.id, await hasAdminArea(u, "support"));
   const messages = await db.select({ id: t.supportMessages.id, body: t.supportMessages.body, isStaff: t.supportMessages.isStaff, isAi: t.supportMessages.isAi, createdAt: t.supportMessages.createdAt, author: t.users.name })
     .from(t.supportMessages).innerJoin(t.users, eq(t.users.id, t.supportMessages.authorId)).where(eq(t.supportMessages.ticketId, tid)).orderBy(asc(t.supportMessages.createdAt));
   return { ticket: tk, messages };
@@ -19,7 +20,7 @@ export const GET = route<{ tid: string }>(async (_req, { tid }) => {
 
 export const POST = route<{ tid: string }>(async (req, { tid }) => {
   const u = await requireUser();
-  const isStaff = u.role === "ADMIN";
+  const isStaff = await hasAdminArea(u, "support");
   const tk = await load(tid, u.id, isStaff);
   const b = await body(req, z.object({ body: z.string().min(1).max(5000).optional(), close: z.boolean().optional() }));
   if (b.close) {

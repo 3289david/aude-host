@@ -11,6 +11,6 @@ export const POST = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "deploy");
   const d = await queueDeployment(id, "manual");
   await logActivity({ serverId: id, userId: a.user.id, action: "deploy.queued", meta: { sha: d.commitSha } });
-  void runDeployment(d.id);
+  void runDeployment(d.id).catch((e) => console.error("[deploy]", d.id, e));
   return { id: d.id };
 });

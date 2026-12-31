@@ -1,4 +1,4 @@
-// `ssh <8자리코드>@ssh.audest.kr` 1회용 코드 SSH 게이트웨이.
+// `ssh <12자리코드>@ssh.audest.kr` 1회용 코드 SSH 게이트웨이.
 // LXC: 노드 에이전트의 pty 웹소켓에 연결 / Pterodactyl: Wings 콘솔 웹소켓에 연결(줄 단위 명령)
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -26,16 +26,17 @@ const hostKey = loadHostKey();
 type Session = { userId: string; serverId: string };
 
 async function consume(code: string): Promise<Session | null> {
-  if (!/^\d{8}$/.test(code)) return null;
+  if (!/^[a-z0-9]{12}$/.test(code)) return null;
   const [row] = await db.update(t.sshLoginCodes).set({ usedAt: new Date() })
     .where(and(eq(t.sshLoginCodes.codeHash, sha256(code)), isNull(t.sshLoginCodes.usedAt), gt(t.sshLoginCodes.expiresAt, new Date()))).returning();
   return row ? { userId: row.userId, serverId: row.serverId } : null;
 }
 
 new Server({ hostKeys: [hostKey], banner: "Audest SSH Gateway\r\n" }, (client) => {
-  let sess: Session | null = null;
+  let sess: Session | null = null, tries = 0;
   client.on("authentication", async (ctx) => {
     // 사용자 이름 자리에 1회용 코드를 넣는다. 비밀번호/키보드 입력은 묻지 않는다.
+    if (!sess && ++tries > 3) return client.end();
     if (!sess) sess = await consume(ctx.username).catch(() => null);
     if (sess) ctx.accept(); else ctx.reject(["none"]);
   });

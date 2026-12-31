@@ -4,7 +4,7 @@
 //  3) 서버에서 금액을 다시 확인하고 승인 API 를 부른다 → 승인되면 markPaid
 // 키: TOSS_CLIENT_KEY, TOSS_SECRET_KEY (테스트 키는 test_ck_ · test_sk_ 로 시작)
 import { db, t, eq } from "@aude/db";
-import { markPaid } from "./billing";
+import { markPaid, upgradeStale } from "./billing";
 import { notify } from "./discord";
 import { systemLog } from "./activity";
 
@@ -36,6 +36,11 @@ export async function confirmCard(input: { userId: string; orderId: string; paym
   if (!order || order.userId !== input.userId) throw new Error("주문을 찾을 수 없어요.");
   if (order.method !== "CARD") throw new Error("카드 결제 주문이 아니에요.");
   if (order.status !== "PENDING" && order.status !== "EXPIRED") return order;
+  // 주문한 뒤 기간 · 크기가 바뀌어 가격이 달라졌으면 돈을 받기 전에 멈춘다
+  if (await upgradeStale(order)) {
+    await db.update(t.orders).set({ status: "CANCELLED" }).where(eq(t.orders.id, order.id));
+    throw new Error("주문한 뒤 서버의 기간이나 크기가 바뀌었어요. 돈은 나가지 않았으니 다시 주문해 주세요.");
+  }
   // 결제창에서 넘어온 금액은 바꿀 수 있으니 주문 금액과 꼭 맞춰 본다
   if (order.amountKrw !== input.amount) {
     await notify("payment", "카드 결제 금액이 달라요", `주문 ${order.id}: ${order.amountKrw} / 받은 값 ${input.amount}`);

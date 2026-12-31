@@ -27,12 +27,12 @@ export function can(role: MemberRole, perm: Permission): boolean {
 
 export type ServerAccess = { server: typeof t.servers.$inferSelect; role: MemberRole; isStaff: boolean };
 
-/** 사용자의 서버 접근 정보. 소유자=OWNER, 사이트 관리자=OWNER 와 동일 권한 */
+/** 사용자의 서버 접근 정보. 소유자=OWNER, 사이트 관리자(서버 영역)=OWNER 와 동일 권한 */
 export async function getServerAccess(serverId: string, user: { id: string; role: "USER" | "ADMIN" }): Promise<ServerAccess | null> {
   const server = await db.query.servers.findFirst({ where: eq(t.servers.id, serverId) });
   if (!server || server.status === "DELETED") return null;
   if (server.ownerId === user.id) return { server, role: "OWNER", isStaff: false };
-  if (user.role === "ADMIN") return { server, role: "OWNER", isStaff: true };
+  if (user.role === "ADMIN" && (await hasAdminArea(user, "servers"))) return { server, role: "OWNER", isStaff: true };
   const m = await db.query.serverMembers.findFirst({ where: and(eq(t.serverMembers.serverId, serverId), eq(t.serverMembers.userId, user.id)) });
   // 워크스페이스 서버: 워크스페이스 역할대로 (서버 멤버 역할과 둘 다 있으면 높은 쪽)
   let wsRole: MemberRole | null = null;
