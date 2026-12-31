@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, bytes } from "@/lib/api";
 import { Loading, Select, Copy, Modal, useApi, useAction, cx, toast, ask } from "@/components/ui";
 import type { DbInfo } from "@aude/core/dbAdmin";
-import type { DbTable, Grid } from "@aude/core/dbClient";
+import type { DbColumn, DbTable, Grid, RowValues, TablePage } from "@aude/core/dbClient";
 import type { TabProps } from "../types";
 
 const card = "rounded-3xl border border-line bg-white/[0.02]";
@@ -125,7 +125,7 @@ function Access({ s }: { s: TabProps["s"] }) {
 }
 
 /* ───────── 결과 표 ───────── */
-function GridView({ g, height = "max-h-[60vh]" }: { g: Grid; height?: string }) {
+function GridView({ g, height = "max-h-[60vh]", onRow }: { g: Grid; height?: string; onRow?: (i: number) => void }) {
   // 칸이 좁아 잘린 값은 줄을 눌러서 전부 본다
   const [row, setRow] = useState<(string | null)[] | null>(null);
   if (!g.columns.length) return <p className="p-6 text-center text-sm text-muted">{g.info ?? "보여 줄 내용이 없어요."}</p>;
@@ -136,7 +136,7 @@ function GridView({ g, height = "max-h-[60vh]" }: { g: Grid; height?: string }) 
       </Modal>
       <table className="w-full border-collapse text-left font-mono text-[13px]">
         <thead className="sticky top-0 bg-[#12141c]"><tr>{g.columns.map((c, i) => <th key={i} className="whitespace-nowrap border-b border-line px-4 py-2.5 font-semibold text-white/80">{c}</th>)}</tr></thead>
-        <tbody>{g.rows.map((r, i) => <tr key={i} onClick={() => setRow(r)} className="cursor-pointer border-b border-line/50 last:border-0 hover:bg-white/[0.03]">{r.map((v, j) => <td key={j} className="max-w-xs truncate px-4 py-2 align-top" title={v ?? undefined}>{v === null ? <span className="text-muted/60">NULL</span> : v}</td>)}</tr>)}</tbody>
+        <tbody>{g.rows.map((r, i) => <tr key={i} onClick={() => (onRow ? onRow(i) : setRow(r))} className="cursor-pointer border-b border-line/50 last:border-0 hover:bg-white/[0.03]">{r.map((v, j) => <td key={j} className="max-w-xs truncate px-4 py-2 align-top" title={v ?? undefined}>{v === null ? <span className="text-muted/60">NULL</span> : v}</td>)}</tr>)}</tbody>
       </table>
       {g.rows.length === 0 && <p className="p-6 text-center text-sm text-muted">비어 있어요.</p>}
     </div>
@@ -147,7 +147,8 @@ function GridView({ g, height = "max-h-[60vh]" }: { g: Grid; height?: string }) 
 function Tables({ id, source }: { id: string; source: string }) {
   const [list, setList] = useState<DbTable[] | null>(null), [err, setErr] = useState("");
   const [cur, setCur] = useState<DbTable | null>(null), [page, setPage] = useState(0);
-  const [grid, setGrid] = useState<Grid | null>(null), [find, setFind] = useState("");
+  const [grid, setGrid] = useState<TablePage | null>(null), [find, setFind] = useState("");
+  const [open, setOpen] = useState<string[] | "new" | null>(null), [tick, setTick] = useState(0);
   const load = useCallback(async () => {
     setErr(""); setList(null);
     try { const r = await post<{ tables: DbTable[] }>(id, { action: "tables", source }); if (r.sqlError) throw new Error(r.sqlError); setList(r.tables); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
@@ -156,21 +157,23 @@ function Tables({ id, source }: { id: string; source: string }) {
   useEffect(() => {
     if (!cur) return;
     let live = true;
-    setGrid(null);
-    post<Grid>(id, { action: "rows", source, table: cur.name, schema: cur.schema, page }).then((r) => { if (live) { if (r.sqlError) { toast.err(new Error(r.sqlError)); setCur(null); } else setGrid(r); } }).catch((e) => { if (live) { toast.err(e); setCur(null); } });
+    post<TablePage>(id, { action: "rows", source, table: cur.name, schema: cur.schema, page }).then((r) => { if (live) { if (r.sqlError) { toast.err(new Error(r.sqlError)); setCur(null); } else setGrid(r); } }).catch((e) => { if (live) { toast.err(e); setCur(null); } });
     return () => { live = false; };
-  }, [id, source, cur, page]);
+  }, [id, source, cur, page, tick]);
 
   if (cur) return (
     <section className={cx(card, "overflow-hidden")}>
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-        <button onClick={() => { setCur(null); setGrid(null); }} aria-label="표 목록으로" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-white">←</button>
-        <h3 className="min-w-0 flex-1 truncate font-mono font-bold">{cur.name}</h3>
-        <button disabled={!page || !grid} onClick={() => setPage(page - 1)} className={ghost}>이전</button>
+        <button onClick={() => { setCur(null); setGrid(null); void load(); }} aria-label="표 목록으로" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-white">←</button>
+        <h3 className="min-w-0 flex-1 basis-36 truncate font-mono font-bold">{cur.name}</h3>
+        <button disabled={!page || !grid} onClick={() => { setGrid(null); setPage(page - 1); }} className={ghost}>이전</button>
         <span className="text-sm text-muted">{page + 1}쪽</span>
-        <button disabled={!grid?.more} onClick={() => setPage(page + 1)} className={ghost}>다음</button>
+        <button disabled={!grid?.more} onClick={() => { setGrid(null); setPage(page + 1); }} className={ghost}>다음</button>
+        {grid?.canAdd && <button onClick={() => setOpen("new")} className={primary}>추가</button>}
       </div>
-      {grid ? <GridView g={grid} /> : <Loading />}
+      {grid?.canAdd && !grid.keys && grid.rows.length > 0 && <p className="border-b border-line px-5 py-3 text-sm text-muted">기본 키가 없는 표라서 고치거나 지우려면 SQL 메뉴를 써야 해요.</p>}
+      {grid ? <GridView g={grid} onRow={grid.keys ? (i) => setOpen(grid.keys![i]!) : undefined} /> : <Loading />}
+      {grid && open && <RowEditor id={id} source={source} table={cur} cols={grid.cols} rowKey={open === "new" ? null : open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); setTick((n) => n + 1); }} />}
     </section>
   );
   if (err) return <Blank title="표를 불러오지 못했어요" text={err}><button onClick={() => void load()} className={primary}>다시 시도</button></Blank>;
@@ -195,19 +198,101 @@ function Tables({ id, source }: { id: string; source: string }) {
   );
 }
 
+/** 데이터베이스가 준 오류에 쉬운 말을 붙인다 */
+const why = (m: string) => {
+  const t = /duplicate/i.test(m) ? "이미 있는 값이에요." : /violates not-null|cannot be null|doesn't have a default/i.test(m) ? "꼭 넣어야 하는 칸이 비어 있어요."
+    : /foreign key/i.test(m) ? "다른 표와 연결된 값이라 바꿀 수 없어요." : /invalid input|incorrect|out of range|too long|truncated|cannot cast/i.test(m) ? "칸에 맞지 않는 값이에요." : "";
+  return t ? `${t} (${m})` : m;
+};
+const field = "w-full rounded-2xl border border-white/15 bg-black/30 px-4 py-3 font-mono text-sm outline-none focus:border-accent disabled:opacity-50";
+
+/** 한 줄 추가 · 수정 · 삭제. 바뀐 칸만 저장한다 */
+function RowEditor({ id, source, table, cols, rowKey, onClose, onDone }: { id: string; source: string; table: DbTable; cols: DbColumn[]; rowKey: string[] | null; onClose: () => void; onDone: () => void }) {
+  const { busy, run } = useAction();
+  const [was, setWas] = useState<RowValues | null>(rowKey ? null : {}), [big, setBig] = useState<string[]>([]);
+  const [now, setNow] = useState<RowValues>({}), [err, setErr] = useState("");
+  const at = { source, table: table.name, schema: table.schema }, key = JSON.stringify(rowKey);
+  useEffect(() => {
+    if (key === "null") return;
+    let live = true;
+    post<{ values: RowValues; big: string[] }>(id, { action: "row", source, table: table.name, schema: table.schema, key: JSON.parse(key) as string[] })
+      .then((r) => { if (r.sqlError) throw new Error(r.sqlError); if (live) { setWas(r.values); setBig(r.big); } }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); });
+    return () => { live = false; };
+  }, [id, source, table.name, table.schema, key]);
+  const send = (what: string, body: Record<string, unknown>, ok: string) => void run(what, async () => { setErr(""); const r = await post(id, { ...at, ...body }); if (r.sqlError) { setErr(why(r.sqlError)); return; } toast.ok(ok); onDone(); });
+  // 글자 칸이 아니면 비운 것은 값이 없는 것으로 저장한다
+  const isText = (c: DbColumn) => /char|text/i.test(c.type);
+  const changed = Object.fromEntries(cols.filter((c) => c.name in now).map((c) => [c, now[c.name]! === "" && c.nullable && !isText(c) ? null : now[c.name]!] as const)
+    .filter(([c, v]) => (rowKey ? v !== (was?.[c.name] ?? null) : v !== null && (v !== "" || (isText(c) && !c.nullable && !c.hasDefault)))).map(([c, v]) => [c.name, v]));
+  const missing = rowKey ? [] : cols.filter((c) => c.editable && !c.nullable && !c.hasDefault && !(c.name in now));
+  return (
+    <Modal open onClose={onClose} title={rowKey ? "줄 고치기" : "줄 추가하기"}>
+      {!was ? (err ? <p className="text-sm text-bad">{err}</p> : <Loading />) : (
+        <form onSubmit={(e) => { e.preventDefault(); send("save", rowKey ? { action: "update", key: rowKey, values: changed } : { action: "insert", values: changed }, rowKey ? "저장했어요." : "추가했어요."); }}>
+          <div className="space-y-4">
+            {cols.map((c) => {
+              const v = c.name in now ? now[c.name]! : was[c.name] ?? null, off = !c.editable || big.includes(c.name);
+              const set = (x: string | null) => setNow({ ...now, [c.name]: x });
+              const hint = off ? (c.auto ? "자동으로 정해져요" : c.editable ? "너무 커서 여기서 고칠 수 없어요" : "여기서 고칠 수 없는 종류예요") : v === null && rowKey ? "비어 있음 (NULL)" : c.hasDefault ? "비워 두면 자동으로 들어가요" : c.nullable ? "비워 둬도 돼요" : "꼭 넣어야 해요";
+              return (
+                <div key={c.name}>
+                  <div className="mb-1.5 flex items-center gap-2 text-sm"><label htmlFor={`f-${c.name}`} className="font-mono font-bold">{c.name}</label><span className="min-w-0 flex-1 truncate text-xs text-muted">{c.type}{c.pk ? " · 기본 키" : ""}</span>
+                    {rowKey && c.nullable && !off && v !== null && <button type="button" onClick={() => set(null)} className="text-xs text-muted underline-offset-4 hover:text-white hover:underline">비우기</button>}</div>
+                  {/^bool/i.test(c.type) && !off
+                    ? <Select value={v === null ? "" : /^t/i.test(v) ? "true" : "false"} placeholder={hint} aria-label={c.name} onChange={(e) => set(e.target.value)}><option value="true">참 (true)</option><option value="false">거짓 (false)</option></Select>
+                    : /text|json|xml/i.test(c.type) || (v?.length ?? 0) > 60 || v?.includes("\n")
+                      ? <textarea id={`f-${c.name}`} rows={(v?.length ?? 0) > 60 || v?.includes("\n") ? 4 : 1} disabled={off} value={v ?? ""} placeholder={hint} spellCheck={false} onChange={(e) => set(e.target.value)} className={cx(field, "resize-y")} />
+                      : <input id={`f-${c.name}`} disabled={off} value={v ?? ""} placeholder={hint} autoComplete="off" spellCheck={false} onChange={(e) => set(e.target.value)} className={field} />}
+                </div>
+              );
+            })}
+          </div>
+          {err && <p className="mt-4 break-words rounded-2xl border border-bad/40 bg-bad/10 p-4 text-sm" role="alert">{err}</p>}
+          <div className="mt-6 flex items-center gap-2">
+            {rowKey && <button type="button" disabled={!!busy} onClick={async () => { if (await ask.confirm("이 줄을 지울까요? 되돌릴 수 없어요.")) send("del", { action: "delete", key: rowKey }, "지웠어요."); }} className="rounded-full border border-bad/50 px-5 py-2.5 text-sm font-bold text-bad transition hover:bg-bad/10 disabled:opacity-40">삭제</button>}
+            <button disabled={!!busy || missing.length > 0 || (!!rowKey && !Object.keys(changed).length)} className={cx(primary, "ml-auto")}>{busy === "save" ? "저장하는 중…" : rowKey ? "저장" : "추가"}</button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+/** Redis 키 추가 · 글자 값 수정 */
+function KeyEditor({ id, source, name, onClose, onDone }: { id: string; source: string; name: string | null; onClose: () => void; onDone: (key: string) => void }) {
+  const { busy, run } = useAction();
+  const [key, setKey] = useState(name ?? ""), [text, setText] = useState<string | null>(name ? null : ""), [err, setErr] = useState("");
+  useEffect(() => { if (!name) return; let live = true; post<{ text: string }>(id, { action: "text", source, key: name }).then((r) => { if (r.sqlError) throw new Error(r.sqlError); if (live) setText(r.text); }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : String(e)); }); return () => { live = false; }; }, [id, source, name]);
+  return (
+    <Modal open onClose={onClose} title={name ? "값 고치기" : "키 추가하기"}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void run("save", async () => { setErr(""); const r = await post(id, { action: "setKey", source, key, value: text ?? "", fresh: !name }); if (r.sqlError) { setErr(r.sqlError); return; } toast.ok(name ? "저장했어요." : "추가했어요."); onDone(key); }); }}>
+        <div><label htmlFor="k-name" className="mb-1.5 block text-sm font-bold">키 이름</label><input id="k-name" value={key} disabled={!!name} onChange={(e) => setKey(e.target.value)} placeholder="user:1" autoComplete="off" spellCheck={false} className={field} /></div>
+        {text !== null ? <div><label htmlFor="k-text" className="mb-1.5 block text-sm font-bold">값</label><textarea id="k-text" rows={5} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} className={cx(field, "resize-y")} /></div> : !err && <Loading />}
+        {err && <p className="break-words rounded-2xl border border-bad/40 bg-bad/10 p-4 text-sm" role="alert">{err}</p>}
+        <div className="flex justify-end"><button disabled={!!busy || !key || text === null} className={primary}>{busy ? "저장하는 중…" : name ? "저장" : "추가"}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
 /* ───────── Redis 데이터 ───────── */
 const left = (n: number) => (n >= 172_800 ? `${Math.round(n / 86_400)}일` : n >= 3600 ? `${Math.round(n / 3600)}시간` : n >= 60 ? `${Math.round(n / 60)}분` : `${n}초`);
 function Keys({ id, source }: { id: string; source: string }) {
   type K = { total: number; keys: { key: string; type: string; ttl: number }[]; more: boolean };
   const TYPE: Record<string, string> = { string: "글자", hash: "묶음", list: "목록", set: "집합", zset: "순위", stream: "스트림" };
   const [d, setD] = useState<K | null>(null), [find, setFind] = useState(""), [err, setErr] = useState("");
-  const [cur, setCur] = useState<string | null>(null), [grid, setGrid] = useState<Grid | null>(null);
+  const [cur, setCur] = useState<string | null>(null), [grid, setGrid] = useState<Grid | null>(null), [edit, setEdit] = useState(false);
+  const { busy, run } = useAction();
   const load = useCallback(async (q: string) => { setErr(""); try { const r = await post<K>(id, { action: "keys", source, find: q }); if (r.sqlError) throw new Error(r.sqlError); setD(r); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } }, [id, source]);
   useEffect(() => { void load(""); }, [load]);
   const open = async (k: string) => { setCur(k); setGrid(null); try { const r = await post<Grid>(id, { action: "key", source, key: k }); if (r.sqlError) throw new Error(r.sqlError); setGrid(r); } catch (e) { toast.err(e); setCur(null); } };
   if (cur) return (
     <section className={cx(card, "overflow-hidden")}>
-      <div className="flex items-center gap-3 border-b border-line px-4 py-3"><button onClick={() => setCur(null)} aria-label="목록으로" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-white">←</button><h3 className="min-w-0 flex-1 truncate font-mono font-bold">{cur}</h3></div>
+      <div className="flex items-center gap-3 border-b border-line px-4 py-3"><button onClick={() => setCur(null)} aria-label="목록으로" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-white">←</button><h3 className="min-w-0 flex-1 truncate font-mono font-bold">{cur}</h3>
+        {grid && d?.keys.find((x) => x.key === cur)?.type === "string" && <button onClick={() => setEdit(true)} className={ghost}>고치기</button>}
+        {grid && <button disabled={!!busy} onClick={async () => { if (await ask.confirm(`${cur} 을(를) 지울까요? 되돌릴 수 없어요.`)) void run("del", async () => { const r = await post(id, { action: "deleteKey", source, key: cur }); if (r.sqlError) throw new Error(r.sqlError); setCur(null); await load(find); }, "지웠어요."); }} className="rounded-full border border-bad/50 px-4 py-2 text-sm font-semibold text-bad hover:bg-bad/10 disabled:opacity-40">삭제</button>}
+        {edit && <KeyEditor id={id} source={source} name={cur} onClose={() => setEdit(false)} onDone={(k) => { setEdit(false); void open(k); }} />}
+      </div>
       {grid ? <GridView g={grid} /> : <Loading />}
     </section>
   );
@@ -217,7 +302,7 @@ function Keys({ id, source }: { id: string; source: string }) {
     <section className={cx(card, "overflow-hidden")}>
       <form className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3" onSubmit={(e) => { e.preventDefault(); void load(find); }}>
         <h3 className="mr-auto px-1 font-bold">키 {d.total.toLocaleString("ko-KR")}개</h3>
-        <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="키 이름 찾기" className="min-w-0 flex-1 rounded-full border border-white/15 bg-black/30 px-4 py-2 text-sm outline-none focus:border-accent sm:max-w-56" /><button className={ghost}>찾기</button>
+        <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="키 이름 찾기" className="min-w-0 flex-1 rounded-full border border-white/15 bg-black/30 px-4 py-2 text-sm outline-none focus:border-accent sm:max-w-56" /><button className={ghost}>찾기</button><button type="button" onClick={() => setEdit(true)} className={primary}>추가</button>
       </form>
       {d.keys.map((x) => (
         <button key={x.key} onClick={() => void open(x.key)} className="flex w-full items-center gap-3 border-b border-line/60 px-5 py-3 text-left last:border-0 hover:bg-white/[0.04]">
@@ -226,6 +311,7 @@ function Keys({ id, source }: { id: string; source: string }) {
       ))}
       {!d.keys.length && <p className="p-8 text-center text-sm text-muted">{find ? "찾는 키가 없어요." : "아직 저장된 데이터가 없어요."}</p>}
       {d.more && <p className="p-4 text-center text-xs text-muted">일부만 보여요. 이름으로 찾아 주세요.</p>}
+      {edit && <KeyEditor id={id} source={source} name={null} onClose={() => setEdit(false)} onDone={() => { setEdit(false); void load(find); }} />}
     </section>
   );
 }

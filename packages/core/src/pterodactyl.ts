@@ -12,6 +12,8 @@ export class PteroError extends Error {
 type Json = Record<string, unknown>;
 
 async function call<T>(kind: "application" | "client", method: string, path: string, body?: unknown, raw = false, asText = false): Promise<T> {
+  // 관리자 키로 부르는 주소라, 번호 자리에 ../ 를 넣어 다른 손님의 서버로 넘어가지 못하게 막는다
+  if (/[\\#\s]|\/(\.|%2e){1,2}(\/|$)/i.test(path.split("?")[0]!)) throw new PteroError(400, null, "잘못된 요청이에요.");
   const base = env("PTERO_URL").replace(/\/$/, "");
   const key = kind === "application" ? env("PTERO_APP_KEY") : env("PTERO_CLIENT_KEY");
   const res = await fetch(`${base}/api/${kind}${path}`, {

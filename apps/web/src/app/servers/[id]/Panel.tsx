@@ -336,7 +336,7 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   "bot.invite": ["discord-bot", "초대", "봇을 내 디스코드 서버에 초대해요."],
   "bot.alerts": ["servers/install", "알림", "봇이 멈췄을 때 할 일을 정해요."],
   "db.connect": ["database", "연결", "봇이나 프로그램을 이 데이터베이스에 연결해요."],
-  "db.data": ["domains/bucket", "저장된 데이터", "안에 들어 있는 내용을 살펴봐요."],
+  "db.data": ["domains/bucket", "저장된 데이터", "데이터를 보고 고칠 수 있어요."],
   "db.sql": ["ai/anywhere", "직접 실행", "명령을 적어서 바로 실행해요."],
   deploy: ["ai/anywhere", "배포", "GitHub 저장소의 코드를 서버에 올려요."],
   plugins: ["variant/modpack", "플러그인", "추천 플러그인을 고르거나 직접 찾아서 설치해요."],

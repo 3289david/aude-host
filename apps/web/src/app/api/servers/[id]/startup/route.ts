@@ -2,7 +2,11 @@ import { z } from "zod";
 import { pteroClient, ptero } from "@aude/core/pterodactyl";
 import { logActivity } from "@aude/core/activity";
 import { db, t, eq } from "@aude/db";
-import { route, requireServer, body, bad } from "@/lib/http";
+import { can } from "@aude/core/permissions";
+import { route, requireServer, body, bad, forbidden } from "@/lib/http";
+
+/** 데이터베이스는 시작 변수에 비밀번호가 있어서 접속 정보를 볼 수 있는 사람만 */
+const dbOnly = (a: Awaited<ReturnType<typeof requireServer>>) => { if (a.server.category === "DATABASE" && !can(a.role, "settings")) throw forbidden(); };
 
 /** 마인크래프트 서버에서 고를 수 있는 기본 Java 이미지 (템플릿에 없어도 허용) */
 const JAVA_IMAGES: Record<string, string> = {
@@ -22,6 +26,7 @@ const NOT_RUST = /^(MAIN_FILE|NODE_|UNNODE_|PY_|REQUIREMENTS|JARFILE|USER_UPLOAD
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   const a = await requireServer(id, "startup");
+  dbOnly(a);
   if (a.server.backend !== "PTERODACTYL") throw bad("VPS 는 시작 설정이 없어요.");
   const [st, rust] = await Promise.all([pteroClient.startup(a.server.pteroIdentifier!), rustImages(a.server.eggId)]);
   const image = await ptero.getServer(a.server.pteroServerId!).then((s) => s.container.image).catch(() => null);
@@ -31,6 +36,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
 
 export const PUT = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "startup");
+  dbOnly(a);
   if (a.server.backend !== "PTERODACTYL") throw bad("지원하지 않는 서버예요.");
   const b = await body(req, z.object({ variables: z.record(z.string().max(2000)).optional(), dockerImage: z.string().optional() }));
   const ident = a.server.pteroIdentifier!;

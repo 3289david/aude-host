@@ -21,7 +21,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "settings");
   const ident = a.server.pteroIdentifier;
   if (a.server.backend !== "PTERODACTYL" || !ident) throw bad("이 서버에서는 데이터베이스를 만들 수 없어요.");
-  const b = await body(req, z.object({ action: z.enum(["create", "rotate", "delete"]), name: z.string().regex(/^[a-zA-Z0-9_]{1,32}$/).optional(), dbId: z.string().optional() }));
+  const b = await body(req, z.object({ action: z.enum(["create", "rotate", "delete"]), name: z.string().regex(/^[a-zA-Z0-9_]{1,32}$/).optional(), dbId: z.string().regex(/^[\w-]{1,64}$/).optional() }));
   if (b.action === "create") {
     if (!b.name) throw bad("이름을 넣어 주세요. (영문 · 숫자 · _)");
     const d = await pteroClient.createDatabase(ident, b.name);

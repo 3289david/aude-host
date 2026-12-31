@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { ops } from "@aude/core/serverOps";
 import { logActivity } from "@aude/core/activity";
-import { route, requireServer, body } from "@/lib/http";
+import { route, requireServer, body, guardSecretFile } from "@/lib/http";
 
 export const GET = route<{ id: string }>(async (req, { id }) => {
   const a = await requireServer(id, "files.read");
   const file = req.nextUrl.searchParams.get("file") ?? "";
+  guardSecretFile(a, file);
   return { content: await ops.files.read(a.server, file) };
 });
 

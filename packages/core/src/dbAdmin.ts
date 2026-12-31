@@ -63,9 +63,11 @@ export async function prepareMysql(s: ServerRow, actorId: string) {
   for (const q of [`CREATE DATABASE IF NOT EXISTS \`${database}\`;`, `CREATE USER IF NOT EXISTS '${user}'@'%' IDENTIFIED BY '${pass}';`, `ALTER USER '${user}'@'%' IDENTIFIED BY '${pass}';`, `GRANT ALL PRIVILEGES ON *.* TO '${user}'@'%' WITH GRANT OPTION;`, "FLUSH PRIVILEGES;"]) await ops.command(s, q);
   await new Promise((r) => setTimeout(r, 1500));
   const ep = await serverEndpoint(s);
-  try { await runSql({ kind: "mysql", host: ep.ip, port: ep.port, user, password: pass, database }, "select 1"); }
+  // 콘솔에 친 글자는 콘솔을 보는 사람에게도 보인다. 연결한 뒤 보이지 않는 곳에서 비밀번호를 한 번 더 바꾼다
+  const secret = newPass();
+  try { await runSql({ kind: "mysql", host: ep.ip, port: ep.port, user, password: pass, database }, `ALTER USER '${user}'@'%' IDENTIFIED BY '${secret}'`); }
   catch { throw new Error("계정을 만들었지만 연결되지 않았어요. 서버가 완전히 켜진 뒤 다시 눌러 주세요."); }
-  await save(s, { user, database, pass: encrypt(pass) });
+  await save(s, { user, database, pass: encrypt(secret) });
   await logActivity({ serverId: s.id, userId: actorId, action: "database.access_created" });
 }
 async function save(s: ServerRow, dbAccess: { user: string; database: string; pass: string }) {

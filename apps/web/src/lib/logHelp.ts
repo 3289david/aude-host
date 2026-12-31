@@ -172,7 +172,7 @@ const EVENTS: [RegExp, (m: RegExpMatchArray) => Event][] = [
 export const plain = (line: string) => line.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r/g, "");
 
 export function findIssue(line: string): Issue | null {
-  const l = plain(line);
+  const l = plain(line.slice(0, 4000));
   for (const [re, make] of ISSUES) { const m = l.match(re); if (m) return { ...make(m), line: l.trim().slice(0, 300) }; }
   return null;
 }
@@ -184,7 +184,7 @@ export type Trouble = Issue & { place: { file: string; line: number } | null };
 
 /** 마지막으로 켠 뒤의 로그에서 오류를 모은다. 새 것이 위로, 같은 오류는 한 번만 */
 export function findTroubles(all: string[]): Trouble[] {
-  const lines = all.map(plain);
+  const lines = all.map((l) => plain(l.slice(0, 4000)));
   const starts = [0, ...lines.flatMap((l, i) => (/Server marked as starting/i.test(l) ? [i] : []))];
   // 다시 켜자마자 또 멈췄거나 아직 아무 말이 없으면 바로 앞에 켰을 때의 오류를 보여 준다
   for (const [n, from] of [...starts.entries()].reverse().slice(0, 3)) {

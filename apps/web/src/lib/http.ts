@@ -114,6 +114,12 @@ export async function requireServer(serverId: string, perm: Permission, user?: S
   return { ...access, user: u };
 }
 
+/** .env 에는 봇 토큰 같은 비밀 값이 있어서, 파일을 고칠 수 있는 사람만 연다 */
+export function guardSecretFile(a: ServerAccess, file: string) {
+  const name = file.split(/[\\/]/).filter((x) => x && x !== ".").pop() ?? "";
+  if (/^\.env/i.test(name.trim()) && !can(a.role, "files.write")) throw forbidden("비밀 값이 든 파일이라 볼 수 없어요.");
+}
+
 /** DB 기반 고정 윈도우 레이트리밋 */
 export async function rateLimit(key: string, limit: number, windowSec: number) {
   const resetAt = new Date(Date.now() + windowSec * 1000);
