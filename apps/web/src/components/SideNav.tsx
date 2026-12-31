@@ -42,14 +42,14 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 }
 
 /** dash 메뉴: 데스크탑은 왼쪽 세로, 모바일은 위쪽 가로 (넘겨 보기) */
-export function SideNav({ items, discord }: { items: SideItem[]; discord?: string }) {
+export function SideNav({ items, discord, spaces }: { items: SideItem[]; discord?: string; /** 휴대폰 메뉴 끝에 넣을 워크스페이스 고르기 주소 (PC 는 위쪽 줄에 있다) */ spaces?: string }) {
   const path = usePathname(), tab = useSearchParams().get("tab");
   // "?tab=dns" 처럼 한 화면의 칸을 여는 메뉴는 주소의 tab 으로 켠다
   const on = (x: SideItem) => x.href.includes("?tab=") ? x.href === `${path}?tab=${tab}` : x.tabs ? path === x.href && !tab : path === x.href || (!x.exact && ![x.not ?? []].flat().some((n) => path.startsWith(n)) && path.startsWith(`${x.href}/`));
   const nav = useRef<HTMLElement>(null), dense = items.some((x) => x.group);
   useEffect(() => { const n = nav.current, a = n?.querySelector<HTMLElement>("[aria-current]"); if (n && a && n.scrollWidth > n.clientWidth) n.scrollTo({ left: a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2, behavior: "smooth" }); }, [path, tab]);
   return (
-    <nav ref={nav} aria-label="메뉴" className="relative -mx-1 flex gap-1 overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
+    <nav ref={nav} aria-label="메뉴" className="relative -mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto whitespace-nowrap px-1 [scrollbar-width:none] md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
       {items.map((x) => {
         const active = on(x);
         return (
@@ -62,6 +62,7 @@ export function SideNav({ items, discord }: { items: SideItem[]; discord?: strin
           </Link></Fragment>
         );
       })}
+      {spaces && <a href={spaces} className="flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold text-muted transition hover:text-white md:hidden"><Icon name="team" className="h-4 w-4 shrink-0" />워크스페이스</a>}
       {discord && (
         <a href={discord} target="_blank" rel="noopener noreferrer"
           className="flex shrink-0 items-center gap-2 rounded-full bg-[#5865F2]/15 px-3.5 py-2 text-[13px] font-semibold text-[#aab2ff] transition hover:bg-[#5865F2] hover:text-white md:mt-4 md:gap-3 md:rounded-xl md:py-3 md:text-[15px]">

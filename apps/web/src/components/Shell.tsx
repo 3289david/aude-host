@@ -106,7 +106,8 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
     return (
       <div className={`relative flex min-h-screen flex-col ${dark ? "theme-dark" : ""}`}>
         {ann.map((a) => <div key={a.id} className={a.level === "danger" ? "bg-bad px-4 py-2 text-center text-sm text-white" : a.level === "warning" ? "bg-warn px-4 py-2 text-center text-sm text-white" : "bg-brand px-4 py-2 text-center text-sm text-white"}>{a.message}</div>)}
-        <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
+        {/* 휴대폰에서는 이 줄을 빼고 메뉴 줄만 둔다 (메뉴가 없는 워크스페이스 고르기 화면만 남긴다) */}
+        <header className={`sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur ${root ? "" : "max-md:hidden"}`}>
           <div className="flex h-14 items-center gap-2 px-4 sm:gap-4 sm:px-5">
             <SiteSwitcher items={sites} here={id} tag={here.tag} home={here.home} top={appUrl("/workspaces")} space={space} {...(ws && !root ? { ws: ws.now, list: ws.list } : {})} />
             <div className="ml-auto flex items-center gap-3">
@@ -118,8 +119,9 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
         </header>
         {!user.emailVerifiedAt && <div className="border-b border-line bg-panel2 px-4 py-2 text-center text-sm text-warn">이메일 인증이 필요해요. <a href={where.split ? accountsUrl("/account") : "/account"} className="underline">다시 보내기</a></div>}
         <div className="flex flex-1 flex-col md:flex-row">
-          {!root && <aside className="sticky top-14 z-30 border-b border-line bg-bg/90 px-3 py-2 backdrop-blur md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r md:bg-transparent md:px-3 md:py-5 lg:w-64 lg:px-4">
-            <SideNav items={nav ?? menu} discord={id === "servers" ? DISCORD_URL : undefined} />
+          {!root && <aside className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-bg/90 px-3 py-2 backdrop-blur md:top-14 md:block md:h-[calc(100vh-3.5rem)] md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r md:bg-transparent md:px-3 md:py-5 lg:w-64 lg:px-4">
+            <SideNav items={nav ?? menu} discord={id === "servers" ? DISCORD_URL : undefined} spaces={inside ? appUrl("/workspaces") : undefined} />
+            <a href={where.split ? accountsUrl("/account") : "/account"} aria-label="내 계정" className="shrink-0 md:hidden"><Avatar name={user.name} src={user.avatar} size={30} /></a>
             <SideAccount name={user.name} avatar={user.avatar} accountHref={where.split ? accountsUrl("/account") : "/account"} logoutHref={id === "servers" ? where.home : here.landing()} />
           </aside>}
           <div className="min-w-0 flex-1">
