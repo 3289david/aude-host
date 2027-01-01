@@ -5,6 +5,7 @@ import {
 } from "discord.js";
 import { db, t, asc, inArray } from "@aude/db";
 import { chat, llmReady } from "@aude/core/llm";
+import { launchFact } from "@aude/core/launch";
 import { SUPPORT_SYSTEM } from "@aude/core/supportChat";
 import { advise } from "@aude/core/advisor";
 import { docsUrl } from "@aude/core/env";
@@ -40,7 +41,7 @@ export async function answer(question: string): Promise<V2> {
   const docs = guidesFor(question);
   const buttons = [...docs.map((d) => linkBtn(d.title.slice(0, 40), docsUrl(`/${d.slug}`))), btn("ticket:open", "문의 열기")];
   if (!llmReady()) return card({ title: "물어보기", body: "지금은 답을 만들 수 없어요. 가이드를 보거나 문의를 열어 주세요.", buttons, tone: "warn" });
-  const r = await chat({ messages: [{ role: "system", content: SYSTEM }, { role: "user", content: question.slice(0, 1500) }], maxTokens: 600, temperature: 0.3 }).catch(() => null);
+  const r = await chat({ messages: [{ role: "system", content: SYSTEM + (await launchFact()) }, { role: "user", content: question.slice(0, 1500) }], maxTokens: 600, temperature: 0.3 }).catch(() => null);
   return card({ title: "오드 도우미", body: (r?.text.trim() || "지금은 답하지 못했어요. 잠시 뒤 다시 물어봐 주세요.").replace(/\[\[상담원\]\]/g, "").slice(0, 3500), thumb: voxel("sites"), buttons, footer: "틀릴 수 있어요. 중요한 일은 문의로 확인해 주세요" });
 }
 
@@ -141,16 +142,16 @@ export async function guideCard(): Promise<V2> {
   const ask = await cfg("askChannelId");
   return card({
     title: "Audest 안내",
-    body: "마크 · 봇 · 웹사이트 서버를 몇 초 만에 만들 수 있어요. 무료 서버로 먼저 시작해 보세요.",
+    body: "마크 · 봇 · 웹사이트 서버를 쉽게 쓰는 호스팅이에요.",
     gallery: [voxel("minecraft"), voxel("discord-bot"), voxel("sites")],
     items: [
-      { text: "### 시작하기\n1. 웹에서 가입하고 무료 서버를 만들어요.\n2. 계정을 연동하면 여기서 서버를 켜고 끌 수 있어요." },
+      { text: "### 시작하기\n1. 웹에서 가입해요.\n2. 계정을 연동하면 여기서 서버를 켜고 끌 수 있어요." },
       { text: `### 궁금하면\n${ask ? `<#${ask}> 에 그냥 물어보면 바로 답해 줘요.` : "`/물어보기` 로 물어보면 바로 답해 줘요."}\n\`/상담\` 어떤 서버가 맞는지 골라 줘요\n\`/가이드\` 사용 가이드를 찾아 줘요` },
       { text: "### 말로 다 하기\n봇에게 DM 하거나 `/ai` 로 말하면 서버 사기 · 결제 · 연장 · 도메인 · 설정을 AI 가 다 해 줘요.\n-# 명령으로 하려면 `/도움말`" },
       ...(rules ? [{ text: `### 규칙\n${rules.slice(0, 900)}` }] : []),
       ...(links.length ? [{ text: `### 링크\n${links.slice(0, 6).map((l) => `[${l.label}](${l.url})`).join(" · ")}` }] : []),
     ],
-    buttons: [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("계정 연동", "/api/auth/discord?next=/account"), linkBtn("사용 가이드", docsUrl("/")), btn("ticket:open", "문의 열기", ButtonStyle.Primary)],
+    buttons: [linkBtn("가입하기", "/trial"), linkBtn("계정 연동", "/api/auth/discord?next=/account"), linkBtn("사용 가이드", docsUrl("/")), btn("ticket:open", "문의 열기", ButtonStyle.Primary)],
   });
 }
 

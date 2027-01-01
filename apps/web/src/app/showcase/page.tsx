@@ -1,3 +1,4 @@
+import { StartText } from "@/components/StartText";
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import { listShowcase } from "@aude/core/showcase";
@@ -33,7 +34,7 @@ export default async function Page() {
           <h2 className="text-2xl font-extrabold md:text-3xl">{list.length ? "내 서버도 올려 보세요" : "첫 번째 서버를 기다리고 있어요"}</h2>
           <p className="mt-2 text-muted">서버 설정의 '홍보 · 상태 페이지'에서 켜면 바로 올라가요.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link href="/register" className="rounded-full bg-white px-6 py-3 font-bold text-[#05060a]">무료 서버 받기</Link>
+            <Link href="/register" className="rounded-full bg-white px-6 py-3 font-bold text-[#05060a]"><StartText>무료 서버 받기</StartText></Link>
             <Link href="/servers" className="rounded-full border border-line px-6 py-3 font-bold hover:border-accent">내 서버 올리기</Link>
           </div>
         </div>

@@ -1,12 +1,13 @@
 // 이벤트: 결제 때 자동으로 붙는 할인 + 한 번씩 받는 쿠폰
 // - 크리스마스 특가: 12월 1일 ~ 25일(한국 시간) 유료 서버 주문 10%
 // - 첫 유료 서버 50%: 휴대폰 인증한 사람의 첫 유료 서버 구매 (같은 번호로는 한 번)
-// - 체험 기간 혜택: 가입하고 사는 30일 5,000원 이하 서버는 첫 유료 서버가 한 달 무료 (2027년 1월 31일까지, 휴대폰 번호마다 한 번)
+// - 체험 기간 혜택: 서버를 열기 전에 가입한 사람은 30일 6,000원 이하 첫 유료 서버가 한 달 무료 (휴대폰 번호마다 한 번, launch.ts)
 // - 후기 쓰기(승인되면) 20% · 서버 자랑하기 10% · 디스코드 참여 10% 쿠폰: 사람마다 한 번
 // 할인은 겹치지 않고 가장 큰 것 하나만 쓴다 (이벤트 할인 · 내 쿠폰 · 입력한 쿠폰 중).
 // 쿠폰은 서버 하나에 한 번만 쓸 수 있다 (새로 살 때든 연장 · 업그레이드 때든 한 번).
 import { randomBytes } from "node:crypto";
 import { db, t, eq, and, inArray, isNull, gt, or, desc, ne, sql } from "@aude/db";
+import { OPEN_MAX_KRW, joinedEarly, launchState } from "./launch";
 import type { OrderType } from "./billing";
 
 /** 유료 서버 주문 (포인트 충전 등은 이벤트 대상이 아니다) */
@@ -15,11 +16,8 @@ const NEW_SERVER_TYPES: OrderType[] = ["NEW_SERVER", "POOL"];
 
 export const XMAS_PERCENT = 10;
 export const FIRST_SERVER_PERCENT = 50;
-/** 체험 기간 첫 서버 무료: 이 가격 이하만, 이때까지만 */
-export const OPEN_MAX_KRW = 5000;
-const OPEN_END = new Date("2027-02-01T00:00:00+09:00"), OPEN_KIND = "open-first";
+const OPEN_KIND = "open-first";
 export const OPEN_LABEL = "체험 기간 1개월 무료";
-export const openUntil = (now = new Date()): Date | null => (now < OPEN_END ? OPEN_END : null);
 export type RewardKind = "review" | "showcase" | "discord";
 export const REWARDS: Record<RewardKind, { percent: number; days: number; title: string }> = {
   review: { percent: 20, days: 90, title: "후기 쓰기" },
@@ -106,7 +104,7 @@ export async function bestDiscount(userId: string, type: OrderType, amount: numb
   if (amount > 0 && SERVER_ORDER_TYPES.includes(type)) {
     if (xmasUntil()) options.push({ krw: Math.floor((amount * XMAS_PERCENT) / 100), label: `크리스마스 특가 ${XMAS_PERCENT}%`, couponId: null });
     if (NEW_SERVER_TYPES.includes(type) && (await firstServerEligible(userId)) === "ok") {
-      if (openUntil() && amount <= OPEN_MAX_KRW) options.push({ krw: amount, label: OPEN_LABEL, couponId: null });
+      if (amount <= OPEN_MAX_KRW && (await joinedEarly(userId))) options.push({ krw: amount, label: OPEN_LABEL, couponId: null });
       options.push({ krw: Math.floor((amount * FIRST_SERVER_PERCENT) / 100), label: `${FIRST_SERVER_LABEL} ${FIRST_SERVER_PERCENT}%`, couponId: null });
     }
     // 내 쿠폰 (친구 초대 · 이벤트로 받은 것): 아직 안 쓰고 안 끝났고 이 주문에 쓸 수 있는 것
@@ -158,18 +156,20 @@ export async function rewardReview(reviewId: string) {
 
 /** 이벤트 페이지: 진행 중인 이벤트와 내 상태 */
 export async function myEvents(userId: string) {
-  const [rewards, first, me, coupons] = await Promise.all([
+  const [rewards, first, me, coupons, launch, early] = await Promise.all([
     db.select({ kind: t.eventRewards.kind }).from(t.eventRewards).where(eq(t.eventRewards.userId, userId)),
     firstServerEligible(userId),
     db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { discordId: true } }),
     db.select({ code: t.coupons.code, percentOff: t.coupons.percentOff, expiresAt: t.coupons.expiresAt, usedCount: t.coupons.usedCount })
       .from(t.coupons).where(and(eq(t.coupons.ownerUserId, userId), ne(t.coupons.code, ""))).orderBy(desc(t.coupons.createdAt)).limit(30),
+    launchState(), joinedEarly(userId),
   ]);
   const got = new Set(rewards.map((r) => r.kind));
   const xmas = xmasUntil();
   return {
     xmas: xmas ? { percent: XMAS_PERCENT, until: xmas.toISOString() } : null,
-    open: openUntil() ? { maxKrw: OPEN_MAX_KRW, until: openUntil()!.toISOString(), state: first } : null,
+    /** 체험 기간 혜택. launched: 서버를 열어서 지금 쓸 수 있는지 */
+    open: early ? { maxKrw: OPEN_MAX_KRW, launched: launch.open, state: first } : null,
     firstServer: { percent: FIRST_SERVER_PERCENT, state: first },
     rewards: (Object.keys(REWARDS) as RewardKind[]).map((k) => ({ kind: k, ...REWARDS[k], done: got.has(k) })),
     discordLinked: !!me?.discordId,

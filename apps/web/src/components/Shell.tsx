@@ -153,7 +153,7 @@ export async function Shell({ children, plain, wide, bare, nav, root, space, dar
                   <a href={id === "docs" ? SITES[from].url(SITES[from].home) : own ? here.url(here.home) : `${where.app}/dashboard`} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">{id === "docs" ? `${SITES[from].tag} 화면으로` : id === "domains" ? "내 도메인" : "대시보드"}</a>
                 ) : (<>
                   <a href={login("login")} className="whitespace-nowrap rounded-full px-3 py-2 font-semibold text-muted hover:text-white sm:px-4">{L("nav.login")}</a>
-                  <a href={login("register")} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">무료로 시작</a>
+                  <a href={login("register")} className="whitespace-nowrap rounded-full bg-white px-4 py-2 font-semibold text-[#05060a] hover:bg-white/90 sm:px-5">가입하기</a>
                 </>)}
                 <MobileMenu items={[...pubNav, { href: DISCORD_URL, label: "디스코드" }]} />
               </div>

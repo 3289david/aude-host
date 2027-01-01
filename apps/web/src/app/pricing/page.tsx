@@ -1,3 +1,4 @@
+import { launchState } from "@aude/core/launch";
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import { ServerPlans } from "@/components/PlanCards";
@@ -7,7 +8,7 @@ export const metadata = { title: "요금제", description: "무료 서버부터 
 
 const GREEN = "#6ee7a0";
 
-export default function Pricing() {
+export default async function Pricing() {
   return (
     <Shell bare dark stars>
       <div className="mx-auto max-w-7xl px-5 py-16">
@@ -18,7 +19,7 @@ export default function Pricing() {
         {/* 서버 (가장 크게) */}
         <section className="mt-16">
           <h2 className="fp-h font-extrabold tracking-tight">서버</h2>
-          <div className="mt-8"><ServerPlans /></div>
+          <div className="mt-8"><ServerPlans early={!(await launchState()).open} /></div>
         </section>
 
         {/* Shield */}

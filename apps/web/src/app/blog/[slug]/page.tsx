@@ -1,3 +1,4 @@
+import { StartText } from "@/components/StartText";
 import Link from "next/link";
 import { ShareButtons } from "@/components/ShareButtons";
 import { notFound } from "next/navigation";
@@ -48,9 +49,9 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         {/* 끝: 시작하기 */}
         <div className="relative mt-16 overflow-hidden rounded-[2rem] border border-accent/30 bg-[radial-gradient(70%_120%_at_0%_0%,rgba(139,107,255,.35),transparent)] p-8 md:p-10">
           <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">지금 바로 시작해 보세요.</h2>
-          <p className="mt-2 text-muted">마크 서버나 작은 서버 2개를 무료로 만들 수 있어요.</p>
+          <p className="mt-2 text-muted"><StartText early="서버는 아직 준비 중이에요. 지금 가입하면 서버가 열린 뒤 1개월 무료로 쓸 수 있어요.">마크 서버나 작은 서버 2개를 무료로 만들 수 있어요.</StartText></p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/order?mode=free" className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px">무료로 만들기</Link>
+            <Link href="/order?mode=free" className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a] transition hover:-translate-y-px"><StartText>무료로 만들기</StartText></Link>
             <Link href="/order" className="rounded-full border border-white/20 px-6 py-3 text-sm font-bold transition hover:border-white/50">사양 보기</Link>
           </div>
         </div>

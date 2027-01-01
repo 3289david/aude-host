@@ -6,6 +6,7 @@ import { tiersFor } from "./tiers";
 import { notify } from "./discord";
 import { sha256 } from "./security";
 
+import { launchFact } from "./launch";
 type Turn = { role: "user" | "assistant"; content: string };
 type Talk = { turns: Turn[]; at: number; hourAt: number; count: number; smsAt: number };
 const TTL = 30 * 60_000, HOUR = 3600_000, PER_HOUR = 30, TOTAL_PER_HOUR = 600;
@@ -69,7 +70,7 @@ async function answer(channel: "call" | "sms", from: string, said: string, callI
   t.count++; mem.total++;
   const q = maskDigits(said.trim()).slice(0, 400);
   try {
-    const r = await chat({ messages: [{ role: "system", content: system(channel === "call") }, ...t.turns.slice(-10), { role: "user", content: q }], maxTokens: 400, temperature: 0.3, signal: AbortSignal.timeout(12_000) });
+    const r = await chat({ messages: [{ role: "system", content: system(channel === "call") + `\n지금 상황:${await launchFact()}` }, ...t.turns.slice(-10), { role: "user", content: q }], maxTokens: 400, temperature: 0.3, signal: AbortSignal.timeout(12_000) });
     const hand = r.text.includes(MARK);
     const text = r.text.replaceAll(MARK, "").replace(/[*#`_>]/g, "").replace(/\s+/g, " ").trim().slice(0, channel === "call" ? 300 : 400);
     if (!text) return { ok: false, text: "" };

@@ -3,6 +3,7 @@
 import { db, t, eq, and, ne, asc, desc, isNotNull } from "@aude/db";
 import { llmReady, streamChat, type LlmMessage } from "./llm";
 import { notify } from "./discord";
+import { launchFact, launchState } from "./launch";
 
 export type ChatRole = "user" | "ai" | "staff";
 export type ChatMessage = { id: string; role: ChatRole; body: string; author: string; createdAt: Date };
@@ -95,7 +96,7 @@ const FAQ: [RegExp, string][] = [
   [/안\s*켜|안\s*돼|꺼져|오류|에러|멈|접속.*안/, "서버 관리 화면의 콘솔에서 마지막 오류 메시지를 먼저 확인해 보세요. 메모리가 부족하면 '내 서버'에서 업그레이드할 수 있어요. 그래도 안 되면 '사람과 이야기하기'를 눌러 주세요."],
 ];
 const FAQ_MISS = "그 부분은 제가 정확히 답하기 어려워요. 위의 '사람과 이야기하기'를 누르시면 담당자가 이 채팅창에서 이어서 도와드려요.";
-const faqAnswer = (q: string) => FAQ.find(([re]) => re.test(q))?.[1] ?? FAQ_MISS;
+const faqAnswer = async (q: string) => /무료|주문|만들|사양|요금|가격/.test(q) && !(await launchState()).open ? "지금은 체험 기간이라 가입만 할 수 있고, 서버는 아직 만들 수 없어요. 지금 가입해 두면 서버가 열린 뒤 첫 유료 서버(6,000원 이하)를 1개월 무료로 쓸 수 있어요." : FAQ.find(([re]) => re.test(q))?.[1] ?? FAQ_MISS;
 
 /**
  * AI 답변 생성 (스트리밍). 최근 대화 20개 + 이 사람의 계정 정보를 문맥으로.
@@ -103,9 +104,9 @@ const faqAnswer = (q: string) => FAQ.find(([re]) => re.test(q))?.[1] ?? FAQ_MISS
  */
 async function aiReply(userId: string, history: ChatMessage[], onDelta?: (s: string) => void): Promise<{ text: string; handoff: boolean }> {
   const lastUser = [...history].reverse().find((m) => m.role === "user")?.body ?? "";
-  if (!llmReady()) { const text = faqAnswer(lastUser); onDelta?.(text); return { text, handoff: false }; }
+  if (!llmReady()) { const text = await faqAnswer(lastUser); onDelta?.(text); return { text, handoff: false }; }
 
-  const messages: LlmMessage[] = [{ role: "system", content: `${SUPPORT_SYSTEM}\n\n이 고객의 지금 계정 상태 (질문과 관련 있을 때만 활용):\n${await accountContext(userId)}` }];
+  const messages: LlmMessage[] = [{ role: "system", content: `${SUPPORT_SYSTEM}${await launchFact()}\n\n이 고객의 지금 계정 상태 (질문과 관련 있을 때만 활용):\n${await accountContext(userId)}` }];
   for (const m of history.slice(-20)) {
     const role = m.role === "user" ? "user" : "assistant";
     const content = m.role === "staff" ? `[상담원] ${m.body}` : m.body;
@@ -128,7 +129,7 @@ async function aiReply(userId: string, history: ChatMessage[], onDelta?: (s: str
     return { text, handoff: full.includes(HANDOFF) };
   } catch (e) {
     console.error("[support-ai]", e);
-    const text = sent > 0 ? full.replace(HANDOFF, "").trim() : faqAnswer(lastUser);
+    const text = sent > 0 ? full.replace(HANDOFF, "").trim() : await faqAnswer(lastUser);
     if (sent === 0) onDelta?.(text);
     return { text, handoff: false };
   }

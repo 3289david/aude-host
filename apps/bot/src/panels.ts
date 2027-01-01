@@ -60,7 +60,7 @@ export async function statsPanel(client: Client) {
     title: "Audest 지금",
     gallery: [voxel("minecraft"), voxel("discord-bot"), voxel("database")],
     body: `👥 회원 **${users.toLocaleString()}**명\n🧱 만든 서버 **${servers.toLocaleString()}**개\n🟢 돌아가는 서버 **${(a?.n ?? 0).toLocaleString()}**개`,
-    buttons: [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("요금제", "/order")],
+    buttons: [linkBtn("가입하기", "/trial"), linkBtn("요금제", "/order")],
     footer: `${now()} 갱신`,
   }));
   for (const [kind, val, label] of [["users", users, "회원"], ["servers", servers, "서버"]] as const) {

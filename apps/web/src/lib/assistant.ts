@@ -1,5 +1,6 @@
 // 대시보드 AI 채팅: "마크 서버 켜 줘", "play.내도메인 을 서버에 이어 줘" 처럼 말하면 AI 가 도구로 바로 해 준다.
 // 보는 일(목록 · 상태 · 로그 · DNS · 요금제 보기)은 바로 하고, 바꾸는 일(전원 · 콘솔 · 백업 · DNS · 서버 만들기 · 결제)은 사용자에게 예 · 아니오를 받고 한다.
+import { launchFact } from "@aude/core/launch";
 import { chat, llmReady, type OrMessage, type OrTool } from "@aude/core/llm";
 import { assertAiQuota, recordAiUse } from "@aude/core/ai";
 import { TOOLS, CONFIRM_TOOLS as SERVER_CONFIRM, callTool as callServerTool, type Actor } from "@/lib/mcp";
@@ -68,7 +69,7 @@ export async function assistantTurn(user: User, actor: Actor, input: { messages:
   const servers = sIds.size ? (await serversOf(user.id)).filter((x) => sIds.has(x.id)) : [];
   const domains = dIds.size ? (await listZones(user)).filter((z) => dIds.has(z.id)).map((z) => ({ id: z.id, name: z.name })) : [];
   const server = servers[0] ?? null;
-  const msgs: OrMessage[] = [{ role: "system", content: system({ servers, domains }) }, ...input.messages.slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }) as OrMessage)];
+  const msgs: OrMessage[] = [{ role: "system", content: system({ servers, domains }) + (await launchFact()) }, ...input.messages.slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }) as OrMessage)];
   const used: string[] = [];
   let units = 0;
   try {
@@ -123,7 +124,7 @@ export async function startIdeas(user: User, space: string | null): Promise<Idea
     messages: [
       { role: "system", content: `Audest 호스팅 사용자의 홈 채팅창에 띄울 첫 제안 3개를 골라. 사용자가 누르면 그대로 AI 에게 보내는 짧은 말(18자 안팎, 해요체 말고 "~해 줘" · "~어때?")이야.
 지금 상황에서 가장 쓸모 있는 것부터: 곧 끝나는 서버 연장, 꺼진 서버 켜기, 연결 전 도메인 마무리, 도메인을 서버에 잇기, 서버가 없으면 무료 서버 만들기 같은 것.
-JSON 하나만: {"ideas":[{"text":"...","servers":["서버 id"],"domains":["도메인 id"]}]}. 관련 서버 · 도메인 id 만 넣고, 없으면 빈 배열.` },
+JSON 하나만: {"ideas":[{"text":"...","servers":["서버 id"],"domains":["도메인 id"]}]}. 관련 서버 · 도메인 id 만 넣고, 없으면 빈 배열.${await launchFact()}` },
       { role: "user", content: facts },
     ], json: true, maxTokens: 300, temperature: 0.4,
   }).catch(() => null);

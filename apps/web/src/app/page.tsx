@@ -1,4 +1,4 @@
-import { openUntil, OPEN_MAX_KRW } from "@aude/core/events";
+import { launchState, OPEN_MAX_KRW } from "@aude/core/launch";
 import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -45,7 +45,10 @@ export default async function Home() {
   const cases = featured.length ? featured : await publicReviews({ limit: 3 }).catch(() => []);
   const reviewCount = (await reviewStats().catch(() => ({ count: 0 }))).count;
   const live = await publicSiteStats().catch(() => null);
-  const free = "/order?mode=free&line=MINECRAFT";
+  // 체험 기간에는 가입만 받는다: 서버 만들기 버튼 대신 가입 · 안내로
+  const early = !(await launchState()).open;
+  const free = early ? (user ? "/trial" : "/register?next=/trial") : "/order?mode=free&line=MINECRAFT";
+  const cta = early ? (user ? "체험 기간 안내" : "미리 가입하기") : null;
   return (
     <Shell bare dark stars>
       <FullPage labels={PAGES}>
@@ -53,14 +56,14 @@ export default async function Home() {
       <section className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
         <div className="earth-wrap"><div className="earth" /><div className="sunrise" /></div>
         <div className="relative mx-auto max-w-7xl px-5 pb-[26vh] pt-12 text-center md:pt-20">
-          {openUntil() && <Link href="/trial" className="fade-up mb-6 inline-block break-keep rounded-full border border-accent/60 bg-accent/20 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent/35 md:text-base"><b>{user ? "체험 기간이라 첫 유료 서버가 1개월 무료예요." : "체험 기간에 미리 가입하면 1개월 무료예요."}</b> <span className="text-white/75 max-sm:block">첫 유료 서버 {OPEN_MAX_KRW.toLocaleString()}원 이하, 1월 31일까지</span></Link>}
+          {early && <Link href="/trial" className="fade-up mb-6 inline-block break-keep rounded-full border border-accent/60 bg-accent/20 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent/35 md:text-base"><b>{user ? "서버가 열리면 1개월 무료로 쓸 수 있어요." : "지금 가입하면 1개월 무료예요."}</b> <span className="text-white/75 max-sm:block">첫 유료 서버 {OPEN_MAX_KRW.toLocaleString()}원 이하까지예요</span></Link>}
           <h1 className="fade-up fp-h-xl font-extrabold tracking-tight">
             <span className="text-grad block">누구나 가능한</span>
             <span className="mt-1 block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>
           </h1>
-          <p className="fade-up mx-auto mt-6 fp-lead text-white/75">무료로 시작할 수 있고, 만든 서버는 24시간 켜져 있어요.</p>
+          <p className="fade-up mx-auto mt-6 fp-lead text-white/75">{early ? "지금은 가입만 받고 있어요. 서버가 열리면 24시간 켜 둘 수 있어요." : "무료로 시작할 수 있고, 만든 서버는 24시간 켜져 있어요."}</p>
           <div className="fade-up mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
+            <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">{cta ?? "무료 서버 받기"}</Link>
             <Link href={user ? "/dashboard" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "대시보드" : "요금제 보기"}</Link>
           </div>
         </div>
@@ -81,7 +84,7 @@ export default async function Home() {
             ))}
           </div>
           <div className="reveal mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료 서버 받기</Link>
+            <Link href={free} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-base font-bold text-[#05060a] hover:bg-[#c4e2ff]">{cta ?? "무료 서버 받기"}</Link>
             <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-white">유료 서버 보기 →</Link>
           </div>
         </div>
@@ -198,7 +201,7 @@ export default async function Home() {
         <div className="relative mx-auto max-w-5xl px-5 py-3 text-center md:py-10">
           <h2 className="reveal fp-h-xl font-extrabold tracking-tight"><span className="text-grad">고민하지 말고</span><br /><span className="text-grad-accent">시작해 보세요.</span></h2>
           <div className="reveal mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href={free} className="rounded-full bg-white px-10 py-4 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">무료로 시작</Link>
+            <Link href={free} className="rounded-full bg-white px-10 py-4 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5">{cta ?? "무료로 시작"}</Link>
           </div>
           {live && (
             <div className="reveal mx-auto mt-10 grid max-w-2xl grid-cols-3 gap-3">

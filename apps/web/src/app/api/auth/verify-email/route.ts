@@ -1,3 +1,4 @@
+import { launchState } from "@aude/core/launch";
 import { NextResponse } from "next/server";
 import { db, t, eq } from "@aude/db";
 import { appUrl, accountsUrl } from "@aude/core/env";
@@ -11,6 +12,6 @@ export const GET = route(async (req) => {
   if (!row) return NextResponse.redirect(accountsUrl("/login?verify=invalid"));
   const [u] = await db.update(t.users).set({ emailVerifiedAt: new Date() }).where(eq(t.users.id, row.userId)).returning();
   // 이메일을 인증하면 시작 안내 메일 (한 번만)
-  if (u && (await once(`welcome:${u.id}`))) void notices.welcome(u);
+  if (u && (await once(`welcome:${u.id}`))) void ((await launchState()).open ? notices.welcome(u) : notices.welcomeEarly(u));
   return NextResponse.redirect(appUrl("/dashboard?verified=1"));
 });

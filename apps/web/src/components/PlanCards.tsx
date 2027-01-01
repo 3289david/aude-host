@@ -16,7 +16,7 @@ function Check({ children }: { children: React.ReactNode }) {
 }
 
 /** 서버 요금제: 무료는 넓은 띠, 유료는 종류(앱)를 고르면 그 종류의 크기 · 가격 */
-export function ServerPlans() {
+export function ServerPlans({ early }: { /** 체험 기간: 서버를 아직 만들 수 없다 */ early?: boolean }) {
   const [group, setGroup] = useState<Group>("game");
   const tiers = tiersFor(FIRST[group]);
   return (
@@ -31,7 +31,7 @@ export function ServerPlans() {
           <Check>마크 2GB · 2코어 1개</Check><Check>또는 봇 · 웹 · DB 512MB 2개</Check><Check>무료 웹호스팅</Check>
           {INCLUDED.map((x) => <Check key={x}>{x}</Check>)}
         </ul>
-        <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-[#a9d4ff] px-8 py-4 text-center text-lg font-bold text-[#05060a] hover:bg-[#c4e2ff]">무료로 시작</Link>
+        <Link href={early ? "/trial" : "/order?mode=free&line=MINECRAFT"} className="rounded-full bg-[#a9d4ff] px-8 py-4 text-center text-lg font-bold text-[#05060a] hover:bg-[#c4e2ff]">{early ? "미리 가입하기" : "무료로 시작"}</Link>
       </div>
 
       {/* 종류 고르기 */}

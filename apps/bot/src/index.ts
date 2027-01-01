@@ -64,12 +64,12 @@ client.on(Events.GuildMemberAdd, (m) => void safe("welcome", async () => {
     title: `${m.displayName} 님, 반가워요!`,
     body: linked
       ? `웹 계정 **${linked.name}** 과 이미 연결돼 있어요.\n\`/서버목록\` 으로 내 서버를 바로 볼 수 있어요.`
-      : "마크 · 봇 · DB 서버를 몇 초 만에 만들 수 있어요.\n계정을 연동하면 여기서 서버를 켜고 끌 수 있어요.",
+      : "마크 · 봇 · DB 서버를 쉽게 쓰는 호스팅이에요.\n계정을 연동하면 여기서 서버를 켜고 끌 수 있어요.",
     thumb: m.user.displayAvatarURL({ size: 128 }),
     gallery: linked ? undefined : [voxel("minecraft")],
     buttons: linked
       ? [linkBtn("대시보드", "/dashboard")]
-      : [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("계정 연동", "/api/auth/discord?next=/account")],
+      : [linkBtn("가입하기", "/trial"), linkBtn("계정 연동", "/api/auth/discord?next=/account")],
     footer: `${m.guild.memberCount.toLocaleString()}번째 멤버`,
   })).catch(() => undefined);
 }));

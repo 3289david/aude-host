@@ -144,13 +144,13 @@ export async function plansCard(): Promise<V2> {
     body: "30일 가격이에요. 트래픽은 무제한이고 자동으로 결제되지 않아요.",
     gallery: [voxel("minecraft"), voxel("discord-bot"), voxel("database"), voxel("apps")],
     items: [
-      { text: `### 무료 서버\nRAM ${Math.round((free?.memoryMb ?? 4096) / 1024)}GB 마인크래프트 서버를 받을 수 있어요. 7일마다 버튼을 한 번 눌러 연장해요.`, thumb: voxel("minecraft") },
+      { text: `### 무료 서버\nRAM ${Math.round((free?.memoryMb ?? 4096) / 1024)}GB 마인크래프트 서버예요. 7일마다 버튼을 한 번 눌러 연장해요.`, thumb: voxel("minecraft") },
       { text: `### 마인크래프트\n${row("MINECRAFT", [2048, 4096, 8192, 16384])}`, thumb: voxel("minecraft") },
       { text: `### 봇 · 앱 · 웹사이트\n${row("DISCORD_BOT", [256, 512, 1024, 2048])}`, thumb: voxel("discord-bot") },
       { text: `### 데이터베이스\n${row("DATABASE", [512, 1024, 2048, 4096])}`, thumb: voxel("database") },
       { text: "모든 서버에 백업 10개와 공격 차단이 들어 있어요." },
     ],
-    buttons: [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("요금제 보기", "/pricing")],
+    buttons: [linkBtn("가입하기", "/trial"), linkBtn("요금제 보기", "/pricing")],
   });
 }
 
@@ -163,9 +163,9 @@ export const linkCard = () => card({
 
 export const welcomeCard = () => card({
   title: "Audest에 오신 걸 환영해요",
-  body: "마크 · 봇 · DB 서버를 몇 초 만에 만들 수 있어요.\n무료 서버로 먼저 시작해 보세요.",
+  body: "마크 · 봇 · DB 서버를 쉽게 쓰는 호스팅이에요.\n지금 받을 수 있는 혜택은 아래 버튼에서 볼 수 있어요.",
   gallery: [voxel("minecraft")],
-  buttons: [linkBtn("무료로 시작", "/order?mode=free"), linkBtn("계정 연동", LINK), linkBtn("요금제", "/order")],
+  buttons: [linkBtn("가입하기", "/trial"), linkBtn("계정 연동", LINK), linkBtn("요금제", "/order")],
 });
 
 export async function handleCommand(i: ChatInputCommandInteraction) {
@@ -239,7 +239,7 @@ export async function handleCommand(i: ChatInputCommandInteraction) {
     case "서버목록": {
       const { u, servers } = await myServers(i.user.id);
       if (!u) return i.reply(eph(needLink()));
-      if (!servers.length) return i.reply(eph(card({ title: "아직 서버가 없어요", body: "무료 서버로 먼저 시작해 보세요.", thumb: voxel("minecraft"), buttons: [linkBtn("무료로 시작", "/order?mode=free")] })));
+      if (!servers.length) return i.reply(eph(card({ title: "아직 서버가 없어요", body: "아래 버튼에서 지금 받을 수 있는 혜택을 볼 수 있어요.", thumb: voxel("minecraft"), buttons: [linkBtn("가입하기", "/trial")] })));
       return i.reply(eph(card({
         title: "내 서버",
         items: servers.slice(0, 10).map((s) => ({

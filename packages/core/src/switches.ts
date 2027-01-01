@@ -1,12 +1,14 @@
 // 관리자가 켜고 끄는 기능. 끄면 새로 시작하는 것만 막고, 이미 쓰는 서버와 연장은 그대로 둔다.
+// launch(서버 열기)만 처음부터 꺼져 있다: 체험 기간에는 가입만 받는다 (launch.ts)
 import { db, t, eq } from "@aude/db";
 
-export type SwitchId = "signup" | "order" | "free" | "ai";
-export type Switches = Record<SwitchId, { on: boolean; message: string }>;
+export type SwitchId = "signup" | "order" | "free" | "ai" | "launch";
+export type Switches = Record<SwitchId, { on: boolean; message: string; /** 처음 켠 때 (launch 만) */ at?: string }>;
 export const SWITCH_TEXT: Record<SwitchId, string> = {
   signup: "지금은 새로 가입할 수 없어요. 잠시 뒤 다시 와 주세요.",
   order: "지금은 새 주문을 받지 않아요. 잠시 뒤 다시 해 주세요.",
   free: "지금은 무료 서버를 새로 만들 수 없어요. 잠시 뒤 다시 해 주세요.",
+  launch: "지금은 체험 기간이라 가입만 할 수 있어요. 서버는 아직 만들 수 없어요.",
   ai: "지금은 AI를 점검하고 있어요. 잠시 뒤 다시 써 주세요.",
 };
 const KEY = "ops.switches", IDS = Object.keys(SWITCH_TEXT) as SwitchId[];
@@ -14,10 +16,13 @@ const KEY = "ops.switches", IDS = Object.keys(SWITCH_TEXT) as SwitchId[];
 export async function getSwitches(): Promise<Switches> {
   const row = await db.query.siteSettings.findFirst({ where: eq(t.siteSettings.key, KEY) }).catch(() => null);
   const v = (row?.value ?? {}) as Partial<Switches>;
-  return Object.fromEntries(IDS.map((k) => [k, { on: v[k]?.on !== false, message: v[k]?.message ?? "" }])) as Switches;
+  return Object.fromEntries(IDS.map((k) => [k, { on: k === "launch" ? v[k]?.on === true : v[k]?.on !== false, message: v[k]?.message ?? "", ...(v[k]?.at ? { at: v[k].at } : {}) }])) as Switches;
 }
 export async function setSwitch(id: SwitchId, v: { on: boolean; message: string }) {
-  const value = { ...(await getSwitches()), [id]: v };
+  const cur = await getSwitches();
+  // 서버를 처음 연 때를 남긴다: 그 전에 가입한 사람이 1개월 무료를 받는다. 껐다 켜도 바뀌지 않는다
+  const at = id === "launch" ? cur.launch.at ?? (v.on ? new Date().toISOString() : undefined) : undefined;
+  const value = { ...cur, [id]: { ...v, ...(at ? { at } : {}) } };
   await db.insert(t.siteSettings).values({ key: KEY, value }).onConflictDoUpdate({ target: t.siteSettings.key, set: { value } });
 }
 /** 꺼져 있으면 보여 줄 안내, 켜져 있으면 null */

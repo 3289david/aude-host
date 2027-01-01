@@ -1,3 +1,4 @@
+import { StartText } from "@/components/StartText";
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import { ShareButtons } from "@/components/ShareButtons";
@@ -79,7 +80,7 @@ export default async function Page() {
         <p className="text-sm text-muted">서버를 만든 회원만 쓸 수 있어요.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href="/event#review" className="rounded-full bg-white px-6 py-3 font-bold text-[#05060a]">후기 남기기</Link>
-          <Link href="/register" className="rounded-full border border-line px-6 py-3 font-bold hover:border-accent">무료로 시작하기</Link>
+          <Link href="/register" className="rounded-full border border-line px-6 py-3 font-bold hover:border-accent"><StartText>무료로 시작하기</StartText></Link>
         </div>
         <ShareButtons url="/reviews" text="Audest 이용 후기" className="mt-6 justify-center" />
       </div>

@@ -1,3 +1,4 @@
+import { StartText } from "@/components/StartText";
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
 
@@ -100,7 +101,7 @@ export default function Page() {
 
         <section className="reveal text-center">
           <div className="flex flex-wrap justify-center gap-3">
-            <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-white px-7 py-3.5 font-bold text-[#05060a] transition hover:-translate-y-0.5">무료 서버 받기</Link>
+            <Link href="/order?mode=free&line=MINECRAFT" className="rounded-full bg-white px-7 py-3.5 font-bold text-[#05060a] transition hover:-translate-y-0.5"><StartText>무료 서버 받기</StartText></Link>
             <Link href="/domains" className="rounded-full border border-white/20 px-7 py-3.5 font-semibold transition hover:bg-white/10">도메인 연결하기</Link>
           </div>
           <p className="mx-auto mt-6 max-w-2xl text-xs text-white/40">
