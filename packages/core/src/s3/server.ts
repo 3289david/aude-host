@@ -2,7 +2,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
-import { appUrl } from "../env";
+import { appUrl, domainUrl } from "../env";
 import { S3Error, unchunk, verify, type Signed } from "./sig";
 import * as S from "./store";
 
@@ -129,7 +129,7 @@ async function getObject(c: Ctx) {
 /** 웹 페이지에서 부를 때 (CORS). 콘솔은 늘, 다른 곳은 저장소 설정대로. 공개 파일 보기는 누구나 */
 async function cors(q: IncomingMessage, r: ServerResponse, bucket: string): Promise<boolean> {
   const origin = q.headers.origin; if (!origin) return false; const method = (q.method === "OPTIONS" ? q.headers["access-control-request-method"] : q.method) ?? "GET";
-  let ok = origin === new URL(appUrl()).origin;
+  let ok = origin === new URL(appUrl()).origin || origin === new URL(domainUrl()).origin; // 저장소 화면과 웹호스팅 화면
   if (!ok && bucket) { const b = await S.bucketBy(bucket).catch(() => null); ok = !!b && (b.cors.some((c) => (c.methods.includes(method) || (method === "HEAD" && c.methods.includes("GET"))) && c.origins.some((o) => o === "*" || o === origin || (o.includes("*") && new RegExp(`^${o.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`).test(origin)))) || (b.public && ["GET", "HEAD"].includes(method))); }
   if (!ok) return false;
   r.setHeader("access-control-allow-origin", origin); r.setHeader("vary", "Origin"); r.setHeader("access-control-expose-headers", "ETag, Content-Length, Content-Range, x-amz-request-id");

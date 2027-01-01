@@ -92,7 +92,10 @@ export async function deleteBucket(b: Bucket, force = false) {
   if (!force && (await db.select({ n: count() }).from(t.storageObjects).where(eq(t.storageObjects.bucketId, b.id)))[0]!.n) throw new S3Error("BucketNotEmpty", "The bucket you tried to delete is not empty", 409);
   const ups = await db.select({ id: t.storageUploads.id }).from(t.storageUploads).where(eq(t.storageUploads.bucketId, b.id)), files = await db.select({ id: t.storageObjects.id }).from(t.storageObjects).where(eq(t.storageObjects.bucketId, b.id));
   const parts = ups.length ? await db.select({ id: t.storageParts.id }).from(t.storageParts).where(inArray(t.storageParts.uploadId, ups.map((u) => u.id))) : [];
+  // 버킷으로 연 무료 사이트가 있으면 주소도 지운다
+  const open = await db.select({ recordId: t.bucketSites.recordId }).from(t.bucketSites).where(and(eq(t.bucketSites.bucketId, b.id), eq(t.bucketSites.free, true)));
   await db.delete(t.storageBuckets).where(eq(t.storageBuckets.id, b.id)); await wipe([...files, ...parts].map((f) => f.id));
+  if (open.length) { const { dropFreeDns } = await import("../freeSites"); for (const x of open) await dropFreeDns(x.recordId); }
 }
 const wipe = async (ids: string[]) => { for (const id of ids) await rm(fileOf(id), { force: true }).catch(() => undefined); };
 

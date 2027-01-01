@@ -51,6 +51,7 @@ export async function disconnectBucket(sp: Space, id: string) {
   const s = await myBucketSite(sp, id), z = s.zoneId ? await db.query.dnsZones.findFirst({ where: eq(t.dnsZones.id, s.zoneId) }) : null;
   if (z?.cfZoneId && s.recordId) await cf("DELETE", `/zones/${z.cfZoneId}/dns_records/${s.recordId}`).catch(() => undefined);
   await db.delete(t.bucketSites).where(eq(t.bucketSites.id, id));
+  if (s.free) await (await import("./freeSites")).dropFreeDns(s.recordId);
 }
 /** 이 주소로 열 저장소. 우리 도메인 이름으로는 손님 파일을 열지 않는다 (로그인 쿠키) */
 export async function bucketSiteForHost(host: string): Promise<{ site: BucketSite; bucket: Bucket } | null> {
