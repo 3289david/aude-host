@@ -3,7 +3,7 @@ import { domainJoin } from "@aude/core/enterprise";
 import { headers } from "next/headers";
 import { db, t, eq, and, ne, inArray, gt, isNull } from "@aude/db";
 import { randomToken, sha256 } from "@aude/core/security";
-import { sendMail, button } from "@aude/core/mail";
+import { sendMail, buttonWithLink, escapeHtml } from "@aude/core/mail";
 import { accountsUrl } from "@aude/core/env";
 import { notify } from "@aude/core/discord";
 import { clientIp } from "./session";
@@ -23,12 +23,12 @@ export async function issueEmailToken(userId: string, type: "VERIFY" | "RESET" |
 
 export async function sendVerifyEmail(user: { id: string; email: string; name: string }) {
   const token = await issueEmailToken(user.id, "VERIFY");
-  await sendMail(user.email, "이메일 인증", `${user.name} 님, 이메일을 인증해 주세요.${button(accountsUrl(`/api/auth/verify-email?token=${token}`), "인증하기")}`);
+  await sendMail(user.email, "이메일을 인증해 주세요", `${escapeHtml(user.name)}님, 반가워요. 아래 버튼을 누르면 이메일 인증이 끝나요. 버튼은 48시간 동안 쓸 수 있어요.${buttonWithLink(accountsUrl(`/api/auth/verify-email?token=${token}`), "이메일 인증하기")}`, { art: "welcome" });
 }
 
 export async function sendResetEmail(user: { id: string; email: string }) {
   const token = await issueEmailToken(user.id, "RESET");
-  await sendMail(user.email, "비밀번호 재설정", `1시간 안에 재설정하세요. 요청한 적이 없다면 무시하세요.${button(accountsUrl(`/reset-password?token=${token}`), "재설정")}`);
+  await sendMail(user.email, "비밀번호를 다시 정해 주세요", `아래 버튼을 눌러 새 비밀번호를 정해 주세요. 버튼은 1시간 동안 쓸 수 있어요. 요청한 적이 없다면 이 메일은 무시해도 돼요.${buttonWithLink(accountsUrl(`/reset-password?token=${token}`), "새 비밀번호 정하기")}`, { art: "secure" });
 }
 
 export async function consumeEmailToken(token: string, type: "VERIFY" | "RESET" | "MAGIC") {

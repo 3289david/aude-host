@@ -4,9 +4,9 @@
 // 광고 · 이벤트(ad)는 광고 받기에 동의한 회원에게만 보내고, 제목 앞에 (광고) 와 수신 거부 방법을 붙인다.
 import { db, t, eq, and, or, gt, lt, inArray, isNull, sql, desc, count, type SQL } from "@aude/db";
 import type { BroadcastAudience, BroadcastBanner, BroadcastChannel } from "@aude/db/schema";
-import { sendMail, escapeHtml as esc } from "./mail";
+import { sendMail, escapeHtml as esc, type MailLook } from "./mail";
 import { sendSms, openPhone, smsReady } from "./sms";
-import { accountsUrl, APP_NAME } from "./env";
+import { APP_NAME } from "./env";
 import { discord, getDiscordConfig } from "./discord";
 
 export const CHANNELS: BroadcastChannel[] = ["inbox", "email", "sms", "discord", "banner"];
@@ -66,10 +66,9 @@ export async function previewAudience(audience: BroadcastAudience, ad: boolean) 
 
 // ───── 내용 ─────
 const subjectOf = (d: Pick<Draft, "title" | "ad">) => (d.ad ? `(광고) ${d.title}` : d.title);
-function mailHtml(d: Pick<Draft, "body" | "ad">) {
-  const body = esc(d.body).replace(/\n/g, "<br>");
-  return d.ad ? `${body}<p style="margin-top:24px;font-size:12px;color:#8a8a84">이벤트 소식을 받고 싶지 않으면 <a href="${esc(accountsUrl("/account"))}">계정 설정</a>에서 끌 수 있어요.</p>` : body;
-}
+const mailHtml = (d: Pick<Draft, "body">) => esc(d.body).replace(/\n/g, "<br>");
+/** 광고는 선물 그림과 수신 거부 안내, 공지는 우편함 그림 */
+const mailLook = (d: Pick<Draft, "ad">): MailLook => (d.ad ? { art: "gift", footer: "ad" } : { art: "mail" });
 const smsText = (d: Pick<Draft, "title" | "body" | "ad">) => `${d.ad ? "(광고)" : ""}[${APP_NAME}] ${d.title}\n${d.body}${d.ad ? "\n수신 거부: 계정 설정 > 알림" : ""}`.slice(0, 1000);
 
 /** 한 사람에게 채널마다 보낸다. 결과: 채널.sent / 채널.skip / 채널.fail */
@@ -78,7 +77,7 @@ async function deliver(d: Draft, u: Who, tally: Record<string, number>) {
   for (const ch of perUser(d.channels)) {
     try {
       if (ch === "inbox") await db.insert(t.userMessages).values({ userId: u.id, title: subjectOf(d), body: d.body });
-      else if (ch === "email") await sendMail(u.email, subjectOf(d), mailHtml(d));
+      else if (ch === "email") await sendMail(u.email, subjectOf(d), mailHtml(d), mailLook(d));
       else { const to = openPhone(u.phoneEnc); if (!to) { add(`${ch}.skip`); continue; } await sendSms(to, smsText(d)); }
       add(`${ch}.sent`);
     } catch (e) { add(`${ch}.fail`); console.error("[broadcast]", ch, u.id, e instanceof Error ? e.message : e); }

@@ -358,7 +358,7 @@ export async function runZoneMonitors() {
       const owner = moved && await db.query.users.findFirst({ where: eq(t.users.id, z.ownerId) });
       if (owner) {
         const { sendMail, button } = await import("./mail"), { domainUrl } = await import("./env");
-        await sendMail(owner.email, moved === "backup" ? `예비 서버로 넘겼어요: ${z.name}` : `원래 서버로 돌아왔어요: ${z.name}`, `${moved === "backup" ? `원래 서버가 응답하지 않아서 ${z.name} 을(를) 예비 서버로 넘겼어요. 원래 서버가 돌아오면 자동으로 되돌려요.` : "원래 서버가 다시 응답해서 되돌렸어요."}${button(domainUrl(`/domains/${z.id}`), "도메인 열기")}`).catch(() => undefined);
+        await sendMail(owner.email, moved === "backup" ? `예비 서버로 넘겼어요: ${z.name}` : `원래 서버로 돌아왔어요: ${z.name}`, `${moved === "backup" ? `원래 서버가 응답하지 않아서 ${z.name} 을(를) 예비 서버로 넘겼어요. 원래 서버가 돌아오면 자동으로 되돌려요.` : "원래 서버가 다시 응답해서 되돌렸어요."}${button(domainUrl(`/domains/${z.id}`), "도메인 열기")}`, { art: "domain" }).catch(() => undefined);
       }
     }
     const m = z.extras.monitor;
@@ -377,7 +377,7 @@ export async function runZoneMonitors() {
         const { sendMail, button } = await import("./mail");
         const { domainUrl } = await import("./env");
         await sendMail(owner.email, ok ? `사이트가 다시 열려요: ${z.name}` : `사이트에 접속이 안 돼요: ${z.name}`,
-          `${ok ? "사이트가 다시 정상으로 응답해요." : `사이트가 응답하지 않아요 (상태 ${r?.status ?? "연결 실패"}). 서버가 켜져 있는지 확인해 주세요.`}${button(domainUrl(`/domains/${z.id}`), "도메인 열기")}`).catch(() => undefined);
+          `${ok ? "사이트가 다시 정상으로 응답해요." : `사이트가 응답하지 않아요 (상태 ${r?.status ?? "연결 실패"}). 서버가 켜져 있는지 확인해 주세요.`}${button(domainUrl(`/domains/${z.id}`), "도메인 열기")}`, { art: ok ? "domain" : "expire" }).catch(() => undefined);
       }
     }
   }

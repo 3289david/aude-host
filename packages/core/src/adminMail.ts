@@ -50,6 +50,6 @@ export async function replySiteMail(id: string, text: string) {
   if (!m) throw new Error("찾을 수 없어요.");
   if (!text.trim()) throw new Error("답장 내용을 적어 주세요.");
   const quote = m.text.split("\n").slice(0, 40).map((l) => `&gt; ${esc(l)}`).join("<br>");
-  await sendMail(m.fromAddr, m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`, `${esc(text.trim()).replace(/\n/g, "<br>")}<p style="margin-top:24px;font-size:12px;color:#8a8a84">${quote}</p>`, { replyTo: m.toAddr });
+  await sendMail(m.fromAddr, m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`, `${esc(text.trim()).replace(/\n/g, "<br>")}<div style="margin-top:24px;padding-left:14px;border-left:3px solid #e7e4f2;font-size:13px;color:#8883a0">${quote}</div>`, { replyTo: m.toAddr });
   await db.update(t.adminMails).set({ repliedAt: new Date(), read: true }).where(eq(t.adminMails.id, id));
 }

@@ -5,6 +5,7 @@ import { tuneStep } from "@aude/core/mcStarter";
 import { ensurePolicy, syncPorts, endAutoAttacks, gatewaysActive } from "@aude/core/shield";
 import { syncWebDns, syncEdgeDns, migrateSubdomains, syncCloudflareBans, proxyCapable, setProxyProtocol } from "@aude/core/shieldEdge";
 import { syncTunnel } from "@aude/core/cloudflareShield";
+import { facts, koTime, escapeHtml } from "@aude/core/mail";
 import {
   scanCryptoPayments, fulfillOrder, EXPIRED_RETENTION_DAYS, deletionDate, suspendServer, deleteServer, clearExpiredExtras, ops, checkServer, bedrockStep, healInstall,
   processPluginJob, runDeployment, logActivity, systemLog, notify, sendMail, button, appUrl, runAutoRenew, explainCrash, wantsMail, runZoneMonitors, dmUser,
@@ -76,7 +77,7 @@ every("expiry", 10 * 60_000, async () => {
     if (owner) {
       await db.insert(t.userMessages).values({ userId: owner.id, title: "서버 만료", body: `"${s.name}" 서버가 만료되어 정지되었습니다. 데이터는 ${EXPIRED_RETENTION_DAYS}일 동안 보관되며, ${deletionDate(s.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 전에 갱신하면 그대로 복구됩니다.` });
       void dmUser(owner.id, { title: "서버가 만료돼 멈췄어요", body: `"${s.name}" 서버의 기간이 끝났어요. ${EXPIRED_RETENTION_DAYS}일 안에 연장하면 그대로 돌아와요.`, link: `/servers/${s.id}`, linkLabel: "연장하기", tone: "bad" });
-      await sendMail(owner.email, "서버가 만료되었습니다", `"${s.name}" 서버가 만료되어 정지되었습니다. 데이터는 ${EXPIRED_RETENTION_DAYS}일 동안 보관되며, 그 안에 갱신하면 그대로 복구됩니다. 보관 기간이 지나면 삭제됩니다.${button(appUrl(`/servers/${s.id}`), "갱신하기")}`).catch(() => undefined);
+      await sendMail(owner.email, "서버 기간이 끝났어요", `<p>"${escapeHtml(s.name)}" 서버의 기간이 끝나서 멈췄어요. ${EXPIRED_RETENTION_DAYS}일 안에 연장하면 쓰던 그대로 돌아와요.</p>${facts([["서버", escapeHtml(s.name)], ["지워지는 날", deletionDate(s.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" })]])}${button(appUrl(`/servers/${s.id}`), "연장하기")}`, { art: "expire" }).catch(() => undefined);
     }
   }
   // 만료 후 유예기간 경과 → 삭제
@@ -92,7 +93,7 @@ every("expiry", 10 * 60_000, async () => {
     if (!owner) continue;
     await db.insert(t.userMessages).values({ userId: owner.id, title: "서버 삭제 예정", body: `"${s.name}" 서버가 ${deletionDate(s.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 에 삭제됩니다. 지금 갱신하면 복구됩니다.` });
     void dmUser(owner.id, { title: "만료된 서버가 곧 지워져요", body: `"${s.name}" 서버가 3일 뒤 지워져요. 지금 연장하면 그대로 돌아와요.`, link: `/servers/${s.id}`, linkLabel: "연장하기", tone: "bad" });
-    await sendMail(owner.email, "만료된 서버가 곧 삭제됩니다", `"${s.name}" 서버의 보관 기간이 3일 남았습니다. 갱신하면 데이터 그대로 복구됩니다.${button(appUrl(`/servers/${s.id}`), "갱신하고 복구하기")}`).catch(() => undefined);
+    await sendMail(owner.email, "서버가 3일 뒤에 지워져요", `<p>"${escapeHtml(s.name)}" 서버를 보관하는 기간이 3일 남았어요. 지금 연장하면 쓰던 그대로 돌아와요. 지워진 뒤에는 되돌릴 수 없어요.</p>${facts([["서버", escapeHtml(s.name)], ["지워지는 날", deletionDate(s.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" })]])}${button(appUrl(`/servers/${s.id}`), "연장하고 되살리기")}`, { art: "expire" }).catch(() => undefined);
   }
   // 만료 2일 전 알림 (하루 한 번)
   const soon = await db.select().from(t.servers).where(and(eq(t.servers.status, "ACTIVE"), lte(t.servers.expiresAt, new Date(Date.now() + 2 * DAY)), gt(t.servers.expiresAt, now)));
@@ -108,7 +109,7 @@ every("expiry", 10 * 60_000, async () => {
     await db.insert(t.userMessages).values({ userId: owner.id, title: "만료 예정", body: `"${s.name}" 서버가 곧 만료됩니다.${auto}` });
     void dmUser(owner.id, { title: "서버 기간이 곧 끝나요", body: `"${s.name}" 서버가 <t:${Math.floor(s.expiresAt.getTime() / 1000)}:R> 끝나요.${auto}`, link: s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`, linkLabel: "연장하기", tone: "warn" });
     // 만료 예정 메일은 끌 수 있다 (만료 · 삭제 직전 메일은 데이터가 걸려 있어서 늘 보낸다)
-    if (wantsMail(owner, "expiry")) await sendMail(owner.email, "서버 만료 예정", `"${s.name}" 서버가 ${s.expiresAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 에 만료됩니다.${auto}${button(appUrl(s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`), auto ? "서버 보기" : "갱신하기")}`).catch(() => undefined);
+    if (wantsMail(owner, "expiry")) await sendMail(owner.email, "서버 기간이 곧 끝나요", `<p>"${escapeHtml(s.name)}" 서버의 기간이 곧 끝나요.${auto}</p>${facts([["서버", escapeHtml(s.name)], ["끝나는 때", koTime(s.expiresAt)]])}${button(appUrl(s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`), auto ? "서버 보기" : "연장하기")}`, { art: "expire", footer: "notice" }).catch(() => undefined);
   }
   // 추가 리소스 만료
   const extras = await db.select().from(t.servers).where(and(isNotNull(t.servers.extraExpiresAt), lt(t.servers.extraExpiresAt, now), inArray(t.servers.status, ["ACTIVE", "SUSPENDED", "EXPIRED"])));

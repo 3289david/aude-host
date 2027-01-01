@@ -2,7 +2,7 @@
 import { db, t, eq, and, desc } from "@aude/db";
 type TaxDocInfo = t.TaxDocInfo;
 import { COMPANY } from "./company";
-import { sendMail, escapeHtml as esc, button } from "./mail";
+import { sendMail, escapeHtml as esc, button, facts, callout, small } from "./mail";
 import { appUrl } from "./env";
 import { logActivity } from "./activity";
 import { notify } from "./discord";
@@ -46,10 +46,10 @@ export function eligibility(o: OrderRow): { statement: boolean; tax: boolean; re
 export function statementHtml(o: OrderRow, u: Pick<UserRow, "name" | "email">): string {
   const { supply, vat } = splitVat(o.amountKrw);
   const listPrice = o.amountKrw + (o.discountKrw ?? 0);
-  const td = "padding:8px 10px;border:1px solid #dcd9d0;font-size:13px";
-  const th = `${td};background:#f6f5f1;font-weight:600;text-align:left;width:28%`;
+  const td = "padding:8px 10px;border:1px solid #e4e1f0;font-size:13px";
+  const th = `${td};background:#f6f4fc;font-weight:600;text-align:left;width:28%`;
   const row = (k: string, v: string) => `<tr><td style="${th}">${k}</td><td style="${td}">${v}</td></tr>`;
-  return `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:8px">
+  return `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:16px">
 ${row("문서 번호", esc(docNo(o)))}
 ${row("거래일", esc(day(o.paidAt ?? o.createdAt)))}
 </table>
@@ -68,7 +68,7 @@ ${row("이메일", esc(u.email))}
 </table>
 <div style="margin-top:18px;font-weight:600;font-size:14px">거래 내역</div>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:6px">
-<tr><td style="${td};background:#f6f5f1;font-weight:600">품목</td><td style="${td};background:#f6f5f1;font-weight:600;text-align:center">수량</td><td style="${td};background:#f6f5f1;font-weight:600;text-align:right">금액</td></tr>
+<tr><td style="${td};background:#f6f4fc;font-weight:600">품목</td><td style="${td};background:#f6f4fc;font-weight:600;text-align:center">수량</td><td style="${td};background:#f6f4fc;font-weight:600;text-align:right">금액</td></tr>
 <tr><td style="${td}">${esc(itemName(o))}</td><td style="${td};text-align:center">1</td><td style="${td};text-align:right">${won(listPrice)}</td></tr>
 ${o.discountKrw ? `<tr><td style="${td}">${esc(o.payload?.discountLabel ? `할인 (${o.payload.discountLabel})` : "쿠폰 할인")}</td><td style="${td}"></td><td style="${td};text-align:right">-${won(o.discountKrw)}</td></tr>` : ""}
 </table>
@@ -86,7 +86,7 @@ export async function sendStatement(orderId: string, to?: string): Promise<void>
   if (!o || !paid(o)) return;
   await sendMail(to ?? o.user.email, `거래명세서 (${docNo(o)})`,
     `${esc(o.user.name)}님, 결제해 주셔서 감사합니다. 거래 내역을 보내 드려요.${statementHtml(o, o.user)}
-<p style="margin-top:16px;font-size:13px;color:#6b6b66">${o.method === "BANK_TRANSFER" ? "현금영수증 · 세금계산서가 필요하면 아래 주문 화면에서 신청하세요." : "인쇄용 명세서는 아래 주문 화면에서 볼 수 있어요."}</p>${button(appUrl(`/orders/${o.id}`), "주문 보기")}`);
+${small(o.method === "BANK_TRANSFER" ? "현금영수증 · 세금계산서가 필요하면 아래 주문 화면에서 신청하세요." : "인쇄용 명세서는 아래 주문 화면에서 볼 수 있어요.")}${button(appUrl(`/orders/${o.id}`), "주문 보기")}`, { art: "receipt" });
 }
 
 // ── 현금영수증 · 세금계산서 ──
@@ -162,9 +162,9 @@ export async function issueTaxDoc(docId: string, approvalNo: string) {
       ? `${d.info.purpose === "INCOME" ? "소득공제용" : "지출증빙용"} · ${d.info.purpose === "INCOME" ? maskPhone(d.info.identity ?? "") : fmtBiz(d.info.identity ?? "")}`
       : `${esc(d.info.company ?? "")} (${fmtBiz(d.info.bizNo ?? "")})`;
     await sendMail(to, cash ? "현금영수증이 발행되었어요" : "세금계산서가 발행되었어요",
-      `${cash ? "현금영수증을" : "전자세금계산서를"} 국세청에 발행했어요.<br><br>
-<b>승인번호</b> ${esc(no)}<br><b>발행 대상</b> ${who}<br><b>품목</b> ${esc(itemName(o))}<br><b>공급가액</b> ${won(supply)}${vat ? `<br><b>부가세</b> ${won(vat)}` : ""}<br><b>합계</b> ${won(o.amountKrw)}<br><br>
-${cash ? "홈택스(hometax.go.kr) → 현금영수증 조회에서도 확인할 수 있어요 (반영까지 1~2일)." : "홈택스(hometax.go.kr) → 전자세금계산서 조회에서도 확인할 수 있어요."}${button(appUrl(`/orders/${o.id}`), "주문 보기")}`).catch(() => undefined);
+      `${cash ? "현금영수증을" : "전자세금계산서를"} 국세청에 발행했어요.
+${facts([["승인번호", esc(no)], ["발행 대상", who], ["품목", esc(itemName(o))], ["공급가액", won(supply)], ...(vat ? [["부가세", won(vat)] as [string, string]] : []), ["합계", won(o.amountKrw)]])}
+${cash ? "홈택스(hometax.go.kr) → 현금영수증 조회에서도 확인할 수 있어요 (반영까지 1~2일)." : "홈택스(hometax.go.kr) → 전자세금계산서 조회에서도 확인할 수 있어요."}${button(appUrl(`/orders/${o.id}`), "주문 보기")}`, { art: "receipt" }).catch(() => undefined);
   }
   return d;
 }
@@ -174,7 +174,7 @@ export async function rejectTaxDoc(docId: string, note: string) {
   if (!d) throw new Error("신청을 찾을 수 없어요.");
   const u = await db.query.users.findFirst({ where: eq(t.users.id, d.userId) });
   if (u) await sendMail(u.email, d.kind === "CASH_RECEIPT" ? "현금영수증 신청을 다시 확인해 주세요" : "세금계산서 신청을 다시 확인해 주세요",
-    `신청하신 정보로는 발행하지 못했어요.<br><b>이유</b> ${esc(d.note ?? "")}<br>주문 화면에서 정보를 고쳐 다시 신청해 주세요.${button(appUrl(`/orders/${d.orderId}`), "다시 신청하기")}`).catch(() => undefined);
+    `신청하신 정보로는 발행하지 못했어요.${callout(`<b>이유</b><br>${esc(d.note ?? "")}`)}주문 화면에서 정보를 고쳐 다시 신청해 주세요.${button(appUrl(`/orders/${d.orderId}`), "다시 신청하기")}`, { art: "receipt" }).catch(() => undefined);
   return d;
 }
 

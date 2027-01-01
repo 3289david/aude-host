@@ -14,7 +14,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   if (b.email.toLowerCase() === a.user.email) throw bad("본인에게 이전할 수 없어요.");
   const token = randomToken(24);
   await db.insert(t.serverTransfers).values({ serverId: id, fromUserId: a.user.id, toEmail: b.email.toLowerCase(), tokenHash: sha256(token), expiresAt: new Date(Date.now() + 3 * 86400_000) });
-  await sendMail(b.email, "서버 소유권 이전", `${escapeHtml(a.user.name)} 님이 "${escapeHtml(a.server.name)}" 서버를 넘기려 해요. 받으면 결제와 연장도 내가 맡아요.${button(appUrl(`/transfer/${token}`), "소유권 받기")}`);
+  await sendMail(b.email, "서버 소유권 이전", `${escapeHtml(a.user.name)}님이 "${escapeHtml(a.server.name)}" 서버를 넘기려 해요. 받으면 결제와 연장도 내가 맡아요.${button(appUrl(`/transfer/${token}`), "소유권 받기")}`, { art: "team" });
   await logActivity({ serverId: id, userId: a.user.id, action: "server.transfer_requested", meta: { to: b.email } });
   return { ok: true };
 });

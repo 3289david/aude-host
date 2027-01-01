@@ -130,7 +130,7 @@ export async function runDomainWatch(now = new Date(), mail = sendMail, look = f
   const rows = (await db.select().from(t.dnsZones).where(eq(t.dnsZones.status, "ACTIVE"))).filter((z) => z.extras.watch && now.getTime() - Date.parse(z.extras.watch.at ?? "2000-01-01") > 20 * 3600_000).slice(0, 30);
   for (const z of rows) try {
     const w = z.extras.watch!, owner = await db.query.users.findFirst({ where: eq(t.users.id, z.ownerId) }); if (!owner || owner.deletedAt || owner.banned) continue;
-    const tell = (title: string, html: string) => mail(owner.email, title, `${html}${button(domainUrl(`/domains/${z.id}?tab=check`), "도메인 보기")}`).catch((e) => console.error("[domain watch mail]", e instanceof Error ? e.message : e));
+    const tell = (title: string, html: string) => mail(owner.email, title, `${html}${button(domainUrl(`/domains/${z.id}?tab=check`), "도메인 보기")}`, { art: "shield" }).catch((e) => console.error("[domain watch mail]", e instanceof Error ? e.message : e));
     const want = (z.extras.customNs ?? z.nameServers).map((x) => x.toLowerCase()), ns = await live(z.name);
     if (ns.length && want.length && !want.every((x) => ns.includes(x)) && (await once(`watch-ns:${z.id}:${ns.join()}`))) await tell(`네임서버가 바뀌었어요: ${z.name}`, `<p>${escapeHtml(z.name)} 의 네임서버가 <b>${escapeHtml(ns.join(", "))}</b> (으)로 바뀌었어요. 직접 바꾼 것이 아니면 도메인을 산 곳의 비밀번호를 바꾸고 네임서버를 되돌려 주세요.</p>`);
     const ip = (await assertPublicHost(z.name).catch(() => [] as string[])).find((x) => !x.includes(":")), cert = ip ? await certOf(ip, z.name) : null;

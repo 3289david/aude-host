@@ -6,7 +6,7 @@ import { isNull, db, t, eq, and, gt, lt, lte, inArray, desc, count, ne, sql } fr
 import type { WorkspaceRole } from "@aude/db/schema";
 import { randomToken, sha256, encrypt, decrypt, hmacSha256Hex } from "./security";
 import { assertPublicUrl } from "./netGuard";
-import { sendMail, button, escapeHtml as esc } from "./mail";
+import { sendMail, button, facts, escapeHtml as esc } from "./mail";
 import { appUrl, businessDashUrl } from "./env";
 import type { MemberRole } from "./permissions";
 
@@ -47,8 +47,8 @@ async function securityAlert(workspaceId: string, e: { id: string; action: strin
   const actor = e.actorId ? await db.query.users.findFirst({ where: eq(t.users.id, e.actorId), columns: { name: true, email: true } }) : null;
   const who = actor ? `${esc(actor.name)} (${esc(actor.email)})` : "시스템";
   const when = new Date(e.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
-  const html = `<p><b>${esc(ws.name)}</b> 워크스페이스에서 ${who}님이 ${label}.</p><p style="color:#666">${when}${e.ip ? ` · IP ${esc(e.ip)}` : ""}</p><p>직접 한 일이 아니라면 바로 확인해 주세요.</p>${button(businessDashUrl(`/workspaces/${workspaceId}`), "감사 기록 보기")}`;
-  for (const r of to) if (r.id !== e.actorId) await sendMail(r.email, `[보안 알림] ${ws.name}: ${label}`, html).catch(() => undefined);
+  const html = `<p><b>${esc(ws.name)}</b> 워크스페이스에서 ${who}님이 ${label}.</p>${facts([["시각", when], ...(e.ip ? [["IP", esc(e.ip)] as [string, string]] : [])])}<p>직접 한 일이 아니라면 바로 확인해 주세요.</p>${button(businessDashUrl(`/workspaces/${workspaceId}`), "감사 기록 보기")}`;
+  for (const r of to) if (r.id !== e.actorId) await sendMail(r.email, `[보안 알림] ${ws.name}: ${label}`, html, { art: "secure" }).catch(() => undefined);
 }
 
 // ───── 기업 요금제 ─────
@@ -81,7 +81,7 @@ export async function endTrials() {
   for (const w of gone) {
     await audit(w.id, null, "plan.trial_ended");
     const o = await db.query.users.findFirst({ where: eq(t.users.id, w.ownerId), columns: { email: true } });
-    if (o) await sendMail(o.email, "기업 기능 체험이 끝났어요", `<p><b>${esc(w.name)}</b> 워크스페이스의 기업 기능 체험이 끝나서 팀 요금제로 돌아왔어요. 설정은 그대로 남아 있어서, 계약하면 바로 다시 켜져요.</p>${button(businessDashUrl("/about/business#contact"), "도입 문의하기")}`).catch(() => undefined);
+    if (o) await sendMail(o.email, "기업 기능 체험이 끝났어요", `<p><b>${esc(w.name)}</b> 워크스페이스의 기업 기능 체험이 끝나서 팀 요금제로 돌아왔어요. 설정은 그대로 남아 있어서, 계약하면 바로 다시 켜져요.</p>${button(businessDashUrl("/about/business#contact"), "도입 문의하기")}`, { art: "team" }).catch(() => undefined);
   }
   return gone.length;
 }
@@ -315,7 +315,7 @@ export async function inviteMember(workspaceId: string, actor: { id: string; nam
   const token = randomToken(32);
   await db.insert(t.workspaceInvites).values({ workspaceId, email: addr, role, tokenHash: sha256(token), invitedBy: actor.id, expiresAt: new Date(Date.now() + 7 * 86400_000) });
   await sendMail(addr, `${ws.name} 워크스페이스 초대`,
-    `<p>${esc(actor.name)}님이 Audest 워크스페이스 <b>${esc(ws.name)}</b>에 ${esc(WS_ROLE_KO[role])}(으)로 초대했어요.</p><p>7일 안에 수락해 주세요. 아직 Audest 계정이 없으면 가입한 뒤 들어올 수 있어요.</p>${button((ws.plan === "ENTERPRISE" ? businessDashUrl : appUrl)(`/workspaces/join?token=${token}`), "초대 수락하기")}`).catch(() => undefined);
+    `<p>${esc(actor.name)}님이 Audest 워크스페이스 <b>${esc(ws.name)}</b>에 ${esc(WS_ROLE_KO[role])}(으)로 초대했어요.</p><p>7일 안에 수락해 주세요. 아직 Audest 계정이 없으면 가입한 뒤 들어올 수 있어요.</p>${button((ws.plan === "ENTERPRISE" ? businessDashUrl : appUrl)(`/workspaces/join?token=${token}`), "초대 수락하기")}`, { art: "team" }).catch(() => undefined);
   await audit(workspaceId, actor.id, "member.invited", { target: addr, meta: { role }, ip });
 }
 

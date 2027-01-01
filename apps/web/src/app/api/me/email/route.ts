@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db, t, eq } from "@aude/db";
 import { randomToken, sha256, verifyPassword } from "@aude/core/security";
-import { sendMail, button } from "@aude/core/mail";
+import { sendMail, buttonWithLink } from "@aude/core/mail";
 import { accountsUrl } from "@aude/core/env";
 import { route, requireUser, body, bad, rateLimit } from "@/lib/http";
 import { currentSession } from "@/lib/session";
@@ -19,6 +19,6 @@ export const POST = route(async (req) => {
   const token = randomToken(32);
   await db.delete(t.emailChanges).where(eq(t.emailChanges.userId, u.id));
   await db.insert(t.emailChanges).values({ tokenHash: sha256(token), userId: u.id, newEmail: email, expiresAt: new Date(Date.now() + 3600_000) });
-  await sendMail(email, "이메일 바꾸기", `Audest 계정의 이메일을 이 주소로 바꾸려면 1시간 안에 버튼을 눌러 주세요. 요청한 적이 없다면 무시해도 돼요.${button(accountsUrl(`/api/me/email/confirm?token=${token}`), "이 주소로 바꾸기")}`);
+  await sendMail(email, "이메일 바꾸기", `Audest 계정의 이메일을 이 주소로 바꾸려면 1시간 안에 버튼을 눌러 주세요. 요청한 적이 없다면 무시해도 돼요.${buttonWithLink(accountsUrl(`/api/me/email/confirm?token=${token}`), "이 주소로 바꾸기")}`, { art: "secure" });
   return { ok: true };
 });

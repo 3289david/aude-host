@@ -7,7 +7,7 @@ import { createSocket } from "node:dgram";
 import { db, t, eq, and, lt, count } from "@aude/db";
 import { cf } from "./cloudflare";
 import { domainUrl } from "./env";
-import { button, escapeHtml, sendMail } from "./mail";
+import { button, escapeHtml, sendMail, small } from "./mail";
 import { safeEqual, sha256 } from "./security";
 import { workspaceTarget } from "./workspaces";
 import { addZone, cleanDomain, type ZoneRow } from "./zones";
@@ -131,7 +131,7 @@ export async function mailClaim(user: { id: string; email: string }, id: string,
   if (!(await pub.resolveMx(c.name).catch(() => [])).length) throw new Error("이 도메인은 메일을 받지 않아요. 다른 방법으로 확인해 주세요.");
   const token = randomBytes(32).toString("base64url");
   await db.update(t.domainClaims).set({ emailHash: sha256(token), emailTo: addr, emailExpiresAt: new Date(Date.now() + EMAIL_MS) }).where(eq(t.domainClaims.id, c.id));
-  await sendMail(addr, `${c.name} 연결을 승인해 주세요`, `<p>${escapeHtml(mask(user.email))} 계정이 <b>${escapeHtml(c.name)}</b> 도메인을 Audest에 연결하려고 해요.</p><p>승인하면 이 계정이 도메인의 DNS를 관리할 수 있어요. 모르는 요청이면 이 메일을 무시해 주세요.</p>${button(domainUrl(`/domains/verify?c=${c.id}&t=${token}`), "요청 확인하기")}<p>링크는 1시간 동안 한 번만 쓸 수 있어요.</p>`);
+  await sendMail(addr, `${c.name} 연결을 승인해 주세요`, `<p>${escapeHtml(mask(user.email))} 계정이 <b>${escapeHtml(c.name)}</b> 도메인을 Audest에 연결하려고 해요.</p><p>승인하면 이 계정이 도메인의 DNS를 관리할 수 있어요. 모르는 요청이면 이 메일을 무시해 주세요.</p>${button(domainUrl(`/domains/verify?c=${c.id}&t=${token}`), "요청 확인하기")}${small("이 버튼은 1시간 동안 한 번만 쓸 수 있어요.")}`, { art: "secure" });
   return { to: addr };
 }
 async function byMail(id: string, token: string): Promise<Claim> {
