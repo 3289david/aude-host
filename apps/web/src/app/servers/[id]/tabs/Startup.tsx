@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "@/lib/api";
-import { useApi, useAction, cx, Select } from "@/components/ui";
+import { useApi, useAction, Select } from "@/components/ui";
+import { Fold, Folds } from "@/components/Fold";
 import { FloatArt } from "@/components/Motion";
 import type { TabProps } from "../types";
 
@@ -37,22 +38,35 @@ function Box({ title, sub, children, right }: { title: string; sub?: string; chi
   );
 }
 
+const SECRET = /TOKEN|SECRET|PASS|KEY/i;
+const short = (x: string) => (!x ? "비어 있음" : x.length > 28 ? `${x.slice(0, 28)}…` : x);
+const input = "w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3.5 font-mono text-base outline-none focus:border-accent";
+const saveBtn = "w-full rounded-full bg-white px-6 py-3.5 text-base font-bold text-[#05060a] disabled:opacity-40";
+
+/** 시작 변수 하나를 바꾸는 창 */
+function VarEdit({ v, busy, save }: { v: V; busy: boolean; save: (value: string) => Promise<unknown> }) {
+  const [val, setVal] = useState(v.server_value ?? "");
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(val); }}>
+      {v.description && <p className="text-sm text-muted">{v.description}</p>}
+      <input aria-label={v.name} value={val} type={SECRET.test(v.env_variable) ? "password" : "text"} autoComplete="off" onChange={(e) => setVal(e.target.value)} className={input} />
+      <button disabled={busy || val === (v.server_value ?? "")} className={saveBtn}>{busy ? "저장하는 중…" : "저장"}</button>
+    </form>
+  );
+}
+
 export function Startup({ s }: TabProps) {
   const mc = s.category === "MINECRAFT", isDb = s.category === "DATABASE";
   const st = useApi<St>(`/api/servers/${s.id}/startup`);
   const paper = useApi<{ versions: string[] }>(mc ? `/api/servers/${s.id}/mc/paper` : null);
-  const [vals, setVals] = useState<Record<string, string>>({});
   const [pv, setPv] = useState("");
   const [custom, setCustom] = useState("");
-  const [adv, setAdv] = useState(false);
   const { busy, run } = useAction();
-  useEffect(() => { if (st.data) setVals(Object.fromEntries(st.data.variables.map((v) => [v.env_variable, v.server_value ?? ""]))); }, [st.data]);
 
   const offline = !!st.error && !st.data;
   const images = st.data?.meta.docker_images ?? (mc ? JAVA_IMAGES : {});
   const list = Object.entries(images).sort(([a, ai], [b, bi]) => javaNum(a, ai) - javaNum(b, bi));
   const current = st.data?.image ?? null;
-  const changed = st.data ? Object.fromEntries(Object.entries(vals).filter(([k, v]) => st.data!.variables.find((x) => x.env_variable === k)?.server_value !== v)) : {};
   const want = pv ? javaFor(pv) : null;
   const javaImg = (n: number) => list.find(([l, i]) => javaNum(l, i) === n)?.[1];
 
@@ -91,36 +105,29 @@ export function Startup({ s }: TabProps) {
         )}
       </Box>
 
-      {st.data && (!isDb || st.data.variables.length > 0) && (
-        <Box title="고급" right={<button onClick={() => setAdv(!adv)} className="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:text-white">{adv ? "접기" : "펼치기"}</button>}>
-          {adv ? (
-            <div className="space-y-5">
-              <div><div className="mb-2 text-sm text-muted">시작 명령</div><code className="block break-all rounded-2xl bg-black/30 p-4 font-mono text-xs">{st.data.meta.startup_command}</code></div>
-              {st.data.variables.length > 0 && (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {st.data.variables.map((v) => (
-                    <label key={v.env_variable} className="block">
-                      <div className="text-sm font-semibold">{v.name}</div>
-                      <input value={vals[v.env_variable] ?? ""} disabled={!v.is_editable} type={/TOKEN|SECRET|PASSWORD/.test(v.env_variable) ? "password" : "text"} onChange={(e) => setVals({ ...vals, [v.env_variable]: e.target.value })}
-                        className="mt-1.5 w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 font-mono text-sm outline-none focus:border-accent disabled:opacity-50" />
-                      {v.description && <div className="mt-1 text-xs text-muted">{v.description}</div>}
-                    </label>
-                  ))}
-                </div>
-              )}
-              {Object.keys(changed).length > 0 && <button disabled={busy === "vars"} onClick={() => void run("vars", async () => { await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { variables: changed } }); await st.reload(); }, "저장했어요.")} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a]">저장</button>}
-              {s.egg?.allowCustomImage && (
-                <div>
-                  <div className="mb-2 text-sm text-muted">직접 만든 Docker 이미지</div>
-                  <div className="flex gap-2">
-                    <input placeholder="ghcr.io/me/app:latest" value={custom} onChange={(e) => setCustom(e.target.value)} className="flex-1 rounded-2xl border border-line bg-white/[0.03] px-4 py-3 font-mono text-sm outline-none focus:border-accent" />
-                    <button disabled={!custom || busy === "custom"} onClick={() => void run("custom", async () => { await api(`/api/servers/${s.id}/custom-image`, { method: "PUT", body: { image: custom } }); await st.reload(); }, "적용했어요.")} className="rounded-full border border-line px-5 text-sm transition hover:border-white/30 disabled:opacity-40">적용</button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : <p className="text-sm text-muted">{st.data.variables.length}개 변수{s.egg?.allowCustomImage ? " · 직접 만든 이미지" : ""}</p>}
-        </Box>
+      {/* 값마다 한 줄. 바꾸는 칸은 버튼을 눌러 여는 창에 */}
+      {st.data && (
+        <Folds>
+          {st.data.variables.filter((v) => v.is_editable).map((v) => (
+            <Fold key={v.env_variable} title={v.name} value={SECRET.test(v.env_variable) ? (v.server_value ? "••••••" : "비어 있음") : short(v.server_value)} button="바꾸기">
+              <VarEdit v={v} busy={busy === v.env_variable} save={(value) => run(v.env_variable, async () => { await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { variables: { [v.env_variable]: value } } }); await st.reload(); }, "저장했어요. 서버를 다시 켜면 적용돼요.")} />
+            </Fold>
+          ))}
+          {s.egg?.allowCustomImage && (
+            <Fold title="내 Docker 이미지" button="바꾸기">
+              <div className="space-y-4">
+                <input aria-label="Docker 이미지 주소" placeholder="ghcr.io/me/app:latest" value={custom} onChange={(e) => setCustom(e.target.value)} className={input} />
+                <button disabled={!custom || busy === "custom"} onClick={() => void run("custom", async () => { await api(`/api/servers/${s.id}/custom-image`, { method: "PUT", body: { image: custom } }); await st.reload(); }, "적용했어요.")} className={saveBtn}>적용</button>
+              </div>
+            </Fold>
+          )}
+          <Fold title="시작 명령" sub="서버를 켤 때 실행돼요." button="보기">
+            <code className="block break-all rounded-2xl bg-black/30 p-4 font-mono text-sm">{st.data.meta.startup_command}</code>
+            {st.data.variables.filter((v) => !v.is_editable).map((v) => (
+              <div key={v.env_variable} className="mt-3 flex justify-between gap-4 text-sm"><span className="text-muted">{v.name}</span><span className="min-w-0 break-all text-right font-mono">{SECRET.test(v.env_variable) ? "••••••" : v.server_value || "비어 있음"}</span></div>
+            ))}
+          </Fold>
+        </Folds>
       )}
     </div>
   );

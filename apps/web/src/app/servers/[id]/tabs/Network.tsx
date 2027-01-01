@@ -12,7 +12,7 @@ type Net = { allocations: Alloc[]; domains: Dom[]; needsPort?: boolean; portStar
 const MAX_ADDR = 10;
 type Rec = { type: string; name: string; value: string; port?: number; target?: string };
 
-/** 주소: 기본은 이름.mine.pub. 이름을 바꾸거나 내 도메인을 붙일 수 있다. 포트는 고급에 */
+/** 주소: 기본은 이름.mine.pub. 이름을 바꾸거나 내 도메인을 붙일 수 있다. 포트는 맨 아래에 */
 export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
   const net = useApi<Net>(`/api/servers/${s.id}/network`);
   const { busy, run } = useAction();
@@ -153,7 +153,7 @@ export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
         )}
       </section>
 
-      {/* 포트 (고급) */}
+      {/* 포트 */}
       <Folds>
         <Fold title="포트" sub="보통은 건드리지 않아도 돼요." value={s.backend === "LXC" ? (d.portStart ? `${d.portStart} ~ ${d.portStart + (d.portCount ?? 0) - 1}` : "없음") : `${d.allocations.length}개`} button="보기">
           {s.backend === "LXC" ? (
