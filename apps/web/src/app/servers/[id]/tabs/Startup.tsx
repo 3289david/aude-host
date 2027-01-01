@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { useApi, useAction, Select } from "@/components/ui";
+import { useApi, useAction, Select, Toggle } from "@/components/ui";
 import { Fold, Folds } from "@/components/Fold";
 import { FloatArt } from "@/components/Motion";
-import type { TabProps } from "../types";
+import { startRows, isOn, boolValue, imageLabel, imageLang, byVersion, type StartRow, type StartVar } from "@/lib/startupVars";
+import { noun, josa, type TabProps } from "../types";
 
-type V = { name: string; description: string; env_variable: string; server_value: string; default_value: string; is_editable: boolean; rules: string };
-type St = { variables: V[]; meta: { startup_command: string; docker_images: Record<string, string> }; image: string | null };
+type St = { variables: StartVar[]; meta: { startup_command: string; raw_startup_command?: string; docker_images: Record<string, string> }; image: string | null };
 
 /** 서버에 못 닿을 때도 보여 줄 기본 Java 목록 */
 export const JAVA_IMAGES: Record<string, string> = {
@@ -43,13 +43,13 @@ const short = (x: string) => (!x ? "비어 있음" : x.length > 28 ? `${x.slice(
 const input = "w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3.5 font-mono text-base outline-none focus:border-accent";
 const saveBtn = "w-full rounded-full bg-white px-6 py-3.5 text-base font-bold text-[#05060a] disabled:opacity-40";
 
-/** 시작 변수 하나를 바꾸는 창 */
-function VarEdit({ v, busy, save }: { v: V; busy: boolean; save: (value: string) => Promise<unknown> }) {
+/** 값 하나를 바꾸는 창 */
+function VarEdit({ v, busy, save }: { v: StartRow; busy: boolean; save: (value: string) => Promise<unknown> }) {
   const [val, setVal] = useState(v.server_value ?? "");
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(val); }}>
-      {v.description && <p className="text-sm text-muted">{v.description}</p>}
-      <input aria-label={v.name} value={val} type={SECRET.test(v.env_variable) ? "password" : "text"} autoComplete="off" onChange={(e) => setVal(e.target.value)} className={input} />
+      {v.sub && <p className="text-sm text-muted">{v.sub}</p>}
+      <input aria-label={v.title} value={val} placeholder={v.example && `예: ${v.example}`} type={SECRET.test(v.env_variable) ? "password" : "text"} autoComplete="off" onChange={(e) => setVal(e.target.value)} className={input} />
       <button disabled={busy || val === (v.server_value ?? "")} className={saveBtn}>{busy ? "저장하는 중…" : "저장"}</button>
     </form>
   );
@@ -65,14 +65,20 @@ export function Startup({ s }: TabProps) {
 
   const offline = !!st.error && !st.data;
   const images = st.data?.meta.docker_images ?? (mc ? JAVA_IMAGES : {});
-  const list = Object.entries(images).sort(([a, ai], [b, bi]) => javaNum(a, ai) - javaNum(b, bi));
+  const list = Object.entries(images).map(([l, i]) => [imageLabel(l, i), i] as const).sort(([a], [b]) => byVersion(a, b));
+  // 봇 · 앱: "Node.js 버전" 처럼 쓰는 언어 이름을 제목에
+  const langs = [...new Set(Object.entries(images).map(([l, i]) => imageLang(l, i)))], lang = langs.length === 1 && !/[:/]/.test(langs[0]!) ? langs[0]! : "언어";
+  const verTitle = mc ? "Java 버전" : isDb ? "데이터베이스 버전" : `${lang} 버전`;
   const current = st.data?.image ?? null;
   const want = pv ? javaFor(pv) : null;
   const javaImg = (n: number) => list.find(([l, i]) => javaNum(l, i) === n)?.[1];
 
   const isPaper = ["paper", "purpur", "spigot", "folia"].includes((s.mcLoader ?? s.egg?.variant ?? "paper").toLowerCase());
   const newest = paper.data?.versions[0];
-  const setImage = (img: string) => run(`img:${img}`, async () => { await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { dockerImage: img } }); await st.reload(); }, "바꿨어요. 서버를 다시 켜면 적용돼요.");
+  const setImage = (img: string) => run(`img:${img}`, async () => { await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { dockerImage: img } }); await st.reload(); }, `바꿨어요. ${josa(noun(s), "을/를")} 다시 켜면 적용돼요.`);
+
+  const rows = st.data ? startRows(st.data.variables, { category: s.category, raw: st.data.meta.raw_startup_command, versionPicker: mc && isPaper }) : [];
+  const saveVar = (v: StartRow, value: string) => run(v.env_variable, async () => { await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { variables: { [v.env_variable]: value } } }); await st.reload(); }, `저장했어요. ${josa(noun(s), "을/를")} 다시 켜면 적용돼요.`);
 
   return (
     <div className="space-y-5">
@@ -97,9 +103,9 @@ export function Startup({ s }: TabProps) {
         </section>
       )}
 
-      <Box title={mc ? "Java 버전" : isDb ? "데이터베이스 버전" : "런타임 버전"} sub={mc ? (isPaper ? "버전을 바꾸면 자동으로 맞춰요." : "맞지 않으면 서버가 켜지지 않아요.") : isDb ? "저장된 데이터가 있으면 바꾸지 마세요. 켜지지 않을 수 있어요." : undefined}>
-        {list.length === 0 ? <p className="text-sm text-muted">고를 수 있는 버전이 하나예요.</p> : (
-          <Select value={current ?? ""} onChange={(e) => void setImage(e.target.value)} disabled={offline || !!busy?.startsWith("img:")} aria-label={mc ? "Java 버전" : "런타임 버전"} placeholder="버전 고르기" className="rounded-3xl border-2 !px-6 !py-4 !text-xl font-bold">
+      <Box title={verTitle} sub={mc ? (isPaper ? "버전을 바꾸면 자동으로 맞춰요." : "맞지 않으면 서버가 켜지지 않아요.") : isDb ? "저장된 데이터가 있으면 바꾸지 마세요. 켜지지 않을 수 있어요." : list.length > 1 ? "잘 모르면 그대로 두세요." : undefined}>
+        {list.length === 0 ? <p className="text-sm text-muted">{offline ? "버전을 불러오지 못했어요." : "고를 수 있는 버전이 하나예요."}</p> : (
+          <Select value={current ?? ""} onChange={(e) => void setImage(e.target.value)} disabled={offline || !!busy?.startsWith("img:")} aria-label={verTitle} placeholder="버전 고르기" className="rounded-3xl border-2 !px-6 !py-4 !text-xl font-bold">
             {list.map(([label, img]) => <option key={img} value={img}>{label}</option>)}
           </Select>
         )}
@@ -108,24 +114,23 @@ export function Startup({ s }: TabProps) {
       {/* 값마다 한 줄. 바꾸는 칸은 버튼을 눌러 여는 창에 */}
       {st.data && (
         <Folds>
-          {st.data.variables.filter((v) => v.is_editable).map((v) => (
-            <Fold key={v.env_variable} title={v.name} value={SECRET.test(v.env_variable) ? (v.server_value ? "••••••" : "비어 있음") : short(v.server_value)} button="바꾸기">
-              <VarEdit v={v} busy={busy === v.env_variable} save={(value) => run(v.env_variable, async () => { await api(`/api/servers/${s.id}/startup`, { method: "PUT", body: { variables: { [v.env_variable]: value } } }); await st.reload(); }, "저장했어요. 서버를 다시 켜면 적용돼요.")} />
+          {rows.map((v) => v.toggle ? (
+            <Fold key={v.env_variable} title={v.title} sub={v.sub} actions={<Toggle label="" checked={isOn(v)} disabled={!!busy} onChange={(on) => void saveVar(v, boolValue(v, on))} />} />
+          ) : (
+            <Fold key={v.env_variable} title={v.title} sub={v.sub} value={SECRET.test(v.env_variable) ? (v.server_value ? "••••••" : "비어 있음") : short(v.server_value)} button="바꾸기">
+              <VarEdit v={v} busy={busy === v.env_variable} save={(value) => saveVar(v, value)} />
             </Fold>
           ))}
           {s.egg?.allowCustomImage && (
-            <Fold title="내 Docker 이미지" button="바꾸기">
+            <Fold title="직접 만든 실행 환경" sub="내 Docker 이미지로 바꿔요." button="바꾸기">
               <div className="space-y-4">
                 <input aria-label="Docker 이미지 주소" placeholder="ghcr.io/me/app:latest" value={custom} onChange={(e) => setCustom(e.target.value)} className={input} />
                 <button disabled={!custom || busy === "custom"} onClick={() => void run("custom", async () => { await api(`/api/servers/${s.id}/custom-image`, { method: "PUT", body: { image: custom } }); await st.reload(); }, "적용했어요.")} className={saveBtn}>적용</button>
               </div>
             </Fold>
           )}
-          <Fold title="시작 명령" sub="서버를 켤 때 실행돼요." button="보기">
+          <Fold title="시작 명령" sub={`${josa(noun(s), "을/를")} 켤 때 자동으로 실행돼요.`} button="보기">
             <code className="block break-all rounded-2xl bg-black/30 p-4 font-mono text-sm">{st.data.meta.startup_command}</code>
-            {st.data.variables.filter((v) => !v.is_editable).map((v) => (
-              <div key={v.env_variable} className="mt-3 flex justify-between gap-4 text-sm"><span className="text-muted">{v.name}</span><span className="min-w-0 break-all text-right font-mono">{SECRET.test(v.env_variable) ? "••••••" : v.server_value || "비어 있음"}</span></div>
-            ))}
           </Fold>
         </Folds>
       )}

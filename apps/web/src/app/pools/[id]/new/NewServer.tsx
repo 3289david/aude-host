@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { Loading, useApi, toast } from "@/components/ui";
 import type { Spec } from "../../alloc";
+import { McTypePicker } from "@/components/McTypePicker";
+import { mcGroups, mcName } from "@/lib/mcTypes";
 import { KINDS, MAKEABLE, freeOf, mb, cx, eggImg, type Pool } from "../../shared";
 
 type Egg = { id: string; name: string; category: string; variant: string | null };
@@ -55,6 +57,8 @@ export function NewServer({ poolId }: { poolId: string }) {
     if (!eggs.data) return;
     if (step > 1 && !k) go(1);
     else if (step > 2 && !egg) go(2);
+    // 마인크래프트는 플러그인 서버를 미리 골라 둔다
+    else if (step === 2 && kind === "MINECRAFT" && !egg) { const first = mcGroups(kindEggs).first; if (first) router.replace(`?${new URLSearchParams({ ...Object.fromEntries(sp), egg: first.id })}`, { scroll: false }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, k, egg, eggs.data]);
 
@@ -83,7 +87,7 @@ export function NewServer({ poolId }: { poolId: string }) {
             <button key={label} disabled={!can && n !== step} onClick={() => can && go(n)} className="group text-left disabled:cursor-default">
               <div className={cx("h-1.5 rounded-full transition", n <= step ? "bg-gradient-to-r from-accent to-[#c4b2ff]" : "bg-white/10")} />
               <div className={cx("mt-2 text-xs font-semibold transition", n === step ? "text-white" : n < step ? "text-muted group-hover:text-white" : "text-muted/50")}>
-                {n}. {label}{n < step && <span className="ml-1 font-normal text-muted">· {n === 1 ? k?.name : n === 2 ? egg?.name : name}</span>}
+                {n}. {label}{n < step && <span className="ml-1 font-normal text-muted">· {n === 1 ? k?.name : n === 2 ? egg && (kind === "MINECRAFT" ? mcName(egg) : egg.name) : name}</span>}
               </div>
             </button>
           );
@@ -91,7 +95,7 @@ export function NewServer({ poolId }: { poolId: string }) {
       </div>
 
       <div key={step} className="tab-in-r">
-        <h2 className="mb-6 text-2xl font-extrabold tracking-tight md:text-3xl">{TITLE[step - 1]}</h2>
+        <h2 className="mb-6 text-2xl font-extrabold tracking-tight md:text-3xl">{step === 2 && kind === "MINECRAFT" ? "어떤 마크 서버를 만들까요?" : TITLE[step - 1]}</h2>
 
         {step === 1 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -113,7 +117,7 @@ export function NewServer({ poolId }: { poolId: string }) {
 
         {step === 2 && (kindEggs.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center text-sm text-muted">준비된 템플릿이 없어요. <button onClick={() => go(1)} className="text-accent hover:underline">다른 종류 고르기</button></div>
-        ) : (
+        ) : kind === "MINECRAFT" ? <McTypePicker eggs={kindEggs} value={eggId} onPick={(id) => router.replace(`?${new URLSearchParams({ ...Object.fromEntries(sp), egg: id })}`, { scroll: false })} /> : (
           <div className="grid gap-3 sm:grid-cols-2">
             {kindEggs.map((e) => (
               <button key={e.id} type="button" onClick={() => go(3, { egg: e.id })}

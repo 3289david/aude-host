@@ -6,6 +6,7 @@ import { Loading, Select, Copy, Modal, useApi, useAction, cx, toast, ask } from 
 import { Fold, Folds } from "@/components/Fold";
 import type { DbInfo } from "@aude/core/dbAdmin";
 import type { DbColumn, DbTable, Grid, RowValues, TablePage } from "@aude/core/dbClient";
+import { PluginInfo } from "./LinkDb";
 import type { TabProps } from "../types";
 
 const card = "rounded-3xl border border-line bg-white/[0.02]";
@@ -89,7 +90,7 @@ function Connect({ s, d, source, reload }: { s: TabProps["s"]; d: DbInfo; source
         </section>
       )}
       {source === "self" && <Access s={s} />}
-      {source === "self" && <LinkBot id={s.id} />}
+      {source === "self" && <LinkBot id={s.id} d={d} />}
       <section className={cx(card, "p-5 md:p-6")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold">연결 주소</h3>
@@ -117,12 +118,14 @@ function Connect({ s, d, source, reload }: { s: TabProps["s"]; d: DbInfo; source
 }
 
 /** 봇 · 앱을 고르면 그 서버의 환경변수에 접속 정보를 넣어 준다 */
-function LinkBot({ id }: { id: string }) {
+function LinkBot({ id, d }: { id: string; d: DbInfo }) {
   type T = { id: string; name: string; category: string };
   const [open, setOpen] = useState(false), [list, setList] = useState<T[] | null>(null), [done, setDone] = useState<{ t: T; names: string[] } | null>(null);
   const { busy, run } = useAction();
   const start = () => { setOpen(true); setDone(null); setList(null); post<{ servers: T[] }>(id, { action: "targets" }).then((r) => setList(r.servers)).catch((e) => { toast.err(e); setOpen(false); }); };
   const link = (t: T) => run(t.id, async () => {
+    // 마인크래프트는 플러그인마다 설정 파일이 달라서 넣을 값을 보여 준다
+    if (t.category === "MINECRAFT") return setDone({ t, names: [] });
     const go = (replace: boolean) => post<{ envNames: string[] }>(id, { action: "link", target: t.id, replace });
     let r: { envNames: string[] };
     try { r = await go(false); } catch (e) {
@@ -134,21 +137,21 @@ function LinkBot({ id }: { id: string }) {
   });
   return (
     <section className={cx(card, "flex flex-wrap items-center gap-4 p-5 md:p-6")}>
-      <div className="min-w-0 flex-1 basis-60"><h3 className="text-lg font-bold">내 봇에 연결하기</h3><p className="mt-1 text-sm text-muted">봇을 고르면 주소와 비밀번호를 대신 넣어 드려요.</p></div>
-      <button onClick={start} className={primary}>봇 고르기</button>
-      <Modal open={open} onClose={() => setOpen(false)} title={done ? "연결했어요" : "어디에 연결할까요?"}>
-        {done ? (
+      <div className="min-w-0 flex-1 basis-60"><h3 className="text-lg font-bold">내 서버에 연결하기</h3><p className="mt-1 text-sm text-muted">봇이나 마인크래프트 서버에 이 데이터베이스를 연결해요.</p></div>
+      <button onClick={start} className={primary}>서버 고르기</button>
+      <Modal open={open} onClose={() => setOpen(false)} title={done ? (done.t.category === "MINECRAFT" ? "플러그인에 넣을 접속 정보" : "연결했어요") : "어디에 연결할까요?"}>
+        {done?.t.category === "MINECRAFT" ? <PluginInfo d={d} /> : done ? (
           <div className="space-y-4 text-sm">
             <p>{done.t.name}의 환경변수에 접속 정보를 넣었어요. 다시 켜면 적용돼요.</p>
             <p className="text-muted">봇 코드에서 <span className="font-mono text-white/80">{done.names[0]}</span> 을(를) 읽으면 연결돼요.</p>
             <button disabled={!!busy} onClick={() => void run("re", async () => { await api(`/api/servers/${done.t.id}/power`, { body: { action: "restart" } }); setOpen(false); }, "다시 켜는 중이에요.")} className={cx(primary, "w-full !py-3")}>{busy === "re" ? "켜는 중…" : "지금 다시 켜기"}</button>
           </div>
         ) : !list ? <Loading /> : list.length === 0 ? (
-          <div className="space-y-4 text-center text-sm"><p className="text-muted">연결할 봇이나 앱 서버가 아직 없어요.</p><a href="/order" className={cx(primary, "inline-block")}>서버 만들기</a></div>
+          <div className="space-y-4 text-center text-sm"><p className="text-muted">연결할 서버가 아직 없어요.</p><a href="/order" className={cx(primary, "inline-block")}>서버 만들기</a></div>
         ) : (
           <div className="space-y-2">{list.map((t) => (
             <button key={t.id} disabled={!!busy} onClick={() => void link(t)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white/[0.02] px-5 py-4 text-left transition hover:border-white/40 disabled:opacity-50">
-              <span className="min-w-0 flex-1"><span className="block truncate font-bold">{t.name}</span><span className="text-xs text-muted">{t.category === "APP" ? "앱" : t.category === "DISCORD_BOT" ? "디스코드 봇" : "텔레그램 봇"}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-bold">{t.name}</span><span className="text-xs text-muted">{t.category === "MINECRAFT" ? "마인크래프트" : t.category === "APP" ? "앱" : t.category === "DISCORD_BOT" ? "디스코드 봇" : "텔레그램 봇"}</span></span>
               <span className="text-sm font-semibold text-accent">{busy === t.id ? "연결하는 중…" : "연결"}</span>
             </button>
           ))}</div>

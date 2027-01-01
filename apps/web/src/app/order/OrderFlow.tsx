@@ -8,6 +8,8 @@ import { Input, Loading, useApi, cx, toast } from "@/components/ui";
 import { tiersFor, tierFor, planName, type Tier } from "@/lib/plans";
 import { KINDS, eggImg } from "../pools/shared";
 import { VerifyGate } from "@/components/VerifyGate";
+import { McTypePicker } from "@/components/McTypePicker";
+import { mcGroups, mcName } from "@/lib/mcTypes";
 import { TierTable } from "@/components/TierTable";
 
 /** 종류 이름은 한국어로 */
@@ -84,7 +86,7 @@ export function OrderFlow() {
   const paidLines = useMemo(() => (catalog.data ?? []).filter((l) => !HIDDEN.includes(l.category) && (eggs.data ?? []).some((e) => e.category === l.category)), [catalog.data, eggs.data]);
   // 앱은 Node.js · Python · Java 세 가지만 고른다
   const lineEggs = useMemo(() => (eggs.data ?? []).filter((e) => e.category === line && (line !== "APP" || ["nodejs", "python", "java"].includes(e.variant ?? ""))), [eggs.data, line]);
-  useEffect(() => { if (!lineEggs.some((e) => e.id === eggId)) setEggId(lineEggs[0]?.id ?? ""); }, [lineEggs, eggId]);
+  useEffect(() => { if (!lineEggs.some((e) => e.id === eggId)) setEggId((line === "MINECRAFT" ? mcGroups(lineEggs).first : lineEggs[0])?.id ?? ""); }, [lineEggs, eggId, line]);
   // 고른 종류를 지금 만들 수 없으면 만들 수 있는 첫 종류로
   useEffect(() => {
     const list = mode === "free" ? freeLines : paidLines;
@@ -158,12 +160,12 @@ export function OrderFlow() {
   const back = () => { if (at > 0) router.back(); else navTo(router, "/order"); };
   const lines = mode === "free" ? freeLines : paidLines;
   const lineName = (() => { const l = lines.find((x) => x.category === line); return l ? kindName(l) : "-"; })();
-  const loaderTitle = line === "MINECRAFT" ? "서버 버전을 고르세요" : line === "APP" ? "어떤 언어로 만들었나요?" : "어떤 방식으로 할까요?";
+  const loaderTitle = line === "MINECRAFT" ? "어떤 마크 서버를 만들까요?" : line === "APP" ? "어떤 언어로 만들었나요?" : "어떤 방식으로 할까요?";
   const TITLE: Record<Step, string> = { mode: "어떤 서버를 받을까요?", kind: "어떤 서버인가요?", verify: "먼저 인증해 주세요", size: up ? "더 큰 크기를 고르세요" : "크기를 고르세요", loader: loaderTitle, name: "이름을 지어 주세요", pay: "결제할게요" };
   const PIC: Partial<Record<Step, string>> = { verify: "/img/order/verify.webp", size: "/img/order/size.webp", loader: "/img/order/version.webp", name: "/img/order/name.webp", pay: "/img/order/pay.webp" };
   const canNext = cur === "kind" ? lines.some((l) => l.category === line) : cur === "verify" ? verified : cur === "size" ? !smaller(spec) : cur === "loader" ? !!eggId : cur === "name" ? !!name.trim() && !!eggId : true;
   const last = at === STEPS.length - 1;
-  const eggName = lineEggs.find((e) => e.id === eggId)?.name;
+  const egg = lineEggs.find((e) => e.id === eggId), eggName = egg && (line === "MINECRAFT" ? mcName(egg) : egg.name);
 
   const go = async () => {
     setBusy(true);
@@ -206,13 +208,12 @@ export function OrderFlow() {
           ) : mode === "pool" ? (
             <>
               {name.trim() && <Row k="이름" v={name} />}
-              {eggName && <Row k={line === "MINECRAFT" ? "버전" : "방식"} v={eggName} />}
+              {eggName && <Row k={line === "MINECRAFT" ? "종류" : "방식"} v={eggName} />}
               <Row k="RAM" v={mb(spec.memoryMb)} />
               <Row k="CPU" v={vcpu(spec.cpuPercent)} />
               <Row k="트래픽" v="무제한" />
               <Row k="저장공간" v={mb(spec.diskMb)} sub="100GB 까지 무료 추가" />
               <Row k="포트" v="서버마다 100개" />
-              <Row k="DB" v="무제한" />
               <Row k="백업" v="서버마다 10개" />
               <Row k="공격 차단" v="기본 포함" />
               <Row k="기간" v="30일" />
@@ -220,7 +221,7 @@ export function OrderFlow() {
           ) : (
             <>
               {name.trim() && <Row k="이름" v={name} />}
-              {eggName && <Row k={line === "MINECRAFT" ? "버전" : "방식"} v={eggName} />}
+              {eggName && <Row k={line === "MINECRAFT" ? "종류" : "방식"} v={eggName} />}
               <Row k="RAM" v={mb(freeMem)} />
               <Row k="CPU" v={vcpu(freePlan?.cpuPercent ?? 100)} />
               <Row k="저장공간" v={mb(freeDisk)} sub="100GB 까지 무료 추가" />
@@ -316,7 +317,8 @@ export function OrderFlow() {
         )}
 
         {/* 버전 · 언어 */}
-        {cur === "loader" && (
+        {cur === "loader" && line === "MINECRAFT" && <McTypePicker eggs={lineEggs} value={eggId} onPick={setEggId} />}
+        {cur === "loader" && line !== "MINECRAFT" && (
           <div className="@container"><div className="grid grid-cols-2 gap-3 @xl:grid-cols-3">
             {lineEggs.map((e) => (
               <button key={e.id} type="button" onClick={() => setEggId(e.id)} className={cx("group overflow-hidden", card(eggId === e.id))}>

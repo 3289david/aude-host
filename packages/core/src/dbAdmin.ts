@@ -11,7 +11,7 @@ import { logActivity } from "./activity";
 import { runSql, SqlError, type DbConn, type DbKind } from "./dbClient";
 
 export type DbInfo = { kind: DbKind; ready: boolean; running: boolean; host: string; port: number; user: string; password: string; database: string; canRotate: boolean; /** 설치 파일에 적힌 기본 비밀번호를 그대로 쓰는 중 */ weak: boolean };
-const KIND = (v?: string | null): DbKind | null => (/^(mysql|mariadb)$/i.test(v ?? "") ? "mysql" : /^postgres(ql)?$/i.test(v ?? "") ? "postgresql" : /^(redis|valkey|keydb)$/i.test(v ?? "") ? "redis" : null);
+export const dbKind = (v?: string | null): DbKind | null => (/^(mysql|mariadb)$/i.test(v ?? "") ? "mysql" : /^postgres(ql)?$/i.test(v ?? "") ? "postgresql" : /^(redis|valkey|keydb)$/i.test(v ?? "") ? "redis" : null);
 // 시작 명령에 그대로 들어가서 글자와 숫자만. 템플릿이 20자까지만 받는다
 const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 export const newPass = () => Array.from({ length: 20 }, () => ABC[randomInt(ABC.length)]).join("");
@@ -20,6 +20,12 @@ const PASS = /PASS(WORD)?$/i;
 export function freshPasswords(env: Record<string, string>) { for (const k of Object.keys(env)) if (PASS.test(k)) env[k] = newPass(); }
 const KNOWN = new Set(["Pl3453Ch4n63M3!", "P@55w0rd", "P13a5e_Ch4nge", "password", "postgres", "redis", "root", "admin", "changeme"]);
 const cleanHost = (a: string) => a.replace(/^https?:\/\//, "").replace(/:\d+$/, "");
+
+/** 이 데이터베이스에 붙을 수 있는 주소들과 포트 */
+export async function dbAddress(s: ServerRow) {
+  const [ep, address] = await Promise.all([serverEndpoint(s), defaultAddress(s)]);
+  return { hosts: [ep.ip, ...(address ? [cleanHost(address)] : [])], port: ep.port };
+}
 
 async function vars(s: ServerRow) {
   // 손님 화면에 숨긴 변수(PostgreSQL 비밀번호)도 있어서 관리자 쪽 값으로 읽는다
@@ -39,7 +45,7 @@ export async function dbSource(s: ServerRow, source: string): Promise<{ info: Db
     return { info: { ...base, ready: true, running: true, canRotate: true, weak: false }, conn: base };
   }
   if (s.category !== "DATABASE") throw new Error("데이터베이스 서버가 아니에요.");
-  const egg = s.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, s.eggId) }) : null, kind = KIND(egg?.variant);
+  const egg = s.eggId ? await db.query.eggs.findFirst({ where: eq(t.eggs.id, s.eggId) }) : null, kind = dbKind(egg?.variant);
   if (!kind) throw new Error("이 데이터베이스는 화면에서 관리할 수 없어요. 콘솔을 써 주세요.");
   const [ep, address, v, state] = await Promise.all([serverEndpoint(s), defaultAddress(s), vars(s), ops.resources(s).then((r) => r.state).catch(() => "unknown")]);
   const mine = s.features.dbAccess;

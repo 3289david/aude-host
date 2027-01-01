@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { mcName } from "@/lib/mcTypes";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -231,7 +232,7 @@ function ServerSetup({ id }: { id: string }) {
             {mc ? <VoxelStage preset="island" className="mx-auto h-72 w-full max-w-xl md:h-80" /> : <FloatArt src={`/img/${THUMB[s.category] === "vps" ? "apps" : THUMB[s.category]}.webp`} cubes className="mx-auto h-64 w-80" />}
             <h1 className="text-3xl font-extrabold md:text-4xl">{s.name}</h1>
             <p className="mt-3 text-lg text-muted">{isDb ? "주소만 정하면 켜고 비밀번호까지 만들어요." : "몇 가지만 선택하면 나머지는 자동으로 설치해요."}</p>
-            <div className="mt-6 flex flex-wrap justify-center gap-2 text-sm">{[s.egg?.name ?? KIND[s.category] ?? s.line, `메모리 ${mb(s.limits.memoryMb)}`, `저장공간 ${mb(s.limits.diskMb)}`].map((x) => <span key={x} className="rounded-full bg-white/[0.07] px-4 py-2 font-semibold">{x}</span>)}</div>
+            <div className="mt-6 flex flex-wrap justify-center gap-2 text-sm">{[(s.egg && (s.category === "MINECRAFT" ? mcName(s.egg) : s.egg.name)) ?? KIND[s.category] ?? s.line, `메모리 ${mb(s.limits.memoryMb)}`, `저장공간 ${mb(s.limits.diskMb)}`].map((x) => <span key={x} className="rounded-full bg-white/[0.07] px-4 py-2 font-semibold">{x}</span>)}</div>
           </div>
         )}
 

@@ -14,6 +14,8 @@ import { Plugins } from "./tabs/Plugins";
 import { Telegram } from "./tabs/Telegram";
 import { BotStatus, BotEnv, BotErrors, BotInvite, BotAlerts } from "./tabs/DiscordBot";
 import { Databases } from "./tabs/Databases";
+import { mcName } from "@/lib/mcTypes";
+import { LinkDb } from "./tabs/LinkDb";
 import { DbStudio } from "./tabs/DbStudio";
 import { Deploy } from "./tabs/Deploy";
 import { Team } from "./tabs/Team";
@@ -152,7 +154,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
   const run: NonNullable<Item["subs"]> = [
     { id: "env", label: "환경변수", show: !isBot && p["files.read"], el: (x) => <Env {...x} /> },
     { id: "startup", label: "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
-    { id: "databases", label: "데이터베이스", show: p.settings && ptero, el: (x) => <Databases {...x} /> },
+    { id: "databases", label: "데이터베이스", show: p.settings && ptero, el: (x) => (isBot ? <LinkDb {...x} /> : <Databases {...x} />) },
   ];
   const items: Item[] = ([
     // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
@@ -203,7 +205,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
       { id: "join", label: "화이트리스트 링크", show: mc && p.players, el: (x) => <JoinLink {...x} /> },
       { id: "discord", label: "디스코드", show: mc && p.settings, el: (x) => <Discord {...x} /> },
       { id: "shield", label: "접속 보안", show: mc, el: (x) => <Shield {...x} /> },
-      { id: "databases", label: "플러그인 데이터베이스", show: mc && p.settings && ptero, el: (x) => <Databases {...x} /> },
+      { id: "databases", label: "데이터베이스", show: mc && p.settings && ptero, el: (x) => <LinkDb {...x} /> },
     ] },
     { id: "settings", label: "설정", icon: "settings", show: true, subs: [
       { id: "general", label: "기본", show: p.settings, el: (x) => (
@@ -273,7 +275,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
               {s.isStaff && <span className="hidden shrink-0 rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn sm:inline">관리자 보기</span>}
             </div>
             <div className="mt-0.5 truncate text-xs text-muted md:text-sm">
-              {s.egg?.name ?? KIND[s.category] ?? s.line}<span className="max-[420px]:hidden"> · {mb(s.limits.memoryMb)}</span> · <button onClick={() => pick("settings", "billing")} className="-my-2 py-2 underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
+              {(s.egg && (mc ? mcName(s.egg) : s.egg.name)) ?? KIND[s.category] ?? s.line}<span className="max-[420px]:hidden"> · {mb(s.limits.memoryMb)}</span> · <button onClick={() => pick("settings", "billing")} className="-my-2 py-2 underline-offset-4 hover:text-white hover:underline">{day(s.expiresAt)}까지</button>
             </div>
           </div>
           {(p.power || (canRenew && !showAddress)) && (
@@ -367,7 +369,7 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   "db.connect": ["database", "연결", "봇이나 프로그램을 이 데이터베이스에 연결해요."],
   "db.data": ["domains/bucket", "저장된 데이터", "데이터를 보고 고칠 수 있어요."],
   "db.sql": ["ai/anywhere", "직접 실행", "명령을 적어서 바로 실행해요."],
-  "db.startup": ["order/version", "버전", "데이터베이스 버전과 시작 변수를 정해요."],
+  "db.startup": ["order/version", "버전", "데이터베이스 버전을 정해요."],
   deploy: ["ai/anywhere", "GitHub 배포", "GitHub 저장소의 코드를 서버에 올려요."],
   plugins: ["variant/modpack", "플러그인", "추천 플러그인을 고르거나 직접 찾아서 설치해요."],
   players: ["landing/domain", "플레이어", "접속자 · 화이트리스트 · 관리자를 관리해요."],
@@ -377,11 +379,12 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   "game.join": ["domains/verify", "화이트리스트 링크", "링크를 받은 사람이 직접 등록해요."],
   discord: ["discord-bot", "디스코드", "디스코드 서버에서 이 서버를 관리해요."],
   shield: ["shield/gate", "접속 보안", "공격은 자동으로 막고, 나라와 IP 를 차단할 수 있어요."],
+  "game.databases": ["database", "데이터베이스", "내 데이터베이스를 플러그인에 연결해요."],
   databases: ["database", "데이터베이스", "플러그인이나 프로그램이 쓰는 MySQL 이에요."],
   "settings.general": ["order/size", "기본 설정", "이름과 공개 상태를 정해요."],
   telegram: ["discord-bot", "텔레그램", "텔레그램 봇을 연결해요."],
   "settings.network": ["landing/domain", "주소", "접속 주소를 바꾸거나 추가해요."],
-  startup: ["order/version", "시작 설정", "실행 버전과 시작 변수를 정해요."],
+  startup: ["order/version", "시작 설정", "실행 버전과 시작 파일을 정해요."],
   env: ["domains/dns", "환경 변수", "토큰처럼 코드에 적지 않는 값을 넣어요."],
   "settings.automation": ["servers/install", "자동화", "재시작 · 알림 · 예약 작업을 정해요."],
   "settings.team": ["ai/confirm", "함께 관리", "다른 사람에게 서버 권한을 나눠요."],
@@ -391,13 +394,13 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
 const DB_SUB: Record<string, string> = {
   "settings.general": "이름을 바꾸거나 처음 설치를 다시 해요.",
   files: "데이터가 담긴 파일이에요. 직접 지우거나 고치면 데이터가 망가질 수 있어요.", backups: "데이터를 저장해 두고 필요할 때 되돌려요.",
-  shield: "누가 연결할 수 있는지 정해요.", startup: "버전과 시작 변수를 정해요.", "settings.team": "다른 사람에게 데이터베이스 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 데이터베이스를 지워요.",
+  shield: "누가 연결할 수 있는지 정해요.", startup: "데이터베이스 버전을 정해요.", "settings.team": "다른 사람에게 데이터베이스 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 데이터베이스를 지워요.",
 };
 /** 디스코드 봇에서 다르게 보일 설명 */
 const BOT_SUB: Record<string, string> = {
   "settings.general": "이름을 바꾸거나 처음 설치를 다시 해요.",
   files: "봇 코드를 올리고 고쳐요.", backups: "봇 코드와 데이터를 저장해 두고 되돌려요.", deploy: "GitHub 저장소의 코드를 봇에 올려요.",
-  databases: "봇이 쓰는 MySQL 이에요.", startup: "언어 버전과 시작 파일을 정해요.", "settings.team": "다른 사람에게 봇 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 봇을 지워요.",
+  databases: "내 데이터베이스를 봇에 연결해요.", startup: "언어 버전과 시작 파일을 정해요.", "settings.team": "다른 사람에게 봇 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 봇을 지워요.",
 };
 function PageHead({ id, sub, kind }: { id: string; sub?: string; kind: string }) {
   const own = kind === "DISCORD_BOT" ? BOT_SUB : kind === "DATABASE" ? DB_SUB : {};

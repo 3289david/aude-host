@@ -46,7 +46,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   if (b.action === "setup") return { ok: await finishDbSetup(a.server, a.user.id) };
   if (b.action === "rotate") return rotatePassword(a.server, b.source, a.user.id);
   // 내 봇 · 앱에 연결: 고를 수 있는 서버와, 그 서버의 환경변수에 접속 정보 넣기
-  if (b.action === "targets") return { servers: (await myServers(a.user.id)).filter((x) => ["DISCORD_BOT", "TELEGRAM_BOT", "APP"].includes(x.category)) };
+  if (b.action === "targets") return { servers: (await myServers(a.user.id)).filter((x) => ["DISCORD_BOT", "TELEGRAM_BOT", "APP", "MINECRAFT"].includes(x.category)) };
   if (b.action === "link") return linkDb(id, b.target, a.user.id, b.replace);
   const { conn } = await dbSource(a.server, b.source);
   try {

@@ -48,7 +48,7 @@ export function ServerPlans() {
       <div className="rounded-3xl border border-line bg-white/[0.02] p-5">
         <div className="mb-3 text-sm font-bold text-muted">모든 요금제에 포함</div>
         <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          {[["트래픽", "무제한"], ["저장공간", "20GB · 100GB 까지 무료 추가"], ["포트", "서버마다 100개"], ["데이터베이스", "무제한"], ["백업", "서버마다 10개"], ["공격 차단", "기본 포함"], ["기간", "30일 · 자동 결제 없음"], ["구매", "여러 개 가능"]].map(([k, v]) => (
+          {[["트래픽", "무제한"], ["저장공간", "20GB · 100GB 까지 무료 추가"], ["포트", "서버마다 100개"], ["접속 주소", "서버마다 10개"], ["백업", "서버마다 10개"], ["공격 차단", "기본 포함"], ["기간", "30일 · 자동 결제 없음"], ["구매", "여러 개 가능"]].map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-white/[0.03] px-4 py-3"><div className="text-xs text-muted">{k}</div><div className="mt-0.5 font-semibold">{v}</div></div>
           ))}
         </div>
