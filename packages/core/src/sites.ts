@@ -65,7 +65,6 @@ export async function deleteSite(siteId: string, userId: string, isAdmin: boolea
 export async function addSubdomain(siteId: string, userId: string, isAdmin: boolean, input: string, base?: string) {
   await owned(siteId, userId, isAdmin);
   const { sub, base: b } = splitSubdomain(input, base ?? baseFor());
-  if (b !== baseFor()) throw new Error(`웹사이트 주소는 .${baseFor()} 으로 만들 수 있어요.`);
   if (!SUB_RE.test(sub) || RESERVED_SUBS.has(sub)) throw new Error("사용할 수 없는 이름이에요.");
   const hostname = `${sub}.${b}`;
   if (await hostTaken(hostname)) throw new Error("이미 사용 중인 이름이에요.");

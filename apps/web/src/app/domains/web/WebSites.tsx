@@ -7,7 +7,7 @@ import { FloatArt } from "@/components/Motion";
 import { collect, dropped } from "./pack";
 
 type Site = { id: string; hostname: string; spa: boolean; bucket: string };
-type D = { base: string | null; max: number; sites: Site[] };
+type D = { bases: string[]; max: number; sites: Site[] };
 type F = { key: string; size: number; createdAt: string; text: boolean };
 const size = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : n >= 1024 ? `${Math.round(n / 1024)}KB` : `${n}B`);
 const act = <T,>(b: Record<string, unknown>) => api<T>("/api/web-sites", { method: "PATCH", body: b });
@@ -16,19 +16,19 @@ const act = <T,>(b: Record<string, unknown>) => api<T>("/api/web-sites", { metho
 export function WebSites() {
   const d = useApi<D>("/api/web-sites");
   if (!d.data) return <Loading error={d.error} />;
-  const { base, sites } = d.data;
+  const { bases, sites } = d.data;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-3xl font-extrabold tracking-tight">웹호스팅</h1>
-      {sites.length ? sites.map((s) => <SiteView key={s.id} s={s} reload={d.reload} />) : base ? <Create base={base} reload={d.reload} /> : <p className="rounded-2xl border border-line p-5 text-sm text-muted">지금은 사이트를 만들 수 없어요. 고객지원에 알려 주세요.</p>}
+      {sites.length ? sites.map((s) => <SiteView key={s.id} s={s} reload={d.reload} />) : bases.length ? <Create bases={bases} reload={d.reload} /> : <p className="rounded-2xl border border-line p-5 text-sm text-muted">지금은 사이트를 만들 수 없어요. 고객지원에 알려 주세요.</p>}
     </div>
   );
 }
 
-function Create({ base, reload }: { base: string; reload: () => Promise<unknown> }) {
-  const { busy, run } = useAction(), [name, setName] = useState("");
+function Create({ bases, reload }: { bases: string[]; reload: () => Promise<unknown> }) {
+  const { busy, run } = useAction(), [name, setName] = useState(""), [base, setBase] = useState(bases[0]!);
   return (
-    <form className="rounded-3xl border border-line bg-white/[0.02] p-6 md:p-10" onSubmit={(e) => { e.preventDefault(); void run("new", async () => { await api("/api/web-sites", { body: { name } }); await reload(); }, "사이트를 만들었어요."); }}>
+    <form className="rounded-3xl border border-line bg-white/[0.02] p-6 md:p-10" onSubmit={(e) => { e.preventDefault(); void run("new", async () => { await api("/api/web-sites", { body: { name, base } }); await reload(); }, "사이트를 만들었어요."); }}>
       <div className="flex items-center gap-5">
         <FloatArt src="/img/domains/server.webp" className="h-20 w-20 shrink-0 md:h-28 md:w-28" />
         <div><h2 className="text-2xl font-extrabold">무료로 내 사이트를 열어요</h2><p className="mt-1 text-muted">주소로 쓸 이름을 정해 주세요.</p></div>
@@ -37,7 +37,12 @@ function Create({ base, reload }: { base: string; reload: () => Promise<unknown>
         <input autoFocus aria-label="사이트 이름" value={name} onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="my-site" maxLength={32} autoCapitalize="none" autoComplete="off" spellCheck={false} className="min-w-0 flex-1 bg-transparent py-4 text-xl font-bold outline-none placeholder:text-white/25" />
         <span className="shrink-0 text-xl font-bold text-muted">.{base}</span>
       </div>
-      <p className="mt-2 text-sm text-muted">영문, 숫자, -로 3자 이상 적어 주세요.</p>
+      {bases.length > 1 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {bases.map((b) => <button key={b} type="button" aria-pressed={base === b} onClick={() => setBase(b)} className={cx("rounded-full px-4 py-2 text-sm font-bold transition", base === b ? "bg-accent/25 text-white ring-1 ring-accent" : "border border-white/15 text-white/70 hover:border-white/40")}>.{b}</button>)}
+        </div>
+      )}
+      <p className="mt-3 text-sm text-muted">영문, 숫자, -로 3자 이상 적어 주세요.</p>
       <button disabled={name.length < 3 || busy === "new"} className="mt-5 w-full rounded-full bg-white py-4 text-lg font-bold text-[#05060a] transition disabled:opacity-40">{busy === "new" ? "만드는 중…" : "사이트 만들기"}</button>
     </form>
   );

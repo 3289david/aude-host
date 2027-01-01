@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { baseFor } from "@aude/core/cloudflare";
+import { basesFor } from "@aude/core/cloudflare";
 import { listSites, createSite, addSubdomain, deleteSite, siteLimits, siteDnsTarget } from "@aude/core/sites";
 import { route, requireUser, requireVerifiedUser, body } from "@/lib/http";
 
 export const GET = route(async () => {
   const u = await requireUser();
-  return { sites: await listSites(u.id), bases: [baseFor()], dns: siteDnsTarget(), limits: siteLimits() };
+  return { sites: await listSites(u.id), bases: basesFor(), dns: siteDnsTarget(), limits: siteLimits() };
 });
 
 const S = z.object({ name: z.string().min(2).max(40), sub: z.string().max(80).optional(), base: z.string().max(60).optional() });

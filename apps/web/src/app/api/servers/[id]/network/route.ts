@@ -5,7 +5,7 @@ import { effectiveLimits } from "@aude/core/serverOps";
 import { logActivity } from "@aude/core/activity";
 import { defaultHost, autoSubdomain, connectKind } from "@aude/core/domains";
 import { gatewaysActive } from "@aude/core/shield";
-import { baseFor } from "@aude/core/cloudflare";
+import { basesFor } from "@aude/core/cloudflare";
 import { purposeHost } from "@aude/core/shieldEdge";
 import { route, requireServer, bad } from "@/lib/http";
 
@@ -20,7 +20,7 @@ export const GET = route<{ id: string }>(async (_req, { id }) => {
   // 게임 패널에 닿지 않아도 주소(도메인)는 보여 준다
   const allocations = a.server.backend === "PTERODACTYL" && a.server.pteroIdentifier ? await pteroClient.allocations(a.server.pteroIdentifier).catch(() => []) : [];
   const node = a.server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, a.server.nodeId) }) : null;
-  return { allocations, domains, needsPort, connectHost: a.server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? purposeHost(a.server.category) : defaultHost(node), publicIp: node?.publicIp ?? null, lxcIp: a.server.lxcIp, dedicatedIp: a.server.dedicatedIp, portStart: a.server.portStart, portCount: a.server.portCount, baseDomain: baseFor(a.server.category), cnameTarget: process.env.CF_SAAS_CNAME_TARGET ?? null };
+  return { allocations, domains, needsPort, connectHost: a.server.category !== "APP" && (await gatewaysActive().catch(() => false)) ? purposeHost(a.server.category) : defaultHost(node), publicIp: node?.publicIp ?? null, lxcIp: a.server.lxcIp, dedicatedIp: a.server.dedicatedIp, portStart: a.server.portStart, portCount: a.server.portCount, bases: basesFor(a.server.category), cnameTarget: process.env.CF_SAAS_CNAME_TARGET ?? null };
 });
 
 export const POST = route<{ id: string }>(async (_req, { id }) => {

@@ -22,11 +22,13 @@ export function subdomainBases(): string[] {
   return bases.includes("mine.pub") ? ["mine.pub", ...bases.filter((x) => x !== "mine.pub")] : bases;
 }
 
-/** 새 주소에 붙는 도메인: 마인크래프트 서버는 mine.pub, 나머지(봇 · DB · 웹호스팅 …)는 krl.kr */
+/** 새 주소의 기본 도메인: 마인크래프트 서버는 mine.pub, 나머지(봇 · DB · 웹호스팅 …)는 krl.kr. 기본값일 뿐 손님은 어느 쪽이든 고를 수 있다 */
 export function baseFor(category?: string | null): string {
   const bases = subdomainBases(), want = category === "MINECRAFT" ? "mine.pub" : "krl.kr";
   return bases.includes(want) ? want : bases[0] ?? want;
 }
+/** 고를 수 있는 도메인 전부. 기본 도메인이 맨 앞 */
+export const basesFor = (category?: string | null) => { const d = baseFor(category); return [d, ...subdomainBases().filter((b) => b !== d)]; };
 
 /** CF_ZONES="krl.kr=zoneId,mine.pub=zoneId" 로 도메인별 존을 지정. 없으면 CF_ZONE_ID */
 export function zoneFor(base?: string): string {

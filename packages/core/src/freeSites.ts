@@ -7,7 +7,7 @@ import { text } from "node:stream/consumers";
 import { db, t, eq, and, isNull } from "@aude/db";
 import { hostTaken, SUB_RE, RESERVED_SUBS } from "./hostnames";
 import { ownDomains } from "./sites";
-import { cf, baseFor } from "./cloudflare";
+import { cf, baseFor, subdomainBases } from "./cloudflare";
 import { tunnelTarget } from "./shieldEdge";
 import * as S from "./s3/store";
 import { logActivity } from "./activity";
@@ -21,6 +21,12 @@ const TRICKY = /^(audest|aude|login|signin|account|accounts|secure|security|supp
 export const freeSiteBase = () => {
   const b = process.env.FREE_SITE_BASE?.trim().toLowerCase() || baseFor();
   return !b || ownDomains().some((o) => b === o || b.endsWith(`.${o}`)) ? null : b;
+};
+
+/** 고를 수 있는 도메인. 기본 도메인이 맨 앞 */
+export const freeSiteBases = () => {
+  const d = freeSiteBase(), own = ownDomains();
+  return d ? [d, ...subdomainBases().filter((b) => b !== d && !own.some((o) => b === o || b.endsWith(`.${o}`)))] : [];
 };
 
 // ───── DNS ─────
@@ -86,9 +92,10 @@ const starter = (name: string) => `<!doctype html>
 `;
 
 /** 이름만 받아 사이트를 만든다: 파일을 둘 버킷, 첫 화면, 주소까지 한 번에 */
-export async function createFreeSite(userId: string, input: { name: string; spa?: boolean }) {
-  const base = freeSiteBase();
+export async function createFreeSite(userId: string, input: { name: string; base?: string; spa?: boolean }) {
+  const bases = freeSiteBases(), base = input.base || bases[0];
   if (!base) throw new Error("지금은 사이트를 만들 수 없어요. 고객지원에 알려 주세요.");
+  if (!bases.includes(base)) throw new Error("지원하지 않는 도메인이에요.");
   const name = input.name.trim().toLowerCase();
   if (!SUB_RE.test(name) || name.length < 3) throw new Error("이름은 영문 소문자, 숫자, -로 3~32자예요.");
   if (RESERVED_SUBS.has(name) || TRICKY.test(name)) throw new Error("쓸 수 없는 이름이에요. 다른 이름을 골라 주세요.");

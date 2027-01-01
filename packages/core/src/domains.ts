@@ -197,11 +197,9 @@ async function serverSubdomainCount(serverId: string) {
   return r?.n ?? 0;
 }
 
-/** 서브도메인 발급 (DNS 자동 등록). 도메인은 서버 종류로 정해진다 (baseFor). auto 는 서버를 만들 때 자동으로 주는 주소라 개수에 넣지 않는다 */
+/** 서브도메인 발급 (DNS 자동 등록). 도메인을 고르지 않으면 서버 종류의 기본 도메인 (baseFor). auto 는 서버를 만들 때 자동으로 주는 주소라 개수에 넣지 않는다 */
 export async function createSubdomain(server: ServerRow, input: string, actorId: string | null, baseArg?: string, auto = false) {
-  const own = baseFor(server.category), { sub, base } = splitSubdomain(input, baseArg ?? own);
-  // 이름을 바꿀 때(auto)는 예전에 받은 도메인을 그대로 쓴다
-  if (!auto && base !== own) throw new Error(`이 서버의 주소는 .${own} 으로 만들 수 있어요.`);
+  const { sub, base } = splitSubdomain(input, baseArg ?? baseFor(server.category));
   if (!SUB_RE.test(sub) || RESERVED_SUBS.has(sub)) throw new Error("사용할 수 없는 이름이에요. 영문 소문자·숫자·- 로 3자 이상.");
   // 서버마다 접속 주소(자동으로 받은 것 포함) 10개까지
   if (!auto && (await serverSubdomainCount(server.id)) >= MAX_SUBDOMAINS) throw new Error(`접속 주소는 서버마다 ${MAX_SUBDOMAINS}개까지 만들 수 있어요.`);

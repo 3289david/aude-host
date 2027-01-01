@@ -1,6 +1,6 @@
 import { db, t, eq, and, ne, inArray } from "@aude/db";
 import { can } from "@aude/core/permissions";
-import { baseFor } from "@aude/core/cloudflare";
+import { baseFor, subdomainBases } from "@aude/core/cloudflare";
 import { connectKind, connectTarget, connectAddress, plannedRecords, defaultAddress, MAX_SUBDOMAINS } from "@aude/core/domains";
 import { route, requireUser } from "@/lib/http";
 
@@ -18,7 +18,7 @@ export const GET = route(async () => {
     const kind = await connectKind(s);
     const target = await connectTarget(s, kind).catch(() => null);
     return {
-      id: s.id, name: s.name, category: s.category, base: baseFor(s.category), status: s.status, kind,
+      id: s.id, name: s.name, category: s.category, status: s.status, kind,
       endpoint: target ? (target.port ? `${target.ip}:${target.port}` : target.ip) : null,
       defaultAddress: await defaultAddress(s),
       domains: s.domains.map((d) => ({
@@ -29,5 +29,5 @@ export const GET = route(async () => {
       })),
     };
   }));
-  return { servers: list, bases: list.length ? [...new Set(list.map((s) => s.base))] : [baseFor("MINECRAFT")], used, limit: MAX_SUBDOMAINS };
+  return { servers: list, bases: [...new Set([...list.map((s) => baseFor(s.category)), ...subdomainBases()])], used, limit: MAX_SUBDOMAINS };
 });

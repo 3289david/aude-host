@@ -8,12 +8,12 @@ export const GET = route(async (req) => {
   const u = await requireUser(), id = req.nextUrl.searchParams.get("id"), key = req.nextUrl.searchParams.get("key");
   if (id && key) return run(async () => ({ text: await F.readFreeSiteFile(u.id, id, key) }));
   if (id) return run(() => F.freeSiteFiles(u.id, id));
-  return { base: F.freeSiteBase(), max: F.FREE_SITES_PER_USER, sites: (await F.listFreeSites(u.id)).map(({ recordId: _, ...s }) => s) };
+  return { bases: F.freeSiteBases(), max: F.FREE_SITES_PER_USER, sites: (await F.listFreeSites(u.id)).map(({ recordId: _, ...s }) => s) };
 });
 export const POST = route(async (req) => {
   const u = await requireVerifiedUser();
   await rateLimit(`web-site:${u.id}`, 10, 3600);
-  const b = await body(req, z.object({ name: z.string().max(40), spa: z.boolean().optional() }));
+  const b = await body(req, z.object({ name: z.string().max(40), base: z.string().max(60).optional(), spa: z.boolean().optional() }));
   return run(() => F.createFreeSite(u.id, b));
 });
 const id = z.string().max(60), key = z.string().min(1).max(1024);
