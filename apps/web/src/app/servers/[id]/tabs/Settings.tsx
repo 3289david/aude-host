@@ -28,8 +28,8 @@ export function General(p: TabProps) {
       <Fold title={`${noun(s)} 이름`} value={s.name} button="바꾸기">
         <div className="flex gap-2"><Input value={name} onChange={(e) => setName(e.target.value)} /><Button disabled={!name.trim() || name === s.name} onClick={() => patch({ name })}>저장</Button></div>
       </Fold>
-      {/* 데이터베이스에는 들어올 사람이 없어서, 켜 둔 때에만 끌 수 있게 보인다 */}
-      {(s.category !== "DATABASE" || s.maintenance) && <Fold title="점검 모드" sub={mc ? "허락한 사람만 들어올 수 있어요." : "상태 페이지에 안내를 띄워요."} value={s.maintenance ? "켜짐" : "꺼짐"}>
+      {/* 봇 · 데이터베이스에는 들어올 사람이 없어서, 켜 두었거나 상태 페이지를 열었을 때만 보인다 */}
+      {(!["DATABASE", "DISCORD_BOT"].includes(s.category) || s.maintenance || s.statusPublic) && <Fold title="점검 모드" sub={mc ? "허락한 사람만 들어올 수 있어요." : "상태 페이지에 안내를 띄워요."} value={s.maintenance ? "켜짐" : "꺼짐"}>
         <Toggle checked={s.maintenance} onChange={(v) => patch({ maintenance: v }, v ? "점검 모드를 켰어요." : "점검 모드를 껐어요.")} label={mc ? "켜면 OP와 화이트리스트에 있는 사람만 들어와요" : "켜면 상태 페이지에 안내가 떠요"} />
         <div className="mt-4 flex gap-2"><Input value={mmsg} onChange={(e) => setMmsg(e.target.value)} placeholder="안내 문구 (예: 업데이트 중)" /><Button variant="subtle" onClick={() => patch({ maintenanceMsg: mmsg || null })}>저장</Button></div>
       </Fold>}

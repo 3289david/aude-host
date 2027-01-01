@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Loading, Select, useApi, useAction, Copy, cx, toast, ask, Modal } from "@/components/ui";
 import { api, mb } from "@/lib/api";
 import type { ServerInfo } from "./types";
@@ -31,7 +31,7 @@ import { AdBanner } from "@/components/AdBanner";
 import { Renew } from "./Renew";
 
 type Props = { s: ServerInfo; reload: () => Promise<void> };
-type Item = { id: string; label: string; icon: keyof typeof ICONS; show: boolean; el?: (p: Props) => React.ReactNode; subs?: { id: string; label: string; show: boolean; el: (p: Props) => React.ReactNode }[] };
+type Item = { id: string; label: string; icon: keyof typeof ICONS; show: boolean; el?: (p: Props) => React.ReactNode; subs?: { id: string; label: string; show: boolean; /** 설정에서 맨 아래 "고급" 묶음 */ adv?: boolean; el: (p: Props) => React.ReactNode }[] };
 type Net = { allocations: { port: number; is_default: boolean }[]; domains: { hostname: string; type: string }[]; needsPort?: boolean; portStart: number | null };
 
 /** 메뉴 아이콘 (24 칸 선) */
@@ -96,13 +96,15 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
   const main = picked || (!s ? "" : s.permissions.ai && s.aiReady ? "ai" : s.category === "DATABASE" ? "db" : "console");
   const mcRef = useRef(false), botRef = useRef(false);
   const [sub, setSub] = useState<Record<string, string>>({});
+  /** 설정의 "고급" 묶음을 펼쳤는지 */
+  const [adv, setAdv] = useState<boolean | null>(null);
 
   // 메뉴 이동: ?tab=… 주소와 "aude:goto" 이벤트. 예전 이름도 받는다
   const go = useCallback((m: string, x?: string) => {
     const MAP: Record<string, [string, string?]> = {
       home: ["console"], overview: ["console"], world: ["game", x ?? "rules"], shield: mcRef.current ? ["game", "shield"] : ["settings", "shield"],
       discord: mcRef.current ? ["game", "discord"] : ["settings", "discord"],
-      telegram: ["deploy", "telegram"], network: ["settings", "network"], billing: ["settings", "billing"],
+      network: ["settings", "network"], billing: ["settings", "billing"], plan: ["settings", "billing"],
     };
     const SUB: Record<string, string> = { ipv6: "network", schedules: "automation", general: "general" };
     if (m === "settings" && x === "env" && botRef.current) { setMain("bot"); setSub((v) => ({ ...v, bot: "env" })); return; }
@@ -145,10 +147,17 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
   botRef.current = s.category === "DISCORD_BOT";
   const modded = ["fabric", "forge", "neoforge", "quilt"].includes((s.mcLoader ?? s.egg?.variant ?? "").toLowerCase());
 
-  // 메뉴: 자주 쓰는 것만 위에, 나머지는 설정 안에
+  // 메뉴: 그 종류에서 자주 쓰는 것만 위에, 나머지는 설정 안에.
+  // SFTP 는 월드 · 모드처럼 큰 파일을 옮기는 게임 서버만, GitHub 배포는 웹사이트 · 프로그램만 위에 둔다
+  const isDb = s.category === "DATABASE", sftpTop = mc || s.category === "GAME" || !ptero, deployTop = s.category === "APP" || s.category === "GENERAL";
   const items: Item[] = ([
     // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
     { id: "ai", label: "AI", icon: "ai", show: p.ai },
+    { id: "db", label: "DB", icon: "database", show: s.category === "DATABASE" && p.settings && ptero, subs: [
+      { id: "connect", label: "연결", show: true, el: (x) => <DbStudio {...x} view="connect" /> },
+      { id: "data", label: redis ? "데이터" : "표", show: true, el: (x) => <DbStudio {...x} view="data" /> },
+      { id: "sql", label: redis ? "명령어" : "SQL", show: true, el: (x) => <DbStudio {...x} view="sql" /> },
+    ] },
     { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={main === "ai"} /> },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, subs: [
       { id: "status", label: "상태", show: true, el: (x) => <BotStatus {...x} /> },
@@ -157,19 +166,12 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
       { id: "invite", label: "초대", show: true, el: (x) => <BotInvite {...x} /> },
       { id: "alerts", label: "알림", show: true, el: (x) => <BotAlerts {...x} /> },
     ] },
-    { id: "db", label: "DB", icon: "database", show: s.category === "DATABASE" && p.settings && ptero, subs: [
-      { id: "connect", label: "연결", show: true, el: (x) => <DbStudio {...x} view="connect" /> },
-      { id: "data", label: redis ? "데이터" : "표", show: true, el: (x) => <DbStudio {...x} view="data" /> },
-      { id: "sql", label: redis ? "명령어" : "SQL", show: true, el: (x) => <DbStudio {...x} view="sql" /> },
-    ] },
-    { id: "files", label: "파일", icon: "files", show: p["files.read"], el: (x) => <Files {...x} /> },
-    { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"], el: (x) => <Sftp {...x} /> },
+    { id: "files", label: "파일", icon: "files", show: p["files.read"] && !isDb, el: (x) => <Files {...x} /> },
+    { id: "sftp", label: "SFTP", icon: "sftp", show: p["files.read"] && sftpTop, el: (x) => <Sftp {...x} /> },
     { id: "backups", label: "백업", icon: "backups", show: p.backups, el: (x) => <Backups {...x} /> },
     { id: "plugins", label: modded ? "모드" : "플러그인", icon: "plugins", show: mc && p.plugins, el: (x) => <Plugins {...x} /> },
-    { id: "deploy", label: "배포", icon: "deploy", show: !mc && s.category !== "DATABASE" && (p.deploy || (s.category === "TELEGRAM_BOT" && p.settings)), subs: [
-      { id: "deploy", label: "GitHub 배포", show: p.deploy, el: (x) => <Deploy {...x} /> },
-      { id: "telegram", label: "텔레그램", show: s.category === "TELEGRAM_BOT" && p.settings, el: (x) => <Telegram {...x} /> },
-    ] },
+    { id: "telegram", label: "텔레그램", icon: "bot", show: s.category === "TELEGRAM_BOT" && p.settings, el: (x) => <Telegram {...x} /> },
+    { id: "deploy", label: "배포", icon: "deploy", show: p.deploy && deployTop, el: (x) => <Deploy {...x} /> },
     { id: "players", label: "플레이어", icon: "players", show: mc && p.players, el: (x) => <Players {...x} /> },
     { id: "game", label: "게임", icon: "game", show: mc, subs: [
       { id: "version", label: "버전", show: mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
@@ -185,15 +187,12 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
       { id: "general", label: "기본", show: p.settings, el: (x) => (
         <div className="space-y-8">
           <General {...x} />
-          <Section title={mc ? "홍보 · 상태 페이지" : "상태 페이지"}><StatusPage {...x} /></Section>
+          {mc && <Section title="홍보 · 상태 페이지"><StatusPage {...x} /></Section>}
           <Section title="처음 설치"><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-4"><span className="text-sm text-muted">{s.category === "DISCORD_BOT" ? "코드와 토큰을 단계별로 다시 넣어요." : mc ? "주소 · 플러그인 · 기본 구성을 단계별로 다시 맞춰요." : s.category === "DATABASE" ? "주소와 비밀번호를 단계별로 다시 맞춰요." : "주소와 파일을 단계별로 다시 맞춰요."}</span><Link href={`/servers/${s.id}/setup`} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold hover:border-white/50">설치 화면 열기</Link></div></Section>
         </div>
       ) },
       { id: "network", label: "주소", show: p.network && s.category !== "DISCORD_BOT", el: (x) => <Network {...x} buyDomain={buyDomain} /> },
-      { id: "discord", label: "디스코드", show: !mc && p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
-      { id: "startup", label: "시작 설정", show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
       { id: "env", label: "환경변수", show: !mc && p["files.read"] && s.category !== "DISCORD_BOT" && s.category !== "DATABASE", el: (x) => <Env {...x} /> },
-      { id: "databases", label: "데이터베이스", show: !mc && p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
       { id: "automation", label: "자동화", show: p.settings || (p.schedules && ptero), el: (x) => (
         <div className="space-y-8">
           {p.settings && <Automation {...x} />}
@@ -209,11 +208,22 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
           {p.danger && <Section title="삭제 · 재설치"><Danger {...x} /></Section>}
         </div>
       ) },
+      // 고급: 몰라도 쓰는 데 문제없는 것. 종류마다 위 메뉴에 없는 것이 여기로 온다
+      { id: "startup", label: "시작 설정", adv: true, show: !mc && p.startup && ptero, el: (x) => <Startup {...x} /> },
+      { id: "databases", label: "데이터베이스", adv: true, show: !mc && p.settings && ptero && s.category !== "DATABASE", el: (x) => <Databases {...x} /> },
+      { id: "deploy", label: "GitHub 배포", adv: true, show: p.deploy && !deployTop && !mc && !isDb, el: (x) => <Deploy {...x} /> },
+      { id: "files", label: "데이터 파일", adv: true, show: p["files.read"] && isDb, el: (x) => <Files {...x} /> },
+      { id: "sftp", label: "SFTP", adv: true, show: p["files.read"] && !sftpTop, el: (x) => <Sftp {...x} /> },
+      { id: "status", label: "상태 페이지", adv: true, show: !mc && p.settings, el: (x) => <StatusPage {...x} /> },
+      { id: "discord", label: "디스코드", adv: true, show: !mc && p.settings && s.category !== "DISCORD_BOT", el: (x) => <Discord {...x} /> },
     ] },
   ] as Item[]).map((m) => ({ ...m, subs: m.subs?.filter((x) => x.show) })).filter((m) => m.show && (!m.subs || m.subs.length > 0));
 
-  const cur = items.find((m) => m.id === main) ?? items[0]!;
-  const curSub = cur.subs ? cur.subs.find((x) => x.id === sub[cur.id]) ?? cur.subs[0]! : null;
+  // 위 메뉴에 없고 설정 안에 있는 화면(봇의 SFTP 등)으로 가라고 하면 설정을 연다
+  const inSettings = items.find((m) => m.id === "settings")?.subs?.some((x) => x.id === main) && !items.some((m) => m.id === main);
+  const cur = items.find((m) => m.id === (inSettings ? "settings" : main)) ?? items[0]!;
+  const curSub = cur.subs ? cur.subs.find((x) => x.id === (inSettings ? main : sub[cur.id])) ?? cur.subs[0]! : null;
+  const advOpen = adv ?? !!curSub?.adv;
   const props = { s, reload };
   const pick = (m: string, x?: string) => {
     setMain(m); if (x) setSub((v) => ({ ...v, [m]: x }));
@@ -284,8 +294,8 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
       {/* 큰 메뉴: 흰 알약이 고른 메뉴로 미끄러져 간다. 배포처럼 작은 메뉴가 있으면 오른쪽에 */}
       <div className="flex flex-wrap items-center gap-2">
         <div className={cx("hidden min-w-0 flex-1 sm:block", cur.id === "bot" && "sm:basis-full")}><MainNav items={items.map((m) => ({ id: m.id, label: m.label, icon: m.icon }))} value={cur.id} onChange={(id) => pick(id)} /></div>
-        {/* 휴대폰: 아이콘 메뉴를 4칸씩 한눈에 */}
-        <nav className="grid w-full grid-cols-5 gap-0.5 rounded-2xl border border-white/15 bg-white/[0.04] p-1 sm:hidden">
+        {/* 휴대폰: 아이콘 메뉴를 한눈에 (여섯 개면 한 줄로) */}
+        <nav className={cx("grid w-full gap-0.5 rounded-2xl border border-white/15 bg-white/[0.04] p-1 sm:hidden", items.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
           {items.map((m) => (
             <button key={m.id} onClick={() => pick(m.id)} aria-current={cur.id === m.id ? "page" : undefined}
               className={cx("flex flex-col items-center gap-1 whitespace-nowrap rounded-xl py-1.5 text-[12px] font-bold transition", cur.id === m.id ? "bg-white text-[#05060a]" : "text-white/75")}>
@@ -309,13 +319,14 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
       <Slide k={cur.id} index={items.findIndex((m) => m.id === cur.id)}>
         {(cur.id === "settings" || cur.id === "game") && cur.subs && cur.subs.length > 1 ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[200px_minmax(0,1fr)] md:gap-6">
-            <div className="md:hidden"><Select value={curSub?.id} onChange={(e) => pick(cur.id, e.target.value)} aria-label={`${cur.label} 메뉴`} className="rounded-2xl border-2 !px-5 !py-4 !text-lg font-bold">{cur.subs.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</Select></div>
+            <div className="md:hidden"><Select value={curSub?.id} onChange={(e) => pick(cur.id, e.target.value)} aria-label={`${cur.label} 메뉴`} className="rounded-2xl border-2 !px-5 !py-4 !text-lg font-bold">{cur.subs.map((x) => <option key={x.id} value={x.id}>{x.adv ? `고급 · ${x.label}` : x.label}</option>)}</Select></div>
             <div className="hidden gap-1 md:flex md:flex-col">
-              {cur.subs.map((x) => (
-                <button key={x.id} onClick={() => pick(cur.id, x.id)}
+              {cur.subs.map((x, i) => (
+                <Fragment key={x.id}>{x.adv && !cur.subs![i - 1]?.adv && <button onClick={() => setAdv(!advOpen)} aria-expanded={advOpen} className="mt-2 flex items-center justify-between border-t border-line px-4 pb-2 pt-4 text-left text-sm text-muted hover:text-white">고급<svg viewBox="0 0 24 24" className={cx("h-4 w-4 transition", advOpen && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg></button>}
+                {(!x.adv || advOpen) && <button onClick={() => pick(cur.id, x.id)}
                   className={cx("whitespace-nowrap rounded-full px-4 py-2.5 text-left text-sm font-semibold transition md:rounded-xl",
                     curSub?.id === x.id ? "bg-accent/25 text-white" : "text-white/70 hover:bg-white/[0.05] hover:text-white",
-                    x.id === "danger" && curSub?.id !== x.id && "text-bad")}>{x.label}</button>
+                    x.id === "danger" && curSub?.id !== x.id && "text-bad")}>{x.label}</button>}</Fragment>
               ))}
             </div>
             <div key={curSub?.id} className="page-body sub-in min-w-0"><PageHead id={cur.id} sub={curSub?.id} kind={s.category} />{curSub?.el(props)}</div>
@@ -354,6 +365,8 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   shield: ["shield/gate", "접속 보안", "공격은 자동으로 막고, 나라와 IP 를 차단할 수 있어요."],
   databases: ["database", "데이터베이스", "플러그인이나 프로그램이 쓰는 MySQL 이에요."],
   "settings.general": ["order/size", "기본 설정", "이름과 공개 상태를 정해요."],
+  "settings.status": ["landing/domain", "상태 페이지", "켜져 있는지 누구나 볼 수 있는 페이지예요."],
+  telegram: ["discord-bot", "텔레그램", "텔레그램 봇을 연결해요."],
   "settings.network": ["landing/domain", "주소", "접속 주소를 바꾸거나 추가해요."],
   "settings.startup": ["order/version", "시작 설정", "실행 버전과 시작 변수를 정해요."],
   "settings.env": ["domains/dns", "환경 변수", "토큰처럼 코드에 적지 않는 값을 넣어요."],
@@ -363,11 +376,13 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
 };
 /** 데이터베이스에서 다르게 보일 설명 */
 const DB_SUB: Record<string, string> = {
+  "settings.general": "이름을 바꾸거나 처음 설치를 다시 해요.",
   files: "데이터가 담긴 파일이에요. 직접 지우거나 고치면 데이터가 망가질 수 있어요.", backups: "데이터를 저장해 두고 필요할 때 되돌려요.",
   shield: "누가 연결할 수 있는지 정해요.", "settings.startup": "버전과 시작 변수를 정해요.", "settings.team": "다른 사람에게 데이터베이스 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 데이터베이스를 지워요.",
 };
 /** 디스코드 봇에서 다르게 보일 설명 */
 const BOT_SUB: Record<string, string> = {
+  "settings.general": "이름을 바꾸거나 처음 설치를 다시 해요.",
   files: "봇 코드를 올리고 고쳐요.", backups: "봇 코드와 데이터를 저장해 두고 되돌려요.", deploy: "GitHub 저장소의 코드를 봇에 올려요.",
   databases: "봇이 쓰는 MySQL 이에요.", "settings.startup": "언어 버전과 시작 파일을 정해요.", "settings.team": "다른 사람에게 봇 권한을 나눠요.", "settings.billing": "사용 기간을 늘리거나 봇을 지워요.",
 };
