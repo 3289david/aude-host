@@ -1,12 +1,19 @@
 import type { SideItem } from "@/components/SideNav";
 
-/** 도메인 하나를 열었을 때의 왼쪽 메뉴. 화면(DomainView)의 칸과 이름이 같다 */
-export const domainNav = (id: string, home: string, back: string): SideItem[] => {
-  const at = (tab: string) => `/domains/${id}?tab=${tab}`;
-  return [
-    { href: home, label: back, icon: "back", exact: true }, { href: `/domains/${id}`, label: "개요", icon: "home", tabs: true }, { href: at("dns"), label: "DNS", icon: "dns" }, { href: at("ddns"), label: "동적 DNS", icon: "net" }, { href: at("mail"), label: "메일", icon: "mail" }, { href: at("analytics"), label: "통계", icon: "clock" },
-    { group: "보안", href: at("https"), label: "HTTPS", icon: "lock" }, { href: at("security"), label: "보안", icon: "shield" }, { href: at("log"), label: "막은 요청", icon: "queue" }, { href: at("crawlers"), label: "크롤러", icon: "globe" },
-    { group: "성능", href: at("speed"), label: "속도", icon: "pulse" }, { href: at("cache"), label: "캐시", icon: "db" }, { href: at("redirects"), label: "규칙", icon: "list" }, { href: at("backup"), label: "예비 서버", icon: "servers" },
-    { group: "관리", href: at("check"), label: "점검", icon: "tools" }, { href: at("care"), label: "등록 · 보호", icon: "key" },
-  ];
-};
+/** 도메인 화면의 큰 메뉴와 그 안의 작은 메뉴. 왼쪽 메뉴와 화면 위의 작은 메뉴가 같이 쓴다. 첫 번째가 메뉴를 눌렀을 때 열리는 화면 */
+export const DOMAIN_MENU: { label: string; icon: SideItem["icon"]; tabs: [tab: string, label: string][] }[] = [
+  { label: "DNS", icon: "dns", tabs: [["dns", "레코드"], ["ddns", "동적 DNS"]] },
+  { label: "메일", icon: "mail", tabs: [["mail", "메일"]] },
+  { label: "통계", icon: "clock", tabs: [["analytics", "통계"]] },
+  { label: "보안", icon: "shield", tabs: [["security", "공격 막기"], ["https", "HTTPS"], ["crawlers", "크롤러"], ["log", "막은 요청"]] },
+  { label: "속도", icon: "pulse", tabs: [["speed", "속도"], ["cache", "캐시"]] },
+  { label: "규칙", icon: "list", tabs: [["redirects", "규칙"], ["backup", "예비 서버"]] },
+  { label: "관리", icon: "key", tabs: [["care", "등록 · 보호"], ["check", "점검"]] },
+];
+
+/** 도메인 하나를 열었을 때의 왼쪽 메뉴 */
+export const domainNav = (id: string, home: string, back: string): SideItem[] => [
+  { href: home, label: back, icon: "back", exact: true },
+  { href: `/domains/${id}`, label: "개요", icon: "home", tabs: true },
+  ...DOMAIN_MENU.map((m) => ({ href: `/domains/${id}?tab=${m.tabs[0]![0]}`, label: m.label, icon: m.icon, also: m.tabs.map(([t]) => t) })),
+];

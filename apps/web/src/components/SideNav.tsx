@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { DiscordIcon } from "./Discord";
 
 export type IconName = "home" | "servers" | "cart" | "globe" | "link" | "shield" | "coin" | "gift" | "tools" | "help" | "user" | "admin" | "sparkles" | "team" | "dns" | "phone" | "back" | "box" | "db" | "lock" | "key" | "clock" | "queue" | "pulse" | "list" | "mail" | "net";
-export type SideItem = { /** 이 항목 위에 붙일 묶음 이름 (데스크탑) */ group?: string; href: string; label: string; icon: IconName; warn?: boolean; /** 이 주소에서만 켜짐 */ exact?: boolean; /** 주소에 tab 이 없을 때만 켜짐 */ tabs?: boolean; /** 이 주소 아래에서는 꺼짐 */ not?: string | string[] };
+export type SideItem = { /** 이 항목 위에 붙일 묶음 이름 (데스크탑) */ group?: string; href: string; label: string; icon: IconName; warn?: boolean; /** 이 주소에서만 켜짐 */ exact?: boolean; /** 주소에 tab 이 없을 때만 켜짐 */ tabs?: boolean; /** 이 tab 들에서도 켜짐 (작은 메뉴) */ also?: string[]; /** 이 주소 아래에서는 꺼짐 */ not?: string | string[] };
 
 const P: Record<IconName, React.ReactNode> = {
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>,
@@ -45,7 +45,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 export function SideNav({ items, discord, spaces }: { items: SideItem[]; discord?: string; /** 휴대폰 메뉴 끝에 넣을 워크스페이스 고르기 주소 (PC 는 위쪽 줄에 있다) */ spaces?: string }) {
   const path = usePathname(), tab = useSearchParams().get("tab");
   // "?tab=dns" 처럼 한 화면의 칸을 여는 메뉴는 주소의 tab 으로 켠다
-  const on = (x: SideItem) => x.href.includes("?tab=") ? x.href === `${path}?tab=${tab}` : x.tabs ? path === x.href && !tab : path === x.href || (!x.exact && ![x.not ?? []].flat().some((n) => path.startsWith(n)) && path.startsWith(`${x.href}/`));
+  const on = (x: SideItem) => x.href.includes("?tab=") ? x.href === `${path}?tab=${tab}` || (!!tab && !!x.also?.includes(tab) && x.href.startsWith(`${path}?`)) : x.tabs ? path === x.href && !tab : path === x.href || (!x.exact && ![x.not ?? []].flat().some((n) => path.startsWith(n)) && path.startsWith(`${x.href}/`));
   const nav = useRef<HTMLElement>(null), dense = items.some((x) => x.group);
   useEffect(() => { const n = nav.current, a = n?.querySelector<HTMLElement>("[aria-current]"); if (n && a && n.scrollWidth > n.clientWidth) n.scrollTo({ left: a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2, behavior: "smooth" }); }, [path, tab]);
   return (

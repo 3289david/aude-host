@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { DOMAIN_MENU } from "@/lib/domainNav";
 import { Care } from "./Care";
 import { Dns } from "./Dns";
 import { BlockLog, Failover, Rules, type RuleSet } from "./Edge";
@@ -38,7 +40,8 @@ function Box({ title, sub, actions, children }: { title: string; sub?: string; a
 
 export function DomainView({ id, home }: { id: string; /** 목록으로 돌아갈 주소 */ home: string }) {
   const z = useApi<Zone>(`/api/zones/${id}`);
-  const want = useSearchParams().get("tab"), tab = TABS.find((k) => k === want) ?? "overview"; // 왼쪽 메뉴가 주소를 바꾼다
+  const want = useSearchParams().get("tab"), tab = TABS.find((k) => k === want) ?? "overview"; // 왼쪽 메뉴와 작은 메뉴가 주소를 바꾼다
+  const subs = DOMAIN_MENU.find((m) => m.tabs.some(([k]) => k === tab))?.tabs ?? [];
   if (!z.data) return <Loading error={z.error} />;
   const d = z.data;
   const [label, tone] = STATUS[d.status] ?? [d.status, "warn"];
@@ -50,6 +53,11 @@ export function DomainView({ id, home }: { id: string; /** 목록으로 돌아�
         <div className="min-w-0 flex-1"><h1 className="truncate text-2xl md:text-3xl"><Name d={d.name} /></h1><div className="mt-1"><Badge tone={tone}>{label}</Badge></div></div>
         {ready && <a href={`https://${d.name}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition hover:border-white/40">사이트 열기 ↗</a>}
       </div>
+      {subs.length > 1 && (
+        <nav aria-label="작은 메뉴" className="flex w-fit max-w-full flex-wrap gap-1 rounded-3xl border border-line bg-white/[0.03] p-1">
+          {subs.map(([k, l]) => <Link key={k} href={`/domains/${id}?tab=${k}`} scroll={false} aria-current={tab === k ? "page" : undefined} className={cx("whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition", tab === k ? "bg-accent text-white" : "text-white/70 hover:text-white")}>{l}</Link>)}
+        </nav>
+      )}
       <div key={tab} className={cx("tab-in-r", ["care", "security", "speed", "redirects", "mail", "check", "https", "cache", "crawlers"].includes(tab) && (ready || tab === "care") ? "divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white/[0.02]" : "space-y-5")}>
         {tab === "overview" && <Overview z={d} reload={z.reload} home={home} />}
         {ready && tab === "backup" && <Failover id={id} now={d.extras.failover} reload={z.reload} />}

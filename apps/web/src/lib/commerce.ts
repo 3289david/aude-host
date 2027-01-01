@@ -276,7 +276,7 @@ export async function callShopTool(user: User, actor: Actor, name: string, a: Re
       const ch = String(a.channel) as "sms", on = !!a.on;
       await db.update(t.users).set({ remote: { ...(me.remote ?? {}), [ch]: on } }).where(eq(t.users.id, me.id));
       await done("account.remote_channel", { channel: ch, on });
-      const how = { sms: "[문자 관리 설정](/phone)", telegram: "[텔레그램 연결](/phone)", discord: "디스코드 연동", mcp: "[API 토큰 만들기](/account?tab=tokens)" }[ch];
+      const how = { sms: "[문자 관리 설정](/phone)", telegram: "[텔레그램 연결](/phone)", discord: "디스코드 연동", mcp: "[API 토큰 만들기](/account?tab=dev)" }[ch];
       return on ? `켰어요. 아직 연결하지 않았다면 ${how} 에서 마무리해 주세요.` : "껐어요. 그쪽에서는 서버를 바꿀 수 없어요.";
     }
     case "cancel_order": {

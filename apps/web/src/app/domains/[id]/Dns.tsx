@@ -25,7 +25,7 @@ export function Dns({ id, name, live, locked }: { id: string; name: string; live
   const number = (k: "priority" | "weight" | "port", l: string, h: string) => <Field label={l} hint={h}><Input inputMode="numeric" value={f[k]} onChange={(e) => set({ [k]: e.target.value.replace(/\D/g, "") })} maxLength={5} /></Field>;
   return (
     <>
-      {locked && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">관리 잠금이 켜져 있어요. &apos;등록 · 보호&apos;에서 풀 수 있어요.</p>}
+      {locked && <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">관리 잠금이 켜져 있어요. &apos;관리 → 등록 · 보호&apos;에서 풀 수 있어요.</p>}
       {!locked && !live && <DnsMove id={id} reload={list.reload} />}
       <Modal open={win} onClose={clear} title={edit ? "레코드 고치기" : "레코드 추가"}>
           {!edit && <div className="flex flex-wrap gap-1.5">{PRESETS.map(([l, p]) => <button key={l} type="button" onClick={() => { setF({ ...EMPTY, ...p }); setTried(false); }} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted transition hover:border-accent hover:text-white">{l}</button>)}</div>}

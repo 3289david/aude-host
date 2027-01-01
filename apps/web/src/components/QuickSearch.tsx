@@ -23,7 +23,8 @@ const PAGES: Item[] = [
   { label: "서버 주소", sub: "무료 주소 · 웹사이트 연결", href: "/sites", group: "화면" },
   { label: "문자로 서버 관리", sub: "등록한 번호로 문자 보내기", href: "/phone", group: "화면" },
   { label: "계정", href: "/account", group: "화면" },
-  { label: "보안", sub: "비밀번호 · 2단계 인증 · 패스키 · 알림 메일", href: "/account?tab=security", group: "화면" },
+  { label: "보안", sub: "비밀번호 · 2단계 인증 · 패스키", href: "/account?tab=security", group: "화면" },
+  { label: "알림", sub: "받을 메일 고르기", href: "/account?tab=alerts", group: "화면" },
   { label: "결제 내역", sub: "거래명세서 · 현금영수증", href: "/account?tab=pay", group: "화면" },
   { label: "API 토큰", href: "/account?tab=dev", group: "화면" },
 ];

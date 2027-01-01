@@ -12,13 +12,13 @@ import { BackupCodes, ChangeEmail, LoginHistory, ConnectedApps } from "./Extra";
 type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; kakao: boolean; naver: boolean; social: { kakao: boolean; naver: boolean; minecraft: boolean }; enterprise: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; mcVerified: boolean; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean; marketing: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
-type Tab = "me" | "security" | "pay" | "links" | "dev";
+type Tab = "me" | "security" | "alerts" | "pay" | "links" | "dev";
 type Sess = { id: string; browser: string; os: string; mobile: boolean; ip: string; createdAt: string; lastSeenAt: string; current: boolean };
 type Ord = { id: string; type: string; status: string; method: string; amountKrw: number; createdAt: string; paidAt: string | null };
 
 declare global { interface Window { IMP?: { init: (c: string) => void; certification: (p: Record<string, unknown>, cb: (r: { success: boolean; imp_uid: string; error_msg?: string }) => void) => void } } }
 
-const TABS: [Tab, string][] = [["me", "내 정보"], ["security", "보안"], ["pay", "결제"], ["links", "연결"], ["dev", "개발자"]];
+const TABS: [Tab, string][] = [["me", "내 정보"], ["security", "보안"], ["alerts", "알림"], ["pay", "결제"], ["links", "연결"], ["dev", "개발자"]];
 
 /* 공통 모양 */
 const input = "w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3 outline-none transition placeholder:text-white/25 focus:border-accent";
@@ -42,7 +42,7 @@ const Ok = ({ children }: { children: React.ReactNode }) => <span className="rou
 export function Account({ portoneCode }: { portoneCode: string | null }) {
   const me = useApi<Me>("/api/me");
   const sp = useSearchParams();
-  const [tab, setTab] = useState<Tab>((sp.get("tab") as Tab) ?? "me");
+  const [tab, setTab] = useState<Tab>(TABS.find(([k]) => k === sp.get("tab"))?.[0] ?? "me");
   // #tokens 로 들어오면 개발자 탭
   useEffect(() => {
     const check = () => { if (window.location.hash === "#tokens") setTab("dev"); };
@@ -63,9 +63,9 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
           <Avatar name={u.name} src={u.avatar} size={56} />
           <div><div className="text-2xl font-extrabold">{u.name}</div><div className="text-sm text-muted">{u.email}</div></div>
         </div>
-        <div className="flex rounded-full border border-line bg-white/[0.03] p-1 text-sm">
+        <div className="flex w-full rounded-full border border-line bg-white/[0.03] p-1 text-sm sm:w-auto">
           {TABS.map(([id, label]) => (
-            <button key={id} onClick={() => setTab(id)} className={cx("rounded-full px-4 py-2 font-semibold transition sm:px-5", tab === id ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{label}</button>
+            <button key={id} onClick={() => setTab(id)} className={cx("whitespace-nowrap rounded-full py-2 font-semibold transition max-sm:flex-auto sm:px-5", tab === id ? "bg-white text-[#05060a]" : "text-muted hover:text-white")}>{label}</button>
           ))}
         </div>
       </div>
@@ -73,6 +73,7 @@ export function Account({ portoneCode }: { portoneCode: string | null }) {
       <div key={tab} className="tab-in-r mx-auto max-w-3xl space-y-5">
         {tab === "me" && <Profile u={u} reload={me.reload} portoneCode={portoneCode} />}
         {tab === "security" && <Security u={u} reload={me.reload} />}
+        {tab === "alerts" && <Alerts u={u} reload={me.reload} />}
         {tab === "pay" && <Payments />}
         {tab === "links" && <Links u={u} reload={me.reload} />}
         {tab === "dev" && <Tokens />}
@@ -92,7 +93,7 @@ function Profile({ u, reload, portoneCode }: { u: Me; reload: () => Promise<unkn
     await api("/api/me/phone", { body: { impUid, purpose: "payment" } });
     await reload();
   };
-  return (
+  return (<>
     <Box open title="내 정보">
       <Photo u={u} reload={reload} />
       <label className="text-sm text-muted">이름</label>
@@ -109,7 +110,12 @@ function Profile({ u, reload, portoneCode }: { u: Me; reload: () => Promise<unkn
         </Row>
       </div>
     </Box>
-  );
+    <Folds>
+      <ChangeEmail email={u.email} hasPassword={u.hasPassword} />
+      <MyData />
+      <DeleteAccount hasPassword={u.hasPassword} />
+    </Folds>
+  </>);
 }
 
 const PROVIDER: Record<string, string> = { kakao: "카카오", naver: "네이버", discord: "디스코드", github: "GitHub", google: "Google" };
@@ -203,46 +209,36 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
       </Box>
       <Passkeys />
       {u.totpEnabled && <BackupCodes />}
-      <ChangeEmail email={u.email} hasPassword={u.hasPassword} />
       {u.enterprise && <Certs />}
-      <Box title="새 기기 로그인 알림" sub="처음 보는 기기에서 로그인하면 메일로 알려 드려요." value={u.loginAlerts ? "켜짐" : "꺼짐"}>
-        <Row label={<span className="text-sm">{u.loginAlerts ? "메일로 알려 드리고 있어요." : "알림이 꺼져 있어요."}</span>}>
-          <button className={u.loginAlerts ? ghost : primary} onClick={() => run("alerts", async () => { await api("/api/me", { method: "PATCH", body: { loginAlerts: !u.loginAlerts } }); await reload(); }, u.loginAlerts ? "알림을 껐어요." : "알림을 켰어요.")}>{u.loginAlerts ? "끄기" : "켜기"}</button>
-        </Row>
-      </Box>
-      <MailPrefs u={u} reload={reload} />
       <Sessions />
       <LoginHistory />
-      <MyData />
-      <DeleteAccount hasPassword={u.hasPassword} />
     </Folds>
   );
 }
 
-/** 받을 알림 메일 고르기. 결제 · 보안 · 만료로 정지 · 삭제 직전 메일은 끌 수 없다 */
-function MailPrefs({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
+/** 알림: 받을 메일을 스위치로 고른다. 결제 · 보안 · 만료로 정지 · 삭제 직전 메일은 끌 수 없다 */
+function Alerts({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
   const { busy, run } = useAction();
-  const items: [keyof Me["mailPrefs"], string, string][] = [
+  const save = (key: string, body: object, on: boolean) => void run(key, async () => { await api("/api/me", { method: "PATCH", body }); await reload(); }, on ? "알림을 켰어요." : "알림을 껐어요.");
+  const mails: [keyof Me["mailPrefs"], string, string][] = [
     ["expiry", "만료 예정 · 자동 연장", "서버가 곧 끝날 때와 포인트로 자동 연장했을 때 알려 드려요."],
     ["support", "고객지원 답변", "문의에 답변이 오면 알려 드려요."],
     ["events", "이벤트 · 쿠폰", "이벤트로 쿠폰을 받으면 알려 드려요."],
     ["marketing", "이벤트 · 할인 소식 (광고)", "새 이벤트와 할인 소식을 메일 · 문자로 받아요."],
   ];
   return (
-    <Box title="알림 메일">
-      {items.map(([k, label, sub]) => {
-        const on = u.mailPrefs[k];
-        return (
-          <Row key={k} label={<div><div className="font-semibold">{label}</div><div className="text-xs text-muted">{sub}</div></div>}>
-            <button role="switch" aria-checked={on} disabled={busy === `mp${k}`} onClick={() => run(`mp${k}`, async () => { await api("/api/me", { method: "PATCH", body: { mailPrefs: { [k]: !on } } }); await reload(); }, on ? "이 메일을 껐어요." : "이 메일을 켰어요.")}
-              className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", on ? "bg-accent shadow-[0_0_16px_rgba(139,107,255,.6)]" : "bg-white/10 ring-1 ring-inset ring-white/20")}>
-              <span className={cx("absolute left-1 top-1 h-5 w-5 rounded-full shadow transition-transform duration-200", on ? "translate-x-5 bg-white" : "translate-x-0 bg-white/60")} />
-              <span className="sr-only">{label}</span>
-            </button>
-          </Row>
-        );
-      })}
-    </Box>
+    <Folds>
+      <Fold title="새 기기 로그인" sub="처음 보는 기기에서 로그인하면 메일로 알려 드려요." actions={<Switch label="새 기기 로그인" on={u.loginAlerts} disabled={busy === "alerts"} onClick={() => save("alerts", { loginAlerts: !u.loginAlerts }, !u.loginAlerts)} />} />
+      {mails.map(([k, label, sub]) => <Fold key={k} title={label} sub={sub} actions={<Switch label={label} on={u.mailPrefs[k]} disabled={busy === k} onClick={() => save(k, { mailPrefs: { [k]: !u.mailPrefs[k] } }, !u.mailPrefs[k])} />} />)}
+    </Folds>
+  );
+}
+function Switch({ label, on, disabled, onClick }: { label: string; on: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick}
+      className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", on ? "bg-accent shadow-[0_0_16px_rgba(139,107,255,.6)]" : "bg-white/10 ring-1 ring-inset ring-white/20")}>
+      <span className={cx("absolute left-1 top-1 h-5 w-5 rounded-full shadow transition-transform duration-200", on ? "translate-x-5 bg-white" : "translate-x-0 bg-white/60")} />
+    </button>
   );
 }
 

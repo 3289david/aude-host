@@ -23,7 +23,7 @@ export async function zoneAccess(zoneId: string, user: U, write = false, unverif
   if (!mine) await wsAccess(z.workspaceId!, user, write ? "MEMBER" : "VIEWER");
   // 확인되지 않은 도메인은 지우는 것만 된다. 네임서버가 이미 우리 쪽을 가리키면 설정이 바로 세상에 나가기 때문
   if (write && !unverified && !z.purchased && !z.verifiedAt) throw new Error("먼저 도메인의 주인인지 확인해 주세요. 내 도메인에서 다시 연결하면 돼요.");
-  if (write && z.extras.protect) throw new Error("관리 잠금이 켜져 있어요. '등록 · 보호' 탭에서 잠금을 풀고 다시 해 주세요.");
+  if (write && z.extras.protect) throw new Error("관리 잠금이 켜져 있어요. '관리 → 등록 · 보호'에서 잠금을 풀고 다시 해 주세요.");
   return z;
 }
 /** 소유자나 워크스페이스 관리자만 할 수 있는 일 (네임서버 · 잠금 · 옮기기). change 면 관리 잠금도 본다 */
@@ -85,7 +85,7 @@ export async function checkZone(zoneId: string, user: U) {
 export async function removeZone(zoneId: string, user: U) {
   const z = await zoneAccess(zoneId, user, true, true);
   if (z.ownerId !== user.id && user.role !== "ADMIN") await wsAccess(z.workspaceId!, user, "ADMIN");
-  if (z.purchased) throw new Error("Audest 에서 산 도메인은 지울 수 없어요. 다른 곳으로 옮기려면 '등록 · 보호' 탭을 써 주세요.");
+  if (z.purchased) throw new Error("Audest 에서 산 도메인은 지울 수 없어요. 다른 곳으로 옮기려면 '관리 → 등록 · 보호'를 써 주세요.");
   if (z.cfZoneId) await cf("DELETE", `/zones/${z.cfZoneId}`).catch(() => undefined);
   await db.delete(t.dnsZones).where(eq(t.dnsZones.id, zoneId));
 }

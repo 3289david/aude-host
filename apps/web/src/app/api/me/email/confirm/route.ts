@@ -7,7 +7,7 @@ import { logActivity } from "@aude/core/activity";
 import { route } from "@/lib/http";
 
 export const GET = route(async (req) => {
-  const back = (q: string) => NextResponse.redirect(accountsUrl(`/account?tab=security&${q}`));
+  const back = (q: string) => NextResponse.redirect(accountsUrl(`/account?tab=me&${q}`));
   const [c] = await db.delete(t.emailChanges).where(and(eq(t.emailChanges.tokenHash, sha256(req.nextUrl.searchParams.get("token") ?? "")), gt(t.emailChanges.expiresAt, new Date()))).returning();
   const u = c && await db.query.users.findFirst({ where: eq(t.users.id, c.userId) });
   if (!c || !u || u.deletedAt || (await db.query.users.findFirst({ where: eq(t.users.email, c.newEmail), columns: { id: true } }))) return back("error=email");

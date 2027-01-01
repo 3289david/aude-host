@@ -47,7 +47,7 @@ export async function liveNameServers(name: string): Promise<string[]> {
 /** 산 도메인의 네임서버를 바꾼다. null 이면 Audest 네임서버로 되돌린다 */
 export async function setNameServers(zoneId: string, user: U, list: string[] | null): Promise<{ done: boolean }> {
   const z = await zoneForOwner(zoneId, user, true);
-  if (z.extras.dnssec === "on") throw new Error("DNSSEC 를 켠 채로 네임서버를 바꾸면 사이트가 안 열려요. 보안 탭에서 DNSSEC 를 끄고 이틀 뒤에 바꿔 주세요.");
+  if (z.extras.dnssec === "on") throw new Error("DNSSEC 를 켠 채로 네임서버를 바꾸면 사이트가 안 열려요. '보안'에서 DNSSEC 를 끄고 이틀 뒤에 바꿔 주세요.");
   const custom = list?.map((x) => x.trim().toLowerCase().replace(/\.$/, "")).filter(Boolean) ?? null;
   const ns = custom ?? z.nameServers;
   if (custom) {
@@ -119,7 +119,7 @@ export async function careOf(zoneId: string, user: U) {
       { id: "lock", ok: e.transferLock !== false, title: "이전 잠금이 켜져 있어요", fix: "옮길 계획이 없으면 이전 잠금을 켜 주세요." },
       { id: "renew", ok: z.autoRenew || (days ?? 999) > 60, title: "기간이 넉넉하거나 자동 연장이 켜져 있어요", fix: "만료되면 다른 사람이 살 수 있어요. 연장하거나 자동 연장을 켜 주세요." },
     ] : []),
-    { id: "dnssec", ok: e.dnssec === "on", title: "DNSSEC 가 켜져 있어요", fix: "보안 탭에서 DNSSEC 를 켜면 가짜 주소로 빼돌리는 공격을 막아요." },
+    { id: "dnssec", ok: e.dnssec === "on", title: "DNSSEC 가 켜져 있어요", fix: "'보안'에서 DNSSEC 를 켜면 가짜 주소로 빼돌리는 공격을 막아요." },
     { id: "https", ok: set.some((s) => s.id === "always_use_https" && s.value === "on"), title: "늘 HTTPS 로 열려요", fix: "HTTPS 메뉴에서 '항상 HTTPS로 보내기'를 켜 주세요." },
     { id: "ip", ok: !recs.some((r) => ["A", "AAAA"].includes(r.type) && [z.name, `www.${z.name}`].includes(r.name) && !r.proxied), title: "웹사이트의 서버 IP 가 숨겨져 있어요", fix: "DNS 탭에서 @ 와 www 의 프록시를 켜 주세요. 게임 서버 주소라면 그대로 두세요." },
     { id: "spoof", ok: txt("v=spf1") && txt("v=dmarc1", `_dmarc.${z.name}`), title: "내 도메인을 사칭한 메일을 막아요", fix: "메일을 안 쓰더라도 사칭 메일 막기를 켜는 게 좋아요." },
