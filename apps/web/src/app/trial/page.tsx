@@ -15,9 +15,6 @@ export const metadata = {
   twitter: { card: "summary_large_image", images: ["/img/brand/ads/audest-receipt-wide-1200x630.png"] },
 };
 
-const KINDS = [["MINECRAFT", "마크 서버", "마크 서버"], ["DISCORD_BOT", "디스코드 봇", "봇 서버"], ["APP", "앱 · 웹사이트", "앱 서버"], ["DATABASE", "데이터베이스", "DB 서버"]] as const;
-const ram = (mb: number) => (mb < 1024 ? `${mb}MB` : `${mb / 1024}GB`);
-
 /** 받은 서버로 할 수 있는 일 */
 const PERKS = [
   ["컴퓨터를 꺼도 켜져 있어요", "방장이 자러 가도 친구들끼리 놀 수 있어요.", "/img/domains/server.webp"],
@@ -26,12 +23,12 @@ const PERKS = [
   ["서버 공격을 막아 드려요", "기본으로 켜져 있고 돈을 더 받지 않아요.", "/img/domains/shield.webp"],
 ] as const;
 
-/** 미리 가입 혜택: 고른 서버의 첫 달 요금이 0원인 영수증과 받는 순서. 서버를 열면 미리 가입한 사람이 받는 방법으로 바뀐다 */
+/** 미리 가입 혜택: 첫 달 요금이 0원인 영수증과 받는 순서. 서버를 열면 미리 가입한 사람이 받는 방법으로 바뀐다 */
 export default async function Page() {
   const { open } = await launchState(), user = await getUser().catch(() => null), max = OPEN_MAX_KRW.toLocaleString("ko-KR");
   const phone = !!user?.phoneVerifiedAt;
   const button = open ? (user ? ["/order?mode=pool", "서버 고르기"] : ["/login?next=/order?mode=pool", "로그인"]) : !user ? ["/register?next=/trial", "1개월 무료 받기"] : phone ? null : ["/account", "휴대폰 인증하기"];
-  const kinds = KINDS.map(([id, name, item]) => ({ id, name, item, sizes: tiersFor(id).filter((x) => x.priceKrw <= OPEN_MAX_KRW).map((x) => ({ ram: ram(x.memoryMb), fit: x.fit, krw: x.priceKrw })) }));
+  const top = tiersFor("MINECRAFT").filter((x) => x.priceKrw <= OPEN_MAX_KRW).at(-1)!;
   // 끝낸 단계는 체크로 보여 준다
   const steps: [string, string, boolean][] = [["가입하기", "이메일로 가입하고 인증해요.", !!user], ["휴대폰 인증하기", "계정 화면에서 한 번만 하면 돼요.", phone], [open ? "서버 고르기" : "서버가 열리면 고르기", `한 달 ${max}원 이하 서버가 0원이 돼요.`, false]];
   const now = steps.findIndex((x) => !x[2]);
@@ -59,9 +56,9 @@ export default async function Page() {
         <section className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
           <div>
             <h2 className="break-keep text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">한 달 {max}원 서버도<br />첫 달은 0원이에요</h2>
-            <p className="mt-4 break-keep text-lg text-white/75">종류와 크기를 눌러서 첫 달 요금을 확인해 보세요.</p>
+            <p className="mt-4 break-keep text-lg text-white/75">디스코드 봇과 웹사이트 서버도 똑같이 받을 수 있어요.</p>
           </div>
-          <Receipt kinds={kinds} />
+          <Receipt ram={`${top.memoryMb / 1024}GB`} fit={top.fit} krw={top.priceKrw} />
         </section>
 
         <section>
@@ -70,7 +67,7 @@ export default async function Page() {
             {PERKS.map(([a, b, img]) => (
               <div key={a} className="reveal flex items-center gap-4 overflow-hidden rounded-3xl border border-line bg-[radial-gradient(90%_120%_at_100%_0%,rgba(139,107,255,.18),transparent)] p-5 md:gap-6 md:p-7">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img} alt="" className="h-24 w-24 shrink-0 object-contain [mask-image:radial-gradient(closest-side,#000_55%,transparent_92%)] md:h-36 md:w-36" />
+                <img src={img} alt="" className="h-24 w-24 shrink-0 object-contain mix-blend-screen contrast-[1.45] [mask-image:radial-gradient(closest-side,#000_60%,transparent_90%)] md:h-36 md:w-36" />
                 <div><h3 className="break-keep text-lg font-extrabold md:text-xl">{a}</h3><p className="mt-1.5 break-keep text-sm text-white/70 md:text-base">{b}</p></div>
               </div>
             ))}
