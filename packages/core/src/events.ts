@@ -1,7 +1,7 @@
 // 이벤트: 결제 때 자동으로 붙는 할인 + 한 번씩 받는 쿠폰
 // - 크리스마스 특가: 12월 1일 ~ 25일(한국 시간) 유료 서버 주문 10%
 // - 첫 유료 서버 50%: 휴대폰 인증한 사람의 첫 유료 서버 구매 (같은 번호로는 한 번)
-// - 오픈 기념: 30일 5,000원 이하 서버는 첫 유료 서버가 한 달 무료 (2027년 1월 31일까지, 휴대폰 번호마다 한 번)
+// - 체험 기간 혜택: 가입하고 사는 30일 5,000원 이하 서버는 첫 유료 서버가 한 달 무료 (2027년 1월 31일까지, 휴대폰 번호마다 한 번)
 // - 후기 쓰기(승인되면) 20% · 서버 자랑하기 10% · 디스코드 참여 10% 쿠폰: 사람마다 한 번
 // 할인은 겹치지 않고 가장 큰 것 하나만 쓴다 (이벤트 할인 · 내 쿠폰 · 입력한 쿠폰 중).
 // 쿠폰은 서버 하나에 한 번만 쓸 수 있다 (새로 살 때든 연장 · 업그레이드 때든 한 번).
@@ -15,10 +15,10 @@ const NEW_SERVER_TYPES: OrderType[] = ["NEW_SERVER", "POOL"];
 
 export const XMAS_PERCENT = 10;
 export const FIRST_SERVER_PERCENT = 50;
-/** 오픈 기념 첫 서버 무료: 이 가격 이하만, 이때까지만 */
+/** 체험 기간 첫 서버 무료: 이 가격 이하만, 이때까지만 */
 export const OPEN_MAX_KRW = 5000;
 const OPEN_END = new Date("2027-02-01T00:00:00+09:00"), OPEN_KIND = "open-first";
-export const OPEN_LABEL = "오픈 기념 첫 서버 무료";
+export const OPEN_LABEL = "체험 기간 1개월 무료";
 export const openUntil = (now = new Date()): Date | null => (now < OPEN_END ? OPEN_END : null);
 export type RewardKind = "review" | "showcase" | "discord";
 export const REWARDS: Record<RewardKind, { percent: number; days: number; title: string }> = {
@@ -53,7 +53,7 @@ export async function firstServerEligible(userId: string): Promise<"ok" | "phone
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { phoneVerifiedAt: true, phoneHash: true } });
   if (!u?.phoneVerifiedAt) return "phone";
   const ids = await samePerson(userId, u.phoneHash);
-  // 오픈 기념 무료를 받았으면 그게 첫 서버다
+  // 체험 기간 무료를 받았으면 그게 첫 서버다
   const [opened] = await db.select({ id: t.eventRewards.id }).from(t.eventRewards).where(and(inArray(t.eventRewards.userId, ids), eq(t.eventRewards.kind, OPEN_KIND))).limit(1);
   if (opened) return "used";
   const [bought] = await db.select({ id: t.orders.id }).from(t.orders)
@@ -67,7 +67,7 @@ export async function firstServerEligible(userId: string): Promise<"ok" | "phone
 
 const FIRST_SERVER_LABEL = "첫 유료 서버";
 
-/** 오픈 기념 무료를 쓴다. 동시에 여러 번 눌러도 한 번만 된다. 되돌릴 때 쓸 ID, 이미 썼으면 null */
+/** 체험 기간 무료를 쓴다. 동시에 여러 번 눌러도 한 번만 된다. 되돌릴 때 쓸 ID, 이미 썼으면 null */
 export async function claimOpen(userId: string): Promise<string | null> {
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { phoneHash: true } });
   // 같은 번호의 계정들은 모두 같은 자리 하나를 쓴다

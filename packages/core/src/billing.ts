@@ -136,9 +136,9 @@ export async function createOrder(input: { userId: string; type: OrderType; meth
   // "카드"는 카드 결제창(토스페이먼츠)이 설정돼 있으면 그쪽, 아니면 예전 결제 링크로
   if (input.method === "GROBLE" || input.method === "CARD") input.method = cardReady() ? "CARD" : "GROBLE";
 
-  // 오픈 기념 무료는 한 사람에 한 번: 주문을 만들기 전에 자리를 먼저 잡는다
+  // 체험 기간 무료는 한 사람에 한 번: 주문을 만들기 전에 자리를 먼저 잡는다
   const claim = best.label === OPEN_LABEL ? await claimOpen(input.userId) : null;
-  if (best.label === OPEN_LABEL && !claim) throw new Error("첫 서버 무료는 한 번만 받을 수 있어요.");
+  if (best.label === OPEN_LABEL && !claim) throw new Error("1개월 무료는 한 번만 받을 수 있어요.");
 
   const [order] = await db
     .insert(t.orders)
