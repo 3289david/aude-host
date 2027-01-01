@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- 광고 배너 원본. make-ads.cjs 가 주소 뒤의 #이름 으로 하나씩 열어서 img/ 에 저장한다.
-     chat: 친구들 대화로 장점을 보여 준다 / bill: 낼 돈이 0원인 영수증
+     테마: chat 친구들 대화 / receipt 낼 돈이 0원인 영수증 / night 새벽에도 켜진 서버 / compare 내 컴퓨터와 비교 / block 블록으로 쌓은 0원 / ai 말로 시키기
      다른 회사 광고의 구성을 따라 하지 않는다 -->
 <html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
@@ -25,6 +25,14 @@ h1{line-height:1.22}
 .dash{border-top:.1em dashed #22163f66;margin:.6em 0}
 .sum{display:flex;justify-content:space-between;align-items:center;white-space:nowrap}.sum b{font-size:3.9em;line-height:1.05;color:var(--p);letter-spacing:-.05em}
 img.v{position:absolute;object-fit:contain}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+/* 비교표 */
+.cmp{display:grid;grid-template-columns:1.1fr 1fr 1.15fr;width:100%;text-align:center}
+.cmp>*{padding:.95em .3em .8em;border-top:.06em solid #ffffff26;white-space:nowrap}.cmp .q{text-align:left;font-weight:500;color:#cfc8ee}.cmp .n{font-weight:500;color:#a79ccf}
+.cmp .y{background:#a3e68c;color:#1c1147;border-color:#1c114722}.cmp .hd{border:0}.cmp .y.hd{border-radius:.7em .7em 0 0}.cmp .y.last{border-radius:0 0 .7em .7em}
+/* 말로 시키기 */
+.ask{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:.6em;padding:.75em .8em .65em 1em;white-space:nowrap;gap:1em}
+.ask em{font-style:normal;font-size:.68em;background:#d9f7c8;color:#24601a;border-radius:9em;padding:.5em .95em .35em}
 </style></head><body><script>
 const I="../../apps/web/public/img/",B=document.body,W=innerWidth,wide=W>innerHeight,k=wide?W/1200:1;
 document.documentElement.style.setProperty("--k",k);
@@ -65,7 +73,57 @@ const night=[["친구","방장 자러 갔는데 서버 왜 켜져 있어?"],["�
 const host={img:mc,kind:"마크 서버 호스팅",bg:"#bfe89a",h:"방장이 자러 가도<br>서버는 켜져 있습니다",chat:night};
 // 로고 + 이름 (배경 없음)
 const word=(c)=>{B.style.cssText="display:flex;align-items:center;justify-content:center;gap:28px;letter-spacing:-.02em;font:700 150px Pretendard;color:"+c;B.innerHTML=`<img src="../../apps/web/public/img/brand/logo/audest-logo.svg" style="width:190px">Audest`};
+// ── 여러 크기에 같이 쓰는 테마. 모양: 정사각 S / 가로 wide / 세로 tall
+const tall=innerHeight>1100,px=(sq,w,t)=>(tall?t:wide?w*k:sq)+"px";
+const foot=(c,a,line="지금 가입하면 첫 달 0원")=>at(`left:${px(64,56,64)};bottom:${px(44,34,240)};color:${c}`,`<div style="font-size:${px(54,42,64)};line-height:1.2">${line}</div><div style="font-size:${px(36,28,44)};color:${a};margin-top:${px(6,4,10)}">audest.kr</div><p class="cond" style="font-size:${px(23,17,26)};margin-top:${px(12,8,18)};opacity:.8">${C1}</p>`);
+const top_=(c,t,h,s)=>at(`left:${px(64,56,64)};top:${px(52,42,200)};color:${c}`,brand(t))+at(`left:${px(64,56,64)};top:${px(132,112,300)};color:${c}`,`<h1 style="font-size:${s??px(82,56,104)}">${h}</h1>`);
+const rnd=(s)=>()=>(s=(s*16807)%2147483647)/2147483647;
+function canvas(){const c=document.createElement("canvas");c.width=W;c.height=innerHeight;B.prepend(c);return c.getContext("2d")}
+// 새벽: 커다란 네모 달 앞에 불 켜진 섬
+function nightAd(){
+ B.style.background="#121a4f";
+ B.innerHTML=`<img class="v" src="${mc}" style="width:${px(600,540,940)};left:${px(390,655,70)};top:${px(395,92,675)};filter:brightness(1.25)">`+top_("#fff","마크 서버 호스팅","새벽 3시에도<br>서버는 켜져 있습니다")+foot("#fff","#ffe08a");
+ const x=canvas(),H=innerHeight,R=rnd(11),p=Math.round(Math.min(W,H)/90);
+ x.fillStyle="#121a4f";x.fillRect(0,0,W,H);
+ for(let i=0;i<W*H/8000;i++){x.fillStyle=`rgba(255,255,255,${.2+R()*.6})`;const z=R()<.15?p*.7:p*.35;x.fillRect(R()*W,R()*H*.8,z,z)}
+ const [mx,my,m]=tall?[540,1020,410]:wide?[925*k,290*k,228*k]:[690,612,240],n=11,q=m/n;
+ for(let i=-n;i<n;i++)for(let j=-n;j<n;j++)if((i+.5)**2+(j+.5)**2<n*n){x.fillStyle=["#ffe9a8","#ffe398","#f8d98a"][Math.floor(R()*3)];x.fillRect(mx+i*q,my+j*q,q+1,q+1)}
+ [["#1d2a73",.20,.07],["#0d1340",.13,.05]].forEach(([c,b,a],z)=>{x.fillStyle=c;const w=p*4;for(let X=0;X<W;X+=w){const h=(b+a*Math.sin(X/W*9+z*2))*H*(tall?1.25:1.05);x.fillRect(X,H-Math.round(h/w)*w,w+1,H)}});
+}
+function compareAd(){
+ B.style.background="#1c1147";
+ const rows=[["컴퓨터를 끄면","서버도 꺼짐","계속 켜짐"],["친구를 부를 때","공유기 설정","주소만 보내기"],["서버 공격","직접 막기","기본으로 차단"],["첫 달 요금","전기 요금","0원"]];
+ const t=`<div class="cmp" style="font-size:${px(30,23,38)}"><span class="hd"></span><span class="n hd">내 컴퓨터</span><span class="y hd" style="font-size:1.1em">Audest</span>${rows.map(([a,b,c],i)=>`<span class="q">${a}</span><span class="n">${b}</span><span class="y ${i===3?"last":""}">${c}</span>`).join("")}</div>`;
+ B.innerHTML=top_("#fff","마크 서버 호스팅",wide?"서버를 여는<br>더 쉬운 방법이<br>있습니다":"서버를 여는<br>더 쉬운 방법이 있습니다",px(82,56,92))+(wide?at(`right:${50*k}px;top:${92*k}px;width:${620*k}px`,t):at(`left:64px;right:64px;top:${tall?660:368}px`,t))+foot("#fff","#a3e68c");
+}
+// 글자를 작은 칸으로 나눠 블록으로 쌓는다
+async function blockAd(){
+ B.style.background="#8fd3ff";
+ B.innerHTML=top_("#0d2b45","마크 서버 호스팅",wide?"마크 서버 첫 달 요금을 블록으로 쌓아 봤습니다":"마크 서버 첫 달 요금을<br>블록으로 쌓아 봤습니다",px(74,45,92))+foot("#fff","#ffe08a");
+ await document.fonts.load('700 40px "Gmarket Sans TTF"');
+ const x=canvas(),H=innerHeight,R=rnd(5),o=document.createElement("canvas");o.width=64;o.height=32;const g=o.getContext("2d");g.font='700 30px "Gmarket Sans TTF"';g.textBaseline="alphabetic";g.fillText("0원",1,27);
+ const d=g.getImageData(0,0,64,32).data,on=(a,b)=>a>=0&&b>=0&&a<64&&b<32&&d[(b*64+a)*4+3]>120;
+ let x0=64,x1=0,y0=32,y1=0;for(let b=0;b<32;b++)for(let a=0;a<64;a++)if(on(a,b)){x0=Math.min(x0,a);x1=Math.max(x1,a);y0=Math.min(y0,b);y1=Math.max(y1,b)}
+ const gy=tall?1330:wide?440*k:790,q=Math.floor(tall?960/(x1-x0+2):wide?270*k/(y1-y0+1):410/(y1-y0+1)),e=q*.55,ox=(W-(x1-x0+1)*q-e)/2,oy=gy-(y1-y0+1)*q;
+ x.fillStyle="#8fd3ff";x.fillRect(0,0,W,H);
+ x.fillStyle="#ffffffcc";for(const [a,b,c] of [[.78,.30,7],[.04,.42,5],[.86,.5,4]]){const u=q*1.3;x.fillRect(a*W,b*H,c*u,u);x.fillRect(a*W+u,b*H-u,(c-3)*u,u)}
+ const sh=(c,f)=>{const v=[1,3,5].map(i=>Math.max(0,Math.min(255,parseInt(c.slice(i,i+2),16)*f|0)));return`rgb(${v})`};
+ const cube=(X,Y,c)=>{const f=.93+R()*.14;x.fillStyle=sh(c,f);x.fillRect(X,Y,q+.6,q+.6);x.fillStyle=sh(c,f*1.22);x.beginPath();x.moveTo(X,Y);x.lineTo(X+e,Y-e);x.lineTo(X+q+e,Y-e);x.lineTo(X+q,Y);x.fill();x.fillStyle=sh(c,f*.66);x.beginPath();x.moveTo(X+q,Y);x.lineTo(X+q+e,Y-e);x.lineTo(X+q+e,Y+q-e);x.lineTo(X+q,Y+q);x.fill()};
+ // 바닥
+ const G=q*1.6;for(let X=0;X<W;X+=G)for(let Y=gy,i=0;Y<H;Y+=G,i++){x.fillStyle=sh(i?"#6b4a2f":"#5fae3a",(i?.62:1)*(.93+R()*.14));x.fillRect(X,Y,G+1,G+1)}
+ x.fillStyle="#7cc957";x.fillRect(0,gy-e,W,e+1);
+ for(let b=y1;b>=y0;b--)for(let a=x0;a<=x1;a++)if(on(a,b))cube(ox+(a-x0)*q,oy+(b-y0)*q,!on(a,b-1)?"#6a45e8":"#8b6bff");
+}
+function aiAd(){
+ B.style.background="#8ce6d8";
+ const list=["렉 걸리는 이유 찾아줘","인기 있는 모드팩 깔아줘","난이도 쉬움으로 바꿔줘"].map((x,i)=>`<div class="ask" style="margin-left:${px(0,0,0)}">${x}<em>${["찾았어요","깔았어요","바꿨어요"][i]}</em></div>`).join("");
+ B.innerHTML=top_("#0b3a38","마크 서버 호스팅",wide?"서버 설정은<br>말로 시키세요":"서버 설정은<br>말로 시키세요",px(96,70,128))+at(wide?`right:${52*k}px;top:${120*k}px;width:${600*k}px;display:grid;gap:${20*k}px;font-size:${29*k}px`:`left:64px;right:64px;top:${tall?760:410}px;display:grid;gap:${tall?34:24}px;font-size:${tall?48:40}px`,list)
+  +(wide?at(`left:${56*k}px;top:${292*k}px;color:#0b3a38`,`<p class="m" style="font-size:${27*k}px;line-height:1.5">AI가 알아듣고<br>바로 해 드립니다</p>`):at(`left:64px;top:${tall?620:0}px;color:#0b3a38;${tall?"":"display:none"}`,`<p class="m" style="font-size:44px">AI가 알아듣고 바로 해 드립니다</p>`))+foot("#0b3a38","#5b35d9");
+}
+const each=(n,f)=>Object.fromEntries(["square","wide","discord","story"].map(x=>[n+"-"+x,f]));
 const J={
+ ...each("night",()=>nightAd()),...each("compare",compareAd),...each("block",()=>blockAd()),...each("ai",aiAd),
+ "chat-discord":()=>talk(host),
  "audest-wordmark-white":()=>word("#fff"),"audest-wordmark-black":()=>word("#0b0b14"),
  "early-1080":receipt,"early-story-1080x1920":receipt,"early-thumb-1200x630":receipt,"early-discord-960x540":receipt,
  "insta-free-mc-1080":()=>talk(host),"mc-thumbnail-1200x630":()=>talk(host),
@@ -73,5 +131,5 @@ const J={
  "insta-shield-1080":()=>talk({img:wall,kind:"서버 공격 차단",bg:"#ffb9a8",h:"서버 공격은<br>저희가 막아 드립니다",chat:[["친구","누가 우리 서버 공격한대"],["나","Audest가 막아 줘. 돈도 더 안 받아",1],["친구","그럼 하던 거 하자"]],iw:400,ir:16,ib:70}),
  "shorts-cover-1080x1920":()=>talk({img:mc,kind:"마크 서버 호스팅",bg:"#bfe89a",h:"마크 서버를<br>1개월 무료로<br>쓰는 방법",hs:160,top:170,ct:920,cs:46,chat:[["친구","마크 서버 얼마야?"],["나","첫 달은 0원이야",1],["친구","어떻게 하는데?"]],iw:540,ir:-60,ib:330,pb:230,off:"지금 가입하면 됩니다",os:62}),
 };
-J[decodeURIComponent(location.hash.slice(1))]?.();
+window.ready=Promise.resolve(J[decodeURIComponent(location.hash.slice(1))]?.());
 </script></body></html>

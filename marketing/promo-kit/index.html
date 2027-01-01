@@ -81,13 +81,8 @@ footer.band{color:var(--mut);font-size:14px}
 
 <section class="band" id="early"><div class="wrap">
   <h2 style="font-size:32px;margin:0 0 6px">첫 달 무료 이미지</h2>
-  <p class="where">서버를 열기 전까지 어느 곳에나 쓸 수 있습니다. 개발자 커뮤니티에는 쓰지 않습니다.</p>
-  <div class="facts" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-    <figure style="margin:0"><img src="img/early-1080.png" alt="인스타 피드 1080×1080" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">인스타 피드 1080×1080</figcaption></figure>
-    <figure style="margin:0"><img src="img/early-story-1080x1920.png" alt="스토리 · 쇼츠 1080×1920" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">스토리 · 쇼츠 1080×1920</figcaption></figure>
-    <figure style="margin:0"><img src="img/early-discord-960x540.png" alt="디스코드 공지 960×540" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">디스코드 공지 960×540</figcaption></figure>
-    <figure style="margin:0"><img src="img/early-thumb-1200x630.png" alt="카페 · 커뮤니티 썸네일 1200×630" loading="lazy" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line)"><figcaption class="note">카페 · 커뮤니티 썸네일 1200×630</figcaption></figure>
-  </div>
+  <p class="where">테마가 여섯 가지입니다. 같은 곳에 다시 올릴 때는 다른 테마를 씁니다. 개발자 커뮤니티에는 쓰지 않습니다.</p>
+  <div id="themes"></div>
 </div></section>
 <section class="band" id="price"><div class="wrap">
   <h2 style="font-size:32px;margin:0 0 6px">글에 쓴 숫자 (2027년 1월 기준)</h2>
@@ -118,7 +113,8 @@ const IMGS=[
  ["img/insta-free-mc-1080.png","인스타 · 마크 서버 1080×1080"],
  ["img/insta-shield-1080.png","인스타 · 공격 차단 1080×1080"],
  ["img/shorts-cover-1080x1920.png","쇼츠 · 릴스 커버 1080×1920"],
- ["img/icon-512.png","프로필 아이콘 · 512×512"]];
+ ["img/icon-512.png","프로필 아이콘 · 512×512"],
+ ["img/night-wide.png","밤하늘 · 1200×630"],["img/compare-wide.png","비교 · 1200×630"],["img/block-wide.png","블록 · 1200×630"],["img/ai-wide.png","AI · 1200×630"]];
 const FACTS=[["첫 달 0원","지금 가입한 사람의 첫 유료 서버"],["6,000원까지","친구 10명 정도 노는 마크 서버, 램 3GB 봇"],["자동 결제 없음","한 달이 지나도 저절로 결제되지 않음"],["조건 한 줄","서버 오픈 후 사용 · 휴대폰 인증 · 한 사람에 한 번"]];
 const PLAN=[["마인크래프트","램 2GB · CPU 2코어 · 20GB (1개)","1GB 1,500원","4GB 6,000원","램 4GB"],["디스코드 봇 · 웹사이트","램 512MB (마크 대신 작은 서버 2개)","256MB 500원","1GB 2,000원","램 3GB"],["데이터베이스","위 작은 서버 2개에 포함","512MB · 5GB 500원","1GB · 25GB 2,500원","램 2GB"]];
 
@@ -329,6 +325,10 @@ https://audest.kr
  tips:["Show GN은 바로 써 볼 수 있는 것을 올리는 곳이라, 서버를 연 뒤에 올립니다. 지금은 기술 블로그 글만 올립니다.","광고처럼 보이면 반응이 바로 없어집니다. 만든 이유와 기술 선택을 앞에 둡니다.","개발자 커뮤니티 글에는 할인 이야기를 넣지 않습니다. 광고처럼 보입니다.","측정값이 없으면 지어내지 말고 빈칸으로 둡니다."]}
 ];
 
+const SIZE={square:"정사각 1080×1080",wide:"가로 1200×630",discord:"디스코드 960×540",story:"스토리 · 쇼츠 1080×1920"};
+const OLD={"receipt-square":"early-1080","receipt-story":"early-story-1080x1920","receipt-wide":"early-thumb-1200x630","receipt-discord":"early-discord-960x540","chat-square":"insta-free-mc-1080","chat-wide":"mc-thumbnail-1200x630","chat-story":"shorts-cover-1080x1920"};
+const THEMES=[["chat","대화","친구들이 나누는 대화로 24시간 켜져 있다는 것을 보여 줍니다."],["receipt","영수증","첫 달에 낼 돈이 0원이라는 것을 보여 줍니다."],["night","밤하늘","새벽에도 켜져 있다는 것을 보여 줍니다."],["compare","비교","내 컴퓨터로 서버를 여는 사람에게 보여 줍니다."],["block","블록","멀리서도 0원이 보입니다. 마크 커뮤니티에 잘 어울립니다."],["ai","AI","설정을 어려워하는 사람에게 보여 줍니다."]];
+document.getElementById("themes").innerHTML=THEMES.map(([id,n,d])=>`<h3 style="font-size:22px;margin:32px 0 2px">${n}</h3><p class="where" style="margin:0 0 12px">${d}</p><div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:end">${Object.entries(SIZE).map(([z,t])=>`<figure style="margin:0"><img src="img/${OLD[id+"-"+z]??id+"-"+z}.png" alt="${n} ${t}" style="width:100%;max-height:340px;object-fit:contain;object-position:left bottom;border-radius:10px"><figcaption class="note">${t}</figcaption></figure>`).join("")}</div>`).join("");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 document.getElementById("facts").innerHTML=FACTS.map(([b,s])=>`<div class="fact"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 document.getElementById("strip").innerHTML=IMGS.map(([src,cap])=>`<figure><img src="${src}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`).join("");
