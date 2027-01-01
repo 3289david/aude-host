@@ -69,6 +69,8 @@ function done(command?: string, count?: number | null) {
 function my<T>(c: DbConn, fn: (q: mysql.Connection) => Promise<T>): Promise<T> {
   // LOCAL_FILES 를 꺼서 상대 서버가 이쪽 파일을 달라고 할 수 없게 한다. 한 번에 한 문장만 실행한다
   const q = mysql.createConnection({ host: c.host, port: c.port, user: c.user, password: c.password, database: c.database || undefined, connectTimeout: CONNECT_MS, flags: ["-LOCAL_FILES"], dateStrings: true, supportBigNumbers: true, bigNumberStrings: true, rowsAsArray: true, charset: "utf8mb4" });
+  // 말없이 끊으면 손님 콘솔에 "Aborted connection" 경고가 쌓인다. 끝났다고 알리고, 1초 안에 안 닫히면 끊는다
+  const bye = () => { const t = setTimeout(() => q.destroy(), 1000); (q as unknown as { stream: net.Socket }).stream.once("close", () => clearTimeout(t)); q.end(); };
   let done2 = () => {};
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(tooSlow()), TOTAL_MS);
@@ -80,7 +82,7 @@ function my<T>(c: DbConn, fn: (q: mysql.Connection) => Promise<T>): Promise<T> {
       fn(q).then(resolve, reject);
     });
     done2 = () => clearTimeout(timer);
-  }).catch(fail).finally(() => { done2(); q.destroy(); });
+  }).then((v) => { bye(); return v; }, (e) => { if (e instanceof SqlError || e instanceof DbDown || down(e)) q.destroy(); else bye(); return fail(e); }).finally(() => done2());
 }
 function myRun(q: mysql.Connection, sql: string, values?: unknown[]): Promise<Grid> {
   return new Promise((resolve, reject) => {

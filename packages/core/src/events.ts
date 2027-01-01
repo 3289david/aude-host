@@ -169,6 +169,7 @@ export async function myEvents(userId: string) {
   return {
     xmas: xmas ? { percent: XMAS_PERCENT, until: xmas.toISOString() } : null,
     /** 체험 기간 혜택. launched: 서버를 열어서 지금 쓸 수 있는지 */
+    early: !launch.open,
     open: early ? { maxKrw: OPEN_MAX_KRW, launched: launch.open, state: first } : null,
     firstServer: { percent: FIRST_SERVER_PERCENT, state: first },
     rewards: (Object.keys(REWARDS) as RewardKind[]).map((k) => ({ kind: k, ...REWARDS[k], done: got.has(k) })),

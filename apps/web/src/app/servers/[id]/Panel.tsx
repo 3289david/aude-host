@@ -92,9 +92,9 @@ function useLiveState(id: string, on: boolean) {
 export function Panel({ id, back, buyDomain }: { id: string; back: { href: string; label: string }; /** 도메인 사는 화면 주소 */ buyDomain: string }) {
   const { data: s, error, reload } = useApi<ServerInfo>(`/api/servers/${id}`);
   const net = useApi<Net>(s?.permissions.network ? `/api/servers/${id}/network` : null, [s?.permissions.network]);
-  // 고르기 전에는 AI 부터. AI 를 못 쓰면 데이터베이스는 연결 정보, 나머지는 콘솔
+  // 고르기 전에는 어떤 서버든 콘솔부터
   const [picked, setMain] = useState(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("ai") === "1" ? "ai" : ""));
-  const main = picked || (!s ? "" : s.permissions.ai && s.aiReady ? "ai" : s.category === "DATABASE" ? "db" : "console");
+  const main = picked || (!s ? "" : "console");
   const mcRef = useRef(false), botRef = useRef(false);
   const [sub, setSub] = useState<Record<string, string>>({});
 
@@ -156,6 +156,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
     { id: "databases", label: "데이터베이스", show: p.settings && ptero, el: (x) => <LinkDb {...x} /> },
   ];
   const items: Item[] = ([
+    { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={main === "ai"} /> },
     // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
     { id: "ai", label: "AI", icon: "ai", show: p.ai },
     { id: "db", label: "DB", icon: "database", show: s.category === "DATABASE" && p.settings && ptero, subs: [
@@ -165,7 +166,6 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
       { id: "shield", label: "보안", show: true, el: (x) => <Shield {...x} /> },
       { id: "startup", label: "버전", show: p.startup, el: (x) => <Startup {...x} /> },
     ] },
-    { id: "console", label: "콘솔", icon: "console", show: true, el: (x) => <Overview {...x} startAi={main === "ai"} /> },
     { id: "bot", label: "봇 관리", icon: "bot", show: s.category === "DISCORD_BOT" && p.settings, subs: [
       { id: "status", label: "상태", show: true, el: (x) => <BotStatus {...x} /> },
       { id: "env", label: "환경변수", show: p["files.read"], el: (x) => <BotEnv {...x} /> },
@@ -222,7 +222,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
         </div>
       ) },
       { id: "shield", label: "보안", show: !mc && !isBot && !isDb, el: (x) => <Shield {...x} /> },
-      { id: "discord", label: "디스코드", show: !mc && !isBot && p.settings, el: (x) => <Discord {...x} /> },
+      { id: "discord", label: "디스코드", show: !mc && !isBot && !isDb && p.settings, el: (x) => <Discord {...x} /> },
       { id: "team", label: "함께 관리", show: true, el: (x) => <Team {...x} /> },
       // 기간 · 연장과 삭제 · 재설치를 한 곳에
       { id: "billing", label: "기간 · 삭제", show: p.billing || p.danger, el: (x) => (
@@ -439,7 +439,7 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
   const can = { start: state === "offline", restart: state === "running" || unknown, stop: state === "running" || state === "starting", kill: state === "stopping" };
   const inMore = { start: unknown, stop: unknown, kill: state === "running" || state === "starting" || unknown };
   const power = (a: string, msg: string) => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a } }); onDone(); }, msg);
-  const later = (a: "restart" | "stop") => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a, warn: { ingame: mc && o.ingame, discord: o.discord, kick: mc && o.kick } } }); setAsk1(null); onDone(); }, `1분 뒤 ${a === "restart" ? "다시 켜요" : "꺼요"}. 알림을 보냈어요.`);
+  const later = (a: "restart" | "stop") => run(a, async () => { await api(`/api/servers/${s.id}/power`, { body: { action: a, warn: { ingame: mc && o.ingame, discord: o.discord && s.category !== "DATABASE", kick: mc && o.kick } } }); setAsk1(null); onDone(); }, `1분 뒤 ${a === "restart" ? "다시 켜요" : "꺼요"}. 알림을 보냈어요.`);
   // 켜기: 마크 약관 동의가 아직이면 동의 창부터
   const start = () => (s.needsEula ? window.dispatchEvent(new Event("aude:eula")) : void power("start", "켜는 중이에요."));
   const kill = async () => { if (await ask.confirm("저장하지 않은 데이터가 사라질 수 있어요. 강제로 끌까요?")) void power("kill", "강제로 껐어요."); };
@@ -465,11 +465,11 @@ function Power({ s, state, onDone }: { s: ServerInfo; state: string | null; onDo
           <div className="space-y-3">
             <button disabled={!!busy} onClick={() => { const a = ask1; setAsk1(null); void power(a, a === "restart" ? "다시 켜는 중이에요." : "끄는 중이에요."); }} className="w-full rounded-2xl bg-white py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-px disabled:opacity-40">지금 {ask1 === "restart" ? "재시작" : "정지"}</button>
             <button disabled={!!busy} onClick={() => void later(ask1)} className="w-full rounded-2xl border border-white/20 py-4 text-base font-bold transition hover:border-white/50 disabled:opacity-40">1분 뒤 {ask1 === "restart" ? "재시작" : "정지"}</button>
-            <button type="button" onClick={() => setOpts(!opts)} aria-expanded={opts} className="mx-auto block px-3 py-1 text-sm text-muted hover:text-white">1분 뒤 알림 설정</button>
+            {s.category !== "DATABASE" && <button type="button" onClick={() => setOpts(!opts)} aria-expanded={opts} className="mx-auto block px-3 py-1 text-sm text-muted hover:text-white">1분 뒤 알림 설정</button>}
             {opts && (
               <div className="space-y-3 rounded-2xl bg-white/[0.04] p-4 text-sm">
                 {mc && <label className="flex items-center gap-3"><input type="checkbox" className="accent-[#8b6bff]" checked={o.ingame} onChange={(e) => setO({ ...o, ingame: e.target.checked })} />게임 채팅으로 알리기</label>}
-                <label className="flex items-center gap-3"><input type="checkbox" className="accent-[#8b6bff]" checked={o.discord} onChange={(e) => setO({ ...o, discord: e.target.checked })} />디스코드로 알리기</label>
+                {s.category !== "DATABASE" && <label className="flex items-center gap-3"><input type="checkbox" className="accent-[#8b6bff]" checked={o.discord} onChange={(e) => setO({ ...o, discord: e.target.checked })} />디스코드로 알리기</label>}
                 {mc && <label className="flex items-center gap-3"><input type="checkbox" className="accent-[#8b6bff]" checked={o.kick} onChange={(e) => setO({ ...o, kick: e.target.checked })} />저장한 뒤 접속자 내보내기</label>}
               </div>
             )}

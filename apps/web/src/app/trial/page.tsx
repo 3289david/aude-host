@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { launchState, OPEN_MAX_KRW } from "@aude/core/launch";
+import { redirect } from "next/navigation";
+import { joinedEarly, launchState, OPEN_MAX_KRW } from "@aude/core/launch";
 import { Shell } from "@/components/Shell";
 import { ShareButtons } from "@/components/ShareButtons";
 import { getUser } from "@/lib/session";
@@ -25,7 +26,9 @@ const PERKS = [
 
 /** 미리 가입 혜택: 첫 달 요금이 0원인 영수증과 받는 순서. 서버를 열면 미리 가입한 사람이 받는 방법으로 바뀐다 */
 export default async function Page() {
-  const { open } = await launchState(), user = await getUser().catch(() => null), max = OPEN_MAX_KRW.toLocaleString("ko-KR");
+  const { open, gift } = await launchState(), user = await getUser().catch(() => null), max = OPEN_MAX_KRW.toLocaleString("ko-KR");
+  // 혜택을 껐으면 이미 받은 사람에게만 보인다
+  if (!gift && !(user && (await joinedEarly(user.id)))) redirect(user ? "/pricing" : "/register");
   const phone = !!user?.phoneVerifiedAt;
   const button = open ? (user ? ["/order?mode=pool", "서버 고르기"] : ["/login?next=/order?mode=pool", "로그인"]) : !user ? ["/register?next=/trial", "1개월 무료 받기"] : phone ? null : ["/account", "휴대폰 인증하기"];
   const top = tiersFor("MINECRAFT").filter((x) => x.priceKrw <= OPEN_MAX_KRW).at(-1)!;

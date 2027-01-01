@@ -68,7 +68,7 @@ export function tiersFor(category?: string | null): Tier[] {
     const memoryMb = gb * 1024;
     return {
       id: `${groupOf(category)}-${memoryMb}`, name: LADDER[i] ?? `${gb}GB`, fit, memoryMb,
-      // 저장공간: 기본 20GB (80% 넘게 쓰면 바로 늘려 준다). 관리형 DB 는 요금제마다 크게
+      // 저장공간: 기본 20GB (80% 넘게 쓰면 바로 늘려 준다). 관리형 DB 는 요금제에 적힌 만큼만
       diskMb: (diskGb ?? 20) * 1024,
       cpuPercent: Math.max(25, Math.round(gb * 100)),
       // 큰 마크 서버(20GB 부터)는 따로 정한 가격으로 크게 올린다

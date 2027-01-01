@@ -101,12 +101,12 @@ export function Assistant({ name }: { name?: string } = {}) {
 
   // 처음 화면의 제안: AI 가 고른 것이 오면 그것을, 그 전에는 가진 것에 맞춘 기본 제안
   const aiIdeas = useApi<{ ideas: { text: string; servers: string[]; domains: string[] }[] }>("/api/assistant/ideas");
-  const early = useApi<{ open: { launched: boolean } | null }>("/api/me/events").data?.open?.launched === false;
+  const ev = useApi<{ early: boolean; open: object | null }>("/api/me/events").data, early = !!ev?.early, gift = !!ev?.open;
   const base: Idea[] = useMemo(() => {
     const s = (servers.data ?? [])[0], z = (zones.data ?? [])[0];
     if (!servers.data) return [];
     // 체험 기간에는 서버를 못 만드니 만들자고 권하지 않는다
-    if (!s && early) return [{ text: "1개월 무료는 어떻게 받아?" }, { text: "서버는 언제 열려?" }, { text: "내 계정 상태 알려 줘" }];
+    if (!s && early) return [...(gift ? [{ text: "1개월 무료는 어떻게 받아?" }] : []), { text: "서버는 언제 열려?" }, { text: "내 계정 상태 알려 줘" }, ...(gift ? [] : [{ text: "요금제 알려 줘" }])];
     if (!s) return [{ text: "무료 마크 서버 만들어 줘" }, { text: "디스코드 봇 서버 만들어 줘" }, { text: "내 계정 상태 알려 줘" }];
     const si: Item = { kind: "server", id: s.id, name: s.name };
     return [
@@ -114,7 +114,7 @@ export function Assistant({ name }: { name?: string } = {}) {
       { text: `'${s.name}' 켜 줘`, attach: [si] },
       ...(z ? [{ text: `${z.name} 을 '${s.name}' 에 이어 줘`, attach: [si, { kind: "domain" as const, id: z.id, name: z.name }] }] : [{ text: "최근 로그 보여 줘", attach: [si] }]),
     ];
-  }, [servers.data, zones.data, early]);
+  }, [servers.data, zones.data, early, gift]);
   const ideas: Idea[] = aiIdeas.data?.ideas.length
     ? aiIdeas.data.ideas.map((x) => ({ text: x.text, attach: all.filter((i) => x.servers.includes(i.id) || x.domains.includes(i.id)) }))
     : base;

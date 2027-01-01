@@ -37,7 +37,10 @@ export const notices = {
     button(appUrl("/points"), "포인트 충전하기")),
 
   /** 체험 기간에 가입: 서버는 아직 못 만든다 */
-  welcomeEarly: (u: User) => send(u, "가입을 환영해요",
+  welcomeEarly: (u: User, gift = true) => !gift ? send(u, "가입을 환영해요",
+    p(`${esc(u.name)}님, Audest에 가입해 주셔서 고마워요.`) +
+    p("서버가 열리면 바로 만들 수 있어요. 휴대폰 인증을 미리 해 두면 더 빨라요.") +
+    button(appUrl("/account"), "내 계정 보기")) : send(u, "가입을 환영해요",
     p(`${esc(u.name)}님, Audest에 가입해 주셔서 고마워요.`) +
     p("첫 유료 서버를 1개월 무료로 쓸 수 있는 혜택을 준비해 뒀어요.") +
     p("서버가 열리면 30일 6,000원 이하 서버를 골라서 바로 쓸 수 있어요. 휴대폰 인증을 미리 해 두면 더 빨라요.") +

@@ -4,6 +4,8 @@ import { db, t, eq } from "@aude/db";
 import { ops, type ServerRow } from "./serverOps";
 import { logActivity } from "./activity";
 import { serverEndpoint } from "./domains";
+import { decrypt } from "./security";
+import { runSql } from "./dbClient";
 
 export async function tcpPing(host: string, port: number, timeoutMs = 5000): Promise<number> {
   const started = Date.now();
@@ -28,6 +30,19 @@ async function endpoint(s: ServerRow) {
   return ep;
 }
 
+/** 로그인이 안 된 데이터베이스: 손님이 비밀번호를 바꿨을 수 있다. 한 시간 동안은 포트만 본다 */
+const noLogin = new Map<string, number>();
+/** MySQL · MariaDB 는 포트만 두드리면 손님 콘솔에 1분마다 경고가 남아서, 로그인해서 확인하고 제대로 끊는다 */
+async function probe(s: ServerRow, ep: { ip: string; port: number }): Promise<number | null> {
+  const a = s.features.dbAccess;
+  if (s.category === "DATABASE" && a && (noLogin.get(s.id) ?? 0) < Date.now()) {
+    const started = Date.now();
+    try { await runSql({ kind: "mysql", host: ep.ip, port: ep.port, user: a.user, password: decrypt(a.pass), database: "" }, "select 1"); noLogin.delete(s.id); return Date.now() - started; }
+    catch { noLogin.set(s.id, Date.now() + 3600_000); }
+  }
+  return tcpPing(ep.ip, ep.port).catch(() => null);
+}
+
 /**
  * 1분마다 이 서버를 직접 확인한다. `state` 는 방금 읽은 서버 상태 (running / offline …).
  * 결과는 상태 페이지 가동률(uptime_checks)로 쌓이고, 켜져 있는데 응답이 없으면 실패로 센다.
@@ -39,7 +54,7 @@ export async function checkServer(server: ServerRow, state: string) {
   let latency: number | null = null;
   if (running && server.backend === "PTERODACTYL" && LISTENS.has(server.category)) {
     const ep = await endpoint(server);
-    if (ep) latency = await tcpPing(ep.ip, ep.port).catch(() => null);
+    if (ep) latency = await probe(server, ep);
     responds = !ep || latency !== null;
   }
   const ok = running && responds;

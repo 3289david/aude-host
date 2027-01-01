@@ -22,7 +22,7 @@ type Plan = { id: string; category: string; memoryMb: number; diskMb: number; cp
 type Egg = { id: string; name: string; category: string; variant: string | null };
 type Prices = { prices: { ramPerGbKrw: number; cpuPer100Krw: number } };
 type Spec = { memoryMb: number; diskMb: number; cpuPercent: number };
-type MyPool = { id: string; memoryMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean; servers: { category: string }[] };
+type MyPool = { id: string; memoryMb: number; diskMb: number; cpuPercent: number; expiresAt: string; isOwner: boolean; servers: { category: string }[] };
 
 /** 서버 종류(앱)에 따라 고를 수 있는 크기와 가격이 다르다 (결제 검증과 같은 표) */
 const presetsFor = (category?: string | null): Tier[] => tiersFor(category);
@@ -132,6 +132,7 @@ export function OrderFlow() {
   const canFree = verified && !!name.trim() && !!freePlan && !!eggId;
   // 가장 싼 유료 서버 (모든 종류 중)
   const cheapest = Math.min(...[...paidLines.map((l) => l.category), "MINECRAFT", "DISCORD_BOT", "DATABASE"].map((c) => tiersFor(c)[0]?.priceKrw ?? Infinity)); // 가장 싼 요금제 (봇 · DB 500원부터)
+  const moreDisk = cat === "DATABASE" ? undefined : "100GB 까지 무료 추가"; // DB 는 적힌 만큼만
   const freeMem = freePlan?.memoryMb ?? 2048, freeDisk = freePlan?.diskMb ?? 20480;
 
   // ───── 단계: 한 페이지에 하나씩 고른다 ─────
@@ -201,7 +202,7 @@ export function OrderFlow() {
               <Row k="RAM" v={`${mb(mine!.memoryMb)} → ${mb(spec.memoryMb)}`} />
               <Row k="CPU" v={`${vcpu(mine!.cpuPercent)} → ${vcpu(target(spec).cpuPercent)}`} />
               <Row k="트래픽" v="무제한" />
-              <Row k="저장공간" v="그대로" sub="100GB 까지 무료 추가" />
+              <Row k="저장공간" v={spec.diskMb > mine!.diskMb ? `${mb(mine!.diskMb)} → ${mb(spec.diskMb)}` : "그대로"} sub={moreDisk} />
               <Row k="남은 기간" v={`${daysLeft}일`} sub="이 기간만큼만 내요 · 만료일 그대로" />
               <Row k="안의 서버" v="그대로" sub="끄지 않고 바로 늘어나요" />
             </>
@@ -212,7 +213,7 @@ export function OrderFlow() {
               <Row k="RAM" v={mb(spec.memoryMb)} />
               <Row k="CPU" v={vcpu(spec.cpuPercent)} />
               <Row k="트래픽" v="무제한" />
-              <Row k="저장공간" v={mb(spec.diskMb)} sub="100GB 까지 무료 추가" />
+              <Row k="저장공간" v={mb(spec.diskMb)} sub={moreDisk} />
               <Row k="포트" v="서버마다 100개" />
               <Row k="백업" v="서버마다 10개" />
               <Row k="공격 차단" v="기본 포함" />
@@ -224,7 +225,7 @@ export function OrderFlow() {
               {eggName && <Row k={line === "MINECRAFT" ? "종류" : "방식"} v={eggName} />}
               <Row k="RAM" v={mb(freeMem)} />
               <Row k="CPU" v={vcpu(freePlan?.cpuPercent ?? 100)} />
-              <Row k="저장공간" v={mb(freeDisk)} sub="100GB 까지 무료 추가" />
+              <Row k="저장공간" v={mb(freeDisk)} sub={moreDisk} />
               <Row k="트래픽" v="무제한" />
               <Row k="백업" v="10개" />
               <Row k="공격 차단" v="기본 포함" />

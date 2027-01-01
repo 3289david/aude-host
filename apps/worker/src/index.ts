@@ -157,7 +157,7 @@ async function resourceAlert(s: typeof t.servers.$inferSelect, r: { cpuPercent: 
   const checks: [string, boolean, string][] = [
     ["cpu", cpuMax > 0 && r.cpuPercent >= cpuMax * 0.95, `CPU 를 거의 다 쓰고 있어요 (${Math.round(r.cpuPercent)}%). 렉이 생길 수 있어요.`],
     ["ram", r.memoryLimitMb > 0 && r.memoryMb >= r.memoryLimitMb * 0.95, `RAM 이 거의 찼어요 (${Math.round(r.memoryMb)} / ${r.memoryLimitMb}MB). 서버가 꺼질 수 있어요.`],
-    ["disk", r.diskLimitMb > 0 && r.diskMb >= r.diskLimitMb * 0.9, `저장공간이 거의 찼어요 (${(r.diskMb / 1024).toFixed(1)} / ${(r.diskLimitMb / 1024).toFixed(0)}GB). 내 서버 화면에서 무료로 늘릴 수 있어요.`],
+    ["disk", r.diskLimitMb > 0 && r.diskMb >= r.diskLimitMb * 0.9, `저장공간이 거의 찼어요 (${(r.diskMb / 1024).toFixed(1)} / ${(r.diskLimitMb / 1024).toFixed(0)}GB). ${s.category === "DATABASE" ? "꽉 차면 새로 저장할 수 없어요." : "내 서버 화면에서 무료로 늘릴 수 있어요."}`],
   ];
   for (const [kind, over, text] of checks) {
     const k = `${s.id}:${kind}`;

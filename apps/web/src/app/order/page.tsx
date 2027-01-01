@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { getUser } from "@/lib/session";
-import { launchState } from "@aude/core/launch";
+import { joinedEarly, launchState } from "@aude/core/launch";
 import { NotOpen } from "@/components/NotOpen";
 import { OrderFlow } from "./OrderFlow";
 
@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     redirect(`/register?next=${encodeURIComponent(`/order${q.size ? `?${q}` : ""}`)}`);
   }
   // 체험 기간: 가입만 받는다. 쓰던 서버의 업그레이드와 관리자는 그대로
-  if (!(await searchParams).upgrade && user.role !== "ADMIN" && !(await launchState()).open) return <Shell><NotOpen phone={!!user.phoneVerifiedAt} /></Shell>;
+  if (!(await searchParams).upgrade && user.role !== "ADMIN" && !(await launchState()).open) return <Shell><NotOpen phone={!!user.phoneVerifiedAt} gift={await joinedEarly(user.id)} /></Shell>;
   // 큰 제목 없이 바로 단계로 (단계마다 제목이 있다)
   return <Shell><Suspense><OrderFlow /></Suspense></Shell>;
 }

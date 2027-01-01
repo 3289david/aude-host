@@ -22,7 +22,7 @@ export const POOL_LIMITS = {
 
 /**
  * 30일 기준 단가(원). 환경변수로 조정.
- * 기본: RAM 1GB 당 1,500원 (4GB = 6,000원). CPU 와 저장공간은 무료 (저장공간은 신청으로 100GB 까지 무료 추가).
+ * 기본: RAM 1GB 당 1,500원 (4GB = 6,000원). CPU 와 저장공간은 무료 (저장공간은 신청으로 100GB 까지 무료 추가. DB 는 요금제에 적힌 만큼만).
  */
 export function poolPrices() {
   return {
@@ -207,7 +207,7 @@ export async function extendPool(poolId: string, days: number, actorId: string |
 // ───── 사양 늘리기 (추가금 결제) ─────
 /**
  * 지금 사양에서 RAM 을 늘릴 때 낼 돈: (새 사양 월 요금 - 지금 월 요금) × 남은 날 / 30. CPU 는 RAM 을 따라간다.
- * 만료일은 그대로, 저장공간도 그대로 둔다. 사양 주인만 늘릴 수 있다.
+ * 만료일은 그대로. 저장공간은 새 요금제가 더 크면 그만큼 늘린다 (DB). 사양 주인만 늘릴 수 있다.
  */
 export async function quotePoolUpgrade(userId: string, poolId: string, want: { memoryMb: number }) {
   const pool = await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, poolId) });
@@ -228,9 +228,10 @@ export async function upgradePool(poolId: string, want: { memoryMb: number }, ac
   if (!pool) throw new Error("사양을 찾을 수 없어요.");
   // 결제 사이에 다른 결제로 이미 더 커졌으면 큰 쪽을 남긴다
   const memoryMb = Math.max(pool.memoryMb, want.memoryMb);
-  const cpuPercent = Math.max(pool.cpuPercent, tierFor(await poolCategory(poolId), memoryMb)?.cpuPercent ?? cpuForRam(memoryMb));
-  await db.update(t.resourcePools).set({ memoryMb, cpuPercent }).where(eq(t.resourcePools.id, poolId));
-  await logActivity({ userId: actorId, action: "pool.upgraded", meta: { poolId, from: { memoryMb: pool.memoryMb, cpuPercent: pool.cpuPercent }, to: { memoryMb, cpuPercent }, reason } });
+  const tier = tierFor(await poolCategory(poolId), memoryMb);
+  const cpuPercent = Math.max(pool.cpuPercent, tier?.cpuPercent ?? cpuForRam(memoryMb)), diskMb = Math.max(pool.diskMb, tier?.diskMb ?? 0);
+  await db.update(t.resourcePools).set({ memoryMb, cpuPercent, diskMb }).where(eq(t.resourcePools.id, poolId));
+  await logActivity({ userId: actorId, action: "pool.upgraded", meta: { poolId, from: { memoryMb: pool.memoryMb, cpuPercent: pool.cpuPercent, diskMb: pool.diskMb }, to: { memoryMb, cpuPercent, diskMb }, reason } });
   await growPoolServer(poolId);
 }
 
@@ -306,6 +307,12 @@ async function measureDisk(poolId: string): Promise<number> {
   return Math.round(each.reduce((a, b) => a + b, 0));
 }
 
+/** DB 는 요금제에 적힌 저장공간만 쓴다. DB 가 하나라도 든 사양은 무료로 늘리지 않는다 */
+async function assertCanGrow(poolId: string) {
+  const dbServer = await db.query.servers.findFirst({ where: and(eq(t.servers.poolId, poolId), eq(t.servers.category, "DATABASE"), ne(t.servers.status, "DELETED")), columns: { id: true } });
+  if (dbServer || (await poolCategory(poolId)) === "DATABASE") throw new Error("데이터베이스는 요금제에 적힌 저장공간만 쓸 수 있어요. 더 필요하면 큰 요금제로 올려 주세요.");
+}
+
 async function grantStorage(poolId: string) {
   await db.update(t.resourcePools).set({ diskMb: sql`least(${t.resourcePools.diskMb} + ${STORAGE_STEP_MB}, ${STORAGE_MAX_MB})` }).where(eq(t.resourcePools.id, poolId));
   diskCache.delete(poolId);
@@ -315,6 +322,7 @@ async function grantStorage(poolId: string) {
 /** 저장공간 +20GB: 실제로 80% 넘게 쓰면 바로 늘려 준다 (그 전에는 버튼이 안 보인다) */
 export async function requestStorage(userId: string, poolId: string) {
   const { pool } = await poolAccess(userId, poolId);
+  await assertCanGrow(poolId);
   if (pool.diskMb >= STORAGE_MAX_MB) throw new Error("저장공간은 최대 100GB 까지예요.");
   const pending = await db.query.storageRequests.findFirst({ where: and(eq(t.storageRequests.poolId, poolId), eq(t.storageRequests.status, "PENDING")) });
   if (pending) throw new Error("이미 검토 중인 신청이 있어요.");
@@ -331,6 +339,7 @@ export async function requestStorage(userId: string, poolId: string) {
 
 /** 관리자 승인/거절 */
 export async function decideStorage(adminId: string, requestId: string, approve: boolean) {
+  if (approve) { const r = await db.query.storageRequests.findFirst({ where: eq(t.storageRequests.id, requestId) }); if (r) await assertCanGrow(r.poolId); }
   const [req] = await db.update(t.storageRequests).set({ status: approve ? "APPROVED" : "REJECTED", decidedBy: adminId, decidedAt: new Date() })
     .where(and(eq(t.storageRequests.id, requestId), eq(t.storageRequests.status, "PENDING"))).returning();
   if (!req) throw new Error("이미 처리된 신청이에요.");

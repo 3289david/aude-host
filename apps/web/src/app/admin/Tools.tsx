@@ -63,9 +63,10 @@ export function QuickActions({ go }: { go: (sec: string, start?: string) => void
 }
 
 /* ───────── 기능 켜고 끄기 ───────── */
-type Sw = Record<"signup" | "order" | "free" | "ai" | "launch", { on: boolean; message: string }>;
+type Sw = Record<"signup" | "order" | "free" | "ai" | "launch" | "gift", { on: boolean; message: string }>;
 const SW: [keyof Sw, string, string][] = [
-  ["launch", "서버 열기", "꺼져 있으면 체험 기간이에요. 가입만 받고 새 서버는 만들 수 없어요. 처음 켤 때까지 가입한 사람이 1개월 무료를 받아요."],
+  ["launch", "서버 열기", "꺼져 있으면 체험 기간이에요. 가입만 받고 새 서버는 만들 수 없어요."],
+  ["gift", "첫 달 무료 혜택", "서버를 열기 전에 가입하면 첫 달이 무료예요. 끄면 홈 화면의 안내와 혜택 페이지가 사라지고, 새로 가입하는 사람은 받지 못해요."],
   ["signup", "회원 가입", "끄면 새로 가입할 수 없어요. 로그인은 그대로 돼요."],
   ["order", "새 주문", "끄면 새 서버와 도메인을 살 수 없어요. 연장은 그대로 돼요."],
   ["free", "무료 서버 만들기", "끄면 새 무료 서버를 만들 수 없어요. 쓰던 서버는 그대로예요."],
@@ -86,7 +87,7 @@ export function SwitchBoard() {
           return (
             <div key={k} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
               <div className="min-w-0 flex-1"><div className="flex items-center gap-2 font-bold">{label}{!s.on && <Badge tone="bad">꺼짐</Badge>}</div><p className="mt-0.5 text-sm text-muted">{why}</p>{!s.on && s.message && <p className="mt-1 text-sm">안내: {s.message}</p>}</div>
-              <Toggle checked={s.on} label="" disabled={!!busy} onChange={(v) => { if (v) void (async () => { if (k !== "launch" || (await ask.confirm("서버를 열까요? 누구나 서버를 만들고 살 수 있게 돼요. 처음 연 뒤에 가입한 사람은 1개월 무료를 받지 못해요."))) await save(k, true, s.message); })(); else { setMsg(s.message); setOff(k); } }} />
+              <Toggle checked={s.on} label="" disabled={!!busy} onChange={(v) => { if (v) void (async () => { if (k !== "launch" || (await ask.confirm("서버를 열까요? 누구나 서버를 만들고 살 수 있게 돼요. 처음 연 뒤에 가입한 사람은 1개월 무료를 받지 못해요."))) await save(k, true, s.message); })(); else if (k === "gift") void (async () => { if (await ask.confirm("첫 달 무료 혜택을 끌까요? 지금까지 가입한 사람은 그대로 받고, 이제부터 가입하는 사람은 받지 못해요.")) await save(k, false, ""); })(); else { setMsg(s.message); setOff(k); } }} />
             </div>
           );
         })}

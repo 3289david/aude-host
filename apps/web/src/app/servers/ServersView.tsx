@@ -85,7 +85,7 @@ function useLive(id: string | undefined, active: boolean) {
   return st;
 }
 
-export function ServersView({ early }: { /** 체험 기간: 서버를 아직 만들 수 없다 */ early?: boolean }) {
+export function ServersView({ early, gift }: { /** 첫 달 무료를 받을 사람인지 */ gift?: boolean; /** 체험 기간: 서버를 아직 만들 수 없다 */ early?: boolean }) {
   const router = useRouter();
   const sp = useSearchParams();
   const want = sp.get("new");
@@ -124,10 +124,10 @@ export function ServersView({ early }: { /** 체험 기간: 서버를 아직 만
         <div className="rounded-[2rem] border border-line bg-white/[0.03] p-10 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img loading="lazy" decoding="async" src="/img/servers/empty.webp" alt="" className="mx-auto mb-4 h-40 w-40 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]" />
-          <p className="text-xl font-bold">{early ? "첫 달 무료 혜택이 있어요" : "아직 서버가 없어요"}</p>
-          <p className="mt-2 text-muted">{early ? "서버가 열리면 첫 서버를 1개월 무료로 시작할 수 있어요." : "무료 서버로 시작하거나, 유료 서버를 구매해 보세요."}</p>
+          <p className="text-xl font-bold">{early && gift ? "첫 달 무료 혜택이 있어요" : "아직 서버가 없어요"}</p>
+          <p className="mt-2 text-muted">{early ? gift ? "서버가 열리면 첫 서버를 1개월 무료로 시작할 수 있어요." : "서버가 열리면 바로 만들 수 있어요." : "무료 서버로 시작하거나, 유료 서버를 구매해 보세요."}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {early ? <Link href="/trial" className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a]">혜택 보기</Link> : <>
+            {early ? <Link href={gift ? "/trial" : "/pricing"} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a]">{gift ? "혜택 보기" : "요금제 보기"}</Link> : <>
             <Link href="/order?mode=free" className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a]">무료로 시작하기</Link>
             <Link href="/order?mode=pool" className="rounded-full border border-white/20 px-6 py-3 text-sm font-bold">유료 서버 구매</Link>
             </>}
@@ -147,7 +147,7 @@ export function ServersView({ early }: { /** 체험 기간: 서버를 아직 만
           const storage = (
             <div className="flex items-center justify-between gap-2 text-xs text-muted">
               <span>저장공간 {mb(p.diskUsedMb)} / {mb(p.diskMb)}</span>
-              {p.storageMaxed ? <span>최대 100GB</span> : p.diskUsedMb / p.diskMb < 0.8 ? null : (
+              {p.category === "DATABASE" ? (p.isOwner && !expired && p.diskUsedMb / p.diskMb >= 0.8 && <Link href={`/order?mode=pool&upgrade=${p.id}`} className="rounded-full bg-accent px-3 py-1 font-semibold text-white">더 큰 요금제로 바꾸기</Link>) : p.storageMaxed ? <span>최대 100GB</span> : p.diskUsedMb / p.diskMb < 0.8 ? null : (
                 <button disabled={busy === `st${p.id}`} onClick={() => run(`st${p.id}`, async () => {
                   const r = await api<{ status: string; usagePct: number }>(`/api/pools/${p.id}/storage`, { method: "POST" });
                   await pools.reload();

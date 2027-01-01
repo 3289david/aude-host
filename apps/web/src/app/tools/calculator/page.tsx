@@ -10,6 +10,6 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const early = !(await launchState()).open;
-  return <Shell hero={{ title: "서버 사양 계산기", accent: "램이 얼마나 필요한지 계산해 드려요" }}><Calculator early={early} freeMonthKrw={OPEN_MAX_KRW} /><MoreTools current="/tools/calculator" /></Shell>;
+  const { open, gift } = await launchState(), early = !open;
+  return <Shell hero={{ title: "서버 사양 계산기", accent: "램이 얼마나 필요한지 계산해 드려요" }}><Calculator early={early} freeMonthKrw={gift ? OPEN_MAX_KRW : 0} /><MoreTools current="/tools/calculator" /></Shell>;
 }

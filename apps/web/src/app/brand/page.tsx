@@ -22,9 +22,9 @@ const Title = ({ children, zip }: { children: string; zip?: string }) => (
   </div>
 );
 
-/** 브랜드 키트: 로고 · 색 · 광고 이미지. 광고 이미지는 미리 가입 혜택이라 서버를 열면 숨긴다 */
+/** 브랜드 키트: 로고 · 색 · 광고 이미지. 광고 이미지는 미리 가입 혜택이라 서버를 열거나 혜택을 끄면 숨긴다 */
 export default async function Page() {
-  const { open } = await launchState();
+  const { open, gift } = await launchState();
   return (
     <Shell wide hero={{ title: "브랜드 키트", accent: "로고와 이미지를 받아 가세요" }}>
       <div className="mx-auto max-w-5xl space-y-16">
@@ -34,7 +34,7 @@ export default async function Page() {
           <p className="mt-4 break-keep text-sm text-muted">Audest를 소개하는 글과 영상에 쓸 수 있어요. 로고의 모양과 색은 바꾸지 말아 주세요.</p>
         </section>
         <section><Title>색</Title><Colors /></section>
-        {!open && (
+        {!open && gift && (
           <section>
             <Title zip={`${B}/audest-ads.zip`}>광고 이미지</Title>
             <Ads />
