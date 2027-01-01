@@ -14,12 +14,18 @@ export async function cf<T>(method: string, path: string, body?: unknown): Promi
   return data.result;
 }
 
-/** 서브도메인으로 쓸 수 있는 도메인들. 기본값은 mine.pub, SUBDOMAIN_BASE / SUBDOMAIN_BASES 로 추가 */
+/** 서브도메인으로 쓸 수 있는 도메인들. SUBDOMAIN_BASE / SUBDOMAIN_BASES 로 추가. 새 주소에 무엇을 쓸지는 baseFor 가 정한다 */
 export function subdomainBases(): string[] {
-  const list = [...(process.env.SUBDOMAIN_BASES ?? "mine.pub").split(","), process.env.SUBDOMAIN_BASE ?? ""];
+  const list = [...(process.env.SUBDOMAIN_BASES || "mine.pub,krl.kr").split(","), process.env.SUBDOMAIN_BASE ?? ""];
   const bases = [...new Set(list.map((x) => x.trim().toLowerCase()).filter(Boolean))];
   // 맨 앞이 기본 주소다. 환경변수에 적힌 순서와 상관없이 mine.pub 를 먼저 쓴다
   return bases.includes("mine.pub") ? ["mine.pub", ...bases.filter((x) => x !== "mine.pub")] : bases;
+}
+
+/** 새 주소에 붙는 도메인: 마인크래프트 서버는 mine.pub, 나머지(봇 · DB · 웹호스팅 …)는 krl.kr */
+export function baseFor(category?: string | null): string {
+  const bases = subdomainBases(), want = category === "MINECRAFT" ? "mine.pub" : "krl.kr";
+  return bases.includes(want) ? want : bases[0] ?? want;
 }
 
 /** CF_ZONES="krl.kr=zoneId,mine.pub=zoneId" 로 도메인별 존을 지정. 없으면 CF_ZONE_ID */
@@ -44,8 +50,8 @@ export const cloudflare = {
     const [z, rid] = id.includes("/") ? id.split("/") : [zone(), id];
     return cf<{ id: string }>("DELETE", `/zones/${z}/dns_records/${rid}`);
   },
-  async findRecords(name: string) {
-    return cf<DnsRecord[]>("GET", `/zones/${zone()}/dns_records?name=${encodeURIComponent(name)}`);
+  async findRecords(name: string, base?: string) {
+    return cf<DnsRecord[]>("GET", `/zones/${zoneFor(base)}/dns_records?name=${encodeURIComponent(name)}`);
   },
 
   // 마인크래프트: A 레코드 + _minecraft._tcp SRV 로 포트 없이 접속

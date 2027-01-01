@@ -79,7 +79,7 @@ function ServerSetup({ id }: { id: string }) {
   useEffect(() => { setRandom(randomName()); }, []);
   useEffect(() => { if (s) try { setFirst(Date.now() - new Date(s.createdAt).getTime() < 86_400_000 && !localStorage.getItem(SEEN(s.id))); } catch { /* 저장소를 못 쓰면 처음이 아닌 것으로 */ } }, [s]);
   const main = net.data?.domains.find((d) => d.type === "SUBDOMAIN") ?? null;
-  const sub = main?.hostname.split(".")[0] ?? "", base = main?.hostname.split(".").slice(1).join(".") ?? bases.data?.base ?? "mine.pub";
+  const sub = main?.hostname.split(".")[0] ?? "", base = main?.hostname.split(".").slice(1).join(".") ?? bases.data?.base ?? "";
   // 적는 동안 쓸 수 있는 이름인지 바로 알려 준다
   useEffect(() => {
     if (!addr || addr === sub) { setCheck(null); return; }

@@ -8,8 +8,8 @@
 // 웹은 CNAME(프록시) → Cloudflare Tunnel. 어느 주소에도 집 서버 IP 가 나오지 않는다.
 import { resolve4, resolveSrv, resolveCname } from "node:dns/promises";
 import { db, t, eq, and, count, isNotNull } from "@aude/db";
-import { cloudflare, subdomainBases } from "./cloudflare";
-import { hostTaken, splitSubdomain, RESERVED_SUBS, SUB_RE, HOST_RE } from "./hostnames";
+import { cloudflare, subdomainBases, baseFor } from "./cloudflare";
+import { hostTaken, dnsTaken, splitSubdomain, RESERVED_SUBS, SUB_RE, HOST_RE } from "./hostnames";
 import { pteroClient } from "./pterodactyl";
 import { logActivity } from "./activity";
 import type { ServerRow } from "./serverOps";
@@ -48,7 +48,7 @@ export function defaultHost(node?: { publicHost: string | null } | null): string
 export async function defaultAddress(server: ServerRow): Promise<string | null> {
   const ep = await serverEndpoint(server).catch(() => null);
   if (!ep) return null;
-  // 자동으로 붙인 name.mine.pub 가 있으면 그 주소를 먼저 보여 준다
+  // 자동으로 붙인 주소(name.mine.pub · name.krl.kr)가 있으면 그 주소를 먼저 보여 준다
   const sd = await db.query.domains.findFirst({ where: and(eq(t.domains.serverId, server.id), eq(t.domains.type, "SUBDOMAIN")) });
   if (sd) return connectAddress(await connectKind(server), sd.hostname, ep.port);
   const node = server.nodeId ? await db.query.nodes.findFirst({ where: eq(t.nodes.id, server.nodeId) }) : null;
@@ -197,14 +197,16 @@ async function serverSubdomainCount(serverId: string) {
   return r?.n ?? 0;
 }
 
-/** krl.kr · mine.pub 서브도메인 발급 (DNS 자동 등록). auto 는 서버를 만들 때 자동으로 주는 주소라 개수에 넣지 않는다 */
+/** 서브도메인 발급 (DNS 자동 등록). 도메인은 서버 종류로 정해진다 (baseFor). auto 는 서버를 만들 때 자동으로 주는 주소라 개수에 넣지 않는다 */
 export async function createSubdomain(server: ServerRow, input: string, actorId: string | null, baseArg?: string, auto = false) {
-  const { sub, base } = splitSubdomain(input, baseArg);
+  const own = baseFor(server.category), { sub, base } = splitSubdomain(input, baseArg ?? own);
+  // 이름을 바꿀 때(auto)는 예전에 받은 도메인을 그대로 쓴다
+  if (!auto && base !== own) throw new Error(`이 서버의 주소는 .${own} 으로 만들 수 있어요.`);
   if (!SUB_RE.test(sub) || RESERVED_SUBS.has(sub)) throw new Error("사용할 수 없는 이름이에요. 영문 소문자·숫자·- 로 3자 이상.");
   // 서버마다 접속 주소(자동으로 받은 것 포함) 10개까지
   if (!auto && (await serverSubdomainCount(server.id)) >= MAX_SUBDOMAINS) throw new Error(`접속 주소는 서버마다 ${MAX_SUBDOMAINS}개까지 만들 수 있어요.`);
   const hostname = `${sub}.${base}`;
-  if (await hostTaken(hostname)) throw new Error("이미 쓰고 있는 주소예요.");
+  if ((await hostTaken(hostname)) || (await dnsTaken(hostname, base))) throw new Error("이미 쓰고 있는 주소예요.");
   const kind = await connectKind(server);
   const ids = await createRecords(server, hostname, base);
   const [d] = await db.insert(t.domains).values({ serverId: server.id, type: "SUBDOMAIN", hostname, cfRecordIds: ids, verified: true, sslStatus: kind === "web" ? "active" : null }).returning();
@@ -217,7 +219,7 @@ export async function checkSubdomain(input: string, baseArg?: string): Promise<{
   const { sub, base } = splitSubdomain(input, baseArg), hostname = `${sub}.${base}`;
   if (!SUB_RE.test(sub) || sub.length < 3) return { hostname, reason: "영문 소문자 · 숫자 · - 로 3자 이상 적어 주세요." };
   if (RESERVED_SUBS.has(sub)) return { hostname, reason: "쓸 수 없는 이름이에요." };
-  return { hostname, reason: (await hostTaken(hostname)) ? "이미 쓰고 있는 주소예요." : null };
+  return { hostname, reason: (await hostTaken(hostname)) || (await dnsTaken(hostname, base)) ? "이미 쓰고 있는 주소예요." : null };
 }
 
 /** 서버 이름에서 주소 이름 만들기: "My Bot!" → "my-bot". 영문이 없으면 빈 값 */
@@ -225,27 +227,23 @@ export function slugOf(name: string): string {
   return name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24).replace(/-+$/, "");
 }
 
-/** 자동 주소를 붙일 도메인. AUTO_SUBDOMAIN_BASE (기본 mine.pub) */
-export function autoBase(): string | null {
-  const want = (process.env.AUTO_SUBDOMAIN_BASE ?? "mine.pub").trim().toLowerCase();
-  if (!want || want === "off") return null;
-  return subdomainBases().includes(want) ? want : null;
-}
+/** 서버를 만들 때 주소를 자동으로 붙이는지. AUTO_SUBDOMAIN_BASE=off 로 끈다 */
+const autoOn = () => process.env.AUTO_SUBDOMAIN_BASE?.trim().toLowerCase() !== "off";
 
 /**
- * 서버를 만들면 name.mine.pub 주소를 자동으로 붙인다. 이름이 겹치면 뒤에 글자를 붙인다.
+ * 서버를 만들면 주소를 자동으로 붙인다 (마크는 name.mine.pub, 나머지는 name.krl.kr). 이름이 겹치면 뒤에 글자를 붙인다.
  * 마인크래프트(자바)는 SRV 가 있어 포트 없이 접속된다. 실패해도 서버 만들기는 그대로 둔다.
  */
 export async function autoSubdomain(server: ServerRow) {
-  const base = autoBase();
-  if (!base || !process.env.CF_API_TOKEN) return null;
+  if (!autoOn() || !process.env.CF_API_TOKEN) return null;
+  const base = baseFor(server.category);
   const has = await db.query.domains.findFirst({ where: and(eq(t.domains.serverId, server.id), eq(t.domains.type, "SUBDOMAIN")) });
   if (has) return has;
   const slug = slugOf(server.name);
   const tail = () => Math.random().toString(36).slice(2, 6);
   const tries = [slug.length >= 3 && !RESERVED_SUBS.has(slug) ? slug : "", ...Array.from({ length: 4 }, () => `${slug.length >= 3 ? slug : "srv"}-${tail()}`)].filter(Boolean);
   for (const sub of tries) {
-    if (!SUB_RE.test(sub) || (await hostTaken(`${sub}.${base}`))) continue;
+    if (!SUB_RE.test(sub) || (await hostTaken(`${sub}.${base}`)) || (await dnsTaken(`${sub}.${base}`, base))) continue;
     return createSubdomain(server, sub, null, base, true);
   }
   return null;

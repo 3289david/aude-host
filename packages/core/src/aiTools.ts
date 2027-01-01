@@ -123,7 +123,7 @@ const BASE: ToolDef[] = [
   { name: "korean_patch", description: "서버 안내 문구와 플러그인 언어를 한국어로 바꾼다.", input_schema: obj({}), risk: "LOW", perm: "plugins", run: (s) => { onlyMc(s); return koreanPatch(s); } },
   // ── 접속 주소 ──
   { name: "list_addresses", description: "서버 접속 주소 목록을 본다.", input_schema: obj({}), risk: "LOW", perm: "network", run: async (s) => (await db.select().from(t.domains).where(eq(t.domains.serverId, s.id))).map((d) => ({ id: d.id, address: d.hostname, type: d.type })) },
-  { name: "add_address", description: "접속 주소(이름.mine.pub)를 하나 더 만든다.", input_schema: obj({ name: str("영문 소문자 · 숫자 · - 로 3자 이상") }, ["name"]), risk: "MEDIUM", perm: "network", run: async (s, i, c) => ({ address: (await createSubdomain(s, String(i.name), c.userId)).hostname }) },
+  { name: "add_address", description: "접속 주소를 하나 더 만든다 (마인크래프트는 이름.mine.pub, 나머지는 이름.krl.kr).", input_schema: obj({ name: str("영문 소문자 · 숫자 · - 로 3자 이상") }, ["name"]), risk: "MEDIUM", perm: "network", run: async (s, i, c) => ({ address: (await createSubdomain(s, String(i.name), c.userId)).hostname }) },
   { name: "rename_address", description: "접속 주소 이름을 바꾼다. 옛 주소로는 더 이상 들어올 수 없다.", input_schema: obj({ id: str("list_addresses 의 id"), name: str("새 이름") }, ["id", "name"]), risk: "HIGH", perm: "network", run: async (s, i, c) => ({ address: (await renameSubdomain(s, String(i.id), String(i.name), c.userId)).hostname }) },
 ];
 

@@ -9,7 +9,7 @@ type Rec = { type: "A" | "CNAME" | "SRV"; name: string; value: string };
 type Check = { record: Rec; ok: boolean; found: string };
 type Dom = { id: string; type: "SUBDOMAIN" | "CUSTOM"; hostname: string; verified: boolean; address: string; records: Rec[] };
 type Kind = "minecraft" | "bedrock" | "teamspeak" | "web" | "tcp";
-type Srv = { id: string; name: string; category: string; status: string; kind: Kind; endpoint: string | null; defaultAddress: string | null; domains: Dom[] };
+type Srv = { id: string; name: string; category: string; base: string; status: string; kind: Kind; endpoint: string | null; defaultAddress: string | null; domains: Dom[] };
 type Data = { servers: Srv[]; bases: string[]; used: number; limit: number };
 
 const KIND_LABEL: Record<Kind, string> = { minecraft: "포트 없이 접속", bedrock: "주소:포트로 접속", teamspeak: "포트 없이 접속", web: "HTTPS 자동", tcp: "주소:포트로 접속" };
@@ -26,6 +26,8 @@ export function Domains() {
   const b = base || d.bases[0] || "";
   const left = Math.max(0, d.limit - d.used);
   const can = sub.length >= 3 && d.servers.length > 0 && left > 0;
+  // 마크 서버는 mine.pub, 나머지는 krl.kr 이라 고른 끝주소를 쓰는 서버만 보여 준다
+  const fit = d.servers.filter((s) => s.base === b);
   const open = () => { if (can) setPicking(true); };
   const create = (sid: string) => run(`new${sid}`, async () => {
     await api(`/api/servers/${sid}/domains`, { body: { type: "SUBDOMAIN", name: `${sub}.${b}` } });
@@ -85,7 +87,7 @@ export function Domains() {
       </section>
       <Modal open={picking} onClose={() => setPicking(false)} title={`${sub}.${b} 을(를) 어느 서버에 연결할까요?`}>
         <div className="grid gap-3 sm:grid-cols-2">
-          {d.servers.map((x) => {
+          {fit.map((x) => {
             const k = KINDS.find((y) => y.id === x.category);
             const going = busy === `new${x.id}`;
             return (

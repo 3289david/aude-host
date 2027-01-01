@@ -8,11 +8,11 @@ import type { TabProps } from "../types";
 
 type Alloc = { id: number; ip: string; ip_alias: string | null; port: number; notes: string | null; is_default: boolean };
 type Dom = { id: string; type: "SUBDOMAIN" | "CUSTOM"; hostname: string; sslStatus: string | null; verified: boolean };
-type Net = { allocations: Alloc[]; domains: Dom[]; needsPort?: boolean; portStart: number | null; portCount: number | null; dedicatedIp: string | null };
+type Net = { allocations: Alloc[]; domains: Dom[]; needsPort?: boolean; baseDomain: string; portStart: number | null; portCount: number | null; dedicatedIp: string | null };
 const MAX_ADDR = 10;
 type Rec = { type: string; name: string; value: string; port?: number; target?: string };
 
-/** 주소: 기본은 이름.mine.pub. 이름을 바꾸거나 내 도메인을 붙일 수 있다. 포트는 맨 아래에 */
+/** 주소: 마크는 이름.mine.pub, 나머지는 이름.krl.kr. 이름을 바꾸거나 내 도메인을 붙일 수 있다. 포트는 맨 아래에 */
 export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
   const net = useApi<Net>(`/api/servers/${s.id}/network`);
   const { busy, run } = useAction();
@@ -20,8 +20,6 @@ export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
   const [custom, setCustom] = useState("");
   const [recs, setRecs] = useState<{ host: string; list: Rec[] } | null>(null);
   const [extra, setExtra] = useState("");
-  const [extraBase, setExtraBase] = useState("");
-  const sites = useApi<{ bases: string[] }>("/api/sites");
   if (!net.data) return <Loading error={net.error} />;
   const d = net.data;
   const subs = d.domains.filter((x) => x.type === "SUBDOMAIN");
@@ -29,17 +27,15 @@ export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
   const customs = d.domains.filter((x) => x.type === "CUSTOM");
   const def = d.allocations.find((a) => a.is_default);
   const port = d.needsPort ? def?.port ?? d.portStart ?? undefined : undefined;
-  const [name, base] = main ? [main.hostname.split(".")[0]!, main.hostname.split(".").slice(1).join(".")] : ["", "mine.pub"];
+  const [name, base] = main ? [main.hostname.split(".")[0]!, main.hostname.split(".").slice(1).join(".")] : ["", d.baseDomain];
 
   const rename = () => run("rename", async () => {
     if (!main || !renaming) return;
     await api(`/api/servers/${s.id}/domains/${main.id}`, { method: "PATCH", body: { name: renaming } });
     setRenaming(null); await net.reload();
   }, "주소를 바꿨어요. 1~2분 뒤부터 새 주소로 들어와요.");
-  const bases = sites.data?.bases ?? [], homeBase = bases.includes(base) ? base : bases[0] ?? base;
   const addSub = () => run("sub", async () => {
-    const b = extraBase || homeBase;
-    await api(`/api/servers/${s.id}/domains`, { body: { type: "SUBDOMAIN", name: b ? `${extra}.${b}` : extra } });
+    await api(`/api/servers/${s.id}/domains`, { body: { type: "SUBDOMAIN", name: `${extra}.${d.baseDomain}` } });
     setExtra(""); await net.reload();
   }, "주소를 만들었어요. 1~2분 뒤부터 들어올 수 있어요.");
   const addCustom = () => run("custom", async () => {
@@ -87,14 +83,9 @@ export function Network({ s, buyDomain }: TabProps & { buyDomain: string }) {
             <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-2xl border border-white/15 bg-black/30 focus-within:border-accent">
               <input value={extra} onChange={(e) => setExtra(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} maxLength={32} placeholder="새 이름" aria-label="새 주소 이름"
                 className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono outline-none" />
-              <span className="pr-4 font-mono text-muted">.{extraBase || homeBase}</span>
+              <span className="pr-4 font-mono text-muted">.{d.baseDomain}</span>
             </div>
             <button disabled={extra.length < 3 || busy === "sub"} className="rounded-full bg-white px-5 py-3 text-sm font-bold text-[#05060a] disabled:opacity-40">{busy === "sub" ? "만드는 중…" : "추가하기"}</button>
-            {bases.length > 1 && (
-              <div className="flex w-full flex-wrap gap-1">
-                {bases.map((b) => <button key={b} type="button" onClick={() => setExtraBase(b)} className={cx("rounded-full px-3 py-1.5 font-mono text-xs font-semibold transition", (extraBase || homeBase) === b ? "bg-white text-[#05060a]" : "border border-white/15 text-white/75 hover:border-white/40")}>.{b}</button>)}
-              </div>
-            )}
           </form>
         )}
         {subs.length > 1 && (

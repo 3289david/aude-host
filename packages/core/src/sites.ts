@@ -4,7 +4,7 @@ import path from "node:path";
 import { resolveCname, resolve4 } from "node:dns/promises";
 import { unzipSync } from "fflate";
 import { db, t, eq, and, count } from "@aude/db";
-import { subdomainBases } from "./cloudflare";
+import { subdomainBases, baseFor } from "./cloudflare";
 import { hostTaken, splitSubdomain, RESERVED_SUBS, SUB_RE, HOST_RE } from "./hostnames";
 
 export { hostTaken } from "./hostnames";
@@ -64,7 +64,8 @@ export async function deleteSite(siteId: string, userId: string, isAdmin: boolea
 /** 서브도메인(name + base) 연결. 이미 쓰는 이름이면 오류 */
 export async function addSubdomain(siteId: string, userId: string, isAdmin: boolean, input: string, base?: string) {
   await owned(siteId, userId, isAdmin);
-  const { sub, base: b } = splitSubdomain(input, base);
+  const { sub, base: b } = splitSubdomain(input, base ?? baseFor());
+  if (b !== baseFor()) throw new Error(`웹사이트 주소는 .${baseFor()} 으로 만들 수 있어요.`);
   if (!SUB_RE.test(sub) || RESERVED_SUBS.has(sub)) throw new Error("사용할 수 없는 이름이에요.");
   const hostname = `${sub}.${b}`;
   if (await hostTaken(hostname)) throw new Error("이미 사용 중인 이름이에요.");

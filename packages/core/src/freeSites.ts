@@ -1,13 +1,13 @@
-// 무료 웹호스팅: 정적 웹사이트(HTML · CSS · JS · 그림)를 올리면 무료 주소(이름.mine.pub)로 바로 열린다.
+// 무료 웹호스팅: 정적 웹사이트(HTML · CSS · JS · 그림)를 올리면 무료 주소(이름.krl.kr)로 바로 열린다.
 // - 사람마다 1개, 개인 저장소의 무료 용량(5GB) 안에서. 파일은 저장소의 site-이름 버킷에 둔다
-// - 주소는 기본이 mine.pub. FREE_SITE_BASE 로 바꿀 수 있지만 우리 로그인 도메인(audest.kr)은 안 된다 (손님 파일이 로그인 쿠키를 읽지 못하게)
-// - DNS 는 사이트마다 하나씩 만든다: 이름.mine.pub → 우리 웹 서버 (프록시를 켜서 https 가 바로 된다)
+// - 주소는 기본이 krl.kr. FREE_SITE_BASE 로 바꿀 수 있지만 우리 로그인 도메인(audest.kr)은 안 된다 (손님 파일이 로그인 쿠키를 읽지 못하게)
+// - DNS 는 사이트마다 하나씩 만든다: 이름.krl.kr → 우리 웹 서버 (프록시를 켜서 https 가 바로 된다)
 import { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { db, t, eq, and, isNull } from "@aude/db";
 import { hostTaken, SUB_RE, RESERVED_SUBS } from "./hostnames";
 import { ownDomains } from "./sites";
-import { cf, subdomainBases } from "./cloudflare";
+import { cf, baseFor } from "./cloudflare";
 import { tunnelTarget } from "./shieldEdge";
 import * as S from "./s3/store";
 import { logActivity } from "./activity";
@@ -19,7 +19,7 @@ const TEXT = /\.(html?|css|js|mjs|json|txt|svg|xml|md|webmanifest)$/i, MAX_TEXT 
 const TRICKY = /^(audest|aude|login|signin|account|accounts|secure|security|support|help|pay|payment|bank|wallet|verify)(-|$)|-(login|signin|verify|support|pay)$/;
 
 export const freeSiteBase = () => {
-  const b = process.env.FREE_SITE_BASE?.trim().toLowerCase() || subdomainBases()[0];
+  const b = process.env.FREE_SITE_BASE?.trim().toLowerCase() || baseFor();
   return !b || ownDomains().some((o) => b === o || b.endsWith(`.${o}`)) ? null : b;
 };
 
@@ -30,7 +30,7 @@ function webTarget() {
   const own = (() => { try { return new URL(process.env.MARKETING_URL ?? "").hostname; } catch { return ""; } })();
   return tunnelTarget() ?? (own.includes(".") ? own : process.env.SITES_CNAME_TARGET || null);
 }
-/** 이름.mine.pub 을 우리 웹 서버로 잇는다. 돌려준 값은 지울 때 쓴다. 개발 중에는 진짜 DNS 를 건드리지 않는다 */
+/** 이름.krl.kr 을 우리 웹 서버로 잇는다. 돌려준 값은 지울 때 쓴다. 개발 중에는 진짜 DNS 를 건드리지 않는다 */
 async function addDns(hostname: string, base: string): Promise<string | null> {
   if (process.env.NODE_ENV !== "production") return null;
   const target = webTarget();
