@@ -24,10 +24,10 @@ const Title = ({ children, zip }: { children: string; zip?: string }) => (
     {zip && <a href={zip} download className="shrink-0 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#05060a] transition hover:-translate-y-0.5">모두 받기</a>}
   </div>
 );
-const Item = ({ name, src, box, img }: { name: string; src: string; box: string; img: string }) => (
+const Item = ({ name, src, box, img, lazy }: { name: string; src: string; box: string; img: string; lazy?: boolean }) => (
   <figure className="overflow-hidden rounded-3xl border border-line bg-white/[0.03]">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <div className={`grid place-items-center p-5 ${box}`}><img src={src} alt={name} loading="lazy" className={`max-w-full object-contain ${img}`} /></div>
+    <div className={`grid place-items-center p-5 ${box}`}><img src={src} alt={name} loading={lazy ? "lazy" : "eager"} className={`max-w-full object-contain ${img}`} /></div>
     <figcaption className="flex items-center justify-between gap-3 px-5 py-4"><b className="min-w-0 break-keep">{name}</b><a href={src} download aria-label={`${name} 받기`} className="shrink-0 rounded-full border border-white/20 px-4 py-2 text-sm font-semibold transition hover:bg-white/10">받기</a></figcaption>
   </figure>
 );
@@ -47,7 +47,7 @@ export default async function Page() {
         {!open && (
           <section>
             <Title zip={`${B}/audest-ads.zip`}>광고 이미지</Title>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{ADS.map(([name, f]) => <Item key={f} name={name} src={`${B}/ads/${f}.png`} box="h-72 bg-black/30" img="max-h-[15.5rem] rounded-xl" />)}</div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{ADS.map(([name, f]) => <Item key={f} lazy name={name} src={`${B}/ads/${f}.png`} box="h-72 bg-black/30" img="max-h-[15.5rem] rounded-xl" />)}</div>
           </section>
         )}
       </div>
