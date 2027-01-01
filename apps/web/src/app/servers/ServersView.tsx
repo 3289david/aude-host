@@ -124,10 +124,10 @@ export function ServersView({ early }: { /** 체험 기간: 서버를 아직 만
         <div className="rounded-[2rem] border border-line bg-white/[0.03] p-10 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img loading="lazy" decoding="async" src="/img/servers/empty.webp" alt="" className="mx-auto mb-4 h-40 w-40 object-contain [mask-image:radial-gradient(closest-side,#000_70%,transparent)]" />
-          <p className="text-xl font-bold">아직 서버가 없어요</p>
-          <p className="mt-2 text-muted">{early ? "지금은 체험 기간이라 가입만 받고 있어요. 서버는 아직 만들 수 없어요." : "무료 서버로 시작하거나, 유료 서버를 구매해 보세요."}</p>
+          <p className="text-xl font-bold">{early ? "첫 달 무료 혜택이 있어요" : "아직 서버가 없어요"}</p>
+          <p className="mt-2 text-muted">{early ? "서버가 열리면 첫 서버를 1개월 무료로 시작할 수 있어요." : "무료 서버로 시작하거나, 유료 서버를 구매해 보세요."}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {early ? <Link href="/trial" className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a]">체험 기간 안내</Link> : <>
+            {early ? <Link href="/trial" className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a]">혜택 보기</Link> : <>
             <Link href="/order?mode=free" className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#05060a]">무료로 시작하기</Link>
             <Link href="/order?mode=pool" className="rounded-full border border-white/20 px-6 py-3 text-sm font-bold">유료 서버 구매</Link>
             </>}

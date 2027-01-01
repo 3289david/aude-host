@@ -17,7 +17,7 @@ const NEW_SERVER_TYPES: OrderType[] = ["NEW_SERVER", "POOL"];
 export const XMAS_PERCENT = 10;
 export const FIRST_SERVER_PERCENT = 50;
 const OPEN_KIND = "open-first";
-export const OPEN_LABEL = "체험 기간 1개월 무료";
+export const OPEN_LABEL = "미리 가입 1개월 무료";
 export type RewardKind = "review" | "showcase" | "discord";
 export const REWARDS: Record<RewardKind, { percent: number; days: number; title: string }> = {
   review: { percent: 20, days: 90, title: "후기 쓰기" },

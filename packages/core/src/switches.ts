@@ -8,7 +8,7 @@ export const SWITCH_TEXT: Record<SwitchId, string> = {
   signup: "지금은 새로 가입할 수 없어요. 잠시 뒤 다시 와 주세요.",
   order: "지금은 새 주문을 받지 않아요. 잠시 뒤 다시 해 주세요.",
   free: "지금은 무료 서버를 새로 만들 수 없어요. 잠시 뒤 다시 해 주세요.",
-  launch: "지금은 체험 기간이라 가입만 할 수 있어요. 서버는 아직 만들 수 없어요.",
+  launch: "서버가 열리면 만들 수 있어요. 미리 가입한 분은 첫 유료 서버가 1개월 무료예요.",
   ai: "지금은 AI를 점검하고 있어요. 잠시 뒤 다시 써 주세요.",
 };
 const KEY = "ops.switches", IDS = Object.keys(SWITCH_TEXT) as SwitchId[];

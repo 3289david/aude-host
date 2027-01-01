@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<!-- 광고 배너 원본. make-ads.cjs 가 주소 뒤의 #이름 으로 하나씩 열어서 img/ 에 저장한다.
+     card: 큰 한 줄 + 혜택 카드 3개 + 아래 버튼 띠 / night: 복셀 밤 풍경 + 빛나는 가격 + 버튼 -->
+<html lang="ko"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+:root{--u:1px}
+body{width:100vw;height:100vh;overflow:hidden;color:#fff;font-family:"Gmarket Sans TTF",GmarketSansTTFBold,sans-serif;font-weight:700;letter-spacing:-.03em;word-break:keep-all}
+.m{font-weight:500}.abs{position:absolute}
+.brand{display:flex;align-items:center;gap:calc(14*var(--u));font-size:calc(34*var(--u))}
+.brand img{width:calc(52*var(--u));border-radius:22%}
+.cond{font-weight:500;font-size:calc(21*var(--u));color:#c9c3e6;letter-spacing:-.02em;white-space:nowrap}
+/* 카드형 */
+.card{background:radial-gradient(90% 60% at 50% 0,#3d2391 0,#1d1049 55%,#120a30 100%);display:flex;flex-direction:column;align-items:center;text-align:center;height:100%;position:relative}
+.card h1{font-size:calc(92*var(--u));line-height:1.2}
+.card h1 b{color:#ffdc5e}
+.card .sub{font-weight:500;font-size:calc(35*var(--u));color:#cfc8ee}
+.boxes{display:flex;gap:calc(26*var(--u));align-items:flex-end}
+.box{position:relative;width:calc(310*var(--u));height:calc(370*var(--u));border-radius:calc(28*var(--u));border:calc(2*var(--u)) solid #8b6cff;background:linear-gradient(#3a2585,#251659);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:calc(38*var(--u))}
+.box:nth-child(2){height:calc(410*var(--u));background:linear-gradient(#6d4bea,#3f26a0);border-color:#c9b9ff}
+.box img{position:absolute;top:calc(-96*var(--u));height:calc(290*var(--u));width:calc(330*var(--u));object-fit:contain;filter:drop-shadow(0 calc(14*var(--u)) calc(18*var(--u)) #0008)}
+.box span{font-weight:500;font-size:calc(32*var(--u));line-height:1.35}
+.box s{font-weight:500;font-size:calc(30*var(--u));color:#d3caf7;text-decoration-color:#ff6b7a;text-decoration-thickness:calc(4*var(--u))}
+.box strong{font-size:calc(58*var(--u));line-height:1.2;white-space:nowrap}
+.box:nth-child(2) strong{font-size:calc(94*var(--u));color:#ffdc5e;line-height:1.1;margin-top:calc(6*var(--u))}
+.cta{width:100%;background:linear-gradient(90deg,#7c5cff,#a04dff);text-align:center;font-size:calc(46*var(--u))}
+/* 장면형 */
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.night h1{font-size:calc(66*var(--u));line-height:1.3;text-shadow:0 calc(4*var(--u)) calc(20*var(--u)) #050a2caa}
+.zero{display:inline-block;font-size:calc(250*var(--u));line-height:1;color:#fffbe0;transform:rotate(-7deg);letter-spacing:-.06em;text-shadow:0 0 calc(14*var(--u)) #fff6b0,0 0 calc(50*var(--u)) #ffc93c,0 0 calc(110*var(--u)) #ff9d1e}
+.was{font-weight:500;font-size:calc(50*var(--u));color:#dfe4ff;text-decoration:line-through;text-decoration-color:#ff5d6e;text-decoration-thickness:calc(6*var(--u))}
+.pill{display:inline-block;background:#ffdc5e;color:#1b1240;border-radius:99em;padding:calc(24*var(--u)) calc(52*var(--u)) calc(20*var(--u));font-size:calc(42*var(--u));white-space:nowrap;box-shadow:0 calc(10*var(--u)) calc(40*var(--u)) #ffb80066}
+.hero{position:absolute;object-fit:contain;filter:drop-shadow(0 0 calc(60*var(--u)) #ffb34755) brightness(1.18) saturate(1.1)}
+</style></head><body><script>
+const I="../../apps/web/public/img/",LOGO="../../apps/web/public/logo-512.png";
+const COND="서버 오픈 후 사용 · 월 6,000원 이하 첫 유료 서버 · 휴대폰 인증 · 1인 1회";
+const brand=`<div class="brand"><img src="${LOGO}">Audest</div>`;
+const hosting=brand.replace("Audest</div>",`Audest <span class="m" style="color:#cfc8ee">마크 서버 호스팅</span></div>`);
+const boxes=`<div class="boxes">
+ <div class="box"><img src="${I}domains/server.webp"><span>켜져 있는 시간</span><strong>24시간</strong></div>
+ <div class="box"><img src="${I}domains/buy.webp"><span>첫 달 요금</span><s>6,000원</s><strong>0원</strong></div>
+ <div class="box"><img src="${I}domains/shield.webp"><span>서버 공격 차단</span><strong>추가금 0원</strong></div></div>`;
+const u=v=>document.documentElement.style.setProperty("--u",v+"px"),B=document.body,W=innerWidth,H=innerHeight;
+// 복셀 밤 풍경: 별 · 네모난 달 · 계단 모양 산
+function night(c,moonX,moonY,ms,ground){
+ const x=c.getContext("2d");c.width=W;c.height=H;const p=Math.round(Math.min(W,H)/90);let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0a1040");g.addColorStop(.55,"#2b2a8c");g.addColorStop(1,"#7a46c9");x.fillStyle=g;x.fillRect(0,0,W,H);
+ for(let i=0;i<W*H/9000;i++){x.fillStyle=`rgba(255,255,255,${.25+R()*.7})`;const z=R()<.15?p*.7:p*.35;x.fillRect(R()*W,R()*H*.7,z,z)}
+ const mx=moonX*W,my=moonY*H,m=ms*Math.min(W,H),gl=x.createRadialGradient(mx,my,0,mx,my,m*3);gl.addColorStop(0,"#fff3c466");gl.addColorStop(1,"#fff3c400");x.fillStyle=gl;x.fillRect(0,0,W,H);
+ const n=8,q=m/n;for(let i=-n;i<n;i++)for(let j=-n;j<n;j++)if((i+.5)**2+(j+.5)**2<n*n){x.fillStyle=["#fff6d6","#ffefbd","#f7e3a1"][Math.floor(R()*2.6)];x.fillRect(mx+i*q,my+j*q,q+1,q+1)}
+ [["#3b2f9a",.20,.13],["#2a2178",.13,.11],["#171353",.06,.07]].forEach(([col,base,amp],k)=>{x.fillStyle=col;const b=p*(3-k*.5);for(let X=0;X<W;X+=b){const h=(base+amp*(Math.sin(X/W*7+k*2.1)*.5+Math.sin(X/W*17+k)*.25+.5))*H*ground;x.fillRect(X,H-Math.round(h/b)*b,b+1,H)}});
+}
+const bot=`${I}discord-bot.webp`,mc=`${I}minecraft.webp`;
+const T={
+ "card-square"(){u(1);B.innerHTML=`<div class="card" style="padding-top:36px">${hosting}<h1 style="margin-top:26px">친구 10명이 놀아도<br>첫 달은 <b>0원</b>입니다</h1><p class="sub" style="margin-top:12px">방장이 컴퓨터를 꺼도 서버는 켜져 있습니다</p><div style="margin-top:96px">${boxes}</div><p class="cond" style="margin-top:24px">${COND}</p><div class="cta abs" style="bottom:0;padding:31px 0 24px">지금 가입하고 1개월 무료 받기 ›</div></div>`},
+ "card-story"(){u(1);B.innerHTML=`<div class="card" style="padding-top:250px">${hosting}<h1 style="margin-top:70px;font-size:104px">친구 10명이 놀아도<br>첫 달은 <b>0원</b>입니다</h1><p class="sub" style="margin-top:34px;font-size:40px">방장이 컴퓨터를 꺼도<br>서버는 켜져 있습니다</p><div style="margin-top:170px">${boxes}</div><div class="cta" style="width:920px;border-radius:99px;margin-top:80px;padding:42px 0 35px">지금 가입하고 1개월 무료 받기 ›</div><p class="cond" style="margin-top:40px;font-size:25px">${COND}</p></div>`},
+ "card-wide"(){const k=W/1200;u(k*.7);B.innerHTML=`<div class="card" style="flex-direction:row;padding:0 ${50*k}px ${84*k}px;justify-content:space-between;text-align:left"><div>${hosting}<h1 style="font-size:${50*k}px;margin-top:${24*k}px">친구 10명이<br>놀아도 첫 달은<br><b style="font-size:${104*k}px;line-height:1.1">0원</b>입니다</h1><p class="cond" style="margin-top:${18*k}px;font-size:${16*k}px;white-space:normal;line-height:1.5">서버 오픈 후 사용 · 휴대폰 인증 · 1인 1회<br>월 6,000원 이하 첫 유료 서버</p></div><div style="text-align:center;padding-top:${50*k}px">${boxes}</div><div class="cta abs" style="left:0;bottom:0;font-size:${34*k}px;padding:${27*k}px 0 ${21*k}px">지금 가입하고 1개월 무료 받기 ›</div></div>`},
+ scene(o){const sq=H>=W,k=sq?1:W/1200;u(k);B.innerHTML=`<canvas></canvas><div class="night">`+(sq?
+  `<img class="hero" src="${o.img}" style="left:${o.l??130}px;width:${o.w??860}px;top:${o.t??400}px"><div class="abs" style="left:54px;top:48px">${brand}</div><h1 class="abs" style="left:60px;top:${o.ht??150}px;${o.hs??""}">${o.h}</h1>${o.zero===false?"":`<div class="abs" style="right:46px;top:${o.zt??330}px;text-align:right"><div class="was" style="margin-right:80px;margin-bottom:26px">6,000원</div><span class="zero">0원</span></div>`}<div class="abs" style="left:0;width:100%;bottom:${o.b??40}px;text-align:center"><span class="pill">${o.cta}</span><p class="cond" style="margin-top:22px;color:#e6e2ff">${COND}</p></div>`:
+  `<img class="hero" src="${o.img}" style="right:${-20*k}px;width:${600*k}px;top:${120*k}px"><div class="abs" style="left:${56*k}px;top:${40*k}px">${brand}</div><h1 class="abs" style="left:${58*k}px;top:${122*k}px;font-size:${52*k}px">${o.h}</h1><div class="abs" style="left:${62*k}px;top:${292*k}px;display:flex;align-items:center;gap:${26*k}px"><span class="was" style="font-size:${42*k}px">6,000원</span><span class="zero" style="font-size:${176*k}px">0원</span></div><div class="abs" style="left:${58*k}px;bottom:${30*k}px"><span class="pill" style="font-size:${31*k}px">${o.cta}</span><p class="cond" style="margin-top:${16*k}px;font-size:${18*k}px;color:#e6e2ff">${COND}</p></div>`)+`</div>`;
+  night(document.querySelector("canvas"),...(o.moon??[.84,.14,.09]),sq?1.1:1)}
+};
+const J={
+ "early-1080":()=>T["card-square"](),"early-story-1080x1920":()=>T["card-story"](),
+ "early-thumb-1200x630":()=>T["card-wide"](),"early-discord-960x540":()=>T["card-wide"](),
+ "insta-free-mc-1080":()=>T.scene({img:mc,h:"친구들과 놀 마크 서버<br>첫 달은 저희가 쏩니다!",cta:"1개월 무료 받기",l:-60,w:900,t:330,zt:290}),
+ "insta-shield-1080":()=>T.scene({img:`${I}domains/shield.webp`,h:"한창 놀 때 터지는 서버 공격<br>저희가 공짜로 막아 드립니다!",zero:false,cta:"첫 달 0원에 시작하기",l:120,w:840,t:210,moon:[.86,.4,.07]}),
+ "mc-thumbnail-1200x630":()=>T.scene({img:mc,h:"친구들과 놀 마크 서버<br>첫 달은 저희가 쏩니다!",cta:"1개월 무료 받기"}),
+ "discord-banner-960x540":()=>T.scene({img:bot,h:"컴퓨터를 꺼도 봇은 24시간<br>첫 달은 저희가 쏩니다!",cta:"1개월 무료 받기"}),
+ "shorts-cover-1080x1920":()=>T.scene({img:mc,h:"마크 서버를<br>1개월 무료로<br>쓰는 방법",hs:"font-size:132px;line-height:1.2",ht:240,l:-40,w:1160,t:800,zt:640,cta:"지금 가입하고 받기",b:200,moon:[.84,.08,.09]}),
+};
+J[decodeURIComponent(location.hash.slice(1))]?.();
+</script></body></html>

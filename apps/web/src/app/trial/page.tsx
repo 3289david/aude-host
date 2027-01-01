@@ -8,7 +8,7 @@ import { tiersFor } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "체험 기간 1개월 무료",
+  title: "미리 가입 1개월 무료",
   description: "지금 가입하면 서버가 열린 뒤 첫 유료 서버를 1개월 무료로 쓸 수 있어요.",
   openGraph: { title: "첫 유료 서버 1개월 무료 | Audest", description: "지금 가입하고 서버가 열리면 마크 서버나 디스코드 봇을 1개월 무료로 써 보세요.", images: [{ url: "/og/default.png", width: 1200, height: 630 }] },
   twitter: { card: "summary_large_image", images: ["/og/default.png"] },
@@ -23,15 +23,15 @@ const Box = ({ href, className, children }: { href: string | null; className: st
 export default async function Page() {
   const { open } = await launchState(), user = await getUser().catch(() => null), max = OPEN_MAX_KRW.toLocaleString("ko-KR");
   const early = !!user && !!user.phoneVerifiedAt;
-  const button = open ? (user ? ["/order?mode=pool", "서버 고르기"] : ["/login?next=/order?mode=pool", "로그인"]) : !user ? ["/register?next=/trial", "지금 가입하기"] : early ? null : ["/account", "휴대폰 인증하기"];
+  const button = open ? (user ? ["/order?mode=pool", "서버 고르기"] : ["/login?next=/order?mode=pool", "로그인"]) : !user ? ["/register?next=/trial", "1개월 무료 받기"] : early ? null : ["/account", "휴대폰 인증하기"];
   const steps = [["가입해요", "이메일로 가입하고 인증해요."], ["휴대폰을 인증해요", "계정 화면에서 한 번만 하면 돼요."], [open ? "서버를 골라요" : "서버가 열리면 골라요", `한 달 ${max}원 이하 서버를 고르면 0원이 돼요.`]];
-  const rules = [open ? "체험 기간에 가입한 사람만 받을 수 있어요." : "체험 기간에는 가입만 할 수 있어요. 무료 서버와 유료 서버는 아직 만들 수 없어요.", `처음 사는 유료 서버 1개만 돼요. 한 달 ${max}원 이하인 서버를 고를 수 있어요.`, "휴대폰 인증이 필요하고, 한 사람이 한 번만 받을 수 있어요.", "다른 할인이나 쿠폰과 함께 쓸 수 없어요.", "1개월이 지나고 계속 쓰려면 원래 가격으로 연장해요."];
+  const rules = [open ? "서버를 열기 전에 가입한 사람만 받을 수 있어요." : "서버를 열기 전에 가입한 사람에게 드리는 혜택이에요. 서버 만들기와 혜택 사용은 서버가 열린 뒤부터 할 수 있어요.", `처음 사는 유료 서버 1개만 돼요. 한 달 ${max}원 이하인 서버를 고를 수 있어요.`, "휴대폰 인증이 필요하고, 한 사람이 한 번만 받을 수 있어요.", "다른 할인이나 쿠폰과 함께 쓸 수 없어요.", "1개월이 지나고 계속 쓰려면 원래 가격으로 연장해요."];
   return (
     <Shell wide hero={open ? { title: "미리 가입했다면", accent: "1개월 무료예요" } : { title: "지금 가입하면", accent: "1개월 무료예요" }}>
       <div className="mx-auto max-w-4xl space-y-14">
         <div className="text-center">
-          <p className="break-keep text-lg text-white/80">{open ? "체험 기간에 가입한 사람은 첫 유료 서버를 1개월 무료로 쓸 수 있어요." : "지금은 체험 기간이라 가입만 받고 있어요. 서버는 준비가 끝나면 열려요."}</p>
-          {button ? <Link href={button[0]!} className="mt-6 inline-block rounded-full bg-white px-10 py-4 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5 max-sm:w-full">{button[1]}</Link> : <p className="mt-6 text-lg font-bold text-[#a3e68c]">가입과 인증을 모두 마쳤어요.</p>}
+          <p className="break-keep text-lg text-white/80">{open ? "미리 가입한 사람은 첫 유료 서버를 1개월 무료로 쓸 수 있어요." : "친구 10명이 놀 수 있는 마크 서버도 첫 달은 0원이에요."}</p>
+          {button ? <Link href={button[0]!} className="mt-6 inline-block rounded-full bg-white px-10 py-4 text-lg font-bold text-[#05060a] transition hover:-translate-y-0.5 max-sm:w-full">{button[1]}</Link> : <p className="mt-6 text-lg font-bold text-[#a3e68c]">혜택 받을 준비를 모두 마쳤어요. 서버가 열리면 바로 쓸 수 있어요.</p>}
         </div>
 
         <section>
@@ -47,7 +47,7 @@ export default async function Page() {
         </section>
 
         <section>
-          <h2 className="text-2xl font-extrabold">{open ? "고를 수 있는 서버" : "서버가 열리면 고를 수 있어요"}</h2>
+          <h2 className="text-2xl font-extrabold">{open ? "고를 수 있는 서버" : "첫 달 0원으로 쓸 수 있는 서버"}</h2>
           <ul className="mt-5 grid gap-3 sm:grid-cols-2">
             {KINDS.map(([id, name, img]) => {
               const top = tiersFor(id).filter((x) => x.priceKrw <= OPEN_MAX_KRW).at(-1);
