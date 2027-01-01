@@ -13,7 +13,6 @@ import { Players } from "./tabs/Players";
 import { Plugins } from "./tabs/Plugins";
 import { Telegram } from "./tabs/Telegram";
 import { BotStatus, BotEnv, BotErrors, BotInvite, BotAlerts } from "./tabs/DiscordBot";
-import { Databases } from "./tabs/Databases";
 import { mcName } from "@/lib/mcTypes";
 import { LinkDb } from "./tabs/LinkDb";
 import { DbStudio } from "./tabs/DbStudio";
@@ -154,7 +153,7 @@ export function Panel({ id, back, buyDomain }: { id: string; back: { href: strin
   const run: NonNullable<Item["subs"]> = [
     { id: "env", label: "환경변수", show: !isBot && p["files.read"], el: (x) => <Env {...x} /> },
     { id: "startup", label: "시작 설정", show: p.startup && ptero, el: (x) => <Startup {...x} /> },
-    { id: "databases", label: "데이터베이스", show: p.settings && ptero, el: (x) => (isBot ? <LinkDb {...x} /> : <Databases {...x} />) },
+    { id: "databases", label: "데이터베이스", show: p.settings && ptero, el: (x) => <LinkDb {...x} /> },
   ];
   const items: Item[] = ([
     // AI: 콘솔과 같은 창을 AI 쪽으로 바꿔서 보여 준다
@@ -380,7 +379,7 @@ const HEADS: Record<string, [art: string, title: string, sub: string]> = {
   discord: ["discord-bot", "디스코드", "디스코드 서버에서 이 서버를 관리해요."],
   shield: ["shield/gate", "접속 보안", "공격은 자동으로 막고, 나라와 IP 를 차단할 수 있어요."],
   "game.databases": ["database", "데이터베이스", "내 데이터베이스를 플러그인에 연결해요."],
-  databases: ["database", "데이터베이스", "플러그인이나 프로그램이 쓰는 MySQL 이에요."],
+  databases: ["database", "데이터베이스", "내 데이터베이스를 이 서버에 연결해요."],
   "settings.general": ["order/size", "기본 설정", "이름과 공개 상태를 정해요."],
   telegram: ["discord-bot", "텔레그램", "텔레그램 봇을 연결해요."],
   "settings.network": ["landing/domain", "주소", "접속 주소를 바꾸거나 추가해요."],

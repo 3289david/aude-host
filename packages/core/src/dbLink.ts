@@ -8,7 +8,7 @@ import { ops, type ServerRow } from "./serverOps";
 import { logActivity } from "./activity";
 
 const enc = encodeURIComponent;
-export function dbEnv(i: Pick<DbInfo, "kind" | "host" | "port" | "user" | "password" | "database">): Record<string, string> {
+function dbEnv(i: Pick<DbInfo, "kind" | "host" | "port" | "user" | "password" | "database">): Record<string, string> {
   if (i.kind === "redis") return { REDIS_URL: `redis://:${enc(i.password)}@${i.host}:${i.port}`, REDIS_HOST: i.host, REDIS_PORT: String(i.port), REDIS_PASSWORD: i.password };
   return { DATABASE_URL: `${i.kind}://${enc(i.user)}:${enc(i.password)}@${i.host}:${i.port}/${enc(i.database)}`, DB_HOST: i.host, DB_PORT: String(i.port), DB_USER: i.user, DB_PASSWORD: i.password, DB_NAME: i.database };
 }
@@ -43,7 +43,7 @@ async function access(id: string, userId: string, perm: "settings" | "files.writ
   return a.server;
 }
 
-export async function saveDbEnv(target: ServerRow, values: Record<string, string>, replace: boolean) {
+async function saveDbEnv(target: ServerRow, values: Record<string, string>, replace: boolean) {
   const text = await readEnv(target), cur = parseEnv(text);
   const clash = Object.keys(values).filter((k) => cur.get(k) && cur.get(k) !== values[k]);
   if (clash.length && !replace) throw new Error(`${target.name}에 이미 다른 데이터베이스가 연결되어 있어요 (${clash.join(", ")}).`);

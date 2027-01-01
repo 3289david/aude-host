@@ -21,7 +21,7 @@ import { scanBot, autoSetupBot, switchLang } from "./botScan";
 import { setEnv, dropEnv } from "./envFile";
 import { dbSource, finishDbSetup, rotatePassword } from "./dbAdmin";
 import { listTables, readTable, runSql, listKeys, readKey, SqlError, type DbConn } from "./dbClient";
-import { dbEnv, saveDbEnv, linkDb, myServers } from "./dbLink";
+import { linkDb, myServers } from "./dbLink";
 import { mapUrl, linkUrl, statusUrl } from "./env";
 import { can, type MemberRole } from "./permissions";
 import { logActivity } from "./activity";
@@ -87,15 +87,6 @@ const BASE: ToolDef[] = [
   { name: "set_docker_image", description: "자바 버전 등 실행 이미지를 바꾼다 (get_startup 의 images 중 하나).", input_schema: obj({ image: str("이미지") }, ["image"]), risk: "MEDIUM", perm: "startup", run: (s, i) => pteroClient.setDockerImage(need(s), String(i.image)) },
   { name: "list_ports", description: "서버에 열린 포트 목록을 본다.", input_schema: obj({}), risk: "LOW", perm: "network", run: async (s) => (await pteroClient.allocations(need(s))).map((a) => ({ id: a.id, ip: a.ip_alias ?? a.ip, port: a.port, primary: a.is_default, note: a.notes })) },
   { name: "add_port", description: "포트를 하나 더 연다.", input_schema: obj({ note: str("메모(선택)") }), risk: "MEDIUM", perm: "network", run: async (s, i) => { const max = (await effectiveLimits(s)).plan.allocations; if ((await pteroClient.allocations(need(s))).length >= max) throw new Error(`포트는 ${max}개까지 쓸 수 있어요.`); await applyLimits(s).catch(() => undefined); const a = await pteroClient.assignAllocation(need(s)); if (i.note) await pteroClient.setAllocationNote(need(s), a.id, String(i.note)); return { port: a.port }; } },
-  { name: "list_databases", description: "서버 안에 만들어 둔 MySQL 데이터베이스와 접속 정보를 본다.", input_schema: obj({}), risk: "LOW", perm: "settings", on: ["app"], run: async (s) => (await pteroClient.listDatabases(need(s))).map((d) => ({ name: d.name, user: d.username, host: `${d.host.address}:${d.host.port}` })) },
-  { name: "create_database", description: "서버 안에 MySQL 데이터베이스를 만든다. 비밀번호는 보여 주지 않는다. 봇 · 앱이면 save_to_env 를 true 로 해서 DATABASE_URL · DB_HOST · DB_USER · DB_PASSWORD · DB_NAME 을 환경변수에 바로 넣는다.", input_schema: obj({ name: str("이름(영문 · 숫자 · _)"), save_to_env: { type: "boolean" } }, ["name"]), risk: "MEDIUM", perm: "settings", on: ["app"], run: async (s, i, c) => {
-    const d = await pteroClient.createDatabase(need(s), String(i.name).replace(/[^a-zA-Z0-9_]/g, "").slice(0, 32));
-    const password = d.relationships?.password?.attributes.password ?? "", out = { name: d.name, user: d.username, host: `${d.host.address}:${d.host.port}` };
-    if (!i.save_to_env || !can(c.role, "files.write")) return { ...out, password: "화면의 데이터베이스 메뉴에서 볼 수 있음" };
-    const env = dbEnv({ kind: "mysql", host: d.host.address, port: d.host.port, user: d.username, password, database: d.name });
-    await saveDbEnv(s, env, false);
-    return { ...out, savedToEnv: Object.keys(env) };
-  } },
   { name: "list_schedules", description: "예약 작업 목록을 본다.", input_schema: obj({}), risk: "LOW", perm: "schedules", run: async (s) => (await pteroClient.listSchedules(need(s))).map((x) => ({ id: x.id, name: x.name, cron: x.cron, active: x.is_active, next: x.next_run_at })) },
   { name: "create_schedule", description: "예약 작업을 만든다. tasks: [{action: command|power|backup, payload, time_offset}]", input_schema: obj({ name: str("이름"), minute: str("분 (cron)"), hour: str("시 (cron)"), day_of_week: str("요일 (cron, 기본 *)"), tasks: { type: "array", items: { type: "object", properties: { action: { type: "string", enum: ["command", "power", "backup"] }, payload: { type: "string" }, time_offset: { type: "number" } }, required: ["action"] } } }, ["name", "minute", "hour", "tasks"]), risk: (i) => scheduleRisk(i.tasks), perm: "schedules", run: async (s, i) => { const id = need(s); const sc = await pteroClient.createSchedule(id, { name: String(i.name), minute: String(i.minute), hour: String(i.hour), day_of_month: "*", month: "*", day_of_week: String(i.day_of_week ?? "*"), is_active: true, only_when_online: false }); for (const t of (i.tasks as { action: "command"; payload: string; time_offset?: number }[]) ?? []) await pteroClient.createTask(id, sc.id, { action: t.action, payload: t.payload ?? "", time_offset: Number(t.time_offset ?? 0) }); return { id: sc.id }; } },
   { name: "delete_schedule", description: "예약 작업을 지운다.", input_schema: obj({ id: { type: "number" } }, ["id"]), risk: "MEDIUM", perm: "schedules", run: (s, i) => pteroClient.deleteSchedule(need(s), Number(i.id)) },
@@ -250,7 +241,7 @@ const whole = (x: unknown) => { const v = String(x ?? ""); if (v.includes(HIDDEN
 
 const MC_ONLY = new Set(["list_players", "whitelist", "moderate_player", "search_plugins", "install_plugin", "list_installed_plugins", "uninstall_plugin", "list_plugin_versions", "install_plugin_version", "install_modpack", "install_recommended", "auto_setup", "list_minecraft_versions", "change_minecraft_version", "get_game_rules", "set_game_rule", "get_server_property", "set_server_property", "set_motd", "korean_patch"]);
 /** 데이터베이스 서버에서 빼는 것: 콘솔 명령 · 파일 고치기는 승인을 건너뛰거나 데이터를 깨뜨릴 수 있다 */
-const NOT_DB = new Set(["run_command", "list_files", "read_file", "write_file", "edit_file", "delete_files", "download_file", "make_folder", "move_file", "copy_file", "unzip", "list_databases", "create_database", "set_docker_image", "create_schedule", "run_schedule"]);
+const NOT_DB = new Set(["run_command", "list_files", "read_file", "write_file", "edit_file", "delete_files", "download_file", "make_folder", "move_file", "copy_file", "unzip", "set_docker_image", "create_schedule", "run_schedule"]);
 export const TOOLS: ToolDef[] = [...BASE, ...MORE];
 
 /** 이 서버에 맞는 AI 종류 */

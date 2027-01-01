@@ -24,6 +24,7 @@ export const AI_SCREENS: Record<string, AiScreen> = {
   bot_invite: { label: "봇 초대하기", main: "bot", sub: "invite", on: ["bot"] },
   bot_db: { label: "데이터베이스 연결", main: "bot", sub: "databases", on: ["bot"] },
   mc_db: { label: "데이터베이스 연결", main: "game", sub: "databases", on: ["mc"] },
+  app_db: { label: "데이터베이스 연결", main: "settings", sub: "databases", on: ["app"] },
   github: { label: "GitHub 연결", main: "deploy", sub: "deploy", on: ["bot", "app"] },
   env: { label: "환경변수", main: "settings", sub: "env", on: ["app"] },
   db_connect: { label: "데이터베이스 주소 · 비밀번호", main: "db", sub: "connect", on: ["sql", "redis"] },

@@ -159,7 +159,8 @@ const KIND_PROMPT: Record<AiKind, string> = {
   redis: `이 서버는 Redis 입니다. 이름표를 붙여 값을 아주 빠르게 넣고 꺼내는 저장소입니다. 쿨타임 · 순위 · 잠깐 기억할 값에 씁니다.
 - 손님은 Redis 명령어를 모릅니다. 원하는 일을 듣고 직접 명령을 골라 실행합니다.
 - 봇에 연결해 달라고 하면 list_my_servers 로 찾아 connect_to_my_server 를 씁니다. 비밀번호를 직접 보고 싶어 하면 open_screen 으로 db_connect 를 엽니다.`,
-  app: `이 서버는 손님이 만든 프로그램(웹사이트 · 봇 등)을 켜 두는 서버입니다. 안 되면 로그와 코드를 확인해 고친 뒤 다시 켜서 확인합니다.`,
+  app: `이 서버는 손님이 만든 프로그램(웹사이트 · 봇 등)을 켜 두는 서버입니다. 안 되면 로그와 코드를 확인해 고친 뒤 다시 켜서 확인합니다.
+- 데이터베이스가 필요하면 list_my_servers 에서 DATABASE 를 찾아 connect_my_database 로 연결합니다. 없으면 데이터베이스 요금제로 따로 만들어야 한다고 알려 주고 open_screen 으로 app_db 를 엽니다. 이 서버 안에는 만들 수 없습니다.`,
 };
 
 function systemPrompt(s: ServerRow, kind: AiKind, autoMode: boolean) {
