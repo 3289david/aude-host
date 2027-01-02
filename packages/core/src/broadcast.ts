@@ -3,10 +3,10 @@
 // 만들면 바로 SENDING 이 되고, 워커가 30초마다 회원 100명씩 이어서 보낸다 (cursor 에 마지막 회원 ID).
 // 광고 · 이벤트(ad)는 광고 받기에 동의한 회원에게만 보내고, 제목 앞에 (광고) 와 수신 거부 방법을 붙인다.
 import { db, t, eq, and, or, gt, lt, inArray, isNull, sql, desc, count, type SQL } from "@aude/db";
-import type { BroadcastAudience, BroadcastBanner, BroadcastChannel } from "@aude/db/schema";
-import { sendMail, escapeHtml as esc, type MailLook } from "./mail";
+import type { BroadcastAudience, BroadcastBanner, BroadcastChannel, BroadcastLook } from "@aude/db/schema";
+import { sendMail, mailLayout, button, escapeHtml as esc, MAIL_ARTS, type MailArt, type MailLook } from "./mail";
 import { sendSms, openPhone, smsReady } from "./sms";
-import { APP_NAME } from "./env";
+import { APP_NAME, appUrl } from "./env";
 import { discord, getDiscordConfig } from "./discord";
 
 export const CHANNELS: BroadcastChannel[] = ["inbox", "email", "sms", "discord", "banner"];
@@ -14,7 +14,7 @@ export const CHANNELS: BroadcastChannel[] = ["inbox", "email", "sms", "discord",
 const ONCE = new Set<BroadcastChannel>(["discord", "banner"]);
 const perUser = (chs: BroadcastChannel[]) => chs.filter((c) => !ONCE.has(c));
 const BATCH = 100;
-type Draft = { title: string; body: string; channels: BroadcastChannel[]; audience: BroadcastAudience; ad: boolean; banner?: BroadcastBanner | null; /** 예약: 이 시각에 보낸다 */ sendAt?: Date | null };
+type Draft = { title: string; body: string; channels: BroadcastChannel[]; audience: BroadcastAudience; ad: boolean; banner?: BroadcastBanner | null; look?: BroadcastLook | null; /** 예약: 이 시각에 보낸다 */ sendAt?: Date | null };
 type Who = { id: string; email: string; phoneEnc: string | null };
 
 /** 받을 회원 조건 */
@@ -46,7 +46,7 @@ async function announceChannel() {
 async function postOnce(d: Draft, tally: Record<string, number>) {
   for (const ch of d.channels.filter((c) => ONCE.has(c))) {
     try {
-      if (ch === "discord") await discord.sendMessage(await announceChannel(), { embeds: [{ title: `📢 ${subjectOf(d)}`, description: d.body.slice(0, 4000), color: 0x8b6bff, timestamp: new Date().toISOString() }] });
+      if (ch === "discord") await discord.sendMessage(await announceChannel(), { embeds: [{ title: `📢 ${subjectOf(d)}`, description: `${d.body.slice(0, 3800)}${linkOf(d) ? `\n\n[${linkOf(d)!.label}](${linkOf(d)!.url})` : ""}`, color: 0x8b6bff, timestamp: new Date().toISOString() }] });
       else {
         // 배너는 한 줄이라 긴 내용은 빼고 제목만
         const line = d.body.trim().replace(/\s+/g, " ");
@@ -66,17 +66,26 @@ export async function previewAudience(audience: BroadcastAudience, ad: boolean) 
 
 // ───── 내용 ─────
 const subjectOf = (d: Pick<Draft, "title" | "ad">) => (d.ad ? `(광고) ${d.title}` : d.title);
-const mailHtml = (d: Pick<Draft, "body">) => esc(d.body).replace(/\n/g, "<br>");
-/** 광고는 선물 그림과 수신 거부 안내, 공지는 우편함 그림 */
-const mailLook = (d: Pick<Draft, "ad">): MailLook => (d.ad ? { art: "gift", footer: "ad" } : { art: "mail" });
-const smsText = (d: Pick<Draft, "title" | "body" | "ad">) => `${d.ad ? "(광고)" : ""}[${APP_NAME}] ${d.title}\n${d.body}${d.ad ? "\n수신 거부: 계정 설정 > 알림" : ""}`.slice(0, 1000);
+/** 버튼 주소: "/blog/글" 처럼 적으면 우리 사이트 주소로 바꾼다 */
+const linkOf = (d: Pick<Draft, "look">) => { const b = d.look?.button; if (!b?.url || !b.label.trim()) return null; const site = (process.env.MARKETING_URL || "https://audest.kr").replace(/\/$/, ""); return { label: b.label.trim(), url: !b.url.startsWith("/") ? b.url : /^\/(blog|notice|trial|pricing|tools|about|ai|shield)(\/|$|\?)/.test(b.url) ? site + b.url : appUrl(b.url) }; };
+const mailHtml = (d: Pick<Draft, "body" | "look">) => { const l = linkOf(d); return `<p>${esc(d.body.trim()).replace(/\n{2,}/g, "</p><p>").replace(/\n/g, "<br>")}</p>${l ? button(l.url, l.label) : ""}`; };
+/** 글 아래에 붙일 주소 (알림함 · 문자) */
+const withLink = (d: Pick<Draft, "body" | "look">) => { const l = linkOf(d); return l ? `${d.body}\n\n${l.label}: ${l.url}` : d.body; };
+/** 고른 그림이 없으면 광고는 선물, 공지는 우편함. null 이면 그림 없이 */
+const mailLook = (d: Pick<Draft, "ad" | "look">): MailLook => {
+  const pick = d.look?.art, art = pick === null ? undefined : pick && (MAIL_ARTS as readonly string[]).includes(pick) ? (pick as MailArt) : d.ad ? "gift" : "mail";
+  return { art, footer: d.ad ? "ad" : undefined };
+};
+/** 관리자 화면의 미리보기 */
+export const renderBroadcast = (d: Pick<Draft, "title" | "body" | "ad" | "look">) => mailLayout(subjectOf(d) || "제목", mailHtml(d), mailLook(d));
+const smsText = (d: Pick<Draft, "title" | "body" | "ad" | "look">) => `${d.ad ? "(광고)" : ""}[${APP_NAME}] ${d.title}\n${withLink(d)}${d.ad ? "\n수신 거부: 계정 설정 > 알림" : ""}`.slice(0, 1000);
 
 /** 한 사람에게 채널마다 보낸다. 결과: 채널.sent / 채널.skip / 채널.fail */
 async function deliver(d: Draft, u: Who, tally: Record<string, number>) {
   const add = (k: string) => { tally[k] = (tally[k] ?? 0) + 1; };
   for (const ch of perUser(d.channels)) {
     try {
-      if (ch === "inbox") await db.insert(t.userMessages).values({ userId: u.id, title: subjectOf(d), body: d.body });
+      if (ch === "inbox") await db.insert(t.userMessages).values({ userId: u.id, title: subjectOf(d), body: withLink(d) });
       else if (ch === "email") await sendMail(u.email, subjectOf(d), mailHtml(d), mailLook(d));
       else { const to = openPhone(u.phoneEnc); if (!to) { add(`${ch}.skip`); continue; } await sendSms(to, smsText(d)); }
       add(`${ch}.sent`);
@@ -98,7 +107,7 @@ export async function createBroadcast(adminId: string, d: Draft) {
   const counts: Record<string, number> = {};
   // 예약이면 그 시각에 워커가 올린다
   if (!later) await postOnce(draft, counts);
-  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: draft.title, body: draft.body, channels: d.channels, audience, ad: d.ad, banner: d.channels.includes("banner") ? d.banner ?? null : null, total: r?.n ?? 0, counts, sendAt: later,
+  const [row] = await db.insert(t.broadcasts).values({ createdBy: adminId, title: draft.title, body: draft.body, channels: d.channels, audience, ad: d.ad, banner: d.channels.includes("banner") ? d.banner ?? null : null, look: d.look ?? null, total: r?.n ?? 0, counts, sendAt: later,
     ...(people || later ? {} : { status: "DONE" as const, finishedAt: new Date() }) }).returning();
   return row!;
 }

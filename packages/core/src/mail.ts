@@ -26,7 +26,8 @@ function getTransport(): Transporter {
 export type MailAttachment = { filename: string; content: string | Buffer; contentType?: string };
 
 /** 메일 위쪽 그림 (apps/web/public/img/mail, marketing/promo-kit/make-mail.py 로 만든다) */
-export type MailArt = "welcome" | "gift" | "server" | "expire" | "crash" | "secure" | "shield" | "domain" | "receipt" | "mail" | "team";
+export const MAIL_ARTS = ["mail", "gift", "welcome", "server", "domain", "team", "shield", "secure", "receipt", "expire", "crash"] as const;
+export type MailArt = (typeof MAIL_ARTS)[number];
 /** art: 없으면 그림 없이 · footer: 끌 수 있는 알림이면 "notice", 광고면 "ad" */
 export type MailLook = { art?: MailArt; footer?: "notice" | "ad" };
 

@@ -8,7 +8,7 @@ import { Button, Card, Input, Select, Textarea, Field, Table, Loading, useApi, u
 type Level = "info" | "warning" | "danger";
 type Channel = "inbox" | "email" | "sms" | "discord" | "banner";
 type Kind = "all" | "servers" | "paid" | "emails";
-type Bc = { id: string; sendAt: string | null; title: string; body: string; channels: Channel[]; audience: { kind: Kind; emails?: string[]; nodeId?: string; category?: string }; ad: boolean; banner?: { level: Level; days: number } | null; status: "SENDING" | "DONE" | "CANCELED"; total: number; done: number; counts: Record<string, number>; createdAt: string; finishedAt: string | null };
+type Bc = { id: string; sendAt: string | null; title: string; body: string; channels: Channel[]; audience: { kind: Kind; emails?: string[]; nodeId?: string; category?: string }; ad: boolean; banner?: { level: Level; days: number } | null; look?: { art?: string | null; button?: { label: string; url: string } | null } | null; status: "SENDING" | "DONE" | "CANCELED"; total: number; done: number; counts: Record<string, number>; createdAt: string; finishedAt: string | null };
 type Preview = { members: number; withPhone: number; smsReady: boolean };
 
 const CH: Record<Channel, string> = { inbox: "알림함", email: "이메일", sms: "문자", discord: "디스코드 공지", banner: "사이트 배너" };
@@ -26,8 +26,12 @@ function result(b: Bc) {
 }
 
 /** 자주 쓰는 공지 양식. 대괄호 자리만 고치면 된다 */
-type Form = { title: string; body: string; ad: boolean; kind: Kind; emails: string; at: string; nodeId: string; category: string; level: Level; days: string };
-const EMPTY: Form = { title: "", body: "", ad: false, kind: "all", emails: "", at: "", nodeId: "", category: "", level: "info", days: "7" };
+type Form = { title: string; body: string; ad: boolean; kind: Kind; emails: string; at: string; nodeId: string; category: string; level: Level; days: string; /** 메일 위쪽 그림: auto 는 알아서, none 은 없이 */ art: string; btn: string; url: string };
+const EMPTY: Form = { title: "", body: "", ad: false, kind: "all", emails: "", at: "", nodeId: "", category: "", level: "info", days: "7", art: "auto", btn: "", url: "" };
+/** 메일 위쪽 그림 */
+const ARTS: [string, string][] = [["mail", "우편함"], ["gift", "선물"], ["welcome", "로켓"], ["server", "서버"], ["domain", "도메인"], ["team", "마을"], ["shield", "보호"], ["secure", "보안"], ["receipt", "결제"], ["expire", "노을"], ["crash", "점검"]];
+/** 글을 올리고 "회원에게 알리기"를 눌렀을 때 */
+const fromPost = (s?: string): Partial<Form> | null => { if (!s?.startsWith("post:")) return null; try { const p = JSON.parse(s.slice(5)) as { title: string; body: string; url: string }; return { title: p.title, body: p.body, btn: "글 읽기", url: p.url }; } catch { return null; } };
 const TEMPLATES: Record<string, { label: string; ch: Channel[]; f: Partial<Form> }> = {
   check: { label: "점검", ch: ["inbox", "email", "banner"], f: { title: "[날짜] 서버 점검 안내", body: "안녕하세요, Audest예요.\n\n[날짜] [시작 시각]부터 [끝 시각]까지 서버를 점검해요.\n점검하는 동안 서버 접속이 잠시 끊길 수 있어요.\n\n불편을 드려 죄송해요.", kind: "servers", level: "warning", days: "2" } },
   outage: { label: "장애", ch: ["inbox", "banner"], f: { title: "지금 일부 서버 접속이 어려워요", body: "안녕하세요, Audest예요.\n\n[시각]부터 일부 서버에 접속하기 어려워요.\n원인을 찾아 고치고 있고, 해결되면 바로 알려 드릴게요.\n\n불편을 드려 죄송해요.", kind: "servers", level: "danger", days: "1" } },
@@ -37,7 +41,7 @@ const TEMPLATES: Record<string, { label: string; ch: Channel[]; f: Partial<Form>
 };
 const LEVEL: Record<Level, string> = { info: "안내", warning: "주의", danger: "긴급" };
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
-const again = (b: Bc): Partial<Form> => ({ title: b.title, body: b.body, ad: b.ad, kind: b.audience.kind, emails: b.audience.emails?.join("\n") ?? "", nodeId: b.audience.nodeId ?? "", category: b.audience.category ?? "", level: b.banner?.level ?? "info", days: String(b.banner?.days ?? 7) });
+const again = (b: Bc): Partial<Form> => ({ title: b.title, body: b.body, ad: b.ad, kind: b.audience.kind, emails: b.audience.emails?.join("\n") ?? "", nodeId: b.audience.nodeId ?? "", category: b.audience.category ?? "", level: b.banner?.level ?? "info", days: String(b.banner?.days ?? 7), art: b.look?.art === null ? "none" : b.look?.art ?? "auto", btn: b.look?.button?.label ?? "", url: b.look?.button?.url ?? "" });
 
 export function Broadcasts({ start }: { start?: string }) {
   const list = useApi<Bc[]>("/api/admin/broadcasts");
@@ -47,8 +51,8 @@ export function Broadcasts({ start }: { start?: string }) {
   // 보내는 중이면 5초마다 진행을 새로
   useEffect(() => { if (!sending) return; const id = setInterval(() => void list.reload(), 5000); return () => clearInterval(id); }, [sending, list]);
   return (
-    <Card title="공지 보내기" actions={<Button size="sm" onClick={() => { setCopy(null); setOpen(true); }}>새 공지</Button>}>
-      {!list.data ? <Loading error={list.error} /> : <Table empty="아직 보낸 공지가 없어요." head={["제목", "받는 사람", "진행", "결과", "상태", "보낸 때", ""]} rows={list.data.map((b) => [
+    <Card title="메일 · 알림 보내기" actions={<Button size="sm" onClick={() => { setCopy(null); setOpen(true); }}>새로 쓰기</Button>}>
+      {!list.data ? <Loading error={list.error} /> : <Table empty="아직 보낸 것이 없어요." head={["제목", "받는 사람", "진행", "결과", "상태", "보낸 때", ""]} rows={list.data.map((b) => [
         <button key="t" className="text-left font-semibold hover:text-accent" onClick={() => setView(b)}>{b.ad && <Badge tone="warn">광고</Badge>} {b.title}</button>,
         KIND[b.audience.kind],
         `${b.done.toLocaleString()} / ${b.total.toLocaleString()}`,
@@ -71,8 +75,8 @@ export function Broadcasts({ start }: { start?: string }) {
 }
 
 function Compose({ open, from, template, onClose, onSent }: { open: boolean; from: Bc | null; template?: string; onClose: () => void; onSent: () => void }) {
-  const first = from ? null : TEMPLATES[template ?? ""];
-  const [f, setF] = useState<Form>({ ...EMPTY, ...(from ? again(from) : first?.f) });
+  const post = from ? null : fromPost(template), first = from || post ? null : TEMPLATES[template ?? ""];
+  const [f, setF] = useState<Form>({ ...EMPTY, ...(from ? again(from) : post ?? first?.f) });
   const [ch, setCh] = useState<Channel[]>(from?.channels ?? first?.ch ?? ["inbox", "email"]);
   const nodes = useApi<{ id: string; name: string }[]>(open ? "/api/admin/r/nodes" : null);
   const apply = async (id: string) => {
@@ -93,7 +97,17 @@ function Compose({ open, from, template, onClose, onSent }: { open: boolean; fro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, open]);
   const sendAt = f.at ? new Date(f.at).toISOString() : null;
-  const draft = { title: f.title, body: f.body, channels: ch, audience, ad: f.ad, banner: ch.includes("banner") ? { level: f.level, days: Number(f.days) } : null, sendAt };
+  const look = { art: f.art === "auto" ? undefined : f.art === "none" ? null : f.art, button: f.btn.trim() && f.url.trim() ? { label: f.btn.trim(), url: f.url.trim() } : null };
+  const mail = ch.includes("email"), [html, setHtml] = useState(""), [see, setSee] = useState(false);
+  // 메일이 실제로 어떻게 보이는지
+  const seen = JSON.stringify([f.title, f.body, f.ad, look]);
+  useEffect(() => {
+    if (!open || !mail) return;
+    const id = setTimeout(() => { void api<{ html: string }>("/api/admin/broadcasts", { body: { do: "render", title: f.title, body: f.body, ad: f.ad, look } }).then((r) => setHtml(r.html)).catch(() => undefined); }, 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seen, open, mail]);
+  const draft = { look, title: f.title, body: f.body, channels: ch, audience, ad: f.ad, banner: ch.includes("banner") ? { level: f.level, days: Number(f.days) } : null, sendAt };
   const flip = (c: Channel) => setCh((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]));
   const people = ch.some((c) => !ONCE.includes(c));
   const send = async () => {
@@ -105,16 +119,29 @@ function Compose({ open, from, template, onClose, onSent }: { open: boolean; fro
     if (r) { setF(EMPTY); onSent(); }
   };
   return (
-    <Modal open={open} onClose={onClose} title="새 공지">
+    <Modal open={open} onClose={onClose} title="메일 · 알림 쓰기">
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">{Object.entries(TEMPLATES).map(([id, x]) => <button key={id} type="button" onClick={() => void apply(id)} className="rounded-full bg-white/[0.07] px-4 py-1.5 text-sm font-semibold text-white/85 transition hover:bg-white/[0.14]">{x.label}</button>)}</div>
         <Field label="제목"><Input value={f.title} maxLength={120} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="예: 12월 28일 새벽 점검 안내" /></Field>
         <Field label="내용"><Textarea rows={7} className="font-sans" value={f.body} maxLength={5000} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="버튼 글자 (없어도 돼요)"><Input value={f.btn} maxLength={30} onChange={(e) => setF({ ...f, btn: e.target.value })} placeholder="예: 자세히 보기" /></Field>
+          <Field label="버튼을 누르면 열 주소"><Input value={f.url} maxLength={500} onChange={(e) => setF({ ...f, url: e.target.value.trim() })} placeholder="https://" /></Field>
+        </div>
         <Field label="보낼 곳">
           <div className="flex flex-wrap gap-2">{(Object.keys(CH) as Channel[]).map((c) => (
             <button key={c} type="button" onClick={() => flip(c)} className={cx("rounded-full border px-4 py-1.5 text-sm font-semibold transition", ch.includes(c) ? "border-accent bg-accent/20 text-white" : "border-line text-muted hover:text-white")}>{CH[c]}</button>
           ))}</div>
         </Field>
+        {mail && <div>
+          <span className="text-xs font-medium text-muted">메일 그림</span>
+          <div className="mt-1.5 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]">
+            {[["auto", "자동"], ["none", "없음"]].map(([v, l]) => <button key={v} type="button" aria-pressed={f.art === v} onClick={() => setF({ ...f, art: v! })} className={cx("h-14 w-20 shrink-0 rounded-xl border text-xs font-semibold", f.art === v ? "border-accent bg-accent/15" : "border-line text-muted")}>{l}</button>)}
+            {ARTS.map(([v, l]) => <button key={v} type="button" aria-label={l} aria-pressed={f.art === v} onClick={() => setF({ ...f, art: v })} className={cx("h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2", f.art === v ? "border-accent" : "border-transparent opacity-75 hover:opacity-100")}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/img/mail/${v}.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" /></button>)}
+          </div>
+          <button type="button" aria-expanded={see} onClick={() => setSee(!see)} className="mt-1 text-sm font-semibold text-accent">{see ? "메일 미리보기 닫기" : "메일 미리보기"}</button>
+          {see && html && <iframe title="메일 미리보기" srcDoc={html} sandbox="" className="mt-3 h-[26rem] w-full rounded-2xl border border-line bg-white" />}
+        </div>}
         {people && <Field label="받는 사람"><Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Kind })}>{(Object.keys(KIND) as Kind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</Select></Field>}
         {people && f.kind === "servers" && <div className="grid gap-3 sm:grid-cols-2">
           <Field label="서버 종류"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option value="">모든 종류</option>{CATS.map((c) => <option key={c} value={c}>{ko(c)}</option>)}</Select></Field>
@@ -133,7 +160,7 @@ function Compose({ open, from, template, onClose, onSent }: { open: boolean; fro
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="subtle" loading={busy === "test"} onClick={() => run("test", () => api("/api/admin/broadcasts", { body: { do: "test", ...draft } }), "나에게 보냈어요.")}>나에게 테스트</Button>
-          <Button loading={busy === "send"} disabled={!ch.length || (people && !pv?.members)} onClick={() => void send()}>{f.at ? "예약하기" : "보내기"}</Button>
+          <Button loading={busy === "send"} disabled={!ch.length || !!f.btn.trim() !== !!f.url.trim() || (people && !pv?.members)} onClick={() => void send()}>{f.at ? "예약하기" : "보내기"}</Button>
         </div>
       </div>
     </Modal>

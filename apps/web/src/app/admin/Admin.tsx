@@ -12,6 +12,8 @@ import { Reviews, PromoSettings } from "./Reviews";
 import { Business } from "./Business";
 import { Broadcasts, Inbox } from "./Care";
 import { Backups } from "./Backups";
+import { Posts } from "./Posts";
+import { Coupons } from "./Coupons";
 
 const CATS = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "GAME", "APP", "DATABASE", "LAVALINK", "VOICE", "GENERAL"];
 const F: Record<string, FieldDef[]> = {
@@ -19,11 +21,9 @@ const F: Record<string, FieldDef[]> = {
   eggs: [{ name: "name", label: "이름" }, { name: "category", label: "카테고리", type: "select", options: CATS }, { name: "variant", label: "종류", hint: "paper, purpur, nodejs, python, bun, terraria, mysql 등" }, { name: "pteroNestId", label: "Nest ID", type: "number" }, { name: "pteroEggId", label: "Egg ID", type: "number" }, { name: "lxcImage", label: "LXC 이미지", hint: "예: ubuntu:24.04 (VPS 용)" }, { name: "dockerImage", label: "Docker 이미지" }, { name: "startup", label: "시작 명령", type: "textarea" }, { name: "environment", label: "기본 환경변수(JSON)", type: "json" }, { name: "allowCustomImage", label: "사용자 지정 이미지 허용", type: "bool" }, { name: "enabled", label: "사용", type: "bool" }, { name: "description", label: "설명", type: "textarea" }],
   nodes: [{ name: "name", label: "이름" }, { name: "location", label: "위치" }, { name: "backend", label: "백엔드", type: "select", options: ["PTERODACTYL", "LXC"] }, { name: "pteroNodeId", label: "패널 노드 ID", type: "number" }, { name: "pteroLocationId", label: "패널 위치 ID", type: "number" }, { name: "agentUrl", label: "LXC 에이전트 URL" }, { name: "agentSecret", label: "LXC 에이전트 비밀값" }, { name: "publicHost", label: "기본 접속 호스트 (예: join.audest.kr)" }, { name: "publicIp", label: "공인 IP" }, { name: "memoryMb", label: "판매 가능 RAM(MB)", type: "number" }, { name: "diskMb", label: "판매 가능 디스크(MB)", type: "number" }, { name: "cpuPercent", label: "CPU%", type: "number" }, { name: "maintenance", label: "점검(신규 배정 중지)", type: "bool" }],
   lxcIps: [{ name: "nodeId", label: "노드 ID" }, { name: "address", label: "IP 주소" }, { name: "serverId", label: "사용 서버" }],
-  coupons: [{ name: "code", label: "코드" }, { name: "percentOff", label: "할인율%", type: "number" }, { name: "amountOff", label: "할인액(원)", type: "number" }, { name: "maxUses", label: "총 사용 한도", type: "number" }, { name: "perUser", label: "1인 사용 한도", type: "number" }, { name: "usedCount", label: "사용됨", type: "number" }, { name: "minAmount", label: "최소 금액", type: "number" }, { name: "appliesTo", label: "적용 주문(쉼표)", type: "list", hint: "NEW_SERVER,RENEWAL,UPGRADE,AI_CREDIT,POINT_CHARGE 비우면 전체" }, { name: "expiresAt", label: "만료", type: "date" }],
   bankAccounts: [{ name: "bankName", label: "은행" }, { name: "accountNo", label: "계좌번호" }, { name: "holder", label: "예금주" }, { name: "active", label: "사용", type: "bool" }],
   cryptoWallets: [{ name: "asset", label: "코인", type: "select", options: ["USDT_TRC20", "USDT_SOL", "BTC", "LTC", "TRX", "SOL"] }, { name: "address", label: "입금 주소" }, { name: "active", label: "사용", type: "bool" }],
   announcements: [{ name: "message", label: "내용" }, { name: "level", label: "단계", type: "select", options: ["info", "warning", "danger"] }, { name: "active", label: "표시", type: "bool" }, { name: "startsAt", label: "시작", type: "date" }, { name: "endsAt", label: "종료", type: "date" }],
-  blogPosts: [{ name: "slug", label: "슬러그" }, { name: "title", label: "제목" }, { name: "excerpt", label: "요약" }, { name: "content", label: "본문(마크다운)", type: "textarea" }, { name: "published", label: "공개", type: "bool" }, { name: "publishedAt", label: "공개일", type: "date" }],
   events: [{ name: "title", label: "제목" }, { name: "description", label: "설명", type: "textarea" }, { name: "startsAt", label: "시작", type: "date" }, { name: "endsAt", label: "종료", type: "date" }, { name: "active", label: "진행", type: "bool" }],
   linktreeLinks: [{ name: "label", label: "이름" }, { name: "url", label: "URL" }, { name: "sortOrder", label: "정렬", type: "number" }],
   discordConfig: [{ name: "key", label: "키", hint: "announceChannelId, guideChannelId, askChannelId, welcomeChannelId, serverLogChannelId, errorLogChannelId, paymentLogChannelId, adminLogChannelId, ticketCategoryId, staffRoleId, rulesChannelId, rulesText, linktreeChannelId, nodePanelChannelId, statsChannelId, modLogChannelId, tempVoiceLobbyId, crashWatchChannelId, verifiedRoleId" }, { name: "value", label: "값" }],
@@ -33,12 +33,12 @@ const F: Record<string, FieldDef[]> = {
 };
 
 const NAV: { group: string; items: { id: string; label: string }[] }[] = [
-  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "broadcasts", label: "공지 보내기" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "business", label: "기업 · 로그인" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }] },
+  { group: "운영", items: [{ id: "stats", label: "대시보드" }, { id: "broadcasts", label: "메일 · 알림 보내기" }, { id: "orders", label: "주문 · 입금" }, { id: "crypto", label: "코인 검수" }, { id: "preorders", label: "선주문" }, { id: "servers", label: "서버" }, { id: "business", label: "기업 · 로그인" }, { id: "grants", label: "대기 승인함" }, { id: "storage", label: "저장공간 신청" }] },
   { group: "고객 관리", items: [{ id: "users", label: "회원" }, { id: "tickets", label: "고객지원" }, { id: "mails", label: "받은 메일" }, { id: "announcements", label: "사이트 배너" }] },
   { group: "인프라", items: [{ id: "shield", label: "Audefend" }, { id: "nodes", label: "노드" }, { id: "lxcIps", label: "LXC IP 풀" }, { id: "ipv6", label: "IPv6" }, { id: "eggs", label: "서버 템플릿" }, { id: "plans", label: "상품 · 가격" }, { id: "domains", label: "도메인" }, { id: "backups", label: "백업" }] },
-  { group: "결제", items: [{ id: "taxDocs", label: "세금 증빙" }, { id: "coupons", label: "쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
+  { group: "결제", items: [{ id: "taxDocs", label: "세금 증빙" }, { id: "coupons", label: "첫 달 무료 · 쿠폰" }, { id: "bankAccounts", label: "은행계좌" }, { id: "cryptoWallets", label: "코인 지갑" }] },
   { group: "커뮤니티", items: [{ id: "surveys", label: "설문" }] },
-  { group: "콘텐츠", items: [{ id: "reviews", label: "후기 · 홍보" }, { id: "blogPosts", label: "블로그" }, { id: "events", label: "이벤트" }] },
+  { group: "콘텐츠", items: [{ id: "reviews", label: "후기 · 홍보" }, { id: "posts", label: "공지 · 블로그 글" }, { id: "events", label: "이벤트" }] },
   { group: "설정", items: [{ id: "switches", label: "기능 켜고 끄기" }, { id: "discordConfig", label: "디스코드 설정" }, { id: "linktreeLinks", label: "링크트리" }, { id: "siteSettings", label: "사이트 설정 · 약관" }, { id: "adminRoles", label: "관리자 권한" }, { id: "logs", label: "로그" }] },
 ];
 const LABEL = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.id, i.label])));
@@ -92,6 +92,8 @@ export function Admin() {
         {sec === "tickets" && <Tickets />}
         {sec === "mails" && <Inbox />}
         {sec === "broadcasts" && <Broadcasts start={start} />}
+        {sec === "posts" && <Posts start={start} tell={(p) => setSec("broadcasts", `post:${JSON.stringify(p)}`)} />}
+        {sec === "coupons" && <Coupons />}
         {sec === "switches" && <SwitchBoard />}
         {sec === "storage" && <StorageRequests />}
         {sec === "taxDocs" && <TaxDocs />}

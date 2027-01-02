@@ -27,7 +27,7 @@ const KIND: Record<string, string> = { MINECRAFT: "마인크래프트", DISCORD_
 const SELL = ["MINECRAFT", "DISCORD_BOT", "TELEGRAM_BOT", "APP", "DATABASE", "GAME"];
 const pay = { type: "string", enum: ["points", "card"], description: "points: 포인트로 바로 결제, card: 카드 결제 화면 링크. 사용자가 말하지 않으면 포인트가 충분할 때 points" };
 const server = { type: "string", description: "서버 ID 또는 이름" };
-const MAIL = { expiry: "만료 알림 메일", support: "고객지원 답변 메일", events: "이벤트 메일", marketing: "광고성 소식" } as const;
+const MAIL = { expiry: "만료 알림 메일", support: "고객지원 답변 메일", events: "이벤트 메일", server: "서버 문제 메일", marketing: "광고성 소식" } as const;
 
 export const SHOP_TOOLS = [
   // ── 보기 (바로 한다) ──
@@ -47,7 +47,7 @@ export const SHOP_TOOLS = [
   { name: "buy_domain", description: "도메인을 사요. search_domain 으로 먼저 확인해.", inputSchema: { type: "object", properties: { domain: { type: "string" }, years: { type: "integer", minimum: 1, maximum: 10 }, pay }, required: ["domain"] } },
   { name: "add_domain", description: "이미 가진 도메인(다른 곳에서 산 것)을 Audest 에 넣어요. 넣은 뒤 네임서버를 바꾸라고 안내해.", inputSchema: { type: "object", properties: { domain: { type: "string" } }, required: ["domain"] } },
   { name: "create_free_website", description: "웹호스팅(무료, HTML 파일 올리는 정적 사이트)을 만들어요. 1명당 1개.", inputSchema: { type: "object", properties: { name: { type: "string", description: "주소에 쓸 이름 (영문 · 숫자 · -)" } }, required: ["name"] } },
-  { name: "notification_settings", description: "알림 켜고 끄기: discord_dm(디스코드 DM 알림), expiry · support · events · marketing(메일).", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["discord_dm", "expiry", "support", "events", "marketing"] }, on: { type: "boolean" } }, required: ["kind", "on"] } },
+  { name: "notification_settings", description: "알림 켜고 끄기: discord_dm(디스코드 DM 알림), expiry(만료) · support(답변) · events(쿠폰) · server(서버 문제) · marketing(광고) 메일.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["discord_dm", "expiry", "support", "events", "server", "marketing"] }, on: { type: "boolean" } }, required: ["kind", "on"] } },
   { name: "remote_channel", description: "다른 곳에서 서버 관리 켜고 끄기: sms(문자), telegram, discord, mcp(Claude · Cursor 같은 AI 도구).", inputSchema: { type: "object", properties: { channel: { type: "string", enum: ["sms", "telegram", "discord", "mcp"] }, on: { type: "boolean" } }, required: ["channel", "on"] } },
   { name: "cancel_order", description: "결제 기다리는 주문을 취소해요. order 는 list_orders 의 id.", inputSchema: { type: "object", properties: { order: { type: "string" } }, required: ["order"] } },
   { name: "list_backups", description: "서버 백업 목록을 보여 줘요 (되돌리기 · 받기 전에).", inputSchema: { type: "object", properties: { server }, required: ["server"] } },

@@ -7,7 +7,7 @@
 // 쿠폰은 서버 하나에 한 번만 쓸 수 있다 (새로 살 때든 연장 · 업그레이드 때든 한 번).
 import { randomBytes } from "node:crypto";
 import { db, t, eq, and, inArray, isNull, gt, or, desc, ne, sql } from "@aude/db";
-import { OPEN_MAX_KRW, joinedEarly, launchState } from "./launch";
+import { freeMonth, launchState } from "./launch";
 import type { OrderType } from "./billing";
 
 /** 유료 서버 주문 (포인트 충전 등은 이벤트 대상이 아니다) */
@@ -104,7 +104,8 @@ export async function bestDiscount(userId: string, type: OrderType, amount: numb
   if (amount > 0 && SERVER_ORDER_TYPES.includes(type)) {
     if (xmasUntil()) options.push({ krw: Math.floor((amount * XMAS_PERCENT) / 100), label: `크리스마스 특가 ${XMAS_PERCENT}%`, couponId: null });
     if (NEW_SERVER_TYPES.includes(type) && (await firstServerEligible(userId)) === "ok") {
-      if (amount <= OPEN_MAX_KRW && (await joinedEarly(userId))) options.push({ krw: amount, label: OPEN_LABEL, couponId: null });
+      const month = await freeMonth(userId);
+      if (month && amount <= month.maxKrw) options.push({ krw: amount, label: OPEN_LABEL, couponId: null });
       options.push({ krw: Math.floor((amount * FIRST_SERVER_PERCENT) / 100), label: `${FIRST_SERVER_LABEL} ${FIRST_SERVER_PERCENT}%`, couponId: null });
     }
     // 내 쿠폰 (친구 초대 · 이벤트로 받은 것): 아직 안 쓰고 안 끝났고 이 주문에 쓸 수 있는 것
@@ -160,9 +161,9 @@ export async function myEvents(userId: string) {
     db.select({ kind: t.eventRewards.kind }).from(t.eventRewards).where(eq(t.eventRewards.userId, userId)),
     firstServerEligible(userId),
     db.query.users.findFirst({ where: eq(t.users.id, userId), columns: { discordId: true } }),
-    db.select({ code: t.coupons.code, percentOff: t.coupons.percentOff, expiresAt: t.coupons.expiresAt, usedCount: t.coupons.usedCount })
+    db.select({ code: t.coupons.code, percentOff: t.coupons.percentOff, amountOff: t.coupons.amountOff, expiresAt: t.coupons.expiresAt, usedCount: t.coupons.usedCount })
       .from(t.coupons).where(and(eq(t.coupons.ownerUserId, userId), ne(t.coupons.code, ""))).orderBy(desc(t.coupons.createdAt)).limit(30),
-    launchState(), joinedEarly(userId),
+    launchState(), freeMonth(userId),
   ]);
   const got = new Set(rewards.map((r) => r.kind));
   const xmas = xmasUntil();
@@ -170,10 +171,39 @@ export async function myEvents(userId: string) {
     xmas: xmas ? { percent: XMAS_PERCENT, until: xmas.toISOString() } : null,
     /** 체험 기간 혜택. launched: 서버를 열어서 지금 쓸 수 있는지 */
     early: !launch.open,
-    open: early ? { maxKrw: OPEN_MAX_KRW, launched: launch.open, state: first } : null,
+    open: early ? { maxKrw: early.maxKrw, launched: launch.open, state: first } : null,
     firstServer: { percent: FIRST_SERVER_PERCENT, state: first },
     rewards: (Object.keys(REWARDS) as RewardKind[]).map((k) => ({ kind: k, ...REWARDS[k], done: got.has(k) })),
     discordLinked: !!me?.discordId,
-    coupons: coupons.map((c) => ({ code: c.code, percentOff: c.percentOff, expiresAt: c.expiresAt, used: c.usedCount > 0 })),
+    coupons: coupons.map((c) => ({ code: c.code, percentOff: c.percentOff, amountOff: c.amountOff, expiresAt: c.expiresAt, used: c.usedCount > 0 })),
   };
+}
+
+// ───── 관리자가 만드는 쿠폰 ─────
+const COUPON_USE = { new: ["NEW_SERVER", "POOL"], renew: ["RENEWAL", "POOL_RENEWAL"], upgrade: ["UPGRADE", "POOL_UPGRADE"] } as const satisfies Record<string, OrderType[]>;
+export type CouponUse = keyof typeof COUPON_USE;
+export type CouponDraft = { percent: number | null; amount: number | null; uses: CouponUse[]; minAmount: number; days: number | null; /** 누구나 쓰는 코드 */ code?: string; maxUses?: number | null; perUser?: number; /** 이 회원들에게 하나씩 직접 준다 */ emails?: string[] };
+/** 쿠폰을 만든다. emails 가 있으면 그 회원마다 하나씩 주고 알려 준다 */
+export async function makeCoupon(d: CouponDraft): Promise<{ made: number; missing: string[] }> {
+  if (!!d.percent === !!d.amount) throw new Error("할인을 %나 원 중 하나로 적어 주세요.");
+  if (d.percent && (d.percent < 1 || d.percent > 100)) throw new Error("할인율은 1%부터 100%까지예요.");
+  if (!d.uses.length) throw new Error("어디에 쓸 쿠폰인지 골라 주세요.");
+  const base = { percentOff: d.percent, amountOff: d.amount, minAmount: d.minAmount, appliesTo: d.uses.flatMap((x) => COUPON_USE[x] as readonly OrderType[]), expiresAt: d.days ? new Date(Date.now() + d.days * 86400_000) : null };
+  if (!d.emails) {
+    const c = (d.code?.trim() || code("AUDE")).toUpperCase();
+    if (!/^[A-Z0-9가-힣-]{3,30}$/.test(c)) throw new Error("쿠폰 번호는 글자와 숫자로 3~30자예요.");
+    const [row] = await db.insert(t.coupons).values({ ...base, code: c, maxUses: d.maxUses ?? null, perUser: d.perUser ?? 1 }).onConflictDoNothing().returning({ id: t.coupons.id });
+    if (!row) throw new Error("이미 있는 쿠폰 번호예요. 다른 번호를 적어 주세요.");
+    return { made: 1, missing: [] };
+  }
+  const want = [...new Set(d.emails.map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  if (!want.length) throw new Error("받을 회원의 이메일을 적어 주세요.");
+  if (want.length > 200) throw new Error("한 번에 200명까지 줄 수 있어요.");
+  const people = await db.select().from(t.users).where(and(inArray(sql`lower(${t.users.email})`, want), isNull(t.users.deletedAt)));
+  if (!people.length) throw new Error("이메일이 같은 회원을 찾지 못했어요.");
+  const rows = await db.insert(t.coupons).values(people.map((u) => ({ ...base, code: code("GIFT"), maxUses: 1, perUser: 1, ownerUserId: u.id }))).returning();
+  const { notices } = await import("./notices");
+  void (async () => { for (const u of people) { const c = rows.find((x) => x.ownerUserId === u.id)!; await notices.giftCoupon(u, { off: d.percent ? `${d.percent}%` : `${d.amount!.toLocaleString("ko-KR")}원`, code: c.code, until: c.expiresAt }).catch(() => undefined); } })();
+  const found = new Set(people.map((u) => u.email.toLowerCase()));
+  return { made: people.length, missing: want.filter((x) => !found.has(x)) };
 }

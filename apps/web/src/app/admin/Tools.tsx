@@ -46,9 +46,9 @@ export function AdminSearch({ open }: { open: (sec: string, q: string) => void }
 /* ───────── 바로가기 ───────── */
 export function QuickActions({ go }: { go: (sec: string, start?: string) => void }) {
   const items: [string, string, string, string?][] = [
-    ["공지 보내기", "M4 10v4h3l6 4V6l-6 4zM17 9a4 4 0 0 1 0 6", "broadcasts", "new"],
+    ["글 쓰기", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", "posts", "new"],
+    ["메일 · 알림 보내기", "M4 6h16v12H4zM4 7l8 6 8-6", "broadcasts", "new"],
     ["점검 알리기", "M14.5 5.5a4 4 0 0 0 4.9 4.9L10 19.8 4.2 14z", "broadcasts", "check"],
-    ["여러 서버 관리", "M4 5h16v5H4zM4 14h16v5H4zM7.5 7.5h.01M7.5 16.5h.01", "servers"],
     ["기능 켜고 끄기", "M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7zM16 12h.01", "switches"],
   ];
   return (
@@ -66,7 +66,7 @@ export function QuickActions({ go }: { go: (sec: string, start?: string) => void
 type Sw = Record<"signup" | "order" | "free" | "ai" | "launch" | "gift", { on: boolean; message: string }>;
 const SW: [keyof Sw, string, string][] = [
   ["launch", "서버 열기", "꺼져 있으면 체험 기간이에요. 가입만 받고 새 서버는 만들 수 없어요."],
-  ["gift", "첫 달 무료 혜택", "서버를 열기 전에 가입하면 첫 달이 무료예요. 끄면 홈 화면의 안내와 혜택 페이지가 사라지고, 새로 가입하는 사람은 받지 못해요."],
+  ["gift", "첫 달 무료 혜택", "서버를 열기 전에 가입하면 첫 달이 무료예요. 끄면 홈 화면의 안내와 혜택 페이지가 사라지고, 새로 가입하는 사람은 받지 못해요. 금액과 기간은 '첫 달 무료 · 쿠폰'에서 정해요."],
   ["signup", "회원 가입", "끄면 새로 가입할 수 없어요. 로그인은 그대로 돼요."],
   ["order", "새 주문", "끄면 새 서버와 도메인을 살 수 없어요. 연장은 그대로 돼요."],
   ["free", "무료 서버 만들기", "끄면 새 무료 서버를 만들 수 없어요. 쓰던 서버는 그대로예요."],

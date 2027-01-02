@@ -107,7 +107,7 @@ every("expiry", 10 * 60_000, async () => {
     const pool = s.poolId ? await db.query.resourcePools.findFirst({ where: eq(t.resourcePools.id, s.poolId) }) : null;
     const auto = pool?.autoRenew ? " 자동 연장을 켜 두셔서, 포인트가 충분하면 만료 하루 전에 알아서 연장돼요." : "";
     await db.insert(t.userMessages).values({ userId: owner.id, title: "만료 예정", body: `"${s.name}" 서버가 곧 만료됩니다.${auto}` });
-    void dmUser(owner.id, { title: "서버 기간이 곧 끝나요", body: `"${s.name}" 서버가 <t:${Math.floor(s.expiresAt.getTime() / 1000)}:R> 끝나요.${auto}`, link: s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`, linkLabel: "연장하기", tone: "warn" });
+    void dmUser(owner.id, { title: "서버 기간이 곧 끝나요", body: `"${s.name}" 서버가 <t:${Math.floor(s.expiresAt.getTime() / 1000)}:R> 끝나요.${auto}`, link: s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`, linkLabel: "연장하기", tone: "warn", kind: "expiry" });
     // 만료 예정 메일은 끌 수 있다 (만료 · 삭제 직전 메일은 데이터가 걸려 있어서 늘 보낸다)
     if (wantsMail(owner, "expiry")) await sendMail(owner.email, "서버 기간이 곧 끝나요", `<p>"${escapeHtml(s.name)}" 서버의 기간이 곧 끝나요.${auto}</p>${facts([["서버", escapeHtml(s.name)], ["끝나는 때", koTime(s.expiresAt)]])}${button(appUrl(s.poolId ? `/servers?renew=${s.poolId}` : `/servers/${s.id}`), auto ? "서버 보기" : "연장하기")}`, { art: "expire", footer: "notice" }).catch(() => undefined);
   }
@@ -169,7 +169,7 @@ async function resourceAlert(s: typeof t.servers.$inferSelect, r: { cpuPercent: 
     const slot = Math.floor(Date.now() / (6 * 3600_000));
     if (!(await db.insert(t.discordRewardKeys).values({ key: `res-alert:${k}:${slot}` }).onConflictDoNothing().returning()).length) continue;
     await logActivity({ serverId: s.id, action: `resource.${kind}_high` });
-    void dmUser(s.ownerId, { title: `${s.name} · ${kind === "cpu" ? "CPU" : kind === "ram" ? "RAM" : "저장공간"} 부족`, body: `${text}\n자주 그러면 더 큰 요금제로 올려 보세요.`, link: `/servers/${s.id}`, linkLabel: "서버 열기", tone: "warn" });
+    void dmUser(s.ownerId, { title: `${s.name} · ${kind === "cpu" ? "CPU" : kind === "ram" ? "RAM" : "저장공간"} 부족`, body: `${text}\n자주 그러면 더 큰 요금제로 올려 보세요.`, link: `/servers/${s.id}`, linkLabel: "서버 열기", tone: "warn", kind: "server" });
   }
 }
 

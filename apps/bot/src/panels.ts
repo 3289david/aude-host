@@ -111,7 +111,7 @@ export async function crashWatch(client: Client) {
     const [label, tone] = EVENT[a.action] ?? [a.action, "brand" as Tone];
     await ch?.send(card({ title: `${server.name} · ${label}`, body: `\`${server.id.slice(0, 8)}\` · ${ago(a.createdAt)}`, thumb: kindImg(server.category), tone, buttons: [linkBtn("관리", `/servers/${server.id}`)] })).catch(() => undefined);
     const owner = await db.query.users.findFirst({ where: eq(t.users.id, server.ownerId) });
-    if (owner?.discordId && owner.discordNotify) {
+    if (owner?.discordId && owner.discordNotify && owner.mailPrefs?.[a.action === "server.expired" ? "expiry_dm" : "server_dm"] !== false) {
       const user = await client.users.fetch(owner.discordId).catch(() => null);
       await user?.send(card({
         title: `${server.name} ${label}`,

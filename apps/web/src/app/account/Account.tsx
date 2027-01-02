@@ -9,7 +9,7 @@ import { MsLogo } from "@/components/MsLogo";
 import { startRegistration } from "@simplewebauthn/browser";
 import { BackupCodes, ChangeEmail, LoginHistory, ConnectedApps } from "./Extra";
 
-type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; kakao: boolean; naver: boolean; social: { kakao: boolean; naver: boolean; minecraft: boolean }; enterprise: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; mcVerified: boolean; loginAlerts: boolean; mailPrefs: { expiry: boolean; support: boolean; events: boolean; marketing: boolean }; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
+type Me = { id: string; email: string; name: string; emailVerified: boolean; phoneVerified: boolean; totpEnabled: boolean; discord: { username: string } | null; github: { login: string } | null; google: boolean; kakao: boolean; naver: boolean; social: { kakao: boolean; naver: boolean; minecraft: boolean }; enterprise: boolean; hasPassword: boolean; referralCode: string; avatar: string | null; mcName: string | null; mcVerified: boolean; loginAlerts: boolean; discordNotify: boolean; mailPrefs: Record<string, boolean>; oauthAvatars: Partial<Record<"discord" | "github" | "google", string>> };
 type Tok = { id: string; name: string; prefix: string; scopes: string[]; serverId: string | null; lastUsedAt: string | null; createdAt: string };
 type Srv = { id: string; name: string; owner: boolean };
 type Tab = "me" | "security" | "alerts" | "pay" | "links" | "dev";
@@ -217,22 +217,46 @@ function Security({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
 }
 
 /** 알림: 받을 메일을 스위치로 고른다. 결제 · 보안 · 만료로 정지 · 삭제 직전 메일은 끌 수 없다 */
+/** 알림 종류: [이름, 설명, 메일 설정, 디스코드 설정]. 설정이 null 이면 늘 보내거나 없는 것 */
+const ALERTS: [string, string, string | null, string | null][] = [
+  ["서버 기간", "기간이 곧 끝날 때와 자동으로 연장됐을 때", "expiry", "expiry_dm"],
+  ["서버 문제", "서버가 멈추거나 백업에 실패했을 때", "server", "server_dm"],
+  ["고객지원 답변", "문의에 답변이 왔을 때", "support", "support_dm"],
+  ["쿠폰", "쿠폰을 받았을 때", "events", "events_dm"],
+  ["새 기기 로그인", "처음 보는 기기에서 로그인했을 때", "login", "login_dm"],
+  ["결제", "결제가 끝났을 때", null, "pay_dm"],
+];
 function Alerts({ u, reload }: { u: Me; reload: () => Promise<unknown> }) {
   const { busy, run } = useAction();
   const save = (key: string, body: object, on: boolean) => void run(key, async () => { await api("/api/me", { method: "PATCH", body }); await reload(); }, on ? "알림을 켰어요." : "알림을 껐어요.");
-  const mails: [keyof Me["mailPrefs"], string, string][] = [
-    ["expiry", "만료 예정 · 자동 연장", "서버가 곧 끝날 때와 포인트로 자동 연장했을 때 알려 드려요."],
-    ["support", "고객지원 답변", "문의에 답변이 오면 알려 드려요."],
-    ["events", "이벤트 · 쿠폰", "이벤트로 쿠폰을 받으면 알려 드려요."],
-    ["marketing", "이벤트 · 할인 소식 (광고)", "새 이벤트와 할인 소식을 메일 · 문자로 받아요."],
-  ];
+  const isOn = (k: string) => (k === "login" ? u.loginAlerts : !!u.mailPrefs[k]);
+  const flip = (k: string) => save(k, k === "login" ? { loginAlerts: !u.loginAlerts } : { mailPrefs: { [k]: !isOn(k) } }, !isOn(k));
+  const cell = "grid w-14 shrink-0 place-items-center sm:w-20", dc = !!u.discord;
   return (
-    <Folds>
-      <Fold title="새 기기 로그인" sub="처음 보는 기기에서 로그인하면 메일로 알려 드려요." actions={<Switch label="새 기기 로그인" on={u.loginAlerts} disabled={busy === "alerts"} onClick={() => save("alerts", { loginAlerts: !u.loginAlerts }, !u.loginAlerts)} />} />
-      {mails.map(([k, label, sub]) => <Fold key={k} title={label} sub={sub} actions={<Switch label={label} on={u.mailPrefs[k]} disabled={busy === k} onClick={() => save(k, { mailPrefs: { [k]: !u.mailPrefs[k] } }, !u.mailPrefs[k])} />} />)}
-    </Folds>
+    <div className="space-y-5">
+      <section className="overflow-hidden rounded-3xl border border-line bg-white/[0.02]">
+        <div className="flex items-end gap-2 border-b border-line px-4 py-4 text-xs font-semibold text-muted sm:px-6"><span className="flex-1 text-base font-bold text-white">어디로 알려 드릴까요?</span><span className={cell}>메일</span><span className={cell}>디스코드</span></div>
+        <div className="divide-y divide-line">
+          {ALERTS.map(([label, sub, mail, dm]) => (
+            <div key={label} className="flex items-center gap-2 px-4 py-4 sm:px-6">
+              <div className="min-w-0 flex-1"><div className="font-bold">{label}</div><p className="mt-0.5 break-keep text-sm text-muted">{sub}</p></div>
+              <span className={cell}>{mail ? <Switch label={`${label} 메일`} on={isOn(mail)} disabled={busy === mail} onClick={() => flip(mail)} /> : <span className="text-xs text-muted">항상</span>}</span>
+              <span className={cell}>{dm && <Switch label={`${label} 디스코드`} on={dc && u.discordNotify && isOn(dm)} disabled={!dc || !u.discordNotify || busy === dm} onClick={() => flip(dm)} />}</span>
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-line px-4 py-4 text-sm text-muted sm:px-6">
+          {!dc ? <>디스코드로 받으려면 <a href="/account?tab=links" className="font-semibold text-accent">계정을 연결해 주세요.</a></>
+            : u.discordNotify ? <button className="font-semibold hover:text-white" disabled={busy === "dm"} onClick={() => save("dm", { discordNotify: false }, false)}>디스코드 알림 모두 끄기</button>
+            : <button className="font-semibold text-accent" disabled={busy === "dm"} onClick={() => save("dm", { discordNotify: true }, true)}>디스코드 알림 다시 켜기</button>}
+        </div>
+      </section>
+      <Folds><Fold title="이벤트 · 할인 소식 (광고)" sub="새 이벤트와 할인 소식을 메일과 문자로 받아요." actions={<Switch label="이벤트 · 할인 소식" on={!!u.mailPrefs.marketing} disabled={busy === "marketing"} onClick={() => flip("marketing")} />} /></Folds>
+      <p className="px-1 text-sm text-muted">비밀번호, 서버 만료와 삭제처럼 중요한 메일은 꺼도 보내 드려요.</p>
+    </div>
   );
 }
+
 function Switch({ label, on, disabled, onClick }: { label: string; on: boolean; disabled: boolean; onClick: () => void }) {
   return (
     <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick}

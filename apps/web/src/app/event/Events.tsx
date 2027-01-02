@@ -13,7 +13,7 @@ type Ev = {
   firstServer: { percent: number; state: "ok" | "phone" | "used" };
   rewards: { kind: "review" | "showcase" | "discord"; percent: number; days: number; title: string; done: boolean }[];
   discordLinked: boolean;
-  coupons: { code: string; percentOff: number | null; expiresAt: string | null; used: boolean }[];
+  coupons: { code: string; percentOff: number | null; amountOff: number | null; expiresAt: string | null; used: boolean }[];
 };
 
 /** 이벤트 카드 하나: 제목 · 설명 · 할인 · 오른쪽 버튼(또는 상태) */
@@ -90,7 +90,7 @@ export function Events() {
           <ul className="mt-3 space-y-2">
             {d.coupons.map((c) => (
               <li key={c.code} className={cx("flex flex-wrap items-center gap-3 rounded-2xl border border-line px-4 py-3", c.used && "opacity-50")}>
-                <code className="font-bold">{c.code}</code><span className="text-sm text-[#a3e68c]">{c.percentOff}% 할인</span>
+                <code className="font-bold">{c.code}</code><span className="text-sm text-[#a3e68c]">{c.percentOff ? `${c.percentOff}%` : `${(c.amountOff ?? 0).toLocaleString()}원`} 할인</span>
                 <span className="ml-auto text-xs text-muted">{c.used ? "사용함" : c.expiresAt ? `${day(c.expiresAt)}까지` : ""}</span>
               </li>
             ))}

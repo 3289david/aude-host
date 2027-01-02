@@ -68,7 +68,7 @@ export async function recordLogin(userId: string, fingerprint?: string | null, m
  */
 async function newDeviceAlert(userId: string, ip: string, fingerprint: string | null, ua: string | null) {
   const u = await db.query.users.findFirst({ where: eq(t.users.id, userId) });
-  if (!u || !u.loginAlerts || u.deletedAt) return;
+  if (!u || u.deletedAt || (!u.loginAlerts && (!u.discordId || u.mailPrefs?.login_dm === false))) return;
   const before = await db.select({ ip: t.loginEvents.ip, fp: t.loginEvents.fingerprint, ua: t.loginEvents.userAgent }).from(t.loginEvents)
     .where(eq(t.loginEvents.userId, userId)).limit(500);
   if (before.length === 0) return; // 가입하며 처음 로그인

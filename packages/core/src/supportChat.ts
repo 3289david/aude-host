@@ -98,9 +98,9 @@ const FAQ: [RegExp, string][] = [
 ];
 const FAQ_MISS = "그 부분은 제가 정확히 답하기 어려워요. 위의 '사람과 이야기하기'를 누르시면 담당자가 이 채팅창에서 이어서 도와드려요.";
 const faqAnswer = async (q: string) => {
-  const { open, gift } = await launchState();
+  const { open, gift, maxKrw } = await launchState();
   if (!open && /무료|주문|만들|사양|요금|가격/.test(q) && !/DB|디비|데이터베이스/i.test(q)) return gift
-    ? "지금 가입하면 첫 유료 서버(30일 6,000원 이하)를 1개월 무료로 쓸 수 있어요. 서버 만들기와 혜택은 서버가 열리면 바로 쓸 수 있어요."
+    ? `지금 가입하면 첫 유료 서버(30일 ${maxKrw.toLocaleString("ko-KR")}원 이하)를 1개월 무료로 쓸 수 있어요. 서버 만들기와 혜택은 서버가 열리면 바로 쓸 수 있어요.`
     : "서버가 열리면 바로 만들 수 있어요. 요금은 '요금제' 페이지에서 미리 볼 수 있어요.";
   return FAQ.find(([re]) => re.test(q))?.[1] ?? FAQ_MISS;
 };

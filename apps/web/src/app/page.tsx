@@ -1,4 +1,4 @@
-import { joinedEarly, launchState, OPEN_MAX_KRW } from "@aude/core/launch";
+import { freeMonth, launchState } from "@aude/core/launch";
 import Link from "next/link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -48,8 +48,8 @@ export default async function Home() {
   // 체험 기간에는 가입만 받는다: 서버 만들기 버튼 대신 가입 · 안내로
   const launch = await launchState(), early = !launch.open;
   // 첫 달 무료: 회원이면 받을 사람인지, 손님이면 지금 혜택이 켜져 있는지
-  const gift = early && (user ? await joinedEarly(user.id) : launch.gift);
-  const free = early ? (user ? (gift ? "/trial" : "/servers") : gift ? "/register?next=/trial" : "/register") : "/order?mode=free&line=MINECRAFT";
+  const mine = early && user ? await freeMonth(user.id) : null, gift = early ? (user ? !!mine : launch.gift) : !user && launch.gift, maxKrw = mine?.maxKrw ?? launch.maxKrw;
+  const free = early ? (user ? (gift ? "/trial" : "/servers") : gift ? "/register?next=/trial" : "/register") : gift ? "/register?next=/trial" : "/order?mode=free&line=MINECRAFT";
   const cta = early ? (user ? (gift ? "내 혜택 보기" : "내 서버 보기") : "미리 가입하기") : null;
   return (
     <Shell bare dark stars>
@@ -58,7 +58,7 @@ export default async function Home() {
       <section className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
         <div className="earth-wrap"><div className="earth" /><div className="sunrise" /></div>
         <div className="relative mx-auto max-w-7xl px-5 pb-[26vh] pt-12 text-center md:pt-20">
-          {gift && <Link href="/trial" className="fade-up mb-6 inline-block break-keep rounded-full border border-accent/60 bg-accent/20 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent/35 md:text-base"><b>{user ? "첫 달 무료 혜택을 준비해 뒀어요." : "지금 가입하면 첫 달이 무료예요."}</b> <span className="text-white/75 max-sm:block">{OPEN_MAX_KRW.toLocaleString()}원 이하 서버, 서버가 열리면 바로 쓸 수 있어요</span></Link>}
+          {gift && <Link href="/trial" className="fade-up mb-6 inline-block break-keep rounded-full border border-accent/60 bg-accent/20 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent/35 md:text-base"><b>{user ? "첫 달 무료 혜택을 준비해 뒀어요." : "지금 가입하면 첫 달이 무료예요."}</b> <span className="text-white/75 max-sm:block">{maxKrw.toLocaleString()}원 이하 서버, {early ? "서버가 열리면 바로 쓸 수 있어요" : "가입하고 바로 쓸 수 있어요"}{!user && launch.until ? ` · ${launch.until.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" })}까지` : ""}</span></Link>}
           <h1 className="fade-up fp-h-xl font-extrabold tracking-tight">
             <span className="text-grad block">누구나 가능한</span>
             <span className="mt-1 block min-h-[2.3em] sm:min-h-[1.15em]"><Typing words={WORDS} className="text-grad-accent" /></span>
@@ -213,7 +213,7 @@ export default async function Home() {
             </div>
           )}
           <div className="reveal mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-white/60"><a href="/showcase" className="hover:text-white">서버 둘러보기 →</a><a href="/reviews" className="hover:text-white">이용 후기 →</a></div>
-          <div className="mt-10 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40"><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">디스코드</a><a href="/shield">Audefend</a><a href="/tools">무료 도구</a><a href="/blog">블로그</a><a href="/brand">브랜드 키트</a><a href={statusUrl("/")}>서비스 상태</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a><a href="/support">고객지원</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© {new Date().getFullYear()} 버내호스팅</span></div>
+          <div className="mt-10 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-white/40"><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">디스코드</a><a href="/shield">Audefend</a><a href="/tools">무료 도구</a><a href="/notice">공지사항</a><a href="/blog">블로그</a><a href="/brand">브랜드 키트</a><a href={statusUrl("/")}>서비스 상태</a><a href="/faq">자주 묻는 질문</a><a href="/docs">사용 가이드</a><a href="/support">고객지원</a>{LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}<span>© {new Date().getFullYear()} 버내호스팅</span></div>
           <p className="mt-3 text-xs text-white/40">{COMPANY_LINE}</p>
         </div>
       </section>

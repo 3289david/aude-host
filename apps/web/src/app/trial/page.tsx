@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { joinedEarly, launchState, OPEN_MAX_KRW } from "@aude/core/launch";
+import { freeMonth, launchState } from "@aude/core/launch";
 import { Shell } from "@/components/Shell";
 import { ShareButtons } from "@/components/ShareButtons";
 import { getUser } from "@/lib/session";
@@ -26,18 +26,21 @@ const PERKS = [
 
 /** 미리 가입 혜택: 첫 달 요금이 0원인 영수증과 받는 순서. 서버를 열면 미리 가입한 사람이 받는 방법으로 바뀐다 */
 export default async function Page() {
-  const { open, gift } = await launchState(), user = await getUser().catch(() => null), max = OPEN_MAX_KRW.toLocaleString("ko-KR");
+  const { open, gift, until, maxKrw: nowKrw } = await launchState(), user = await getUser().catch(() => null), mine = user ? await freeMonth(user.id) : null;
+  const maxKrw = mine?.maxKrw ?? nowKrw, max = maxKrw.toLocaleString("ko-KR");
+  /** 가입 마감: 아직 가입하지 않은 사람에게만 */
+  const end = gift && !user && until ? until.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" }) : null;
   // 혜택을 껐으면 이미 받은 사람에게만 보인다
-  if (!gift && !(user && (await joinedEarly(user.id)))) redirect(user ? "/pricing" : "/register");
+  if (user ? !mine : !gift) redirect(user ? "/pricing" : "/register");
   const phone = !!user?.phoneVerifiedAt;
-  const button = open ? (user ? ["/order?mode=pool", "서버 고르기"] : ["/login?next=/order?mode=pool", "로그인"]) : !user ? ["/register?next=/trial", "1개월 무료 받기"] : phone ? null : ["/account", "휴대폰 인증하기"];
-  const top = tiersFor("MINECRAFT").filter((x) => x.priceKrw <= OPEN_MAX_KRW).at(-1)!;
+  const button = open ? (user ? ["/order?mode=pool", "서버 고르기"] : ["/register?next=/trial", "1개월 무료 받기"]) : !user ? ["/register?next=/trial", "1개월 무료 받기"] : phone ? null : ["/account", "휴대폰 인증하기"];
+  const top = tiersFor("MINECRAFT").filter((x) => x.priceKrw <= maxKrw).at(-1)!;
   // 끝낸 단계는 체크로 보여 준다
   const steps: [string, string, boolean][] = [["가입하기", "이메일로 가입하고 인증해요.", !!user], ["휴대폰 인증하기", "계정 화면에서 한 번만 하면 돼요.", phone], [open ? "서버 고르기" : "서버가 열리면 고르기", `한 달 ${max}원 이하 서버가 0원이 돼요.`, false]];
   const now = steps.findIndex((x) => !x[2]);
   const faq = [
     ["한 달이 지나면 돈이 나가나요?", "아니요. 저절로 결제되지 않아요. 계속 쓰고 싶을 때만 원래 가격으로 연장하면 돼요."],
-    open ? ["누가 받을 수 있나요?", "서버를 열기 전에 가입하고 휴대폰을 인증한 사람이 받을 수 있어요."] : ["언제부터 쓸 수 있나요?", "서버가 열리면 바로 쓸 수 있어요. 가입과 인증은 지금 해 두면 돼요."],
+    open ? ["누가 받을 수 있나요?", "혜택 기간에 가입하고 휴대폰을 인증한 사람이 받을 수 있어요."] : ["언제부터 쓸 수 있나요?", "서버가 열리면 바로 쓸 수 있어요. 가입과 인증은 지금 해 두면 돼요."],
     ["몇 번 받을 수 있나요?", `한 사람이 한 번, 처음 사는 유료 서버 1개에 쓸 수 있어요. 한 달 ${max}원 이하인 서버만 돼요.`],
     ["쿠폰과 같이 쓸 수 있나요?", "다른 할인이나 쿠폰과는 함께 쓸 수 없어요."],
   ] as const;
@@ -48,11 +51,11 @@ export default async function Page() {
       <section className="relative flex h-[calc(100svh-4rem)] max-h-[960px] min-h-[640px] justify-center overflow-hidden px-5">
         <BlockZero />
         <div className="relative w-full max-w-4xl pt-[7svh] text-center">
-          <h1 className="break-keep text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl lg:text-6xl">{open ? "미리 가입했다면" : "지금 가입하면"} 첫 달은<span className="sr-only"> 0원이에요</span></h1>
+          <h1 className="break-keep text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl lg:text-6xl">{user ? "서버 이용료가" : "지금 가입하면"} 첫 달은<span className="sr-only"> 0원이에요</span></h1>
           <p className="mx-auto mt-3 max-w-xl break-keep text-white/80 md:text-lg">친구 10명이 노는 마크 서버도, 24시간 켜 둘 봇도 공짜로 시작해요.</p>
           <div className="mt-6">{button ? <Cta /> : ready}</div>
         </div>
-        <p className="absolute inset-x-5 bottom-4 break-keep text-center text-xs text-white/75 sm:text-sm">{open ? "" : "서버 오픈 후 사용 · "}월 {max}원 이하 첫 유료 서버 · 휴대폰 인증 · 1인 1회</p>
+        <p className="absolute inset-x-5 bottom-4 break-keep text-center text-xs text-white/75 sm:text-sm">{end ? `${end}까지 가입 · ` : ""}{open ? "" : "서버 오픈 후 사용 · "}월 {max}원 이하 첫 유료 서버 · 휴대폰 인증 · 1인 1회</p>
       </section>
 
       <div className="mx-auto max-w-6xl space-y-24 px-5 py-20 md:space-y-32 md:py-28">

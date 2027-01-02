@@ -79,7 +79,7 @@ export const users = pgTable("users", {
   /** 새 기기에서 로그인하면 메일로 알림 */
   loginAlerts: boolean("login_alerts").notNull().default(true),
   /** 받을 알림 메일: expiry(만료 · 자동 연장) · support(고객지원 답변) · events(이벤트 · 쿠폰). false 면 안 보냄 */
-  mailPrefs: jsonb("mail_prefs").$type<Partial<Record<"expiry" | "support" | "events" | "marketing", boolean>>>().notNull().default({}),
+  mailPrefs: jsonb("mail_prefs").$type<Partial<Record<"expiry" | "support" | "events" | "marketing" | "server" | `${"expiry" | "support" | "events" | "server" | "login" | "pay"}_dm`, boolean>>>().notNull().default({}),
   /** 회원 탈퇴한 때 (개인정보는 지우고, 결제 기록만 법정 기간 동안 남긴다) */
   deletedAt: ts("deleted_at"),
   /** 채널별 서버 관리 끄기 (없으면 켜짐) */
@@ -800,10 +800,22 @@ export const blogPosts = pgTable("blog_posts", {
   title: text("title").notNull(),
   excerpt: text("excerpt").notNull(),
   content: text("content").notNull(),
+  /** blog: 블로그(/blog) · notice: 공지사항(/notice) */
+  kind: text("kind").$type<"blog" | "notice">().notNull().default("blog"),
+  /** 대표 그림 이름(/img/<이름>.webp) 또는 올린 사진 주소. 비우면 제목에 맞게 고른다 */
+  cover: text("cover"),
+  /** 공지 목록 맨 위에 고정 */
+  pinned: boolean("pinned").notNull().default(false),
+  /** true 여도 publishedAt 이 아직이면 예약이다 */
   published: boolean("published").notNull().default(false),
   publishedAt: ts("published_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+/** 글에 넣은 사진 (관리자가 올린 것, webp 로 줄여서 base64) */
+export const postImages = pgTable("post_images", {
+  id: id(), mime: text("mime").notNull(), data: text("data").notNull(), createdBy: text("created_by"), createdAt: createdAt(),
 });
 
 export const events = pgTable("events", {
@@ -1650,6 +1662,8 @@ export const ddnsHosts = pgTable("ddns_hosts", {
 /** 관리자가 보내는 안내 (알림함 · 이메일 · 문자 · 디스코드 공지 · 사이트 배너). 사람마다 가는 것은 워커가 조금씩 나눠 보낸다 */
 export type BroadcastAudience = { kind: "all" | "servers" | "paid" | "emails"; emails?: string[]; /** servers 일 때: 이 노드 · 이 종류의 서버가 있는 회원만 */ nodeId?: string; category?: string };
 export type BroadcastBanner = { level: "info" | "warning" | "danger"; days: number };
+/** 메일 모양: 위쪽 그림(없으면 null)과 버튼 */
+export type BroadcastLook = { art?: string | null; button?: { label: string; url: string } | null };
 export type BroadcastChannel = "inbox" | "email" | "sms" | "discord" | "banner";
 export const broadcasts = pgTable("broadcasts", {
   id: id(), createdBy: text("created_by"), title: text("title").notNull(), body: text("body").notNull(),
@@ -1660,7 +1674,7 @@ export const broadcasts = pgTable("broadcasts", {
   /** SENDING | DONE | CANCELED */
   status: text("status").$type<"SENDING" | "DONE" | "CANCELED">().notNull().default("SENDING"),
   /** 마지막으로 보낸 회원 ID (이어 보내기) */
-  cursor: text("cursor"), banner: jsonb("banner").$type<BroadcastBanner>(), total: integer("total").notNull().default(0), done: integer("done").notNull().default(0),
+  cursor: text("cursor"), banner: jsonb("banner").$type<BroadcastBanner>(), look: jsonb("look").$type<BroadcastLook>(), total: integer("total").notNull().default(0), done: integer("done").notNull().default(0),
   /** 채널마다 보낸 수 · 건너뛴 수 · 실패 수 */
   counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
   /** 이 시각까지는 한 곳(웹 또는 워커)만 보낸다. 두 곳이 같은 사람에게 두 번 보내지 않게 */

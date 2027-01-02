@@ -304,7 +304,7 @@ export async function fulfillOrder(orderId: string): Promise<OrderRow> {
   void import("./discord").then((m) => m.dmUser(order.userId, {
     title: sid ? "서버를 만들었어요" : "결제를 확인했어요",
     body: `${ORDER_LABEL[order.type] ?? order.type} · ${order.amountKrw.toLocaleString()}원${sid ? "\n설치가 끝나면 바로 켤 수 있어요." : ""}`,
-    link: sid ? `/servers/${sid}` : `/orders/${order.id}`, linkLabel: sid ? "서버 열기" : "주문 보기", tone: "ok",
+    link: sid ? `/servers/${sid}` : `/orders/${order.id}`, linkLabel: sid ? "서버 열기" : "주문 보기", tone: "ok", kind: "pay",
   })).catch(() => undefined);
   return done!;
 }
