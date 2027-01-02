@@ -794,6 +794,7 @@ export const announcements = pgTable("announcements", {
   createdAt: createdAt(),
 });
 
+export type NoticeBar = { /** 비우면 제목 */ text: string; days: number | null; from: string; until: string | null };
 export const blogPosts = pgTable("blog_posts", {
   id: id(),
   slug: text("slug").notNull().unique(),
@@ -806,6 +807,8 @@ export const blogPosts = pgTable("blog_posts", {
   cover: text("cover"),
   /** 공지 목록 맨 위에 고정 */
   pinned: boolean("pinned").notNull().default(false),
+  /** 대시보드와 홈에 한 줄로 보일 문구. null 이면 안 보인다 */
+  bar: jsonb("bar").$type<NoticeBar>(),
   /** true 여도 publishedAt 이 아직이면 예약이다 */
   published: boolean("published").notNull().default(false),
   publishedAt: ts("published_at"),

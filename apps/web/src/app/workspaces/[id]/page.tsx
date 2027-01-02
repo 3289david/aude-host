@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { appUrl, businessDashUrl } from "@aude/core/env";
 import { myWorkspaces } from "@aude/core/workspaces";
+import { NoticeLine } from "@/components/NoticeLine";
 import { Shell } from "@/components/Shell";
 import { backTo } from "@/lib/backTo";
 import { getUser } from "@/lib/session";
@@ -22,5 +23,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   // 주소로 바로 들어왔으면 그 워크스페이스로 들어간 것으로 한다
   const { now, list, chosen } = await workspaces(u.id);
   if (list.some((w) => w.id === id) && (!chosen || now.id !== id)) return <Shell root><Enter id={id} /></Shell>;
-  return <Shell space><Suspense><WorkspaceView id={id} /></Suspense></Shell>;
+  return <Shell space><NoticeLine /><Suspense><WorkspaceView id={id} /></Suspense></Shell>;
 }

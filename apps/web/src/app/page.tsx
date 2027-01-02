@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Shell } from "@/components/Shell";
 import { getUser } from "@/lib/session";
 import { DISCORD_URL } from "@/components/Discord";
+import { NoticeLine } from "@/components/NoticeLine";
 import { ModelSpin } from "@/components/ModelSpin";
 import { VoxelStage } from "@/components/VoxelStage";
 import { FullPage } from "@/components/FullPage";
@@ -68,6 +69,7 @@ export default async function Home() {
             <Link href={free} className="rounded-full bg-white px-8 py-4 text-base font-bold text-[#05060a] transition hover:-translate-y-0.5">{gift && !user ? "1개월 무료 받기" : cta ?? "무료 서버 받기"}</Link>
             <Link href={user ? "/dashboard" : "/pricing"} className="rounded-full border border-white/20 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">{user ? "대시보드" : "요금제 보기"}</Link>
           </div>
+          <NoticeLine home />
         </div>
       </section>
 

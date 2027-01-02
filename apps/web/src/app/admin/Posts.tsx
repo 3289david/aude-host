@@ -2,18 +2,22 @@
 // 공지 · 블로그 글: 목록과 글쓰기. 단추로 꾸미고, 사진은 붙여 넣거나 골라서 올리고, 옆에서 바로 미리 본다
 import { useEffect, useRef, useState } from "react";
 import { api, dt } from "@/lib/api";
-import { Badge, Button, Card, Field, Input, Loading, Table, Textarea, Toggle, ask, cx, toast, useAction, useApi } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, Loading, Modal, Table, Textarea, Toggle, ask, cx, toast, useAction, useApi } from "@/components/ui";
 import { Markdown } from "@/components/Markdown";
 
 type Kind = "blog" | "notice";
-type Row = { id: string; slug: string; title: string; kind: Kind; cover: string | null; pinned: boolean; published: boolean; publishedAt: string | null; updatedAt: string };
+type Bar = { text: string; days: number | null; until?: string | null };
+type Row = { bar: Bar | null; id: string; slug: string; title: string; kind: Kind; cover: string | null; pinned: boolean; published: boolean; publishedAt: string | null; updatedAt: string };
 type Full = Row & { excerpt: string; content: string };
 export type Tell = { title: string; body: string; url: string };
-type Form = { id: string | null; kind: Kind; title: string; content: string; excerpt: string; slug: string; cover: string | null; pinned: boolean; at: string; published: boolean };
+type Form = { bar: Bar | null; id: string | null; kind: Kind; title: string; content: string; excerpt: string; slug: string; cover: string | null; pinned: boolean; at: string; published: boolean };
 const NAME: Record<Kind, string> = { notice: "공지사항", blog: "블로그" };
-const blank = (kind: Kind): Form => ({ id: null, kind, title: "", content: "", excerpt: "", slug: "", cover: null, pinned: false, at: "", published: false });
+const blank = (kind: Kind): Form => ({ bar: { text: "", days: 7 }, id: null, kind, title: "", content: "", excerpt: "", slug: "", cover: null, pinned: false, at: "", published: false });
 const COVERS = ["minecraft", "discord-bot", "apps", "sites", "database", "games", "vps", "ai", "c-free-plan", "c-backup", "c-web", "c-attach", "c-anywhere", "c-confirm", "c-verify", "telegram-bot", "teamspeak", "lavalink"];
 const local = (d: string) => { const x = new Date(d); return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+/** 기간이 지난 한 줄은 꺼진 것으로 본다 */
+const live = (b: Bar | null) => (b && (!b.until || new Date(b.until) > new Date()) ? b : null);
+const send = (b: Bar | null) => b && { text: b.text, days: b.days };
 const state = (p: Pick<Row, "published" | "publishedAt">): [string, "ok" | "warn" | "muted"] => (!p.published ? ["임시 저장", "muted"] : p.publishedAt && new Date(p.publishedAt) > new Date() ? ["예약", "warn"] : ["공개", "ok"]);
 
 /** 사진을 가로 1600px 안으로 줄인다 */
@@ -31,8 +35,8 @@ const upload = async (file: File) => {
 export function Posts({ start, tell }: { start?: string; tell: (p: Tell) => void }) {
   const list = useApi<Row[]>("/api/admin/posts");
   const [form, setForm] = useState<Form | null>(start === "new" ? blank("notice") : null), [show, setShow] = useState<Kind | "all">("all");
-  const { busy, run } = useAction();
-  const edit = (id: string) => run(id, async () => { const p = await api<Full>(`/api/admin/posts/${id}`); setForm({ id: p.id, kind: p.kind, title: p.title, content: p.content, excerpt: p.excerpt, slug: p.slug, cover: p.cover, pinned: p.pinned, at: p.published && p.publishedAt && new Date(p.publishedAt) > new Date() ? local(p.publishedAt) : "", published: p.published }); });
+  const { busy, run } = useAction(), [line, setLine] = useState<{ id: string; title: string; bar: Bar | null } | null>(null);
+  const edit = (id: string) => run(id, async () => { const p = await api<Full>(`/api/admin/posts/${id}`); setForm({ bar: live(p.bar), id: p.id, kind: p.kind, title: p.title, content: p.content, excerpt: p.excerpt, slug: p.slug, cover: p.cover, pinned: p.pinned, at: p.published && p.publishedAt && new Date(p.publishedAt) > new Date() ? local(p.publishedAt) : "", published: p.published }); });
   if (form) return <Editor first={form} close={() => { setForm(null); void list.reload(); }} tell={tell} />;
   const rows = list.data?.filter((p) => show === "all" || p.kind === show) ?? [];
   return (
@@ -42,16 +46,36 @@ export function Posts({ start, tell }: { start?: string; tell: (p: Tell) => void
         <Table empty="아직 쓴 글이 없어요." head={["제목", "올린 곳", "상태", "공개한 날", ""]} rows={rows.map((p) => {
           const [label, tone] = state(p);
           return [
-            <button key="t" disabled={!!busy} className="text-left font-semibold hover:text-accent" onClick={() => void edit(p.id)}>{p.pinned && <Badge tone="brand">고정</Badge>} {p.title}</button>,
+            <button key="t" disabled={!!busy} className="text-left font-semibold hover:text-accent" onClick={() => void edit(p.id)}>{p.pinned && <Badge tone="brand">고정</Badge>} {p.title}{p.kind === "notice" && label !== "임시 저장" && live(p.bar) && <span className="mt-0.5 block text-xs font-normal text-muted">{p.bar!.text || p.title}</span>}</button>,
             NAME[p.kind], <Badge key="s" tone={tone}>{label}</Badge>, p.publishedAt ? dt(p.publishedAt) : "-",
             <span key="a" className="flex justify-end gap-4 text-sm">
+              {p.kind === "notice" && p.published && <button className="whitespace-nowrap text-muted hover:text-white" onClick={() => setLine({ id: p.id, title: p.title, bar: live(p.bar) })}>한 줄 문구</button>}
               {label === "공개" && <a href={`/${p.kind}/${p.slug}`} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-white">보기</a>}
               <button className="text-muted hover:text-bad" onClick={async () => { if (await ask.confirm(`"${p.title}" 글을 지울까요? 되돌릴 수 없어요.`, { danger: true })) void run("del", async () => { await api(`/api/admin/posts/${p.id}`, { method: "DELETE" }); await list.reload(); }, "지웠어요."); }}>지우기</button>
             </span>,
           ];
         })} />
       </>}
+      <Modal open={!!line} onClose={() => setLine(null)} title="한 줄 문구">
+        {line && <div className="space-y-5">
+          <BarFields title={line.title} bar={line.bar} set={(bar) => setLine({ ...line, bar })} />
+          <Button className="w-full" loading={busy === "bar"} onClick={() => void run("bar", async () => { await api(`/api/admin/posts/${line.id}`, { method: "PATCH", body: { bar: send(line.bar) } }); setLine(null); await list.reload(); }, "저장했어요. 바로 바뀌어요.")}>저장하기</Button>
+        </div>}
+      </Modal>
     </Card>
+  );
+}
+
+/** 대시보드와 홈에 보일 한 줄 */
+function BarFields({ title, bar, set }: { title: string; bar: Bar | null; set: (b: Bar | null) => void }) {
+  return (
+    <div className="space-y-4">
+      <Toggle checked={!!bar} onChange={(v) => set(v ? { text: "", days: 7 } : null)} label="대시보드와 홈에 한 줄로 보여 주기" />
+      {bar && <>
+        <Field label="보일 문구 (비우면 제목)"><Input value={bar.text} maxLength={80} placeholder={title || "공지 제목"} onChange={(e) => set({ ...bar, text: e.target.value })} /></Field>
+        <div><span className="text-xs font-medium text-muted">보여 줄 기간</span><div className="mt-1.5 flex flex-wrap gap-2">{([[3, "3일"], [7, "7일"], [30, "30일"], [null, "끌 때까지"]] as const).map(([d, l]) => <button key={l} type="button" aria-pressed={bar.days === d} onClick={() => set({ ...bar, days: d })} className={cx("rounded-full border px-4 py-2 text-sm font-semibold transition", bar.days === d ? "border-accent bg-accent/20 text-white" : "border-line text-muted hover:text-white")}>{l}</button>)}</div></div>
+      </>}
+    </div>
   );
 }
 
@@ -84,7 +108,7 @@ function Editor({ first, close, tell }: { first: Form; close: () => void; tell: 
 
   const save = (published: boolean) => run(published ? "pub" : "draft", async () => {
     const later = published && f.at && new Date(f.at) > new Date();
-    const r = await api<Row>("/api/admin/posts", { body: { id: f.id, kind: f.kind, title: f.title, content: f.content, excerpt: f.excerpt, slug: f.slug, cover: f.cover, pinned: f.pinned, published, publishAt: later ? new Date(f.at).toISOString() : null } });
+    const r = await api<Row>("/api/admin/posts", { body: { id: f.id, kind: f.kind, title: f.title, content: f.content, excerpt: f.excerpt, slug: f.slug, cover: f.cover, pinned: f.pinned, bar: send(f.bar), published, publishAt: later ? new Date(f.at).toISOString() : null } });
     const next = { ...f, id: r.id, slug: r.slug, published }; setF(next); setSaved(JSON.stringify(next));
     if (!published) return void toast.ok("임시 저장했어요. 아직 아무에게도 안 보여요.");
     if (later) { toast.ok("예약했어요. 그때 자동으로 공개돼요."); return close(); }
@@ -131,7 +155,7 @@ function Editor({ first, close, tell }: { first: Form; close: () => void; tell: 
           {COVERS.map((c) => <button key={c} onClick={() => setF({ ...f, cover: c })} aria-pressed={f.cover === c} aria-label={`그림 ${c}`} className={cx("h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2", f.cover === c ? "border-accent" : "border-transparent opacity-70 hover:opacity-100")}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/img/thumb/${c}.webp`} alt="" loading="lazy" className="h-full w-full object-cover" /></button>)}
           <input ref={coverFile} type="file" accept="image/*" hidden onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ""; void photo(x, (u) => setF((y) => ({ ...y, cover: u }))); }} />
         </div>
-        {f.kind === "notice" && <div className="mt-4"><Toggle checked={f.pinned} onChange={(v) => setF({ ...f, pinned: v })} label="공지 목록 맨 위에 고정하기" /></div>}
+        {f.kind === "notice" && <div className="mt-4 space-y-4"><BarFields title={f.title} bar={f.bar} set={(bar) => setF({ ...f, bar })} /><Toggle checked={f.pinned} onChange={(v) => setF({ ...f, pinned: v })} label="공지 목록 맨 위에 고정하기" /></div>}
         <button aria-expanded={more} onClick={() => setMore(!more)} className="mt-4 text-sm font-semibold text-muted hover:text-white">{more ? "더 정하기 닫기" : "예약 · 요약 · 글 주소 정하기"}</button>
         {more && <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="예약 (비우면 바로 공개)"><Input type="datetime-local" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} /></Field>
